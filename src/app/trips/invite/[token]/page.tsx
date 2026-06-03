@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { acceptInviteAction } from "@/app/actions";
 
+export const dynamic = "force-dynamic";
+
 type InvitePageProps = {
   readonly params: Promise<{ readonly token: string }>;
 };
 
 type MockInvite = {
   trips: {
+    id: string;
     title: string;
     start_date: string;
     end_date: string;
@@ -27,11 +30,13 @@ export default async function InvitePage({ params }: InvitePageProps) {
   
   let invite: MockInvite | null = null;
   let isLoggedIn = false;
+  let isAlreadyMember = false;
 
   if (supabase === null) {
     // Demo Mode fallback mockup
     invite = {
       trips: {
+        id: "demo-trip",
         title: "가고시마 3박 4일 온천 여행 ♨️",
         start_date: "2026-07-25",
         end_date: "2026-07-28",
@@ -49,14 +54,28 @@ export default async function InvitePage({ params }: InvitePageProps) {
       .from("trip_invites")
       .select("*, trips:trip_id(*), profiles:created_by(name)")
       .eq("token", token)
-      .single();
+      .maybeSingle();
     
     if (inviteData) {
       invite = inviteData as any;
-    }
+      
+      const { data: userData } = await supabase.auth.getUser();
+      isLoggedIn = userData?.user !== null;
 
-    const { data: userData } = await supabase.auth.getUser();
-    isLoggedIn = userData?.user !== null;
+      const inviteObj = inviteData as any;
+      if (isLoggedIn && userData.user && inviteObj.trip_id) {
+        const { data: memberCheck } = await supabase
+          .from("trip_members")
+          .select("id")
+          .eq("trip_id", inviteObj.trip_id)
+          .eq("user_id", userData.user.id)
+          .eq("status", "accepted")
+          .maybeSingle();
+        if (memberCheck !== null) {
+          isAlreadyMember = true;
+        }
+      }
+    }
   }
 
   if (!invite) {
@@ -74,10 +93,64 @@ export default async function InvitePage({ params }: InvitePageProps) {
     );
   }
 
+  if (isAlreadyMember) {
+    return (
+      <div className="narrow-panel" style={{ padding: "60px 24px", display: "flex", flexDirection: "column", justifyContent: "center", minHeight: "90vh" }}>
+        <div style={{
+          background: "var(--surface)",
+          border: "1px solid var(--border)",
+          borderRadius: "28px",
+          padding: "32px 24px",
+          boxShadow: "var(--shadow-md)",
+          textAlign: "center"
+        }}>
+          <div style={{
+            width: "60px",
+            height: "60px",
+            borderRadius: "20px",
+            backgroundColor: "var(--accent-subtle)",
+            color: "var(--accent)",
+            fontSize: "28px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            margin: "0 auto 20px"
+          }}>
+            <i className="fa-solid fa-circle-info"></i>
+          </div>
+          <h1 style={{ fontSize: "22px", fontWeight: 900, color: "var(--fg)", marginBottom: "12px" }}>
+            이미 참여 중인 여행입니다!
+          </h1>
+          <p style={{ fontSize: "14px", color: "var(--muted)", lineHeight: 1.5, marginBottom: "24px" }}>
+            귀하는 이미 이 여행 계획(<strong>{invite.trips.title}</strong>)의 구성원으로 등록되어 있습니다.
+          </p>
+          <Link 
+            className="btn-primary" 
+            href={`/trips/${invite.trips.id}`}
+            style={{ width: "100%", height: "52px", borderRadius: "14px", fontSize: "15px", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}
+          >
+            여행 대시보드로 이동
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   // Format Dates
   const startDateStr = invite.trips.start_date.replace(/-/g, ". ");
   const endDateStr = invite.trips.end_date.replace(/-/g, ". ");
   const inviterName = invite.profiles?.name || "동행 방장";
+
+  // description JSON 가공
+  let tripDesc = invite.trips.description ?? "";
+  try {
+    if (tripDesc.startsWith("{") && tripDesc.endsWith("}")) {
+      const parsed = JSON.parse(tripDesc);
+      tripDesc = parsed.note || parsed.description || "";
+    }
+  } catch {
+    // Ignore
+  }
 
   return (
     <div className="narrow-panel" style={{ padding: "60px 24px", display: "flex", flexDirection: "column", justifyContent: "center", minHeight: "90vh" }}>
@@ -136,9 +209,9 @@ export default async function InvitePage({ params }: InvitePageProps) {
             </div>
           </div>
 
-          {invite.trips.description && (
+          {tripDesc && (
             <p style={{ fontSize: "12px", color: "var(--muted)", marginTop: "12px", borderTop: "1px dashed var(--border)", paddingTop: "10px", lineHeight: 1.4 }}>
-              {invite.trips.description}
+              {tripDesc}
             </p>
           )}
         </div>
