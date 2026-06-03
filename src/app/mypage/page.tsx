@@ -2,6 +2,8 @@ import { listTrips, getTripWorkspace } from "@/data/tripRepository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MyPageClient } from "./MyPageClient";
 
+export const dynamic = "force-dynamic";
+
 type CurrentProfile = {
   readonly id: string;
   readonly email: string;

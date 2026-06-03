@@ -226,9 +226,9 @@ export function MyPageClient({
 
         {/* Spending Category Breakdown */}
         <div className="card" style={{ padding: "20px", borderRadius: "24px", marginBottom: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
-          <h3 style={{ fontSize: "15px", fontWeight: 900, color: "var(--fg)", marginBottom: "16px" }}>
-            📊 어디에 돈을 많이 쓰나요?
-          </h3>
+          <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", marginBottom: "16px", textTransform: "uppercase" }}>
+            📊 카테고리별 지출 통계
+          </div>
           {totalSpending === 0 ? (
             <p style={{ fontSize: "13px", color: "var(--muted)", textAlign: "center", padding: "12px 0" }}>등록된 지출 내역이 없습니다.</p>
           ) : (
@@ -257,9 +257,9 @@ export function MyPageClient({
 
         {/* Companions Breakdown */}
         <div className="card" style={{ padding: "20px", borderRadius: "24px", marginBottom: "24px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
-          <h3 style={{ fontSize: "15px", fontWeight: 900, color: "var(--fg)", marginBottom: "16px" }}>
-            누구랑 여행을 같이 갔나요?
-          </h3>
+          <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", marginBottom: "16px", textTransform: "uppercase" }}>
+            👥 함께한 동행자 목록
+          </div>
           {displayCompanions.length === 0 ? (
             <p style={{ fontSize: "13px", color: "var(--muted)", textAlign: "center", padding: "12px 0" }}>아직 등록된 다른 멤버가 없습니다.</p>
           ) : (

@@ -1,6 +1,8 @@
 import { listTrips, getTripWorkspace } from "@/data/tripRepository";
 import { TripsClient } from "./TripsClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function TripsPage() {
   const trips = await listTrips();
 
