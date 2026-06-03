@@ -306,6 +306,33 @@ export async function acceptInviteAction(formData: FormData): Promise<void> {
   if (supabase === null) {
     throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError !== null || userData.user === null) {
+    throw new Error("로그인이 필요합니다.");
+  }
+
+  const userId = userData.user.id;
+  const userEmail = userData.user.email ?? "여행자";
+  const userName = userData.user.user_metadata?.['name'] || userEmail.split("@")[0] || "여행자";
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profile === null) {
+    await supabase
+      .from("profiles")
+      .insert({
+        id: userId,
+        email: userEmail,
+        name: userName.slice(0, 2),
+        avatar_url: userData.user.user_metadata?.['avatar_url'] || null,
+        updated_at: new Date().toISOString()
+      });
+  }
   
   const { data: tripId, error } = await supabase.rpc("accept_trip_invite", { p_token: token });
   if (error !== null) {
@@ -313,6 +340,8 @@ export async function acceptInviteAction(formData: FormData): Promise<void> {
   }
   
   revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/trips");
+  revalidatePath("/", "layout");
   redirect(`/trips/${tripId}`);
 }
 

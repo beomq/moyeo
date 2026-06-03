@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { getTripWorkspace } from "@/data/tripRepository";
 import { TripDashboardClient } from "./TripDashboardClient";
 
+export const dynamic = "force-dynamic";
+
 type TripPageProps = {
   readonly params: Promise<{ readonly tripId: string }>;
 };
