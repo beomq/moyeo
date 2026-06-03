@@ -37,6 +37,7 @@ export function MyPageClient({
   const [userEmail, setUserEmail] = useState<string | null>(currentProfile?.email ?? null);
   const [profileName, setProfileName] = useState(currentProfile?.name ?? "");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState(currentProfile?.avatarUrl ?? "");
+  const [isAvatarDeleted, setIsAvatarDeleted] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [isProfileSaving, setIsProfileSaving] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
@@ -141,6 +142,29 @@ export function MyPageClient({
               userInitials
             )}
           </div>
+          {profileAvatarUrl.trim() ? (
+            <button
+              type="button"
+              onClick={() => {
+                setProfileAvatarUrl("");
+                setIsAvatarDeleted(true);
+              }}
+              style={{
+                padding: "4px 10px",
+                borderRadius: "8px",
+                fontSize: "11px",
+                color: "oklch(60% 0.15 20)",
+                backgroundColor: "color-mix(in oklch, var(--danger) 8%, var(--surface))",
+                border: "1px solid var(--border)",
+                cursor: "pointer",
+                margin: "0 auto 12px",
+                display: "block",
+                fontWeight: "bold"
+              }}
+            >
+              사진 삭제
+            </button>
+          ) : null}
           <h2 style={{ fontSize: "18px", fontWeight: 800, color: "var(--fg)", marginBottom: "4px" }}>
             {displayName}
           </h2>
@@ -162,16 +186,18 @@ export function MyPageClient({
           >
             {/* Fallback avatar url for when file is not selected */}
             <input type="hidden" name="fallbackAvatarUrl" value={currentProfile?.avatarUrl || ""} />
+            <input type="hidden" name="deleteAvatar" value={isAvatarDeleted ? "true" : "false"} />
 
             <div>
               <label style={{ fontSize: "11px", color: "var(--muted)", fontWeight: 800, display: "block", marginBottom: "4px" }}>
-                표시 이름
+                표시 이름 (최대 2글자)
               </label>
               <input
                 name="name"
                 type="text"
                 value={profileName}
-                onChange={(event) => setProfileName(event.target.value)}
+                maxLength={2}
+                onChange={(event) => setProfileName(event.target.value.slice(0, 2))}
                 placeholder="동행들이 알아볼 이름"
                 style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
               />
@@ -189,6 +215,7 @@ export function MyPageClient({
                   if (file) {
                     const previewUrl = URL.createObjectURL(file);
                     setProfileAvatarUrl(previewUrl);
+                    setIsAvatarDeleted(false);
                   }
                 }}
                 style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}

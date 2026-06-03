@@ -140,10 +140,10 @@ export function TripsClient({ trips }: TripsClientProps) {
                   <p className="trip-date">{formattedStart} — {formattedEnd}</p>
                   <h2 className="trip-title">{trip.title}</h2>
                   <div className="member-stack">
-                    {trip.members.slice(0, 3).map((member) => {
+                    {trip.members.slice(0, 3).map((member, idx) => {
                       const initials = member.name.slice(0, 2).toUpperCase();
                       return (
-                        <div className="avatar" key={member.id} title={member.name} style={{ overflow: "hidden" }}>
+                        <div className="avatar" key={member.id} title={member.name} style={{ overflow: "hidden", zIndex: 3 - idx, position: "relative" }}>
                           {member.avatarUrl ? (
                             <img src={member.avatarUrl} alt={member.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                           ) : (

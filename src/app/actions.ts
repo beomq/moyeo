@@ -359,8 +359,9 @@ export async function updateTripAction(formData: FormData): Promise<void> {
 
 export async function updateProfileAction(formData: FormData): Promise<void> {
   const nameValue = formData.get("name");
-  const name = typeof nameValue === "string" ? nameValue.trim() : "";
+  const name = typeof nameValue === "string" ? nameValue.trim().slice(0, 2) : "";
   const avatarFile = formData.get("avatarFile");
+  const deleteAvatar = formData.get("deleteAvatar") === "true";
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
@@ -377,7 +378,7 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   // public URL 이 아닌 storage object path 를 저장하고, 표시 시점에 signed URL 로 변환한다.
   let newAvatarPath: string | null = null;
 
-  if (avatarFile instanceof File && avatarFile.size > 0) {
+  if (!deleteAvatar && avatarFile instanceof File && avatarFile.size > 0) {
     const fileExt = avatarFile.name.split(".").pop();
     const fileName = `${Date.now()}.${fileExt}`;
     const filePath = `avatars/${userId}/${fileName}`;
@@ -414,16 +415,18 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
         id: userId,
         email: userEmail,
         name: name.length > 0 ? name : null,
-        avatar_url: newAvatarPath,
+        avatar_url: deleteAvatar ? null : newAvatarPath,
         updated_at: new Date().toISOString()
       });
     dbError = insertError;
   } else {
-    const updatePayload: { name: string | null; updated_at: string; avatar_url?: string } = {
+    const updatePayload: { name: string | null; updated_at: string; avatar_url?: string | null } = {
       name: name.length > 0 ? name : null,
       updated_at: new Date().toISOString()
     };
-    if (newAvatarPath !== null) {
+    if (deleteAvatar) {
+      updatePayload.avatar_url = null;
+    } else if (newAvatarPath !== null) {
       updatePayload.avatar_url = newAvatarPath;
     }
     const { error: updateError } = await supabase
