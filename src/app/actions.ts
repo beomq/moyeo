@@ -358,20 +358,9 @@ export async function updateTripAction(formData: FormData): Promise<void> {
 
 export async function updateProfileAction(formData: FormData): Promise<void> {
   const nameValue = formData.get("name");
-  const avatarUrlValue = formData.get("avatarUrl");
   const name = typeof nameValue === "string" ? nameValue.trim() : "";
-  const avatarUrl = typeof avatarUrlValue === "string" ? avatarUrlValue.trim() : "";
-
-  if (avatarUrl.length > 0) {
-    try {
-      const parsedUrl = new URL(avatarUrl);
-      if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
-        throw new ServerActionError("update_profile_failed", "invalid avatar url");
-      }
-    } catch {
-      throw new ServerActionError("update_profile_failed", "invalid avatar url");
-    }
-  }
+  const avatarFile = formData.get("avatarFile");
+  const fallbackAvatarUrl = formData.get("fallbackAvatarUrl") as string | null;
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
@@ -379,11 +368,36 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   }
   const userId = await currentUserIdOrRedirect("/mypage");
 
+  let finalAvatarUrl: string | null = fallbackAvatarUrl || null;
+
+  if (avatarFile instanceof File && avatarFile.size > 0) {
+    const fileExt = avatarFile.name.split(".").pop();
+    const fileName = `${Date.now()}.${fileExt}`;
+    const filePath = `avatars/${userId}/${fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("trip-assets")
+      .upload(filePath, avatarFile, {
+        contentType: avatarFile.type,
+        upsert: true
+      });
+
+    if (uploadError !== null) {
+      throw new ServerActionError("update_profile_failed", `프로필 이미지 업로드 실패: ${uploadError.message}`);
+    }
+
+    const { data } = supabase.storage
+      .from("trip-assets")
+      .getPublicUrl(filePath);
+
+    finalAvatarUrl = data.publicUrl;
+  }
+
   const { error } = await supabase
     .from("profiles")
     .update({
       name: name.length > 0 ? name : null,
-      avatar_url: avatarUrl.length > 0 ? avatarUrl : null,
+      avatar_url: finalAvatarUrl,
       updated_at: new Date().toISOString()
     })
     .eq("id", userId);
@@ -392,6 +406,7 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
     throw new ServerActionError("update_profile_failed", error.message);
   }
   revalidatePath("/mypage");
+  revalidatePath("/trips");
 }
 
 export async function createDepositRequestAction(formData: FormData): Promise<void> {

@@ -148,6 +148,14 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
     }
   } catch {}
 
+  // 기본적으로 방장(owner)이 총무
+  if (!treasurerId) {
+    const ownerMember = members.find((m) => m.role === "owner");
+    if (ownerMember) {
+      treasurerId = ownerMember.id;
+    }
+  }
+
   // Real-time exchange rate state
   const [rates, setRates] = useState<Record<string, number> | null>(null);
   const [ratesLoading, setRatesLoading] = useState(false);

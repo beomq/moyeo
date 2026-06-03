@@ -158,6 +158,14 @@ export function TripDashboardClient({
     // Keep defaults
   }
 
+  // 기본적으로 방장(owner)이 총무
+  if (!treasurerId) {
+    const ownerMember = members.find((m) => m.role === "owner");
+    if (ownerMember) {
+      treasurerId = ownerMember.id;
+    }
+  }
+
   const formatDateString = (d: Date) => {
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -548,9 +556,9 @@ export function TripDashboardClient({
                 <button 
                   onClick={() => setIsTreasurerModalOpen(true)} 
                   style={{ fontSize: "11px", color: "var(--accent)", padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--accent-subtle)", fontWeight: "bold" }}
-                  title="총무 지정 및 설정"
+                  title="총무 설정"
                 >
-                  <i className="fa-solid fa-user-gear"></i> 총무/예산 설정
+                  <i className="fa-solid fa-user-gear"></i> 총무 설정
                 </button>
               )}
             </div>
@@ -607,6 +615,8 @@ export function TripDashboardClient({
             const dd = String(todayObj.getDate()).padStart(2, "0");
             const todayStr = `${yyyy}-${mm}-${dd}`;
 
+            const isBeforeTrip = todayStr < trip.startDate;
+
             const todaySchedules = schedules.filter((item) => {
               if (!item.startAt) return false;
               return item.startAt.startsWith(todayStr);
@@ -642,13 +652,13 @@ export function TripDashboardClient({
                     margin: "0 auto 12px",
                     fontSize: "18px"
                   }}>
-                    <i className="fa-solid fa-calendar-xmark"></i>
+                    <i className={isBeforeTrip ? "fa-solid fa-plane-departure" : "fa-solid fa-calendar-xmark"}></i>
                   </div>
                   <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", marginBottom: "4px" }}>
-                    오늘 등록된 일정이 없습니다
+                    {isBeforeTrip ? "여행 시작전입니다" : "오늘 등록된 일정이 없습니다"}
                   </h3>
                   <p style={{ fontSize: "11px", color: "var(--muted)", lineHeight: "1.4", margin: 0 }}>
-                    일정 탭에서 새로운 여행 경로를 추가해 보세요!
+                    {isBeforeTrip ? "설레는 첫 일정을 기대해 주세요!" : "일정 탭에서 새로운 여행 경로를 추가해 보세요!"}
                   </p>
                 </div>
               );
@@ -966,7 +976,7 @@ export function TripDashboardClient({
             </button>
 
             <h3 style={{ fontSize: "17px", fontWeight: 900, marginBottom: "20px", color: "var(--fg)", display: "flex", alignItems: "center", gap: "8px" }}>
-              ⚙️ 총무 지정 및 설정
+              ⚙️ 총무 설정
             </h3>
 
             <form className="stacked-form" action={updateTripAction} onSubmit={() => setIsTreasurerModalOpen(false)}>
@@ -982,13 +992,10 @@ export function TripDashboardClient({
                 <CustomSelect
                   value={editTreasurerId}
                   onChange={setEditTreasurerId}
-                  options={[
-                    { value: "", label: "총무 지정 안 함 (누구나 공금 등록 가능)" },
-                    ...members.map((m) => ({
-                      value: m.id,
-                      label: m.name
-                    }))
-                  ]}
+                  options={members.map((m) => ({
+                    value: m.id,
+                    label: m.name
+                  }))}
                 />
                 <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "8px", lineHeight: "1.4" }}>
                   * 지정된 총무만 공동 경비를 카드로 결제하거나, 다른 멤버들에게 회비(공금)를 요청하고 승인할 수 있습니다.

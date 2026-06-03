@@ -121,6 +121,14 @@ export function ScheduleDetailClient({
       if (parsed.treasurerId) treasurerId = parsed.treasurerId;
     }
   } catch {}
+
+  // 기본적으로 방장(owner)이 총무
+  if (!treasurerId) {
+    const ownerMember = members.find((m) => m.role === "owner");
+    if (ownerMember) {
+      treasurerId = ownerMember.id;
+    }
+  }
   
   const currentUser = members[0] || { id: "u-owner", name: "여행자" };
   const hasTreasurer = treasurerId !== "";

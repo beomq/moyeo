@@ -151,7 +151,14 @@ export function MyPageClient({
             </span>
           </div>
 
-          <form action={handleProfileSubmit} style={{ marginTop: "18px", textAlign: "left", display: "grid", gap: "10px" }}>
+          <form 
+            action={handleProfileSubmit} 
+            encType="multipart/form-data"
+            style={{ marginTop: "18px", textAlign: "left", display: "grid", gap: "10px" }}
+          >
+            {/* Fallback avatar url for when file is not selected */}
+            <input type="hidden" name="fallbackAvatarUrl" value={currentProfile?.avatarUrl || ""} />
+
             <div>
               <label style={{ fontSize: "11px", color: "var(--muted)", fontWeight: 800, display: "block", marginBottom: "4px" }}>
                 표시 이름
@@ -167,14 +174,19 @@ export function MyPageClient({
             </div>
             <div>
               <label style={{ fontSize: "11px", color: "var(--muted)", fontWeight: 800, display: "block", marginBottom: "4px" }}>
-                프로필 사진 URL
+                프로필 사진 등록
               </label>
               <input
-                name="avatarUrl"
-                type="url"
-                value={profileAvatarUrl}
-                onChange={(event) => setProfileAvatarUrl(event.target.value)}
-                placeholder="https://..."
+                name="avatarFile"
+                type="file"
+                accept="image/*"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    const previewUrl = URL.createObjectURL(file);
+                    setProfileAvatarUrl(previewUrl);
+                  }
+                }}
                 style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
               />
             </div>
