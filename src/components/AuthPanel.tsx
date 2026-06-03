@@ -11,14 +11,14 @@ type AuthStatus =
 export function AuthPanel() {
   const [status, setStatus] = useState<AuthStatus>({ kind: "idle" });
 
-  async function signInWithGoogle(): Promise<void> {
+  async function signInWithOAuth(provider: "google" | "kakao" | "naver"): Promise<void> {
     const supabase = createSupabaseBrowserClient();
     if (supabase === null) {
       setStatus({ kind: "missing-env" });
       return;
     }
     const { error } = await supabase.auth.signInWithOAuth({ 
-      provider: "google",
+      provider: provider as any,
       options: {
         redirectTo: `${window.location.origin}/auth/callback`
       }
@@ -29,17 +29,74 @@ export function AuthPanel() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px", width: "100%", marginTop: "24px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%", marginTop: "24px" }}>
+      {/* 1. 카카오 로그인 버튼 */}
       <button 
         type="button" 
-        onClick={() => void signInWithGoogle()}
+        onClick={() => void signInWithOAuth("kakao")}
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: "12px",
+          gap: "10px",
           width: "100%",
-          height: "50px",
+          height: "52px",
+          borderRadius: "14px",
+          border: "none",
+          backgroundColor: "#FEE500",
+          color: "#191919",
+          fontSize: "15px",
+          fontWeight: 800,
+          cursor: "pointer",
+          boxShadow: "0 2px 8px rgba(254, 229, 0, 0.15)",
+          transition: "all 0.2s ease"
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+          <path d="M12 3c-4.97 0-9 3.185-9 7.115 0 2.557 1.707 4.8 4.27 6.054-.188.702-.68 2.531-.777 2.87-.123.435.148.42.311.311.129-.086 2.052-1.393 2.87-1.95.433.06.879.092 1.326.092 4.97 0 9-3.185 9-7.115C21 6.185 16.97 3 12 3z"/>
+        </svg>
+        카카오톡으로 시작하기
+      </button>
+
+      {/* 2. 네이버 로그인 버튼 */}
+      <button 
+        type="button" 
+        onClick={() => void signInWithOAuth("naver")}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "10px",
+          width: "100%",
+          height: "52px",
+          borderRadius: "14px",
+          border: "none",
+          backgroundColor: "#03C75A",
+          color: "#ffffff",
+          fontSize: "15px",
+          fontWeight: 800,
+          cursor: "pointer",
+          boxShadow: "0 2px 8px rgba(3, 199, 90, 0.15)",
+          transition: "all 0.2s ease"
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path d="M14.29 2.4v10.35L9.7 2.4H3v19.2h6.71V11.25l4.6 10.35H21V2.4h-6.71z"/>
+        </svg>
+        네이버로 시작하기
+      </button>
+
+      {/* 3. Google 로그인 버튼 */}
+      <button 
+        type="button" 
+        onClick={() => void signInWithOAuth("google")}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "10px",
+          width: "100%",
+          height: "52px",
           borderRadius: "14px",
           border: "1px solid var(--border)",
           backgroundColor: "#ffffff",
@@ -58,10 +115,19 @@ export function AuthPanel() {
         </svg>
         Google로 시작하기
       </button>
+
       {status.kind === "missing-env" && (
-        <p style={{ fontSize: "12px", color: "var(--muted)", textAlign: "center", margin: 0, lineHeight: "1.4" }}>
-          💡 Supabase URL/Key가 설정되지 않아 현재 <strong>데모 체험 모드</strong>로 구동 중입니다.
-        </p>
+        <div style={{
+          marginTop: "8px",
+          padding: "12px",
+          backgroundColor: "var(--accent-subtle)",
+          borderRadius: "12px",
+          border: "1px solid rgba(59, 98, 217, 0.1)"
+        }}>
+          <p style={{ fontSize: "12px", color: "var(--accent)", textAlign: "center", margin: 0, lineHeight: "1.5", fontWeight: "bold" }}>
+            💡 Supabase 설정이 감지되지 않아 현재 임시 데모 모드로 구동 중입니다.
+          </p>
+        </div>
       )}
       {status.kind === "error" && (
         <p style={{ fontSize: "12px", color: "var(--danger)", textAlign: "center", margin: 0 }}>
