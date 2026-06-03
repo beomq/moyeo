@@ -156,7 +156,6 @@ export function MyPageClient({
 
           <form 
             action={handleProfileSubmit} 
-            encType={mounted ? "multipart/form-data" : undefined}
             style={{ marginTop: "18px", textAlign: "left", display: "grid", gap: "10px" }}
           >
             {/* Fallback avatar url for when file is not selected */}
