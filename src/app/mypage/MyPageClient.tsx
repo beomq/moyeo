@@ -56,6 +56,13 @@ export function MyPageClient({
     setMounted(true);
   }, [userEmail]);
 
+  useEffect(() => {
+    if (currentProfile !== null) {
+      setProfileName(currentProfile.name ?? "");
+      setProfileAvatarUrl(currentProfile.avatarUrl ?? "");
+    }
+  }, [currentProfile]);
+
   async function handleLogout() {
     setIsLogoutConfirmOpen(false);
     const supabase = createSupabaseBrowserClient();

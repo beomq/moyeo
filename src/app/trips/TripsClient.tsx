@@ -79,21 +79,19 @@ export function TripsClient({ trips }: TripsClientProps) {
             width: "40px",
             height: "40px",
             borderRadius: "50%",
-            backgroundColor: "var(--accent)",
-            color: "#ffffff",
-            border: "2px solid var(--border)",
+            backgroundColor: "var(--accent-subtle)",
+            color: "var(--accent)",
+            border: "1px solid var(--border)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontWeight: "bold",
-            fontSize: "14px",
             boxShadow: "var(--shadow-sm)",
             cursor: "pointer",
             textDecoration: "none"
           }}
           aria-label="마이페이지 열기"
         >
-          {userInitials}
+          <i className="fa-solid fa-user" style={{ fontSize: "16px" }}></i>
         </Link>
       </header>
 
@@ -144,8 +142,12 @@ export function TripsClient({ trips }: TripsClientProps) {
                     {trip.members.slice(0, 3).map((member) => {
                       const initials = member.name.slice(0, 2).toUpperCase();
                       return (
-                        <div className="avatar" key={member.id} title={member.name}>
-                          {initials}
+                        <div className="avatar" key={member.id} title={member.name} style={{ overflow: "hidden" }}>
+                          {member.avatarUrl ? (
+                            <img src={member.avatarUrl} alt={member.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          ) : (
+                            initials
+                          )}
                         </div>
                       );
                     })}
