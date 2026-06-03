@@ -14,7 +14,7 @@ export default async function LoginPage() {
     <section className="narrow-panel">
       <p className="section-kicker">Supabase Auth</p>
       <h1>로그인</h1>
-      <p>v1은 Google 로그인과 이메일 매직 링크를 사용합니다. 환경변수가 없으면 안전하게 데모 모드 안내를 표시합니다.</p>
+      <p>모여행은 편리하고 안전한 Google 소셜 로그인을 사용합니다. 환경변수가 미지정된 데모 환경에서는 데모 모드로 전환됩니다.</p>
       <AuthPanel />
     </section>
   );
