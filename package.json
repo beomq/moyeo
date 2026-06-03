@@ -15,6 +15,7 @@
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
     "@tailwindcss/postcss": "latest",
+    "date-fns": "^4.4.0",
     "exifr": "latest",
     "heic2any": "latest",
     "ky": "latest",
@@ -22,6 +23,7 @@
     "next": "latest",
     "postcss": "latest",
     "react": "latest",
+    "react-datepicker": "^9.1.0",
     "react-dom": "latest",
     "tailwindcss": "latest",
     "zod": "latest"

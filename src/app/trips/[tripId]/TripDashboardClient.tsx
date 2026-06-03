@@ -7,6 +7,9 @@ import type { Trip, ScheduleItem, Place, Expense, TripMember } from "@/lib/types
 import { CustomDialog } from "@/components/CustomDialog";
 import { updateTripAction } from "@/app/actions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
+import { ko } from "date-fns/locale/ko";
 import { readPublicSupabaseEnv } from "@/lib/env";
 
 const COUNTRY_CURRENCY_MAP = {
@@ -153,12 +156,26 @@ export function TripDashboardClient({
     // Keep defaults
   }
 
+  const formatDateString = (d: Date) => {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
   // Edit Trip states
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isTreasurerModalOpen, setIsTreasurerModalOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(trip.title);
-  const [editStartDate, setEditStartDate] = useState(trip.startDate);
-  const [editEndDate, setEditEndDate] = useState(trip.endDate);
+
+  const [editDateRange, setEditDateRange] = useState<[Date | null, Date | null]>([
+    new Date(trip.startDate),
+    new Date(trip.endDate)
+  ]);
+  const [editStartD, editEndD] = editDateRange;
+
+  const editStartDate = editStartD ? formatDateString(editStartD) : "";
+  const editEndDate = editEndD ? formatDateString(editEndD) : "";
   
   // Find initial country key
   let initialCountryKey = "JPN" as keyof typeof COUNTRY_CURRENCY_MAP;
@@ -355,6 +372,27 @@ export function TripDashboardClient({
 
   const weatherInfo = weather ? getWeatherDesc(weather.code) : null;
 
+  function getDayDisplayText(): string {
+    const today = new Date();
+    const start = new Date(trip.startDate);
+    const end = new Date(trip.endDate);
+    today.setHours(0, 0, 0, 0);
+    start.setHours(0, 0, 0, 0);
+    end.setHours(0, 0, 0, 0);
+
+    if (today < start) {
+      const diffTime = start.getTime() - today.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      return `여행 시작 D-${diffDays}`;
+    } else if (today > end) {
+      return "여행 종료";
+    } else {
+      const diffTime = today.getTime() - start.getTime();
+      const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      return `여행 ${diffDays}일차`;
+    }
+  }
+
   return (
     <div style={{ paddingBottom: "100px" }}>
       <header className="trip-hero" style={{ padding: "44px 24px 20px" }}>
@@ -399,7 +437,7 @@ export function TripDashboardClient({
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
           <div>
-            <div className="badge">여행 {dayNumber}일차</div>
+            <div className="badge">{getDayDisplayText()}</div>
             <h1 style={{ marginTop: "6px", fontSize: "24px", fontWeight: 900 }}>{trip.title}</h1>
             <p style={{ marginTop: "4px", fontSize: "13px", color: "var(--muted)" }}>
               <i className="fa-regular fa-calendar" style={{ marginRight: "6px" }}></i>
@@ -573,9 +611,35 @@ export function TripDashboardClient({
 
             if (todaySchedules.length === 0) {
               return (
-                <div style={{ textAlign: "center", padding: "24px 10px", color: "var(--muted)", fontSize: "13px" }}>
-                  <i className="fa-solid fa-calendar-xmark" style={{ fontSize: "28px", display: "block", marginBottom: "10px" }}></i>
-                  오늘 등록된 일정이 없습니다.<br />일정 탭에서 새로운 여행 경로를 추가해 보세요!
+                <div className="card" style={{ 
+                  textAlign: "center", 
+                  padding: "36px 20px", 
+                  margin: "12px 0 0", 
+                  borderRadius: "20px",
+                  border: "1px dashed var(--border)", 
+                  background: "var(--bg)",
+                  boxShadow: "none"
+                }}>
+                  <div style={{ 
+                    width: "48px", 
+                    height: "48px", 
+                    borderRadius: "50%", 
+                    background: "var(--accent-subtle)", 
+                    color: "var(--accent)", 
+                    display: "flex", 
+                    alignItems: "center", 
+                    justifyContent: "center", 
+                    margin: "0 auto 12px",
+                    fontSize: "18px"
+                  }}>
+                    <i className="fa-solid fa-calendar-xmark"></i>
+                  </div>
+                  <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", marginBottom: "4px" }}>
+                    오늘 등록된 일정이 없습니다
+                  </h3>
+                  <p style={{ fontSize: "11px", color: "var(--muted)", lineHeight: "1.4", margin: 0 }}>
+                    일정 탭에서 새로운 여행 경로를 추가해 보세요!
+                  </p>
                 </div>
               );
             }
@@ -738,28 +802,27 @@ export function TripDashboardClient({
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>시작일</label>
-                  <input 
-                    name="startDate" 
-                    type="date" 
-                    value={editStartDate}
-                    onChange={(e) => setEditStartDate(e.target.value)}
-                    style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "12px" }}
-                    required 
+              {/* Hidden inputs for form action submit */}
+              <input type="hidden" name="startDate" value={editStartDate} />
+              <input type="hidden" name="endDate" value={editEndDate} />
+
+              <div className="input-group" style={{ marginBottom: "12px" }}>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>여행 일정 수정</label>
+                <div className="datepicker-input-wrapper">
+                  <DatePicker
+                    selectsRange={true}
+                    startDate={editStartD ?? null}
+                    endDate={editEndD ?? null}
+                    onChange={(update) => {
+                      setEditDateRange(update);
+                    }}
+                    dateFormat="yyyy년 MM월 dd일"
+                    locale={ko}
+                    placeholderText="여행 시작일과 종료일을 선택하세요"
+                    className="datepicker-input-sm"
+                    required
                   />
-                </div>
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>종료일</label>
-                  <input 
-                    name="endDate" 
-                    type="date" 
-                    value={editEndDate}
-                    onChange={(e) => setEditEndDate(e.target.value)}
-                    style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "12px" }}
-                    required 
-                  />
+                  <i className="fa-regular fa-calendar" style={{ fontSize: "11px" }}></i>
                 </div>
               </div>
 

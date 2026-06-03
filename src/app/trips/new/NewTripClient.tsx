@@ -3,6 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { createTripAction } from "@/app/actions";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
+import { ko } from "date-fns/locale/ko";
 
 const COUNTRY_CURRENCY_MAP = {
   KOR: { name: "대한민국", currency: "KRW", cities: ["서울", "제주", "부산"] },
@@ -34,9 +37,21 @@ export function NewTripClient() {
   const nextWeek = new Date();
   nextWeek.setDate(today.getDate() + 5);
 
-  const formatDateString = (d: Date) => d.toISOString().split("T")[0]!;
-  const [startDate, setStartDate] = useState(formatDateString(today));
-  const [endDate, setEndDate] = useState(formatDateString(nextWeek));
+  const formatDateString = (d: Date) => {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([
+    today,
+    nextWeek
+  ]);
+  const [startD, endD] = dateRange;
+
+  const startDate = startD ? formatDateString(startD) : "";
+  const endDate = endD ? formatDateString(endD) : "";
 
   // Auto pack Country/City info inside description as JSON string for storage
   const packedDescription = JSON.stringify({
@@ -131,28 +146,27 @@ export function NewTripClient() {
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "24px" }}>
-            <div>
-              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>시작일</label>
-              <input 
-                name="startDate" 
-                type="date" 
-                value={startDate} 
-                onChange={(e) => setStartDate(e.target.value)}
-                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px" }}
-                required 
+          {/* Hidden inputs for form action submit */}
+          <input type="hidden" name="startDate" value={startDate} />
+          <input type="hidden" name="endDate" value={endDate} />
+
+          <div className="input-group" style={{ marginBottom: "24px" }}>
+            <label>여행 일정 선택</label>
+            <div className="datepicker-input-wrapper">
+              <DatePicker
+                selectsRange={true}
+                startDate={startD ?? null}
+                endDate={endD ?? null}
+                onChange={(update) => {
+                  setDateRange(update);
+                }}
+                dateFormat="yyyy년 MM월 dd일"
+                locale={ko}
+                placeholderText="여행 시작일과 종료일을 선택하세요"
+                className="datepicker-input"
+                required
               />
-            </div>
-            <div>
-              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>종료일</label>
-              <input 
-                name="endDate" 
-                type="date" 
-                value={endDate} 
-                onChange={(e) => setEndDate(e.target.value)}
-                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px" }}
-                required 
-              />
+              <i className="fa-regular fa-calendar"></i>
             </div>
           </div>
 

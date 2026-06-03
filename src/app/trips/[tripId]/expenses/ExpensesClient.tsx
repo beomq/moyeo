@@ -396,7 +396,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
         if (reqExpenses.length === 0 && currentUser.id !== treasurerId) return null;
 
         return (
-          <div className="card" style={{ margin: "16px 16px 20px", padding: "18px", border: "1px solid var(--border)" }}>
+          <div className="card" style={{ margin: "0 16px 24px", padding: "20px", border: "1px solid var(--border)" }}>
             <div className="flex justify-between items-center mb-4">
               <h3 style={{ fontSize: "14px", fontWeight: 800, margin: 0, display: "flex", alignItems: "center", gap: "6px" }}>
                 💸 공금(회비) 납부 요청 현황
