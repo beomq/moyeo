@@ -105,7 +105,10 @@ export function TripDashboardClient({
 }: TripDashboardClientProps) {
   // Login user detection
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
+    setMounted(true);
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
       supabase.auth.getUser().then(({ data }) => {
@@ -117,9 +120,11 @@ export function TripDashboardClient({
   }, []);
 
   const hasSupabase = typeof window !== "undefined" && !!readPublicSupabaseEnv();
-  const isOwner = hasSupabase
-    ? (members.find((m) => m.id === currentUserId)?.role === "owner")
-    : true; // Default to true in demo mode to allow configuration edit
+  const isOwner = !mounted
+    ? true // 하이드레이션 이전에는 서버 렌더링 값(Default true)과 일치시킴
+    : hasSupabase
+      ? (members.find((m) => m.id === currentUserId)?.role === "owner")
+      : true; // Default to true in demo mode to allow configuration edit
 
   // Weather & Exchange states
   const [weather, setWeather] = useState<{ temp: number; code: number } | null>(null);
@@ -150,6 +155,7 @@ export function TripDashboardClient({
 
   // Edit Trip states
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isTreasurerModalOpen, setIsTreasurerModalOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(trip.title);
   const [editStartDate, setEditStartDate] = useState(trip.startDate);
   const [editEndDate, setEditEndDate] = useState(trip.endDate);
@@ -214,10 +220,17 @@ export function TripDashboardClient({
     }
   }
 
-  const packedDescription = JSON.stringify({
+  const packedDescriptionForTripEdit = JSON.stringify({
     country: editCountryInfo.name,
     city: editCity,
     coverImageUrl: editCoverImageUrl,
+    treasurerId: treasurerId
+  });
+
+  const packedDescriptionForTreasurerEdit = JSON.stringify({
+    country: countryName,
+    city: cityName,
+    coverImageUrl: coverImageUrl,
     treasurerId: editTreasurerId
   });
 
@@ -485,7 +498,7 @@ export function TripDashboardClient({
               <div className="label font-bold" style={{ fontSize: "13px", color: "var(--fg)" }}>공금 예산 현황</div>
               {isOwner && (
                 <button 
-                  onClick={() => setIsEditModalOpen(true)} 
+                  onClick={() => setIsTreasurerModalOpen(true)} 
                   style={{ fontSize: "11px", color: "var(--accent)", padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--accent-subtle)", fontWeight: "bold" }}
                   title="총무 지정 및 설정"
                 >
@@ -683,7 +696,7 @@ export function TripDashboardClient({
 
             <form className="stacked-form" action={updateTripAction} onSubmit={() => setIsEditModalOpen(false)}>
               <input type="hidden" name="id" value={trip.id} />
-              <input type="hidden" name="description" value={packedDescription} />
+              <input type="hidden" name="description" value={packedDescriptionForTripEdit} />
               <input type="hidden" name="baseCurrency" value={trip.baseCurrency} />
 
               <div className="input-group" style={{ marginBottom: "12px" }}>
@@ -770,19 +783,7 @@ export function TripDashboardClient({
                 )}
               </div>
 
-              <div className="input-group" style={{ marginBottom: "20px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>여행 총무 (공금 관리자)</label>
-                <select
-                  value={editTreasurerId}
-                  onChange={(e) => setEditTreasurerId(e.target.value)}
-                  style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px", height: "38px" }}
-                >
-                  <option value="">총무 지정 안 함 (누구나 공금 등록 가능)</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
-              </div>
+              {/* Removed Treasurer Select Group from Edit Trip */}
 
               <div style={{ display: "flex", gap: "8px" }}>
                 <button 
@@ -799,6 +800,100 @@ export function TripDashboardClient({
                   style={{ flex: 2, padding: "10px", fontSize: "13px" }}
                 >
                   수정 완료
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Treasurer Designation Modal */}
+      {isTreasurerModalOpen && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(4px)",
+          zIndex: 9000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "20px"
+        }} onClick={() => setIsTreasurerModalOpen(false)}>
+          <div 
+            style={{
+              backgroundColor: "var(--surface)",
+              width: "100%",
+              maxWidth: "400px",
+              borderRadius: "28px",
+              padding: "28px 24px",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
+              border: "1px solid var(--border)",
+              position: "relative"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close */}
+            <button
+              onClick={() => setIsTreasurerModalOpen(false)}
+              style={{
+                position: "absolute",
+                top: "20px",
+                right: "20px",
+                border: "none",
+                background: "none",
+                fontSize: "18px",
+                color: "var(--muted)",
+                cursor: "pointer"
+              }}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
+            <h3 style={{ fontSize: "17px", fontWeight: 900, marginBottom: "20px", color: "var(--fg)", display: "flex", alignItems: "center", gap: "8px" }}>
+              ⚙️ 총무 지정 및 설정
+            </h3>
+
+            <form className="stacked-form" action={updateTripAction} onSubmit={() => setIsTreasurerModalOpen(false)}>
+              <input type="hidden" name="id" value={trip.id} />
+              <input type="hidden" name="title" value={trip.title} />
+              <input type="hidden" name="startDate" value={trip.startDate} />
+              <input type="hidden" name="endDate" value={trip.endDate} />
+              <input type="hidden" name="baseCurrency" value={trip.baseCurrency} />
+              <input type="hidden" name="description" value={packedDescriptionForTreasurerEdit} />
+
+              <div className="input-group" style={{ marginBottom: "24px" }}>
+                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--fg)", display: "block", marginBottom: "8px" }}>여행 총무 (공금 관리자)</label>
+                <select
+                  value={editTreasurerId}
+                  onChange={(e) => setEditTreasurerId(e.target.value)}
+                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "14px", height: "46px" }}
+                >
+                  <option value="">총무 지정 안 함 (누구나 공금 등록 가능)</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+                <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "8px", lineHeight: "1.4" }}>
+                  * 지정된 총무만 공동 경비를 카드로 결제하거나, 다른 멤버들에게 회비(공금)를 요청하고 승인할 수 있습니다.
+                </p>
+              </div>
+
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button 
+                  type="button" 
+                  className="btn-secondary" 
+                  onClick={() => setIsTreasurerModalOpen(false)}
+                  style={{ flex: 1, padding: "12px", borderRadius: "12px", fontSize: "13px" }}
+                >
+                  취소
+                </button>
+                <button 
+                  type="submit" 
+                  className="btn-primary" 
+                  style={{ flex: 2, padding: "12px", borderRadius: "12px", fontSize: "13px" }}
+                >
+                  설정 완료
                 </button>
               </div>
             </form>

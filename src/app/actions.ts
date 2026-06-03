@@ -16,7 +16,7 @@ class ServerActionError extends Error {
 async function currentUserIdOrRedirect(nextPath: string): Promise<string> {
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`${nextPath}?demoAction=missing-supabase-env`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   const { data, error } = await supabase.auth.getUser();
   if (error !== null || data.user === null) {
@@ -29,7 +29,7 @@ export async function createTripAction(formData: FormData): Promise<void> {
   const input = parseTripFormData(formData);
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect("/trips?demoAction=create-trip");
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   await currentUserIdOrRedirect("/trips/new");
   const { data: tripId, error } = await supabase.rpc("create_trip_with_owner", {
@@ -52,11 +52,15 @@ export async function createTripAction(formData: FormData): Promise<void> {
 
 export async function createPlaceAction(formData: FormData): Promise<void> {
   const input = parsePlaceFormData(formData);
+  const redirectTo = formData.get("redirectTo") as string | null;
+  const defaultRedirect = `/trips/${input.tripId}/places`;
+  const targetRedirect = redirectTo || defaultRedirect;
+
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/${input.tripId}/places?demoAction=create-place`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
-  const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/places`);
+  const userId = await currentUserIdOrRedirect(targetRedirect);
   const { error } = await supabase.from("places").insert({
     trip_id: input.tripId,
     name: input.name,
@@ -71,15 +75,15 @@ export async function createPlaceAction(formData: FormData): Promise<void> {
   if (error !== null) {
     throw new ServerActionError("create_place_failed", error.message);
   }
-  revalidatePath(`/trips/${input.tripId}/places`);
-  redirect(`/trips/${input.tripId}/places`);
+  revalidatePath(targetRedirect);
+  redirect(targetRedirect);
 }
 
 export async function createScheduleAction(formData: FormData): Promise<void> {
   const input = parseScheduleFormData(formData);
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/${input.tripId}/schedule?demoAction=create-schedule`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/schedule`);
   const { error } = await supabase.from("schedules").insert({
@@ -107,7 +111,7 @@ export async function updateScheduleAction(formData: FormData): Promise<void> {
   const input = parseScheduleFormData(formData);
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/${input.tripId}/schedule/${scheduleId}?demoAction=update-schedule`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   await currentUserIdOrRedirect(`/trips/${input.tripId}/schedule/${scheduleId}`);
   
@@ -134,7 +138,7 @@ export async function createInviteAction(formData: FormData): Promise<void> {
   const input = parseInviteFormData(formData);
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/${input.tripId}/settings?demoAction=create-invite`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/settings`);
   const expiresAt = new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000).toISOString();
@@ -159,7 +163,7 @@ export async function createEqualExpenseAction(formData: FormData): Promise<void
   const input = parseEqualExpenseFormData(formData);
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/${input.tripId}/expenses?demoAction=create-expense`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/expenses`);
   
@@ -237,7 +241,7 @@ export async function updateExpenseSplitAction(formData: FormData): Promise<void
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/${tripId}/expenses?demoAction=update-expense-split`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   
   const participants = JSON.parse(participantsJson) as Array<{ userId: string; amount: number }>;
@@ -299,7 +303,7 @@ export async function acceptInviteAction(formData: FormData): Promise<void> {
   }
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/demo-kagoshima`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   
   const { data: tripId, error } = await supabase.rpc("accept_trip_invite", { p_token: token });
@@ -329,7 +333,7 @@ export async function updateTripAction(formData: FormData): Promise<void> {
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`/trips/${tripId}?demoAction=update-trip`);
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   await currentUserIdOrRedirect(`/trips/${tripId}`);
 
@@ -350,5 +354,96 @@ export async function updateTripAction(formData: FormData): Promise<void> {
   }
   revalidatePath(`/trips`);
   revalidatePath(`/trips/${tripId}`);
+}
+
+export async function createDepositRequestAction(formData: FormData): Promise<void> {
+  const tripId = formData.get("tripId") as string;
+  const amountStr = formData.get("amount") as string;
+  const note = formData.get("note") as string;
+  const targetUserId = formData.get("targetUserId") as string;
+  const expenseDate = formData.get("expenseDate") as string;
+
+  const amount = Number(amountStr);
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+  
+  const userId = await currentUserIdOrRedirect(`/trips/${tripId}/expenses`);
+
+  const packedMemo = JSON.stringify({
+    note: note || "공금 회비 요청",
+    payerType: "shared",
+    payMethod: "cash",
+    isDeposit: true,
+    isRequest: true,
+    requestStatus: "pending"
+  });
+
+  const { error } = await supabase.from("expenses").insert({
+    trip_id: tripId,
+    title: `${note || "공금 회비 요청"}`,
+    total_amount: amount,
+    currency: "KRW",
+    fx_rate: 1,
+    paid_by: targetUserId,
+    split_type: "equal",
+    expense_date: expenseDate,
+    memo: packedMemo,
+    created_by: userId
+  } as any);
+
+  if (error !== null) {
+    throw new ServerActionError("create_deposit_request_failed", error.message);
+  }
+
+  revalidatePath(`/trips/${tripId}/expenses`);
+  redirect(`/trips/${tripId}/expenses`);
+}
+
+export async function updateDepositRequestStatusAction(formData: FormData): Promise<void> {
+  const tripId = formData.get("tripId") as string;
+  const expenseId = formData.get("expenseId") as string;
+  const newStatus = formData.get("status") as "pending" | "sent" | "completed";
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+
+  await currentUserIdOrRedirect(`/trips/${tripId}/expenses`);
+
+  const { data: expense, error: fetchError } = await supabase
+    .from("expenses")
+    .select("memo")
+    .eq("id", expenseId)
+    .single();
+
+  if (fetchError !== null || !expense) {
+    throw new Error("Expense not found");
+  }
+
+  let memoObj = { note: "", payerType: "shared", payMethod: "cash", isDeposit: true, isRequest: true, requestStatus: "pending" };
+  try {
+    if (expense.memo) {
+      memoObj = { ...memoObj, ...JSON.parse(expense.memo) };
+    }
+  } catch {}
+
+  memoObj.requestStatus = newStatus;
+
+  const { error: updateError } = await supabase
+    .from("expenses")
+    .update({
+      memo: JSON.stringify(memoObj)
+    } as any)
+    .eq("id", expenseId);
+
+  if (updateError !== null) {
+    throw new Error(updateError.message);
+  }
+
+  revalidatePath(`/trips/${tripId}/expenses`);
+  redirect(`/trips/${tripId}/expenses`);
 }
 

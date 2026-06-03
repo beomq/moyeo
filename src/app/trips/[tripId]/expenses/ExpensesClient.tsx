@@ -8,6 +8,8 @@ import { summarizeBalances, buildSettlementTransfers } from "@/lib/settlement";
 import { TripNav } from "@/components/TripNav";
 import { CustomDialog } from "@/components/CustomDialog";
 import { ExpenseFormModal, type OcrExpenseDraft } from "./ExpenseFormModal";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { createDepositRequestAction, updateDepositRequestStatusAction } from "@/app/actions";
 
 type ExpensesClientProps = {
   readonly trip: Trip;
@@ -21,6 +23,104 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const [activeTab, setActiveTab] = useState<"all" | "unsplit" | "unsettled" | "settled">("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<"standard" | "ocr" | "deposit">("standard");
+
+  const [localExpenses, setLocalExpenses] = useState<Expense[]>([]);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+  const [requestAmount, setRequestAmount] = useState<number | "">("");
+  const [requestNote, setRequestNote] = useState("1차 회비 납부");
+
+  useEffect(() => {
+    setLocalExpenses([...expenses]);
+  }, [expenses]);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    setIsDemoMode(supabase === null);
+  }, []);
+
+  async function handleRequestStatusChange(expenseId: string, status: "pending" | "sent" | "completed") {
+    if (isDemoMode) {
+      setLocalExpenses(prev => prev.map(e => {
+        if (e.id === expenseId) {
+          try {
+            const parsed = JSON.parse(e.memo || "{}");
+            parsed.requestStatus = status;
+            return { ...e, memo: JSON.stringify(parsed) };
+          } catch {}
+        }
+        return e;
+      }));
+    } else {
+      try {
+        const fd = new FormData();
+        fd.append("tripId", trip.id);
+        fd.append("expenseId", expenseId);
+        fd.append("status", status);
+        await updateDepositRequestStatusAction(fd);
+      } catch (err) {
+        console.error("이체 상태 업데이트 실패:", err);
+      }
+    }
+  }
+
+  async function handleCreateDepositRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!requestAmount || Number(requestAmount) <= 0) return;
+
+    const targetMembers = members.filter(m => m.id !== currentUser.id);
+    if (targetMembers.length === 0) {
+      alert("요청할 멤버가 없습니다.");
+      return;
+    }
+
+    if (isDemoMode) {
+      const newReqs = targetMembers.map(m => ({
+        id: `demo-req-${Date.now()}-${m.id}`,
+        tripId: trip.id,
+        title: `회비 요청: ${requestNote}`,
+        totalAmount: Number(requestAmount),
+        currency: trip.baseCurrency,
+        fxRate: 1,
+        amountBase: Number(requestAmount),
+        paidBy: m.id,
+        splitType: "equal" as const,
+        expenseDate: (new Date().toISOString().split("T")[0]) ?? "",
+        isDeposit: true,
+        payerType: "shared" as const,
+        payMethod: "cash" as const,
+        memo: JSON.stringify({
+          note: requestNote,
+          payerType: "shared",
+          payMethod: "cash",
+          isDeposit: true,
+          isRequest: true,
+          requestStatus: "pending"
+        }),
+        participants: [] as any
+      }));
+      setLocalExpenses(prev => [...prev, ...newReqs]);
+      setIsRequestModalOpen(false);
+      setRequestAmount("");
+    } else {
+      try {
+        for (const m of targetMembers) {
+          const fd = new FormData();
+          fd.append("tripId", trip.id);
+          fd.append("amount", String(requestAmount));
+          fd.append("note", `회비 요청: ${requestNote}`);
+          fd.append("targetUserId", m.id);
+          fd.append("expenseDate", (new Date().toISOString().split("T")[0]) ?? "");
+          await createDepositRequestAction(fd);
+        }
+        setIsRequestModalOpen(false);
+        setRequestAmount("");
+      } catch (err) {
+        console.error("공금 요청 실패:", err);
+        alert("공금 요청 중 오류가 발생했습니다.");
+      }
+    }
+  }
 
   let treasurerId = "";
   try {
@@ -69,7 +169,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   }, [trip.baseCurrency]);
 
   // Compute expenses with real-time exchange rates if available
-  const computedExpenses = expenses.map((exp) => {
+  const computedExpenses = localExpenses.map((exp) => {
     if (rates && exp.currency !== trip.baseCurrency) {
       const rate = rates[exp.currency];
       if (rate) {
@@ -89,6 +189,22 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
 
   const currentUser = members[0] || { id: "u-owner", name: "여행자" };
   
+  // Dynamic Shared Budget calculation based on deposits (회비 걷은 총액)
+  const sharedDeposits = localExpenses.filter((e) => {
+    if (!e.isDeposit) return false;
+    if (e.memo && e.memo.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(e.memo);
+        if (parsed.isRequest) {
+          return parsed.requestStatus === "completed";
+        }
+      } catch {}
+    }
+    return true; // 일반 회비 충전은 바로 합산
+  });
+  const budgetLimit = sharedDeposits.reduce((sum, e) => sum + e.amountBase, 0);
+  const totalSharedExpense = localExpenses.filter((e) => !e.isDeposit && e.payerType === "shared").reduce((sum, e) => sum + e.amountBase, 0);
+
   // Find transfers involving current user
   const myTransfersToSend = transfers.filter((t) => t.fromUserId === currentUser.id);
   const myTransfersToReceive = transfers.filter((t) => t.toUserId === currentUser.id);
@@ -245,6 +361,177 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
           ))}
         </div>
       </div>
+
+      {/* 진행 중인 공금 요청 섹션 */}
+      {(() => {
+        const reqExpenses = localExpenses.filter(e => {
+          if (!e.isDeposit) return false;
+          try {
+            if (e.memo && e.memo.startsWith("{")) {
+              const parsed = JSON.parse(e.memo);
+              return parsed.isRequest === true;
+            }
+          } catch {}
+          return false;
+        });
+
+        if (reqExpenses.length === 0 && currentUser.id !== treasurerId) return null;
+
+        return (
+          <div className="card" style={{ margin: "16px 16px 20px", padding: "18px", border: "1px solid var(--border)" }}>
+            <div className="flex justify-between items-center mb-4">
+              <h3 style={{ fontSize: "14px", fontWeight: 800, margin: 0, display: "flex", alignItems: "center", gap: "6px" }}>
+                💸 공금(회비) 납부 요청 현황
+              </h3>
+              {currentUser.id === treasurerId && (
+                <button
+                  onClick={() => setIsRequestModalOpen(true)}
+                  style={{
+                    fontSize: "11px",
+                    color: "var(--accent)",
+                    backgroundColor: "var(--accent-subtle)",
+                    border: "none",
+                    padding: "6px 10px",
+                    borderRadius: "8px",
+                    fontWeight: "bold",
+                    cursor: "pointer"
+                  }}
+                >
+                  <i className="fa-solid fa-paper-plane"></i> 공금 요청하기
+                </button>
+              )}
+            </div>
+
+            {reqExpenses.length === 0 ? (
+              <p style={{ fontSize: "12px", color: "var(--muted)", textAlign: "center", margin: "10px 0" }}>
+                현재 대기 중인 공금 요청 내역이 없습니다.
+              </p>
+            ) : (
+              <div style={{ display: "grid", gap: "10px" }}>
+                {reqExpenses.map((req) => {
+                  let reqMeta = { note: "", requestStatus: "pending" };
+                  try {
+                    if (req.memo) reqMeta = JSON.parse(req.memo);
+                  } catch {}
+
+                  const reqPayerName = memberName(req.paidBy);
+                  const isMyRequest = req.paidBy === currentUser.id;
+
+                  return (
+                    <div
+                      key={req.id}
+                      style={{
+                        padding: "12px",
+                        backgroundColor: "var(--surface)",
+                        borderRadius: "14px",
+                        border: "1px solid var(--border)",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center"
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <span style={{ fontSize: "13px", fontWeight: "bold" }}>
+                            {req.title}
+                          </span>
+                          {reqMeta.requestStatus === "pending" && (
+                            <span className="badge" style={{ backgroundColor: "var(--border)", color: "var(--muted)", fontSize: "9px" }}>이체 대기</span>
+                          )}
+                          {reqMeta.requestStatus === "sent" && (
+                            <span className="badge" style={{ backgroundColor: "var(--accent-subtle)", color: "var(--accent)", fontSize: "9px" }}>이체 완료</span>
+                          )}
+                          {reqMeta.requestStatus === "completed" && (
+                            <span className="badge" style={{ backgroundColor: "var(--secondary-subtle)", color: "var(--secondary)", fontSize: "9px" }}>승인 완료</span>
+                          )}
+                        </div>
+                        <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--muted)" }}>
+                          대상: {reqPayerName} | 금액: ₩ {req.totalAmount.toLocaleString()}
+                        </p>
+                      </div>
+
+                      <div>
+                        {/* 1. 내가 납부해야 하는 당사자인 경우 */}
+                        {isMyRequest && reqMeta.requestStatus === "pending" && (
+                          <div style={{ display: "flex", gap: "6px" }}>
+                            <button
+                              onClick={() => void handleRequestStatusChange(req.id, "sent")}
+                              style={{
+                                fontSize: "11px",
+                                padding: "6px 10px",
+                                borderRadius: "8px",
+                                border: "1px solid var(--accent)",
+                                backgroundColor: "var(--accent)",
+                                color: "#ffffff",
+                                fontWeight: "bold",
+                                cursor: "pointer"
+                              }}
+                            >
+                              이체 완료
+                            </button>
+                            <button
+                              onClick={() => void handleRequestStatusChange(req.id, "sent")}
+                              style={{
+                                fontSize: "11px",
+                                padding: "6px 10px",
+                                borderRadius: "8px",
+                                border: "1px solid var(--border)",
+                                backgroundColor: "var(--surface)",
+                                color: "var(--fg)",
+                                fontWeight: "bold",
+                                cursor: "pointer"
+                              }}
+                            >
+                              전달 완료
+                            </button>
+                          </div>
+                        )}
+
+                        {isMyRequest && reqMeta.requestStatus === "sent" && (
+                          <span style={{ fontSize: "11px", color: "var(--accent)", fontWeight: "bold" }}>
+                            총무 승인 대기 중
+                          </span>
+                        )}
+
+                        {reqMeta.requestStatus === "completed" && (
+                          <span style={{ fontSize: "11px", color: "var(--secondary)", fontWeight: "bold" }}>
+                            납부 완료 🎉
+                          </span>
+                        )}
+
+                        {/* 2. 내가 총무이고, 다른 사람이 이체 완료했다고 보낸 경우 승인 버튼 */}
+                        {currentUser.id === treasurerId && reqMeta.requestStatus === "sent" && (
+                          <button
+                            onClick={() => void handleRequestStatusChange(req.id, "completed")}
+                            style={{
+                              fontSize: "11px",
+                              padding: "6px 12px",
+                              borderRadius: "8px",
+                              backgroundColor: "var(--secondary)",
+                              color: "#ffffff",
+                              border: "none",
+                              fontWeight: "bold",
+                              cursor: "pointer"
+                            }}
+                          >
+                            입금 승인
+                          </button>
+                        )}
+                        
+                        {currentUser.id === treasurerId && reqMeta.requestStatus === "pending" && (
+                          <span style={{ fontSize: "11px", color: "var(--muted)" }}>
+                            이체 대기 중
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Tab toggle - Customized to support 4 settlement states */}
       <div className="tab-container" style={{ display: "flex", overflowX: "auto", padding: "8px 16px", gap: "8px", whiteSpace: "nowrap", scrollbarWidth: "none" }}>
@@ -440,6 +727,83 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
           treasurerId={treasurerId}
         />
       ) : null}
+
+      <TripNav tripId={trip.id} />
+
+      {/* Request Shared Budget Modal */}
+      {isRequestModalOpen && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(6px)",
+          zIndex: 2000,
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "center"
+        }} onClick={() => setIsRequestModalOpen(false)}>
+          <div
+            className="mobile-frame"
+            style={{
+              background: "var(--bg)",
+              width: "100%",
+              borderTopLeftRadius: "28px",
+              borderTopRightRadius: "28px",
+              padding: "24px",
+              boxShadow: "0 -10px 40px rgba(0,0,0,0.15)",
+              maxHeight: "85vh",
+              overflowY: "auto",
+              paddingBottom: "40px"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-6" style={{ borderBottom: "1px solid var(--border)", paddingBottom: "12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <i className="fa-solid fa-paper-plane" style={{ color: "var(--accent)", fontSize: "18px" }}></i>
+                <h2 style={{ fontSize: "17px", fontWeight: 900 }}>공금 회비 요청하기</h2>
+              </div>
+              <button onClick={() => setIsRequestModalOpen(false)} style={{ fontSize: "20px", color: "var(--muted)" }}>
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateDepositRequest} className="stacked-form">
+              <div className="input-group">
+                <label>인당 요청 금액 (원)</label>
+                <input
+                  type="number"
+                  placeholder="예: 50000"
+                  value={requestAmount}
+                  onChange={(e) => setRequestAmount(e.target.value !== "" ? Number(e.target.value) : "")}
+                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%" }}
+                  required
+                />
+              </div>
+
+              <div className="input-group">
+                <label>회비 명칭 / 메모</label>
+                <input
+                  type="text"
+                  placeholder="예: 1차 회비 납부, 렌트카 회비"
+                  value={requestNote}
+                  onChange={(e) => setRequestNote(e.target.value)}
+                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%" }}
+                  required
+                />
+              </div>
+
+              <p style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "16px", lineHeight: "1.4" }}>
+                * 나를 제외한 전체 여행 멤버들에게 각각 납부 요청이 생성됩니다.<br/>
+                * 멤버들이 [이체 완료]를 누르고 내가 승인하면 실제 공금 예산으로 합산됩니다.
+              </p>
+
+              <button className="btn-primary" type="submit" style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800 }}>
+                <i className="fa-solid fa-paper-plane"></i> 요청 전송
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       <TripNav tripId={trip.id} />
 

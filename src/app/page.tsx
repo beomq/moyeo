@@ -30,10 +30,6 @@ export default async function HomePage() {
         <Link href="/login" className="btn-primary" style={{ textDecoration: "none" }}>
           <i className="fa-solid fa-right-to-bracket"></i> 시작하기 (로그인)
         </Link>
-
-        <Link href="/trips" className="btn-secondary text-center" style={{ textDecoration: "none", fontWeight: 700 }}>
-          <i className="fa-solid fa-compass"></i> 데모 여행 둘러보기
-        </Link>
       </div>
       
       <div className="text-center" style={{ marginTop: "48px" }}>

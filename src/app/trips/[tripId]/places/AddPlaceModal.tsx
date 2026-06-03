@@ -8,6 +8,7 @@ import type { Trip } from "@/lib/types";
 type AddPlaceModalProps = {
   readonly trip: Trip;
   readonly onClose: () => void;
+  readonly redirectTo?: string;
 };
 
 type SearchResult = {
@@ -62,7 +63,7 @@ const MOCK_SEARCH_RESULTS: SearchResult[] = [
   }
 ];
 
-export function AddPlaceModal({ trip, onClose }: AddPlaceModalProps) {
+export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -211,6 +212,7 @@ export function AddPlaceModal({ trip, onClose }: AddPlaceModalProps) {
 
             <form className="stacked-form" action={createPlaceAction} onSubmit={onClose}>
               <input name="tripId" type="hidden" value={trip.id} />
+              {redirectTo && <input name="redirectTo" type="hidden" value={redirectTo} />}
               
               {/* Hidden parameters fetched automatically from google search results */}
               <input name="name" type="hidden" value={selectedPlace.name} />

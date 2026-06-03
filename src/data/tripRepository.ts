@@ -192,7 +192,7 @@ async function requireData<T>(promise: PromiseLike<{ readonly data: T | null; re
 export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | null> {
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    return demoWorkspace(tripId);
+    return null;
   }
 
   const trip = await requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle());
@@ -223,8 +223,7 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
 export async function listTrips(): Promise<readonly Trip[]> {
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    const { trips } = await import("./mock");
-    return trips;
+    return [];
   }
   const rows = await requireData(supabase.from("trips").select("*").order("start_date"));
   return rows.map(mapTrip);

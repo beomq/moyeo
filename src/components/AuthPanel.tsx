@@ -20,7 +20,7 @@ export function AuthPanel() {
     const { error } = await supabase.auth.signInWithOAuth({ 
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/trips` // 로그인 성공 시 즉시 /trips 목록으로 리다이렉트
+        redirectTo: `${window.location.origin}/auth/callback`
       }
     });
     if (error !== null) {

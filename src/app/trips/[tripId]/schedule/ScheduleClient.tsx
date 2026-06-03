@@ -7,6 +7,7 @@ import { deleteScheduleAction } from "@/app/deleteActions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember } from "@/lib/types";
 import { TripNav } from "@/components/TripNav";
 import { CustomDialog } from "@/components/CustomDialog";
+import { AddPlaceModal } from "../places/AddPlaceModal";
 
 type ScheduleClientProps = {
   readonly trip: Trip;
@@ -35,6 +36,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   
   // Modals status
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isPlaceModalOpen, setIsPlaceModalOpen] = useState(false);
 
   // Local state for interactive order swap
   const [localSchedules, setLocalSchedules] = useState<ScheduleItem[]>([]);
@@ -400,15 +402,32 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   value={selectedPlaceId}
                   onChange={(e) => handlePlaceSelectChange(e.target.value)}
                   style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
-                  required
                 >
-                  <option value="">여행 장소를 선택해 주세요</option>
+                  <option value="">장소 지정 안 함 (자유 일정)</option>
                   {places.map((place) => (
                     <option key={place.id} value={place.id}>
                       {place.name}
                     </option>
                   ))}
                 </select>
+                <div style={{ marginTop: "6px", textAlign: "right" }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaceModalOpen(true)}
+                    style={{
+                      fontSize: "11px",
+                      color: "var(--accent)",
+                      background: "var(--accent-subtle)",
+                      border: "none",
+                      padding: "6px 12px",
+                      borderRadius: "8px",
+                      fontWeight: 700,
+                      cursor: "pointer"
+                    }}
+                  >
+                    <i className="fa-solid fa-map-location-dot" style={{ marginRight: "4px" }}></i> 구글맵에서 새 장소 검색해 추가
+                  </button>
+                </div>
               </div>
 
               {/* 2. Title field (auto-populated by place change, editable) */}
@@ -471,6 +490,14 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
         onConfirm={dialog.onConfirm}
         onCancel={dialog.onCancel}
       />
+
+      {isPlaceModalOpen && (
+        <AddPlaceModal 
+          trip={trip} 
+          onClose={() => setIsPlaceModalOpen(false)} 
+          redirectTo={`/trips/${trip.id}/schedule`} 
+        />
+      )}
 
       <TripNav tripId={trip.id} />
     </div>
