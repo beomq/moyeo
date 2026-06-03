@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TripNav } from "@/components/TripNav";
 import type { Trip, ScheduleItem, Place, Expense, TripMember } from "@/lib/types";
 import { CustomDialog } from "@/components/CustomDialog";
+import { CustomSelect } from "@/components/CustomSelect";
 import { updateTripAction } from "@/app/actions";
 import { deleteTripAction } from "@/app/deleteActions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -978,16 +979,17 @@ export function TripDashboardClient({
 
               <div className="input-group" style={{ marginBottom: "24px" }}>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--fg)", display: "block", marginBottom: "8px" }}>여행 총무 (공금 관리자)</label>
-                <select
+                <CustomSelect
                   value={editTreasurerId}
-                  onChange={(e) => setEditTreasurerId(e.target.value)}
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "14px", height: "46px" }}
-                >
-                  <option value="">총무 지정 안 함 (누구나 공금 등록 가능)</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
+                  onChange={setEditTreasurerId}
+                  options={[
+                    { value: "", label: "총무 지정 안 함 (누구나 공금 등록 가능)" },
+                    ...members.map((m) => ({
+                      value: m.id,
+                      label: m.name
+                    }))
+                  ]}
+                />
                 <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "8px", lineHeight: "1.4" }}>
                   * 지정된 총무만 공동 경비를 카드로 결제하거나, 다른 멤버들에게 회비(공금)를 요청하고 승인할 수 있습니다.
                 </p>

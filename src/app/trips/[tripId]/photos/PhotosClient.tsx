@@ -20,7 +20,31 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"date" | "place" | "all">("date");
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
   const now = new Date();
+
+  async function handleDownload(photoUrl: string, photoId: string) {
+    if (isDownloading) return;
+    setIsDownloading(true);
+    try {
+      const response = await fetch(photoUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `trip-photo-${photoId}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("사진 다운로드 실패:", err);
+      // Fallback: Open in new window
+      window.open(photoUrl, "_blank");
+    } finally {
+      setIsDownloading(false);
+    }
+  }
 
   // Helper to format date header nicely
   function formatDateHeader(dateStr: string): string {
@@ -119,28 +143,75 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
       </header>
 
       {/* View switcher tabs */}
-      <div className="tab-container" style={{ display: "flex", padding: "8px 16px", gap: "8px", borderBottom: "1px solid var(--border)", overflowX: "auto" }}>
-        <button
-          className={`tab-btn ${viewMode === "date" ? "active" : ""}`}
-          onClick={() => setViewMode("date")}
-          style={{ padding: "8px 14px", borderRadius: "12px", fontSize: "12px", fontWeight: 700 }}
+      <div 
+        style={{ 
+          padding: "12px 16px", 
+          borderBottom: "1px solid var(--border)", 
+          backgroundColor: "var(--surface)" 
+        }}
+      >
+        <div 
+          style={{ 
+            display: "grid", 
+            gridTemplateColumns: "1fr 1fr 1fr", 
+            background: "var(--bg)", 
+            padding: "4px", 
+            borderRadius: "14px", 
+            gap: "4px" 
+          }}
         >
-          날짜별
-        </button>
-        <button
-          className={`tab-btn ${viewMode === "place" ? "active" : ""}`}
-          onClick={() => setViewMode("place")}
-          style={{ padding: "8px 14px", borderRadius: "12px", fontSize: "12px", fontWeight: 700 }}
-        >
-          장소별
-        </button>
-        <button
-          className={`tab-btn ${viewMode === "all" ? "active" : ""}`}
-          onClick={() => setViewMode("all")}
-          style={{ padding: "8px 14px", borderRadius: "12px", fontSize: "12px", fontWeight: 700 }}
-        >
-          전체 보기
-        </button>
+          <button
+            onClick={() => setViewMode("date")}
+            style={{
+              padding: "10px",
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontWeight: 700,
+              border: "none",
+              cursor: "pointer",
+              transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+              backgroundColor: viewMode === "date" ? "var(--surface)" : "transparent",
+              color: viewMode === "date" ? "var(--accent)" : "var(--muted)",
+              boxShadow: viewMode === "date" ? "0 4px 12px rgba(0, 0, 0, 0.05)" : "none"
+            }}
+          >
+            📅 날짜별
+          </button>
+          <button
+            onClick={() => setViewMode("place")}
+            style={{
+              padding: "10px",
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontWeight: 700,
+              border: "none",
+              cursor: "pointer",
+              transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+              backgroundColor: viewMode === "place" ? "var(--surface)" : "transparent",
+              color: viewMode === "place" ? "var(--accent)" : "var(--muted)",
+              boxShadow: viewMode === "place" ? "0 4px 12px rgba(0, 0, 0, 0.05)" : "none"
+            }}
+          >
+            📍 장소별
+          </button>
+          <button
+            onClick={() => setViewMode("all")}
+            style={{
+              padding: "10px",
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontWeight: 700,
+              border: "none",
+              cursor: "pointer",
+              transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+              backgroundColor: viewMode === "all" ? "var(--surface)" : "transparent",
+              color: viewMode === "all" ? "var(--accent)" : "var(--muted)",
+              boxShadow: viewMode === "all" ? "0 4px 12px rgba(0, 0, 0, 0.05)" : "none"
+            }}
+          >
+            🖼️ 전체 보기
+          </button>
+        </div>
       </div>
 
       <div className="photo-feed" style={{ padding: "16px 0" }}>
@@ -306,28 +377,35 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
             style={{ marginTop: "24px", display: "flex", gap: "12px" }} 
             onClick={(e) => e.stopPropagation()}
           >
-            <a
-              href={selectedPhoto.originalUrl || selectedPhoto.compressedUrl}
-              download={`photo-${selectedPhoto.id}.jpg`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary"
+            <button
+              onClick={() => handleDownload(selectedPhoto.originalUrl || selectedPhoto.compressedUrl, selectedPhoto.id)}
+              disabled={isDownloading}
               style={{
-                textDecoration: "none",
+                border: "none",
+                cursor: isDownloading ? "not-allowed" : "pointer",
                 display: "flex",
                 alignItems: "center",
                 gap: "8px",
-                padding: "12px 24px",
-                borderRadius: "14px",
+                padding: "14px 28px",
+                borderRadius: "16px",
                 fontSize: "14px",
                 fontWeight: 800,
                 color: "white",
-                backgroundColor: "var(--accent)",
-                boxShadow: "0 4px 14px rgba(0,0,0,0.25)"
+                backgroundColor: isDownloading ? "var(--muted)" : "var(--accent)",
+                boxShadow: "0 8px 20px rgba(0,0,0,0.3)",
+                transition: "all 0.2s ease"
               }}
             >
-              <i className="fa-solid fa-download"></i> 사진 다운로드
-            </a>
+              {isDownloading ? (
+                <>
+                  <i className="fa-solid fa-spinner fa-spin"></i> 다운로드 중...
+                </>
+              ) : (
+                <>
+                  <i className="fa-solid fa-download"></i> 사진 다운로드
+                </>
+              )}
+            </button>
           </div>
         </div>
       )}

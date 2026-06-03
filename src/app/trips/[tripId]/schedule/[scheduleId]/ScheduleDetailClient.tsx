@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createEqualExpenseAction, updateScheduleAction } from "@/app/actions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember, Photo } from "@/lib/types";
 import { CustomDialog } from "@/components/CustomDialog";
+import { CustomSelect } from "@/components/CustomSelect";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { preparePhotoUpload } from "@/lib/photoPipeline";
 import { buildLocalDateTimeWithOffset, isTimeUnspecifiedDateTime, localDateStringFromDateTime } from "@/lib/scheduleDateTime";
@@ -740,20 +741,18 @@ export function ScheduleDetailClient({
 
               <div className="input-group" style={{ marginBottom: "12px" }}>
                 <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제 방식 및 수단</label>
-                <select
+                <CustomSelect
                   value={expPaymentType}
-                  onChange={(e) => setExpPaymentType(e.target.value as any)}
-                  style={{ padding: "10px", fontSize: "13px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--bg)", width: "100%" }}
-                >
-                  <option value="individual-card">💳 개인돈 - 카드</option>
-                  <option value="individual-cash">💵 개인돈 - 현금</option>
-                  {isUserTreasurer && (
-                    <>
-                      <option value="shared-card">💳 공금 - 카드</option>
-                      <option value="shared-cash">💵 공금 - 현금</option>
-                    </>
-                  )}
-                </select>
+                  onChange={(val) => setExpPaymentType(val as any)}
+                  options={[
+                    { value: "individual-card", label: "💳 개인돈 - 카드" },
+                    { value: "individual-cash", label: "💵 개인돈 - 현금" },
+                    ...(isUserTreasurer ? [
+                      { value: "shared-card", label: "💳 공금 - 카드" },
+                      { value: "shared-cash", label: "💵 공금 - 현금" }
+                    ] : [])
+                  ]}
+                />
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "16px" }}>
@@ -769,15 +768,15 @@ export function ScheduleDetailClient({
                 </div>
                 <div>
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제자</label>
-                  <select 
-                    value={expPaidBy} 
-                    onChange={(e) => setExpPaidBy(e.target.value)} 
-                    style={{ padding: "10px", fontSize: "13px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--bg)", width: "100%", height: "42px" }}
-                  >
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>{m.name}</option>
-                    ))}
-                  </select>
+                  <CustomSelect
+                    name="paidBy"
+                    value={expPaidBy}
+                    onChange={setExpPaidBy}
+                    options={members.map((m) => ({
+                      value: m.id,
+                      label: m.name
+                    }))}
+                  />
                 </div>
               </div>
 

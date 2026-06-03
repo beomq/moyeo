@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { createTripAction } from "@/app/actions";
+import { CustomSelect } from "@/components/CustomSelect";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { ko } from "date-fns/locale/ko";
@@ -110,27 +111,25 @@ export function NewTripClient() {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
             <div>
               <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>여행 국가</label>
-              <select 
+              <CustomSelect
                 value={selectedCountry}
-                onChange={(e) => handleCountryChange(e.target.value as any)}
-                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
-              >
-                {Object.entries(COUNTRY_CURRENCY_MAP).map(([key, info]) => (
-                  <option key={key} value={key}>{info.name}</option>
-                ))}
-              </select>
+                onChange={(val) => handleCountryChange(val as any)}
+                options={Object.entries(COUNTRY_CURRENCY_MAP).map(([key, info]) => ({
+                  value: key,
+                  label: info.name
+                }))}
+              />
             </div>
             <div>
               <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>대표 도시</label>
-              <select 
+              <CustomSelect
                 value={selectedCity}
-                onChange={(e) => setSelectedCity(e.target.value)}
-                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
-              >
-                {currentCountryInfo.cities.map((city) => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
+                onChange={setSelectedCity}
+                options={currentCountryInfo.cities.map((city) => ({
+                  value: city,
+                  label: city
+                }))}
+              />
             </div>
           </div>
 

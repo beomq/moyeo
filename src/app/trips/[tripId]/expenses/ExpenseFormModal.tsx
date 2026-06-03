@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createEqualExpenseAction } from "@/app/actions";
+import { CustomSelect } from "@/components/CustomSelect";
 import type { Trip, TripMember, ScheduleItem } from "@/lib/types";
 import { buildTripExpenseDateOptions, getTripExpenseDateOptionId, getTripExpenseDateOptionIdForDate, resolveTripExpenseDateOptionDate } from "@/lib/tripDateOptions";
 
@@ -146,6 +147,8 @@ export function ExpenseFormModal({
   const currentUser = members[0] || { id: "u-owner", name: "여행자" };
   const hasTreasurer = treasurerId !== "";
   const isUserTreasurer = !hasTreasurer || treasurerId === currentUser.id;
+
+  const [paidBy, setPaidBy] = useState(currentUser.id);
 
   // Auto pre-fill title and date when standard itinerary schedule changes
   function handleScheduleChange(scheduleId: string) {
@@ -314,18 +317,17 @@ export function ExpenseFormModal({
             {/* Itinerary Schedule linkage */}
             <div className="input-group">
               <label>연동할 일정 장소 (선택)</label>
-              <select
+              <CustomSelect
                 value={selectedScheduleId}
-                onChange={(e) => handleScheduleChange(e.target.value)}
-                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
-              >
-                <option value="">일정에 없는 지출 (공동 경비)</option>
-                {schedules.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title} ({s.startAt ? (s.startAt.split("T")[0]?.slice(5) ?? "날짜 없음") : "날짜 없음"})
-                  </option>
-                ))}
-              </select>
+                onChange={handleScheduleChange}
+                options={[
+                  { value: "", label: "일정에 없는 지출 (공동 경비)" },
+                  ...schedules.map((s) => ({
+                    value: s.id,
+                    label: `${s.title} (${s.startAt ? (s.startAt.split("T")[0]?.slice(5) ?? "날짜 없음") : "날짜 없음"})`
+                  }))
+                ]}
+              />
             </div>
 
             <div className="input-group">
@@ -379,52 +381,45 @@ export function ExpenseFormModal({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
               <div>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>결제자</label>
-                <select
+                <CustomSelect
                   name="paidBy"
-                  style={compactFieldStyle}
-                >
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
+                  value={paidBy}
+                  onChange={setPaidBy}
+                  options={members.map((m) => ({
+                    value: m.id,
+                    label: m.name
+                  }))}
+                />
               </div>
               <div>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>결제 일자</label>
-                <select
+                <CustomSelect
                   value={selectedExpenseDateOptionId}
-                  onChange={(event) => setSelectedExpenseDateOptionId(event.target.value)}
+                  onChange={setSelectedExpenseDateOptionId}
                   disabled={isDateReadOnly}
-                  style={{
-                    ...compactFieldStyle,
-                    backgroundColor: isDateReadOnly ? "var(--border)" : "var(--surface)",
-                    color: isDateReadOnly ? "var(--muted)" : "var(--fg)"
-                  }}
-                  required
-                >
-                  {expenseDateOptions.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                </select>
+                  options={expenseDateOptions.map((option) => ({
+                    value: option.id,
+                    label: option.label
+                  }))}
+                />
               </div>
             </div>
 
             {/* Payment type selector - hidden/filtered if Treasurer exists and user is not Treasurer */}
             <div className="input-group">
               <label>결제 방식 및 수단</label>
-              <select
+              <CustomSelect
                 value={paymentType}
-                onChange={(e) => setPaymentType(readPaymentType(e.target.value))}
-                style={compactFieldStyle}
-              >
-                <option value="individual-card">개인돈 - 카드</option>
-                <option value="individual-cash">개인돈 - 현금</option>
-                {isUserTreasurer && (
-                  <>
-                    <option value="shared-card">공금 - 카드</option>
-                    <option value="shared-cash">공금 - 현금</option>
-                  </>
-                )}
-              </select>
+                onChange={(val) => setPaymentType(readPaymentType(val))}
+                options={[
+                  { value: "individual-card", label: "개인돈 - 카드" },
+                  { value: "individual-cash", label: "개인돈 - 현금" },
+                  ...(isUserTreasurer ? [
+                    { value: "shared-card", label: "공금 - 카드" },
+                    { value: "shared-cash", label: "공금 - 현금" }
+                  ] : [])
+                ]}
+              />
             </div>
 
             <div className="input-group">
@@ -500,20 +495,18 @@ export function ExpenseFormModal({
               {/* OCR Payment category selector */}
               <div className="input-group">
                 <label>결제 방식 및 수단</label>
-                <select
+                <CustomSelect
                   value={ocrPaymentType}
-                  onChange={(e) => setOcrPaymentType(readPaymentType(e.target.value))}
-                  style={compactFieldStyle}
-                >
-                  <option value="individual-card">개인돈 - 카드</option>
-                  <option value="individual-cash">개인돈 - 현금</option>
-                  {isUserTreasurer && (
-                    <>
-                      <option value="shared-card">공금 - 카드</option>
-                      <option value="shared-cash">공금 - 현금</option>
-                    </>
-                  )}
-                </select>
+                  onChange={(val) => setOcrPaymentType(readPaymentType(val))}
+                  options={[
+                    { value: "individual-card", label: "개인돈 - 카드" },
+                    { value: "individual-cash", label: "개인돈 - 현금" },
+                    ...(isUserTreasurer ? [
+                      { value: "shared-card", label: "공금 - 카드" },
+                      { value: "shared-cash", label: "공금 - 현금" }
+                    ] : [])
+                  ]}
+                />
               </div>
 
               <input type="hidden" name="memo" value={packedOcrMemo} />
@@ -555,29 +548,26 @@ export function ExpenseFormModal({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
               <div>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>납부한 멤버</label>
-                <select
+                <CustomSelect
                   name="paidBy"
                   value={depositPaidBy}
-                  onChange={(e) => setDepositPaidBy(e.target.value)}
-                  style={compactFieldStyle}
-                >
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
+                  onChange={setDepositPaidBy}
+                  options={members.map((m) => ({
+                    value: m.id,
+                    label: m.name
+                  }))}
+                />
               </div>
               <div>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>납부 일자</label>
-                <select
+                <CustomSelect
                   value={selectedDepositDateOptionId}
-                  onChange={(event) => setSelectedDepositDateOptionId(event.target.value)}
-                  style={compactFieldStyle}
-                  required
-                >
-                  {expenseDateOptions.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                </select>
+                  onChange={setSelectedDepositDateOptionId}
+                  options={expenseDateOptions.map((option) => ({
+                    value: option.id,
+                    label: option.label
+                  }))}
+                />
               </div>
             </div>
 

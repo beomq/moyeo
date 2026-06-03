@@ -7,6 +7,7 @@ import { deleteScheduleAction } from "@/app/deleteActions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember } from "@/lib/types";
 import { buildLocalDateTimeWithOffset, isTimeUnspecifiedDateTime, localDateStringFromDateTime } from "@/lib/scheduleDateTime";
 import { TripNav } from "@/components/TripNav";
+import { CustomSelect } from "@/components/CustomSelect";
 import { CustomDialog } from "@/components/CustomDialog";
 import { AddPlaceModal } from "../places/AddPlaceModal";
 
@@ -405,19 +406,18 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               {/* 1. Place select box first (triggers auto title) */}
               <div className="input-group">
                 <label>연결할 여행 장소</label>
-                <select 
-                  name="placeId" 
+                <CustomSelect
+                  name="placeId"
                   value={selectedPlaceId}
-                  onChange={(e) => handlePlaceSelectChange(e.target.value)}
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
-                >
-                  <option value="">장소 지정 안 함 (자유 일정)</option>
-                  {places.map((place) => (
-                    <option key={place.id} value={place.id}>
-                      {place.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handlePlaceSelectChange}
+                  options={[
+                    { value: "", label: "장소 지정 안 함 (자유 일정)" },
+                    ...places.map((place) => ({
+                      value: place.id,
+                      label: place.name
+                    }))
+                  ]}
+                />
                 <div style={{ marginTop: "6px", textAlign: "right" }}>
                   <button
                     type="button"

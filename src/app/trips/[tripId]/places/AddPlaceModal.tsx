@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createPlaceAction } from "@/app/actions";
+import { CustomSelect } from "@/components/CustomSelect";
 import { placeCategories, placeCategoryLabels } from "@/lib/constants";
 import type { Trip } from "@/lib/types";
 
@@ -223,18 +224,15 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
 
               <div className="input-group">
                 <label>카테고리 분류</label>
-                <select 
-                  name="category" 
-                  value={category} 
-                  onChange={(e) => setCategory(e.target.value)}
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
-                >
-                  {placeCategories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {placeCategoryLabels[cat]}
-                    </option>
-                  ))}
-                </select>
+                <CustomSelect
+                  name="category"
+                  value={category}
+                  onChange={setCategory}
+                  options={placeCategories.map((cat) => ({
+                    value: cat,
+                    label: placeCategoryLabels[cat]
+                  }))}
+                />
               </div>
 
               <div className="input-group">

@@ -5,6 +5,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { preparePhotoUpload } from "@/lib/photoPipeline";
 import type { PhotoVariantKind, PhotoUploadPlan } from "@/lib/photoUploadPlan";
 import type { Place, ScheduleItem } from "@/lib/types";
+import { CustomSelect } from "./CustomSelect";
 
 type UploadStatus =
   | { readonly kind: "idle" }
@@ -45,6 +46,8 @@ function firstSelectedFile(formData: FormData): File | null {
 
 export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps) {
   const [status, setStatus] = useState<UploadStatus>({ kind: "idle" });
+  const [placeId, setPlaceId] = useState("");
+  const [scheduleId, setScheduleId] = useState("");
 
   async function uploadPhoto(formData: FormData): Promise<void> {
     const file = firstSelectedFile(formData);
@@ -119,23 +122,37 @@ export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps)
     <form className="stacked-form upload-form" action={uploadPhoto}>
       <label>
         사진 파일
-        <input name="photo" type="file" accept="image/*,.heic,.heif" required />
+        <input name="photo" type="file" accept="image/*,.heic,.heif" required style={{ display: "block", marginTop: "4px" }} />
       </label>
-      <label>
+      <label style={{ display: "block", marginTop: "12px" }}>
         장소 태그
-        <select name="placeId" defaultValue="">
-          <option value="">장소 없음</option>
-          {places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
-        </select>
+        <div style={{ marginTop: "4px" }}>
+          <CustomSelect
+            name="placeId"
+            value={placeId}
+            onChange={setPlaceId}
+            options={[
+              { value: "", label: "장소 없음" },
+              ...places.map((p) => ({ value: p.id, label: p.name }))
+            ]}
+          />
+        </div>
       </label>
-      <label>
+      <label style={{ display: "block", marginTop: "12px", marginBottom: "16px" }}>
         일정 태그
-        <select name="scheduleId" defaultValue="">
-          <option value="">일정 없음</option>
-          {schedules.map((schedule) => <option key={schedule.id} value={schedule.id}>{schedule.title}</option>)}
-        </select>
+        <div style={{ marginTop: "4px" }}>
+          <CustomSelect
+            name="scheduleId"
+            value={scheduleId}
+            onChange={setScheduleId}
+            options={[
+              { value: "", label: "일정 없음" },
+              ...schedules.map((s) => ({ value: s.id, label: s.title }))
+            ]}
+          />
+        </div>
       </label>
-      <button className="button button--dark" type="submit">사진 3종 업로드</button>
+      <button className="button button--dark" type="submit" style={{ width: "100%", padding: "14px", borderRadius: "14px", fontWeight: 700 }}>사진 등록하기</button>
       {status.kind === "idle" ? null : <p className={`upload-status upload-status--${status.kind}`}>{status.message}</p>}
     </form>
   );
