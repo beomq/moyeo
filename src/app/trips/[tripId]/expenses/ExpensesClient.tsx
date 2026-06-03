@@ -205,7 +205,39 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
         // rate is how much of foreign currency equals 1 base currency.
         // e.g. base = KRW, foreign = JPY, rate = JPY/KRW = ~0.11. KRW = JPY / 0.11
         const amountBase = Math.round(exp.totalAmount / rate);
-        return { ...exp, amountBase, isLiveFx: true };
+
+        // Recalculate participants' split amounts based on new amountBase
+        let updatedParticipants = exp.participants;
+        if (exp.participants && exp.participants.length > 0) {
+          if (exp.splitType === "equal") {
+            const baseShare = Math.floor(amountBase / exp.participants.length);
+            const remainder = amountBase - baseShare * exp.participants.length;
+            updatedParticipants = exp.participants.map((p) => ({
+              ...p,
+              amount: baseShare + (p.userId === exp.paidBy ? remainder : 0)
+            }));
+          } else {
+            const oldAmountBase = exp.participants.reduce((sum, p) => sum + p.amount, 0);
+            if (oldAmountBase > 0) {
+              let allocatedSum = 0;
+              updatedParticipants = exp.participants.map((p, pidx) => {
+                let newAmount = Math.round((p.amount * amountBase) / oldAmountBase);
+                allocatedSum += newAmount;
+                if (pidx === exp.participants.length - 1) {
+                  newAmount += (amountBase - allocatedSum);
+                }
+                return { ...p, amount: newAmount };
+              });
+            }
+          }
+        }
+
+        return { 
+          ...exp, 
+          amountBase, 
+          participants: updatedParticipants,
+          isLiveFx: true 
+        };
       }
     }
     return { ...exp, isLiveFx: false };
@@ -218,7 +250,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
 
   
   // Dynamic Shared Budget calculation based on deposits (회비 걷은 총액)
-  const sharedDeposits = localExpenses.filter((e) => {
+  const sharedDeposits = computedExpenses.filter((e) => {
     if (!e.isDeposit) return false;
     if (e.memo && e.memo.startsWith("{")) {
       try {
@@ -231,7 +263,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
     return true; // 일반 회비 충전은 바로 합산
   });
   const budgetLimit = sharedDeposits.reduce((sum, e) => sum + e.amountBase, 0);
-  const totalSharedExpense = localExpenses.filter((e) => !e.isDeposit && e.payerType === "shared").reduce((sum, e) => sum + e.amountBase, 0);
+  const totalSharedExpense = computedExpenses.filter((e) => !e.isDeposit && e.payerType === "shared").reduce((sum, e) => sum + e.amountBase, 0);
 
   // Find transfers involving current user
   const myTransfersToSend = transfers.filter((t) => t.fromUserId === currentUser.id);
@@ -418,7 +450,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
 
       {/* 진행 중인 공금 요청 섹션 */}
       {(() => {
-        const reqExpenses = localExpenses.filter(e => {
+        const reqExpenses = computedExpenses.filter(e => {
           if (!e.isDeposit) return false;
           try {
             if (e.memo && e.memo.startsWith("{")) {
@@ -500,7 +532,8 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                           )}
                         </div>
                         <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--muted)" }}>
-                          대상: {reqPayerName} | 금액: ₩ {req.totalAmount.toLocaleString()}
+                          대상: {reqPayerName} | 금액: {req.currency === "JPY" ? "¥" : req.currency} {req.totalAmount.toLocaleString()}
+                          {req.currency !== trip.baseCurrency && ` (≈ ₩ ${req.amountBase.toLocaleString()})`}
                         </p>
                       </div>
 
