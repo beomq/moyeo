@@ -3,6 +3,9 @@
 import { useState, useEffect } from "react";
 import { createEqualExpenseAction } from "@/app/actions";
 import type { Trip, TripMember, ScheduleItem } from "@/lib/types";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
+import { ko } from "date-fns/locale/ko";
 
 export type OcrExpenseDraft = {
   readonly title: string;
@@ -53,6 +56,13 @@ export function ExpenseFormModal({
     fetchRates();
   }, [trip.baseCurrency]);
 
+  const formatDateString = (d: Date) => {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
   // Standard Form states
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
   const [titleText, setTitleText] = useState("");
@@ -71,6 +81,25 @@ export function ExpenseFormModal({
   const [depositPaidBy, setDepositPaidBy] = useState(members[0]?.id || "u-owner");
   const [depositDate, setDepositDate] = useState(trip.startDate);
   const [depositMemo, setDepositMemo] = useState("회비 납부");
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
+    const formData = new FormData(e.currentTarget);
+    try {
+      await createEqualExpenseAction(formData);
+      onClose();
+    } catch (err) {
+      console.error("경비 등록 실패:", err);
+      alert("경비 등록 도중 오류가 발생했습니다.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   // Authentication & Treasurer filtering
   const currentUser = members[0] || { id: "u-owner", name: "여행자" };
@@ -165,7 +194,6 @@ export function ExpenseFormModal({
         {/* Header */}
         <div className="flex justify-between items-center mb-4" style={{ borderBottom: "1px solid var(--border)", paddingBottom: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <i className="fa-solid fa-file-invoice-dollar" style={{ color: "var(--secondary)", fontSize: "20px" }}></i>
             <h2 style={{ fontSize: "18px", fontWeight: 900 }}>새 내역 등록</h2>
           </div>
           <button onClick={onClose} style={{ fontSize: "20px", color: "var(--muted)" }}>
@@ -196,7 +224,7 @@ export function ExpenseFormModal({
               textAlign: "center"
             }}
           >
-            ✏️ 일반 지출
+            일반 지출
           </button>
           <button 
             type="button"
@@ -211,7 +239,7 @@ export function ExpenseFormModal({
               textAlign: "center"
             }}
           >
-            📸 영수증 OCR
+            영수증 OCR
           </button>
           <button 
             type="button"
@@ -226,17 +254,18 @@ export function ExpenseFormModal({
               textAlign: "center"
             }}
           >
-            💰 회비 충전
+            회비 충전
           </button>
         </div>
 
         {/* Tab Contents */}
         {modalTab === "standard" ? (
-          <form className="stacked-form" action={createEqualExpenseAction} onSubmit={onClose}>
+          <form className="stacked-form" onSubmit={handleSubmit}>
             <input name="tripId" type="hidden" value={trip.id} />
             <input name="settlementStatus" type="hidden" value="unsplit" />
             <input name="fxRate" type="hidden" value={calculatedFxRate} />
             <input name="memo" type="hidden" value={packedMemo} />
+            <input name="expenseDate" type="hidden" value={dateText} />
 
             {/* Itinerary Schedule linkage */}
             <div className="input-group">
@@ -249,7 +278,7 @@ export function ExpenseFormModal({
                 <option value="">일정에 없는 지출 (공동 경비)</option>
                 {schedules.map((s) => (
                   <option key={s.id} value={s.id}>
-                    📍 {s.title} ({s.startAt ? (s.startAt.split("T")[0]?.slice(5) ?? "날짜 없음") : "날짜 없음"})
+                    {s.title} ({s.startAt ? (s.startAt.split("T")[0]?.slice(5) ?? "날짜 없음") : "날짜 없음"})
                   </option>
                 ))}
               </select>
@@ -303,9 +332,9 @@ export function ExpenseFormModal({
               </div>
             </div>
 
-            <div className="input-group" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
               <div>
-                <label>결제자</label>
+                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>결제자</label>
                 <select
                   name="paidBy"
                   style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
@@ -316,24 +345,24 @@ export function ExpenseFormModal({
                 </select>
               </div>
               <div>
-                <label>결제 일자</label>
-                <input 
-                  name="expenseDate" 
-                  type="date" 
-                  value={dateText} 
-                  onChange={(e) => !isDateReadOnly && setDateText(e.target.value)}
-                  readOnly={isDateReadOnly}
-                  style={{ 
-                    padding: "12px", 
-                    borderRadius: "12px", 
-                    border: "1px solid var(--border)", 
-                    width: "100%", 
-                    height: "46px",
-                    backgroundColor: isDateReadOnly ? "var(--border)" : "var(--surface)",
-                    color: isDateReadOnly ? "var(--muted)" : "var(--fg)"
-                  }}
-                  required 
-                />
+                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>결제 일자</label>
+                <div className="datepicker-input-wrapper">
+                  <DatePicker
+                    selected={dateText ? new Date(dateText) : null}
+                    onChange={(date: Date | null) => {
+                      if (date && !isDateReadOnly) {
+                        setDateText(formatDateString(date));
+                      }
+                    }}
+                    dateFormat="yyyy년 MM월 dd일"
+                    locale={ko}
+                    placeholderText="결제 일자를 선택하세요"
+                    className="datepicker-input"
+                    disabled={isDateReadOnly}
+                    required
+                  />
+                  <i className="fa-regular fa-calendar"></i>
+                </div>
               </div>
             </div>
 
@@ -345,12 +374,12 @@ export function ExpenseFormModal({
                 onChange={(e) => setPaymentType(e.target.value as any)}
                 style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)", fontSize: "14px" }}
               >
-                <option value="individual-card">💳 개인돈 - 카드</option>
-                <option value="individual-cash">💵 개인돈 - 현금</option>
+                <option value="individual-card">개인돈 - 카드</option>
+                <option value="individual-cash">개인돈 - 현금</option>
                 {isUserTreasurer && (
                   <>
-                    <option value="shared-card">💳 공금 - 카드</option>
-                    <option value="shared-cash">💵 공금 - 현금</option>
+                    <option value="shared-card">공금 - 카드</option>
+                    <option value="shared-cash">공금 - 현금</option>
                   </>
                 )}
               </select>
@@ -368,8 +397,8 @@ export function ExpenseFormModal({
 
             {selectedScheduleId && <input type="hidden" name="scheduleId" value={selectedScheduleId} />}
 
-            <button className="btn-primary" type="submit" style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800, background: "var(--secondary)" }}>
-              <i className="fa-solid fa-check"></i> 경비 등록 완료
+            <button className="btn-primary" type="submit" disabled={isSubmitting} style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800, background: "var(--secondary)" }}>
+              {isSubmitting ? "등록 중..." : "경비 등록 완료"}
             </button>
           </form>
         ) : modalTab === "ocr" ? (
@@ -397,7 +426,7 @@ export function ExpenseFormModal({
               }}></div>
               
               <h3 style={{ fontSize: "13px", color: "var(--secondary)", fontWeight: 800, marginBottom: "14px", textTransform: "uppercase", letterSpacing: "0.05em", textAlign: "center" }}>
-                🧾 추출된 영수증 내역 초안
+                추출된 영수증 내역 초안
               </h3>
               
               <div style={{ display: "grid", gap: "10px", fontSize: "13px" }}>
@@ -418,7 +447,7 @@ export function ExpenseFormModal({
               </div>
             </div>
 
-            <form className="stacked-form" action={createEqualExpenseAction} onSubmit={onClose}>
+            <form className="stacked-form" onSubmit={handleSubmit}>
               <input name="tripId" type="hidden" value={trip.id} />
               <input name="title" type="hidden" value={ocrDraft.title} />
               <input name="totalAmount" type="hidden" value={ocrDraft.totalAmount ?? 0} />
@@ -434,12 +463,12 @@ export function ExpenseFormModal({
                   onChange={(e) => setOcrPaymentType(e.target.value as any)}
                   style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)", fontSize: "14px" }}
                 >
-                  <option value="individual-card">💳 개인돈 - 카드</option>
-                  <option value="individual-cash">💵 개인돈 - 현금</option>
+                  <option value="individual-card">개인돈 - 카드</option>
+                  <option value="individual-cash">개인돈 - 현금</option>
                   {isUserTreasurer && (
                     <>
-                      <option value="shared-card">💳 공금 - 카드</option>
-                      <option value="shared-cash">💵 공금 - 현금</option>
+                      <option value="shared-card">공금 - 카드</option>
+                      <option value="shared-cash">공금 - 현금</option>
                     </>
                   )}
                 </select>
@@ -448,20 +477,21 @@ export function ExpenseFormModal({
               <input type="hidden" name="memo" value={packedOcrMemo} />
               <input name="settlementStatus" type="hidden" value="unsplit" />
 
-              <button className="btn-primary" type="submit" style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800, background: "var(--secondary)" }}>
-                <i className="fa-solid fa-receipt"></i> OCR 초안으로 경비 등록
+              <button className="btn-primary" type="submit" disabled={isSubmitting} style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800, background: "var(--secondary)" }}>
+                {isSubmitting ? "등록 중..." : "OCR 초안으로 경비 등록"}
               </button>
             </form>
           </div>
         ) : (
           /* DEPOSIT TAB: 충전/회비 입금 처리 */
-          <form className="stacked-form" action={createEqualExpenseAction} onSubmit={onClose}>
+          <form className="stacked-form" onSubmit={handleSubmit}>
             <input name="tripId" type="hidden" value={trip.id} />
             <input name="title" type="hidden" value="공금 회비 충전" />
             <input name="currency" type="hidden" value={trip.baseCurrency} />
             <input name="fxRate" type="hidden" value="1" />
             <input name="settlementStatus" type="hidden" value="settled" />
             <input name="memo" type="hidden" value={packedDepositMemo} />
+            <input name="expenseDate" type="hidden" value={depositDate} />
 
             <p className="text-xs text-muted mb-4" style={{ lineHeight: "1.4" }}>
               여행 중 함께 걷어서 사용할 공금(회비) 납부 내역을 등록합니다. 등록된 충전액은 공금 예산 한도로 즉시 반영됩니다.
@@ -480,9 +510,9 @@ export function ExpenseFormModal({
               />
             </div>
 
-            <div className="input-group" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
               <div>
-                <label>납부한 멤버</label>
+                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>납부한 멤버</label>
                 <select
                   name="paidBy"
                   value={depositPaidBy}
@@ -495,15 +525,23 @@ export function ExpenseFormModal({
                 </select>
               </div>
               <div>
-                <label>납부 일자</label>
-                <input 
-                  name="expenseDate"
-                  type="date"
-                  value={depositDate}
-                  onChange={(e) => setDepositDate(e.target.value)}
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px" }}
-                  required
-                />
+                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>납부 일자</label>
+                <div className="datepicker-input-wrapper">
+                  <DatePicker
+                    selected={depositDate ? new Date(depositDate) : null}
+                    onChange={(date: Date | null) => {
+                      if (date) {
+                        setDepositDate(formatDateString(date));
+                      }
+                    }}
+                    dateFormat="yyyy년 MM월 dd일"
+                    locale={ko}
+                    placeholderText="납부 일자를 선택하세요"
+                    className="datepicker-input"
+                    required
+                  />
+                  <i className="fa-regular fa-calendar"></i>
+                </div>
               </div>
             </div>
 
@@ -518,8 +556,8 @@ export function ExpenseFormModal({
               />
             </div>
 
-            <button className="btn-primary" type="submit" style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800, background: "var(--accent)" }}>
-              <i className="fa-solid fa-piggy-bank"></i> 회비 충전 등록 완료
+            <button className="btn-primary" type="submit" disabled={isSubmitting} style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800, background: "var(--accent)" }}>
+              {isSubmitting ? "등록 중..." : "회비 충전 등록 완료"}
             </button>
           </form>
         )}

@@ -399,7 +399,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
           <div className="card" style={{ margin: "0 16px 24px", padding: "20px", border: "1px solid var(--border)" }}>
             <div className="flex justify-between items-center mb-4">
               <h3 style={{ fontSize: "14px", fontWeight: 800, margin: 0, display: "flex", alignItems: "center", gap: "6px" }}>
-                💸 공금(회비) 납부 요청 현황
+                공금(회비) 납부 요청 현황
               </h3>
               {currentUser.id === treasurerId && (
                 <button
@@ -624,7 +624,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                 marginBottom: "20px",
                 backgroundColor: "var(--surface)",
                 borderRadius: "20px",
-                padding: "16px",
+                padding: "20px",
                 border: "1px solid var(--border)",
                 boxShadow: "var(--shadow-sm)"
               }}
