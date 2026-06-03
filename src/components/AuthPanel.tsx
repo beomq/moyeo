@@ -11,14 +11,14 @@ type AuthStatus =
 export function AuthPanel() {
   const [status, setStatus] = useState<AuthStatus>({ kind: "idle" });
 
-  async function signInWithOAuth(provider: "google" | "kakao" | "naver"): Promise<void> {
+  async function signInWithOAuth(provider: "google" | "kakao"): Promise<void> {
     const supabase = createSupabaseBrowserClient();
     if (supabase === null) {
       setStatus({ kind: "missing-env" });
       return;
     }
-    const { error } = await supabase.auth.signInWithOAuth({ 
-      provider: provider as any,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
       options: {
         redirectTo: `${window.location.origin}/auth/callback`
       }
@@ -58,35 +58,7 @@ export function AuthPanel() {
         카카오톡으로 시작하기
       </button>
 
-      {/* 2. 네이버 로그인 버튼 */}
-      <button 
-        type="button" 
-        onClick={() => void signInWithOAuth("naver")}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: "10px",
-          width: "100%",
-          height: "52px",
-          borderRadius: "14px",
-          border: "none",
-          backgroundColor: "#03C75A",
-          color: "#ffffff",
-          fontSize: "15px",
-          fontWeight: 800,
-          cursor: "pointer",
-          boxShadow: "0 2px 8px rgba(3, 199, 90, 0.15)",
-          transition: "all 0.2s ease"
-        }}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-          <path d="M14.29 2.4v10.35L9.7 2.4H3v19.2h6.71V11.25l4.6 10.35H21V2.4h-6.71z"/>
-        </svg>
-        네이버로 시작하기
-      </button>
-
-      {/* 3. Google 로그인 버튼 */}
+      {/* 2. Google 로그인 버튼 */}
       <button 
         type="button" 
         onClick={() => void signInWithOAuth("google")}
