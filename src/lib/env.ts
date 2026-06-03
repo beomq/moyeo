@@ -10,13 +10,15 @@ export type PublicSupabaseEnv = {
   readonly anonKey: string;
 };
 
-export function readPublicSupabaseEnv(source: NodeJS.ProcessEnv = process.env): PublicSupabaseEnv | null {
-  const parsed = publicSupabaseEnvSchema.parse(source);
-  if (parsed.NEXT_PUBLIC_SUPABASE_URL === undefined || parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY === undefined) {
+export function readPublicSupabaseEnv(): PublicSupabaseEnv | null {
+  const url = process.env['NEXT_PUBLIC_SUPABASE_URL'];
+  const anonKey = process.env['NEXT_PUBLIC_SUPABASE_ANON_KEY'];
+
+  if (url === undefined || anonKey === undefined || url === "" || anonKey === "") {
     return null;
   }
   return {
-    url: parsed.NEXT_PUBLIC_SUPABASE_URL,
-    anonKey: parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    url,
+    anonKey
   };
 }
