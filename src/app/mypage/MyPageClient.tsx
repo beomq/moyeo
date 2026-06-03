@@ -40,6 +40,7 @@ export function MyPageClient({
   const [profileMessage, setProfileMessage] = useState("");
   const [isProfileSaving, setIsProfileSaving] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     async function fetchUser() {
@@ -52,6 +53,7 @@ export function MyPageClient({
       }
     }
     fetchUser();
+    setMounted(true);
   }, [userEmail]);
 
   async function handleLogout() {
@@ -70,9 +72,10 @@ export function MyPageClient({
       await updateProfileAction(formData);
       setProfileMessage("프로필이 저장되었습니다.");
       router.refresh();
-    } catch (error) {
+    } catch (error: any) {
       console.error("프로필 저장 실패:", error);
-      setProfileMessage("프로필 저장에 실패했습니다. 사진 URL 형식을 확인해주세요.");
+      const errMsg = error?.message || "알 수 없는 에러가 발생했습니다.";
+      setProfileMessage(`프로필 저장에 실패했습니다: ${errMsg}`);
     } finally {
       setIsProfileSaving(false);
     }
@@ -153,7 +156,7 @@ export function MyPageClient({
 
           <form 
             action={handleProfileSubmit} 
-            encType="multipart/form-data"
+            encType={mounted ? "multipart/form-data" : undefined}
             style={{ marginTop: "18px", textAlign: "left", display: "grid", gap: "10px" }}
           >
             {/* Fallback avatar url for when file is not selected */}
