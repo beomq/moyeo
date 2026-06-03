@@ -61,26 +61,46 @@ export function PlacesClient({ trip, places, expenses, photos, schedules }: Plac
 
   return (
     <div style={{ paddingBottom: "120px" }}>
-      <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <Link href={`/trips/${trip.id}`}>
             <i className="fa-solid fa-chevron-left"></i>
           </Link>
-          <h2 style={{ fontSize: "18px" }}>장소 상세</h2>
+          <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>장소 상세</h2>
         </div>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          style={{ color: "var(--accent)", fontWeight: 700, fontSize: "14px" }}
-        >
-          <i className="fa-solid fa-plus-circle"></i> 추가
-        </button>
       </header>
 
       {/* If no place exists */}
       {places.length === 0 && (
-        <div style={{ textAlign: "center", padding: "80px 24px", color: "var(--muted)" }}>
-          <i className="fa-solid fa-map-location-dot" style={{ fontSize: "48px", marginBottom: "16px", display: "block" }}></i>
-          등록된 여행 장소가 없습니다.<br />위의 추가 버튼을 누르고 구글 맵 검색으로 장소를 등록해 보세요!
+        <div className="card" style={{ 
+          textAlign: "center", 
+          padding: "48px 24px", 
+          margin: "20px 16px", 
+          borderRadius: "24px",
+          border: "1px dashed var(--border)", 
+          background: "var(--bg)",
+          boxShadow: "none"
+        }}>
+          <div style={{ 
+            width: "64px", 
+            height: "64px", 
+            borderRadius: "50%", 
+            background: "var(--accent-subtle)", 
+            color: "var(--accent)", 
+            display: "flex", 
+            alignItems: "center", 
+            justifyContent: "center", 
+            margin: "0 auto 16px",
+            fontSize: "24px"
+          }}>
+            <i className="fa-solid fa-map-location-dot"></i>
+          </div>
+          <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", marginBottom: "6px" }}>
+            등록된 여행 장소가 없습니다
+          </h3>
+          <p style={{ fontSize: "12px", color: "var(--muted)", lineHeight: "1.5", margin: 0 }}>
+            우측 하단 플러스(+) 버튼을 눌러<br />첫 번째 장소를 등록해보세요!
+          </p>
         </div>
       )}
 

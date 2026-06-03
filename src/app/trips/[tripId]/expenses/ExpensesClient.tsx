@@ -30,6 +30,24 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const [requestAmount, setRequestAmount] = useState<number | "">("");
   const [requestNote, setRequestNote] = useState("1차 회비 납부");
 
+  const [currentUser, setCurrentUser] = useState<TripMember>(
+    members[0] || { id: "u-owner", name: "여행자", role: "viewer", status: "accepted", uploadCount: 0 }
+  );
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase !== null) {
+      supabase.auth.getUser().then(({ data: { user } }) => {
+        if (user) {
+          const match = members.find(m => m.id === user.id);
+          if (match) {
+            setCurrentUser(match);
+          }
+        }
+      });
+    }
+  }, [members]);
+
   useEffect(() => {
     setLocalExpenses([...expenses]);
   }, [expenses]);
@@ -187,7 +205,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const balances = summarizeBalances(computedExpenses, members);
   const transfers = buildSettlementTransfers(balances);
 
-  const currentUser = members[0] || { id: "u-owner", name: "여행자" };
+
   
   // Dynamic Shared Budget calculation based on deposits (회비 걷은 총액)
   const sharedDeposits = localExpenses.filter((e) => {
@@ -568,9 +586,35 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       {/* Grouped expenses list by Schedule */}
       <div className="expense-list" style={{ padding: "0 16px", marginTop: "12px" }}>
         {groupedExpenses.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "60px 24px", color: "var(--muted)" }}>
-            <i className="fa-solid fa-receipt" style={{ fontSize: "36px", marginBottom: "12px", display: "block" }}></i>
-            선택한 필터 상태의 지출 내역이 없습니다.
+          <div className="card" style={{ 
+            textAlign: "center", 
+            padding: "48px 24px", 
+            margin: "20px 0", 
+            borderRadius: "24px",
+            border: "1px dashed var(--border)", 
+            background: "var(--bg)",
+            boxShadow: "none"
+          }}>
+            <div style={{ 
+              width: "64px", 
+              height: "64px", 
+              borderRadius: "50%", 
+              background: "var(--accent-subtle)", 
+              color: "var(--accent)", 
+              display: "flex", 
+              alignItems: "center", 
+              justifyContent: "center", 
+              margin: "0 auto 16px",
+              fontSize: "24px"
+            }}>
+              <i className="fa-solid fa-receipt"></i>
+            </div>
+            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", marginBottom: "6px" }}>
+              등록된 지출 내역이 없습니다
+            </h3>
+            <p style={{ fontSize: "12px", color: "var(--muted)", lineHeight: "1.5", margin: 0 }}>
+              우측 하단 플러스(+) 버튼을 눌러<br />첫 번째 경비를 추가해보세요!
+            </p>
           </div>
         ) : (
           groupedExpenses.map((group) => (
@@ -708,10 +752,11 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       {/* Floating Add Expense Button */}
       <button
         onClick={() => setIsModalOpen(true)}
-        className="btn-primary"
-        style={{ position: "fixed", bottom: "100px", right: "24px", width: "60px", height: "60px", borderRadius: "30px", padding: 0 }}
+        className="btn-fab"
+        style={{ bottom: "100px", right: "24px" }}
+        aria-label="경비 추가"
       >
-        <i className="fa-solid fa-plus" style={{ fontSize: "24px" }}></i>
+        <i className="fa-solid fa-plus"></i>
       </button>
 
       {/* Add Expense Slide-up Modal */}

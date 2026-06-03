@@ -180,11 +180,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     );
   }
 
-  // Get Creator's name from members list
-  function getCreatorName(index: number): string {
-    const creator = members[index % members.length];
-    return creator ? creator.name : "재석 (데모)";
-  }
+
 
   // Handlers for place selection change
   function handlePlaceSelectChange(placeId: string) {
@@ -199,21 +195,6 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
         <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>전체 일정</h2>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          style={{
-            color: "var(--accent)",
-            fontWeight: 700,
-            fontSize: "13px",
-            backgroundColor: "var(--accent-subtle)",
-            padding: "6px 12px",
-            borderRadius: "12px",
-            border: "none",
-            cursor: "pointer"
-          }}
-        >
-          <i className="fa-solid fa-plus-circle"></i> 추가
-        </button>
       </header>
       {/* Date selector tabs */}
       <div className="date-selector">
@@ -236,16 +217,41 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       {/* Timeline view */}
       <div className="timeline">
         {sortedSchedules.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "60px 24px", color: "var(--muted)" }}>
-            <i className="fa-regular fa-calendar-times" style={{ fontSize: "42px", marginBottom: "16px", display: "block", opacity: 0.5 }}></i>
-            선택한 날짜에 등록된 일정이 없습니다.<br />우측 상단의 추가 버튼을 눌러보세요!
+          <div className="card" style={{ 
+            textAlign: "center", 
+            padding: "48px 24px", 
+            margin: "20px 16px", 
+            borderRadius: "24px",
+            border: "1px dashed var(--border)", 
+            background: "var(--bg)",
+            boxShadow: "none"
+          }}>
+            <div style={{ 
+              width: "64px", 
+              height: "64px", 
+              borderRadius: "50%", 
+              background: "var(--accent-subtle)", 
+              color: "var(--accent)", 
+              display: "flex", 
+              alignItems: "center", 
+              justifyContent: "center", 
+              margin: "0 auto 16px",
+              fontSize: "24px"
+            }}>
+              <i className="fa-regular fa-calendar-xmark"></i>
+            </div>
+            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", marginBottom: "6px" }}>
+              등록된 일정이 없습니다
+            </h3>
+            <p style={{ fontSize: "12px", color: "var(--muted)", lineHeight: "1.5", margin: 0 }}>
+              우측 하단 플러스(+) 버튼을 눌러<br />첫 번째 일정을 추가해보세요!
+            </p>
           </div>
         ) : (
           sortedSchedules.map((item, idx) => {
             const associatedPlace = places.find((p) => p.id === item.placeId);
             const timeRange = formatTimeRange(item.startAt);
             const meta = parseDescriptionMeta(item.description);
-            const creatorName = getCreatorName(idx);
 
             return (
               <div key={item.id} className="timeline-item">
@@ -326,9 +332,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                         <i className="fa-solid fa-location-dot"></i> {associatedPlace.name}
                       </span>
                     )}
-                    <span className="action-tag" style={{ fontSize: "10px", color: "var(--muted)", background: "var(--bg)" }}>
-                      등록자: {creatorName}
-                    </span>
+
                   </div>
                 </Link>
               </div>

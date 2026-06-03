@@ -3,10 +3,14 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import type { Trip } from "@/lib/types";
+import type { Trip, TripMember } from "@/lib/types";
+
+type TripWithMembers = Trip & {
+  readonly members: readonly TripMember[];
+};
 
 type TripsClientProps = {
-  readonly trips: readonly Trip[];
+  readonly trips: readonly TripWithMembers[];
 };
 
 export function TripsClient({ trips }: TripsClientProps) {
@@ -25,8 +29,7 @@ export function TripsClient({ trips }: TripsClientProps) {
     fetchUser();
   }, []);
 
-  // Determine background image based on metadata or title keywords
-  function getTripImage(trip: Trip): string {
+  function getTripImage(trip: Trip): string | null {
     try {
       if (trip.description && trip.description.startsWith("{")) {
         const parsed = JSON.parse(trip.description);
@@ -36,18 +39,7 @@ export function TripsClient({ trips }: TripsClientProps) {
       // Fallback
     }
 
-    const title = trip.title;
-    const lower = title.toLowerCase();
-    if (lower.includes("tokyo") || lower.includes("도쿄")) {
-      return "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?q=80&w=800&auto=format&fit=crop";
-    }
-    if (lower.includes("jeju") || lower.includes("제주")) {
-      return "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=800&auto=format&fit=crop";
-    }
-    if (lower.includes("kagoshima") || lower.includes("가고시마")) {
-      return "https://images.unsplash.com/photo-1570116641554-325272a2754d?q=80&w=800&auto=format&fit=crop";
-    }
-    return "https://images.unsplash.com/photo-1506012787146-f92b2d7d6d96?q=80&w=800&auto=format&fit=crop";
+    return null;
   }
 
   // Calculate dynamic status badge like "Active", "D-Days", or "Ended"
@@ -117,26 +109,51 @@ export function TripsClient({ trips }: TripsClientProps) {
             const formattedStart = trip.startDate.replace(/-/g, ". ");
             const formattedEnd = trip.endDate.replace(/-/g, ". ");
 
+            const imageUrl = getTripImage(trip);
+
             return (
               <Link className="card trip-card" href={`/trips/${trip.id}`} key={trip.id}>
                 <span className="trip-status" style={status.style}>
                   {status.text}
                 </span>
-                <img
-                  src={getTripImage(trip)}
-                  className="trip-image"
-                  alt={trip.title}
-                />
+                {imageUrl ? (
+                  <img
+                    src={imageUrl}
+                    className="trip-image"
+                    alt={trip.title}
+                  />
+                ) : (
+                  <div
+                    className="trip-image"
+                    style={{
+                      background: "linear-gradient(135deg, var(--accent) 0%, var(--secondary) 100%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "white",
+                      fontSize: "36px"
+                    }}
+                  >
+                    <i className="fa-solid fa-plane-departure" style={{ opacity: 0.8 }}></i>
+                  </div>
+                )}
                 <div className="trip-content">
                   <p className="trip-date">{formattedStart} — {formattedEnd}</p>
                   <h2 className="trip-title">{trip.title}</h2>
                   <div className="member-stack">
-                    <div className="avatar">JS</div>
-                    <div className="avatar">HK</div>
-                    <div className="avatar">YM</div>
-                    <div className="text-xs text-muted" style={{ marginLeft: "12px" }}>
-                      +3명 더
-                    </div>
+                    {trip.members.slice(0, 3).map((member) => {
+                      const initials = member.name.slice(0, 2).toUpperCase();
+                      return (
+                        <div className="avatar" key={member.id} title={member.name}>
+                          {initials}
+                        </div>
+                      );
+                    })}
+                    {trip.members.length > 3 && (
+                      <div className="text-xs text-muted" style={{ marginLeft: "12px" }}>
+                        +{trip.members.length - 3}명 더
+                      </div>
+                    )}
                   </div>
                 </div>
               </Link>

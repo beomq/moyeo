@@ -668,7 +668,7 @@ input:focus, textarea:focus, select:focus {
   margin-left: 4px;
 }
 .settlement-card {
-  margin: 0 24px 24px;
+  margin: 0 16px 24px;
   padding: 20px;
   background: var(--accent);
   color: white;

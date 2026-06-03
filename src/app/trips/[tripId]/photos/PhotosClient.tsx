@@ -50,9 +50,35 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
 
       <div className="photo-feed">
         {photoGroups.size === 0 ? (
-          <div style={{ textAlign: "center", padding: "60px 24px", color: "var(--muted)" }}>
-            <i className="fa-regular fa-images" style={{ fontSize: "48px", marginBottom: "16px", display: "block" }}></i>
-            아직 업로드된 사진이 없습니다.<br />아래의 카메라 버튼을 눌러 사진을 공유해 보세요!
+          <div className="card" style={{ 
+            textAlign: "center", 
+            padding: "48px 24px", 
+            margin: "20px 16px", 
+            borderRadius: "24px",
+            border: "1px dashed var(--border)", 
+            background: "var(--bg)",
+            boxShadow: "none"
+          }}>
+            <div style={{ 
+              width: "64px", 
+              height: "64px", 
+              borderRadius: "50%", 
+              background: "var(--accent-subtle)", 
+              color: "var(--accent)", 
+              display: "flex", 
+              alignItems: "center", 
+              justifyContent: "center", 
+              margin: "0 auto 16px",
+              fontSize: "24px"
+            }}>
+              <i className="fa-regular fa-images"></i>
+            </div>
+            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", marginBottom: "6px" }}>
+              공유된 사진이 없습니다
+            </h3>
+            <p style={{ fontSize: "12px", color: "var(--muted)", lineHeight: "1.5", margin: 0 }}>
+              우측 하단 카메라 버튼을 눌러<br />첫 번째 추억을 공유해보세요!
+            </p>
           </div>
         ) : (
           [...photoGroups.entries()].map(([date, groupedPhotos]) => (
@@ -130,19 +156,11 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
       {/* Floating Add Photo Button */}
       <button
         onClick={() => setIsModalOpen(true)}
-        className="btn-primary"
-        style={{
-          position: "fixed",
-          bottom: "100px",
-          right: "24px",
-          width: "60px",
-          height: "60px",
-          borderRadius: "30px",
-          padding: "0"
-        }}
+        className="btn-fab"
+        style={{ bottom: "100px", right: "24px" }}
         aria-label="사진 추가"
       >
-        <i className="fa-solid fa-camera" style={{ fontSize: "24px" }}></i>
+        <i className="fa-solid fa-camera"></i>
       </button>
 
       {/* Add Photo Slide-up Modal */}
