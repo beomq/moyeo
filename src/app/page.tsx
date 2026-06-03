@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AuthPanel } from "@/components/AuthPanel";
 
 export default async function HomePage() {
   const supabase = await createSupabaseServerClient();
@@ -10,6 +10,7 @@ export default async function HomePage() {
       redirect("/trips");
     }
   }
+
   return (
     <div className="login-container" style={{ justifyContent: "center", minHeight: "90vh" }}>
       <div className="brand-section">
@@ -22,14 +23,13 @@ export default async function HomePage() {
         </p>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "40px", padding: "0 12px" }}>
-        <p className="text-center text-sm text-muted" style={{ lineHeight: 1.6 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "24px", padding: "0 12px", width: "100%" }}>
+        <p className="text-center text-sm text-muted" style={{ lineHeight: 1.6, marginBottom: "8px" }}>
           일정, 장소, 경비, 사진을 초대된 멤버와 실시간으로 공유하고 함께 작성하는 여행 오퍼레이팅 시스템
         </p>
         
-        <Link href="/login" className="btn-primary" style={{ textDecoration: "none" }}>
-          <i className="fa-solid fa-right-to-bracket"></i> 시작하기 (로그인)
-        </Link>
+        {/* 로그인 패널 바로 노출 */}
+        <AuthPanel />
       </div>
       
       <div className="text-center" style={{ marginTop: "48px" }}>
@@ -38,4 +38,3 @@ export default async function HomePage() {
     </div>
   );
 }
-

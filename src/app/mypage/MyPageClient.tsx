@@ -103,7 +103,7 @@ export function MyPageClient({
             {userInitials}
           </div>
           <h2 style={{ fontSize: "18px", fontWeight: 800, color: "var(--fg)", marginBottom: "4px" }}>
-            {userEmail || "데모 여행자"}
+            {userEmail || "여행자"}
           </h2>
           <p style={{ fontSize: "13px", color: "var(--muted)", marginBottom: "16px" }}>즐겁고 안전한 여행 되세요!</p>
           <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
@@ -111,7 +111,7 @@ export function MyPageClient({
               총 {totalTrips}개의 여행
             </span>
             <span className="badge" style={{ backgroundColor: "var(--accent-subtle)", color: "var(--accent)" }}>
-              {userEmail ? "정회원" : "게스트"}
+              {userEmail ? "정회원" : "미로그인"}
             </span>
           </div>
         </div>
