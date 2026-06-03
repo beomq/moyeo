@@ -1,0 +1,354 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { parseEqualExpenseFormData, parseInviteFormData, parsePlaceFormData, parseScheduleFormData, parseTripFormData } from "@/lib/formData";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { splitEqualInBase } from "@/lib/settlement";
+
+class ServerActionError extends Error {
+  constructor(readonly code: string, readonly detail: string) {
+    super(`${code}:${detail}`);
+    this.name = "ServerActionError";
+  }
+}
+
+async function currentUserIdOrRedirect(nextPath: string): Promise<string> {
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`${nextPath}?demoAction=missing-supabase-env`);
+  }
+  const { data, error } = await supabase.auth.getUser();
+  if (error !== null || data.user === null) {
+    redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  }
+  return data.user.id;
+}
+
+export async function createTripAction(formData: FormData): Promise<void> {
+  const input = parseTripFormData(formData);
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect("/trips?demoAction=create-trip");
+  }
+  await currentUserIdOrRedirect("/trips/new");
+  const { data: tripId, error } = await supabase.rpc("create_trip_with_owner", {
+    p_title: input.title,
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    p_description: input.description ?? "",
+    p_base_currency: input.baseCurrency,
+    p_gphotos_album_url: input.gphotosAlbumUrl ?? ""
+  });
+  if (error !== null) {
+    throw new ServerActionError("create_trip_failed", error.message);
+  }
+  if (tripId === null) {
+    throw new ServerActionError("create_trip_failed", "missing trip id");
+  }
+  revalidatePath("/trips");
+  redirect(`/trips/${tripId}`);
+}
+
+export async function createPlaceAction(formData: FormData): Promise<void> {
+  const input = parsePlaceFormData(formData);
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/${input.tripId}/places?demoAction=create-place`);
+  }
+  const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/places`);
+  const { error } = await supabase.from("places").insert({
+    trip_id: input.tripId,
+    name: input.name,
+    address: input.address ?? null,
+    lat: input.lat,
+    lng: input.lng,
+    category: input.category,
+    memo: input.memo ?? null,
+    review: input.review ?? null,
+    created_by: userId
+  });
+  if (error !== null) {
+    throw new ServerActionError("create_place_failed", error.message);
+  }
+  revalidatePath(`/trips/${input.tripId}/places`);
+  redirect(`/trips/${input.tripId}/places`);
+}
+
+export async function createScheduleAction(formData: FormData): Promise<void> {
+  const input = parseScheduleFormData(formData);
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/${input.tripId}/schedule?demoAction=create-schedule`);
+  }
+  const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/schedule`);
+  const { error } = await supabase.from("schedules").insert({
+    trip_id: input.tripId,
+    place_id: input.placeId ?? null,
+    title: input.title,
+    description: input.description ?? null,
+    start_at: input.startAt,
+    end_at: input.endAt ?? null,
+    sort_order: input.sortOrder,
+    created_by: userId
+  });
+  if (error !== null) {
+    throw new ServerActionError("create_schedule_failed", error.message);
+  }
+  revalidatePath(`/trips/${input.tripId}/schedule`);
+  redirect(`/trips/${input.tripId}/schedule`);
+}
+
+export async function updateScheduleAction(formData: FormData): Promise<void> {
+  const scheduleId = formData.get("id");
+  if (typeof scheduleId !== "string" || scheduleId.length === 0) {
+    throw new ServerActionError("update_schedule_failed", "missing schedule id");
+  }
+  const input = parseScheduleFormData(formData);
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/${input.tripId}/schedule/${scheduleId}?demoAction=update-schedule`);
+  }
+  await currentUserIdOrRedirect(`/trips/${input.tripId}/schedule/${scheduleId}`);
+  
+  const { error } = await supabase
+    .from("schedules")
+    .update({
+      place_id: input.placeId ?? null,
+      title: input.title,
+      description: input.description ?? null,
+      start_at: input.startAt,
+      end_at: input.endAt ?? null,
+      sort_order: input.sortOrder
+    })
+    .eq("id", scheduleId);
+
+  if (error !== null) {
+    throw new ServerActionError("update_schedule_failed", error.message);
+  }
+  revalidatePath(`/trips/${input.tripId}/schedule`);
+  revalidatePath(`/trips/${input.tripId}/schedule/${scheduleId}`);
+}
+
+export async function createInviteAction(formData: FormData): Promise<void> {
+  const input = parseInviteFormData(formData);
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/${input.tripId}/settings?demoAction=create-invite`);
+  }
+  const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/settings`);
+  const expiresAt = new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000).toISOString();
+  const { error } = await supabase.from("trip_invites").insert({
+    trip_id: input.tripId,
+    email: input.email ?? null,
+    role: "viewer",
+    expires_at: expiresAt,
+    max_uses: input.maxUses,
+    used_count: 0,
+    is_active: true,
+    created_by: userId
+  });
+  if (error !== null) {
+    throw new ServerActionError("create_invite_failed", error.message);
+  }
+  revalidatePath(`/trips/${input.tripId}/settings`);
+  redirect(`/trips/${input.tripId}/settings`);
+}
+
+export async function createEqualExpenseAction(formData: FormData): Promise<void> {
+  const input = parseEqualExpenseFormData(formData);
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/${input.tripId}/expenses?demoAction=create-expense`);
+  }
+  const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/expenses`);
+  
+  // Custom checks for participantIds fallback (if empty, load all trip members)
+  let participantIds = input.participantIds;
+  if (participantIds.length === 0) {
+    const { data: membersData } = await supabase
+      .from("trip_members")
+      .select("user_id")
+      .eq("trip_id", input.tripId);
+    if (membersData) {
+      participantIds = membersData
+        .map((m: any) => m.user_id)
+        .filter((id): id is string => typeof id === "string");
+    }
+    if (participantIds.length === 0) {
+      participantIds = [userId];
+    }
+  }
+
+  // Handle schedule linkage and settlementStatus
+  const scheduleId = formData.get("scheduleId");
+  const settlementStatus = formData.get("settlementStatus") || "unsplit";
+
+  const { data: expense, error: expenseError } = await supabase
+    .from("expenses")
+    .insert({
+      trip_id: input.tripId,
+      schedule_id: typeof scheduleId === "string" && scheduleId.length > 0 ? scheduleId : null,
+      title: input.title,
+      total_amount: input.totalAmount,
+      currency: input.currency,
+      fx_rate: input.fxRate,
+      paid_by: userId,
+      split_type: "equal",
+      settlement_status: typeof settlementStatus === "string" ? settlementStatus : "unsplit",
+      expense_date: input.expenseDate,
+      memo: input.memo ?? null,
+      created_by: userId
+    } as any)
+    .select("id, amount_base")
+    .single();
+
+  if (expenseError !== null) {
+    throw new ServerActionError("create_expense_failed", expenseError.message);
+  }
+
+  const participants = splitEqualInBase(expense.amount_base, participantIds, userId).map((participant) => ({
+    expense_id: expense.id,
+    user_id: participant.userId,
+    amount: participant.amount,
+    is_settled: participant.isSettled
+  }));
+
+  const { error: participantError } = await supabase.from("expense_participants").insert(participants);
+  if (participantError !== null) {
+    throw new ServerActionError("create_expense_participants_failed", participantError.message);
+  }
+
+  revalidatePath(`/trips/${input.tripId}/expenses`);
+  if (typeof scheduleId === "string" && scheduleId.length > 0) {
+    revalidatePath(`/trips/${input.tripId}/schedule/${scheduleId}`);
+    redirect(`/trips/${input.tripId}/schedule/${scheduleId}`);
+  }
+  redirect(`/trips/${input.tripId}/expenses`);
+}
+
+export async function updateExpenseSplitAction(formData: FormData): Promise<void> {
+  const tripId = formData.get("tripId") as string;
+  const expenseId = formData.get("expenseId") as string;
+  const splitType = formData.get("splitType") as "equal" | "item";
+  const participantsJson = formData.get("participantsJson") as string;
+  const itemsJson = formData.get("itemsJson") as string;
+  const memo = formData.get("memo") as string | null;
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/${tripId}/expenses?demoAction=update-expense-split`);
+  }
+  
+  const participants = JSON.parse(participantsJson) as Array<{ userId: string; amount: number }>;
+  
+  // 1. Update expense split_type and memo
+  const { error: expenseError } = await supabase
+    .from("expenses")
+    .update({ 
+      split_type: splitType,
+      ...(memo ? { memo } : {})
+    })
+    .eq("id", expenseId);
+  if (expenseError !== null) {
+    throw new Error(expenseError.message);
+  }
+
+  // 2. Clear old participants and insert new ones
+  await supabase.from("expense_participants").delete().eq("expense_id", expenseId);
+  const { error: participantError } = await (supabase as any)
+    .from("expense_participants")
+    .insert(participants.map(p => ({
+      expense_id: expenseId,
+      user_id: p.userId,
+      amount: p.amount,
+      is_settled: false
+    })));
+  if (participantError !== null) {
+    throw new Error(participantError.message);
+  }
+
+  // 3. Clear old items/members and insert new ones if splitType is 'item'
+  await supabase.from("expense_items").delete().eq("expense_id", expenseId);
+  if (splitType === "item" && itemsJson) {
+    const items = JSON.parse(itemsJson) as Array<{ name: string; amount: number; participantIds: string[] }>;
+    for (const item of items) {
+      const { data: insertedItem, error: itemError } = await (supabase as any)
+        .from("expense_items")
+        .insert({ expense_id: expenseId, name: item.name, amount: item.amount })
+        .select("id")
+        .single();
+      if (itemError === null && insertedItem) {
+        const itemMembers = item.participantIds.map(userId => ({
+          expense_item_id: insertedItem.id,
+          user_id: userId
+        }));
+        await (supabase as any).from("expense_item_members").insert(itemMembers);
+      }
+    }
+  }
+
+  revalidatePath(`/trips/${tripId}/expenses`);
+  redirect(`/trips/${tripId}/expenses`);
+}
+
+export async function acceptInviteAction(formData: FormData): Promise<void> {
+  const token = formData.get("token") as string;
+  if (!token) {
+    throw new Error("missing invite token");
+  }
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/demo-kagoshima`);
+  }
+  
+  const { data: tripId, error } = await supabase.rpc("accept_trip_invite", { p_token: token });
+  if (error !== null) {
+    throw new ServerActionError("accept_invite_failed", error.message);
+  }
+  
+  revalidatePath(`/trips/${tripId}`);
+  redirect(`/trips/${tripId}`);
+}
+
+export async function updateTripAction(formData: FormData): Promise<void> {
+  const tripId = formData.get("id");
+  if (typeof tripId !== "string" || tripId.length === 0) {
+    throw new ServerActionError("update_trip_failed", "missing trip id");
+  }
+  const title = formData.get("title");
+  const startDate = formData.get("startDate");
+  const endDate = formData.get("endDate");
+  const description = formData.get("description");
+  const baseCurrency = formData.get("baseCurrency");
+  const gphotosAlbumUrl = formData.get("gphotosAlbumUrl");
+
+  if (typeof title !== "string" || typeof startDate !== "string" || typeof endDate !== "string") {
+    throw new ServerActionError("update_trip_failed", "invalid trip data");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect(`/trips/${tripId}?demoAction=update-trip`);
+  }
+  await currentUserIdOrRedirect(`/trips/${tripId}`);
+
+  const { error } = await supabase
+    .from("trips")
+    .update({
+      title,
+      start_date: startDate,
+      end_date: endDate,
+      description: typeof description === "string" ? description : null,
+      base_currency: typeof baseCurrency === "string" ? baseCurrency : "KRW",
+      gphotos_album_url: typeof gphotosAlbumUrl === "string" ? gphotosAlbumUrl : null
+    })
+    .eq("id", tripId);
+
+  if (error !== null) {
+    throw new ServerActionError("update_trip_failed", error.message);
+  }
+  revalidatePath(`/trips`);
+  revalidatePath(`/trips/${tripId}`);
+}
+

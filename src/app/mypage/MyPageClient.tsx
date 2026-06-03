@@ -1,0 +1,255 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { CustomDialog } from "@/components/CustomDialog";
+
+type CompanionInfo = {
+  name: string;
+  count: number;
+  trips: string[];
+};
+
+type MyPageClientProps = {
+  readonly totalTrips: number;
+  readonly totalSpending: number;
+  readonly categorySpending: Record<string, number>;
+  readonly companions: readonly CompanionInfo[];
+};
+
+export function MyPageClient({
+  totalTrips,
+  totalSpending,
+  categorySpending,
+  companions
+}: MyPageClientProps) {
+  const router = useRouter();
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    async function fetchUser() {
+      const supabase = createSupabaseBrowserClient();
+      if (supabase !== null) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          setUserEmail(user.email ?? "여행자");
+        }
+      }
+    }
+    fetchUser();
+  }, []);
+
+  async function handleLogout() {
+    setIsLogoutConfirmOpen(false);
+    const supabase = createSupabaseBrowserClient();
+    if (supabase !== null) {
+      await supabase.auth.signOut();
+    }
+    router.push("/login");
+  }
+
+  // Get percentage for each category
+  const categoriesList = Object.entries(categorySpending)
+    .map(([category, amount]) => {
+      const percentage = totalSpending > 0 ? Math.round((amount / totalSpending) * 100) : 0;
+      return { category, amount, percentage };
+    })
+    .sort((a, b) => b.amount - a.amount);
+
+  const userInitials = userEmail ? userEmail.slice(0, 2).toUpperCase() : "TR";
+
+  // Filter out own dummy member names from display list for readability if needed
+  const displayCompanions = companions.filter((c) => c.name !== userEmail && c.name !== "여행자");
+
+  const categoryColors: Record<string, string> = {
+    식비: "oklch(65% 0.18 20)",      // Reddish
+    쇼핑: "oklch(75% 0.15 150)",     // Greenish
+    교통: "oklch(65% 0.18 240)",     // Blueish
+    숙박: "oklch(60% 0.18 300)",     // Purple/Pink
+    기타: "var(--muted)"
+  };
+
+  return (
+    <div style={{ paddingBottom: "60px", minHeight: "100vh", backgroundColor: "var(--bg)" }}>
+      {/* Unified Common Header without back link since My Page is a root settings view, but a back arrow to trips list is helpful */}
+      <header className="page-header glass" style={{ display: "flex", alignItems: "center", padding: "16px 20px" }}>
+        <Link href="/trips" style={{ color: "var(--fg)", fontSize: "16px", textDecoration: "none" }} aria-label="나의 여행들로 돌아가기">
+          <i className="fa-solid fa-chevron-left" style={{ marginRight: "8px" }}></i>
+        </Link>
+        <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>마이페이지</h2>
+      </header>
+
+      <div style={{ padding: "20px", maxWidth: "480px", margin: "0 auto" }}>
+        
+        {/* User Card */}
+        <div className="card" style={{ padding: "24px", borderRadius: "24px", textAlign: "center", marginBottom: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
+          <div style={{
+            width: "64px",
+            height: "64px",
+            borderRadius: "50%",
+            backgroundColor: "var(--accent-subtle)",
+            color: "var(--accent)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "20px",
+            fontWeight: 900,
+            margin: "0 auto 12px",
+            border: "2px solid var(--border)"
+          }}>
+            {userInitials}
+          </div>
+          <h2 style={{ fontSize: "18px", fontWeight: 800, color: "var(--fg)", marginBottom: "4px" }}>
+            {userEmail || "데모 여행자"}
+          </h2>
+          <p style={{ fontSize: "13px", color: "var(--muted)", marginBottom: "16px" }}>즐겁고 안전한 여행 되세요!</p>
+          <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
+            <span className="badge" style={{ backgroundColor: "var(--bg)", border: "1px solid var(--border)", color: "var(--fg)" }}>
+              총 {totalTrips}개의 여행
+            </span>
+            <span className="badge" style={{ backgroundColor: "var(--accent-subtle)", color: "var(--accent)" }}>
+              {userEmail ? "정회원" : "게스트"}
+            </span>
+          </div>
+        </div>
+
+        {/* Unified Statistics Card: Cumulative spending */}
+        <div className="card" style={{ padding: "20px", borderRadius: "24px", marginBottom: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
+          <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", marginBottom: "6px", textTransform: "uppercase" }}>여행 누적 총 지출</div>
+          <h3 style={{ fontSize: "28px", fontWeight: 900, color: "var(--fg)", fontFamily: "var(--font-mono)" }}>
+            ₩ {totalSpending.toLocaleString()}
+          </h3>
+          <p style={{ fontSize: "12px", color: "var(--muted)", marginTop: "4px" }}>등록된 모든 여행 경비의 합산(원화 환산 기준)</p>
+        </div>
+
+        {/* Spending Category Breakdown */}
+        <div className="card" style={{ padding: "20px", borderRadius: "24px", marginBottom: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
+          <h3 style={{ fontSize: "15px", fontWeight: 900, color: "var(--fg)", marginBottom: "16px" }}>
+            📊 어디에 돈을 많이 쓰나요?
+          </h3>
+          {totalSpending === 0 ? (
+            <p style={{ fontSize: "13px", color: "var(--muted)", textAlign: "center", padding: "12px 0" }}>등록된 지출 내역이 없습니다.</p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              {categoriesList.map(({ category, amount, percentage }) => (
+                <div key={category}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
+                    <span style={{ fontWeight: 700, color: "var(--fg)" }}>{category}</span>
+                    <span className="text-muted">
+                      ₩ {amount.toLocaleString()} ({percentage}%)
+                    </span>
+                  </div>
+                  <div style={{ height: "8px", borderRadius: "4px", backgroundColor: "var(--bg)", overflow: "hidden", border: "1px solid var(--border)" }}>
+                    <div style={{
+                      width: `${percentage}%`,
+                      height: "100%",
+                      backgroundColor: categoryColors[category] || "var(--muted)",
+                      borderRadius: "4px"
+                    }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Companions Breakdown */}
+        <div className="card" style={{ padding: "20px", borderRadius: "24px", marginBottom: "24px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
+          <h3 style={{ fontSize: "15px", fontWeight: 900, color: "var(--fg)", marginBottom: "16px" }}>
+            👥 누구랑 여행을 같이 갔나요?
+          </h3>
+          {displayCompanions.length === 0 ? (
+            <p style={{ fontSize: "13px", color: "var(--muted)", textAlign: "center", padding: "12px 0" }}>아직 등록된 다른 멤버가 없습니다.</p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {displayCompanions.map((comp) => (
+                <div key={comp.name} style={{ display: "flex", alignItems: "center", gap: "12px", paddingBottom: "8px", borderBottom: "1px dashed var(--border)" }}>
+                  <div style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "50%",
+                    backgroundColor: "var(--surface)",
+                    border: "1px solid var(--border)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "13px",
+                    fontWeight: "bold",
+                    color: "var(--muted)"
+                  }}>
+                    {comp.name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <span style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", display: "block" }}>{comp.name}</span>
+                    <span style={{ fontSize: "11px", color: "var(--muted)" }}>
+                      함께한 여행: {comp.trips.join(", ")}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent)", backgroundColor: "var(--accent-subtle)", padding: "4px 10px", borderRadius: "8px" }}>
+                    {comp.count}회
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <button 
+            className="btn-secondary"
+            onClick={() => setIsLogoutConfirmOpen(true)}
+            style={{
+              width: "100%",
+              padding: "14px",
+              borderRadius: "14px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+              fontWeight: 700,
+              fontSize: "14px",
+              color: "oklch(60% 0.15 20)",
+              border: "1px solid var(--border)"
+            }}
+          >
+            <i className="fa-solid fa-right-from-bracket"></i> 로그아웃
+          </button>
+          <Link 
+            href="/trips"
+            className="btn-primary"
+            style={{
+              width: "100%",
+              padding: "14px",
+              borderRadius: "14px",
+              fontWeight: 800,
+              fontSize: "14px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              textDecoration: "none"
+            }}
+          >
+            메인 목록으로 돌아가기
+          </Link>
+        </div>
+
+      </div>
+
+      {/* Logout CustomDialog */}
+      <CustomDialog
+        isOpen={isLogoutConfirmOpen}
+        type="confirm"
+        title="로그아웃"
+        message="정말 로그아웃 하시겠습니까?"
+        confirmLabel="로그아웃"
+        cancelLabel="취소"
+        onConfirm={handleLogout}
+        onCancel={() => setIsLogoutConfirmOpen(false)}
+      />
+    </div>
+  );
+}

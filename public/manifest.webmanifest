@@ -1,0 +1,12 @@
+{
+  "name": "Trip Compass",
+  "short_name": "TripCompass",
+  "description": "여행별 일정, 장소, 경비, 사진을 함께 관리하는 PWA",
+  "start_url": "/trips",
+  "display": "standalone",
+  "background_color": "#f4efe4",
+  "theme_color": "#f4efe4",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "192x192", "type": "image/svg+xml" }
+  ]
+}

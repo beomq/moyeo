@@ -1,0 +1,813 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { TripNav } from "@/components/TripNav";
+import type { Trip, ScheduleItem, Place, Expense, TripMember } from "@/lib/types";
+import { CustomDialog } from "@/components/CustomDialog";
+import { updateTripAction } from "@/app/actions";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { readPublicSupabaseEnv } from "@/lib/env";
+
+const COUNTRY_CURRENCY_MAP = {
+  KOR: { name: "대한민국", currency: "KRW", cities: ["서울", "제주", "부산"] },
+  JPN: { name: "일본", currency: "JPY", cities: ["가고시마", "도쿄", "오사카", "후쿠오카", "삿포로", "오키나와"] },
+  CHN: { name: "중국", currency: "CNY", cities: ["베이징", "상하이", "청두", "광저우", "칭다오"] },
+  TWN: { name: "대만", currency: "TWD", cities: ["타이베이", "가오슝", "타이중"] },
+  THA: { name: "태국", currency: "THB", cities: ["방콕", "치앙마이", "푸켓"] },
+  USA: { name: "미국", currency: "USD", cities: ["하와이", "뉴욕", "로스앤젤레스", "샌프란시스코"] },
+  FRA: { name: "프랑스", currency: "EUR", cities: ["파리"] }
+};
+
+type TripDashboardClientProps = {
+  readonly trip: Trip;
+  readonly schedules: readonly ScheduleItem[];
+  readonly places: readonly Place[];
+  readonly expenses: readonly Expense[];
+  readonly totalBase: number;
+  readonly dayNumber: number;
+  readonly members: readonly TripMember[];
+};
+
+// Location inference fallback
+function inferLocation(title: string, description: string) {
+  const text = `${title} ${description}`.toLowerCase();
+  if (text.includes("도쿄") || text.includes("tokyo")) return { country: "일본", city: "도쿄" };
+  if (text.includes("오사카") || text.includes("osaka")) return { country: "일본", city: "오사카" };
+  if (text.includes("후쿠오카") || text.includes("fukuoka")) return { country: "일본", city: "후쿠오카" };
+  if (text.includes("삿포로") || text.includes("sapporo")) return { country: "일본", city: "삿포로" };
+  if (text.includes("오키나와") || text.includes("okinawa")) return { country: "일본", city: "오키나와" };
+  if (text.includes("서울") || text.includes("seoul")) return { country: "대한민국", city: "서울" };
+  if (text.includes("제주") || text.includes("jeju")) return { country: "대한민국", city: "제주" };
+  if (text.includes("부산") || text.includes("busan")) return { country: "대한민국", city: "부산" };
+  if (text.includes("베이징") || text.includes("beijing")) return { country: "중국", city: "베이징" };
+  if (text.includes("상하이") || text.includes("shanghai")) return { country: "중국", city: "상하이" };
+  if (text.includes("타이베이") || text.includes("taipei")) return { country: "대만", city: "타이베이" };
+  if (text.includes("방콕") || text.includes("bangkok")) return { country: "태국", city: "방콕" };
+  if (text.includes("치앙마이") || text.includes("chiang mai")) return { country: "태국", city: "치앙마이" };
+  if (text.includes("하와이") || text.includes("hawaii")) return { country: "미국", city: "하와이" };
+  if (text.includes("뉴욕") || text.includes("new york")) return { country: "미국", city: "뉴욕" };
+  if (text.includes("파리") || text.includes("paris")) return { country: "프랑스", city: "파리" };
+  return { country: "일본", city: "가고시마" };
+}
+
+// City coordinates mapping helper
+function getCityCoords(city: string) {
+  const c = city.trim();
+  if (c.includes("가고시마")) return { lat: 31.5968, lng: 130.5571 };
+  if (c.includes("도쿄")) return { lat: 35.6762, lng: 139.6503 };
+  if (c.includes("오사카")) return { lat: 34.6937, lng: 135.5022 };
+  if (c.includes("후쿠오카")) return { lat: 33.5902, lng: 130.4017 };
+  if (c.includes("삿포로")) return { lat: 43.0618, lng: 141.3545 };
+  if (c.includes("오키나와")) return { lat: 26.2124, lng: 127.6809 };
+  if (c.includes("서울")) return { lat: 37.5665, lng: 126.9780 };
+  if (c.includes("제주")) return { lat: 33.4996, lng: 126.5312 };
+  if (c.includes("부산")) return { lat: 35.1796, lng: 129.0756 };
+  if (c.includes("베이징")) return { lat: 39.9042, lng: 116.4074 };
+  if (c.includes("상하이")) return { lat: 31.2304, lng: 121.4737 };
+  if (c.includes("청두")) return { lat: 30.5728, lng: 104.0668 };
+  if (c.includes("광저우")) return { lat: 23.1291, lng: 113.2644 };
+  if (c.includes("칭다오")) return { lat: 36.0671, lng: 120.3826 };
+  if (c.includes("타이베이")) return { lat: 25.0330, lng: 121.5654 };
+  if (c.includes("가오슝")) return { lat: 22.6273, lng: 120.3014 };
+  if (c.includes("타이중")) return { lat: 24.1477, lng: 120.6736 };
+  if (c.includes("방콕")) return { lat: 13.7563, lng: 100.5018 };
+  if (c.includes("치앙마이")) return { lat: 18.7883, lng: 98.9853 };
+  if (c.includes("푸켓")) return { lat: 7.8804, lng: 98.3923 };
+  if (c.includes("뉴욕")) return { lat: 40.7128, lng: -74.0060 };
+  if (c.includes("로스앤젤레스") || c.includes("LA")) return { lat: 34.0522, lng: -118.2437 };
+  if (c.includes("샌프란시스코")) return { lat: 37.7749, lng: -122.4194 };
+  if (c.includes("하와이") || c.includes("호놀룰루")) return { lat: 21.3069, lng: -157.8583 };
+  if (c.includes("파리")) return { lat: 48.8566, lng: 2.3522 };
+  return { lat: 35.6762, lng: 139.6503 }; // Default to Tokyo
+}
+
+function getWeatherDesc(code: number) {
+  if (code === 0) return { text: "맑음", icon: "fa-solid fa-sun", color: "oklch(70% 0.18 85)" };
+  if (code >= 1 && code <= 3) return { text: "구름 조금", icon: "fa-solid fa-cloud-sun", color: "oklch(80% 0.05 85)" };
+  if (code === 45 || code === 48) return { text: "안개", icon: "fa-solid fa-smog", color: "var(--muted)" };
+  if (code >= 51 && code <= 55) return { text: "이슬비", icon: "fa-solid fa-cloud-rain", color: "var(--accent)" };
+  if (code >= 61 && code <= 65) return { text: "비", icon: "fa-solid fa-cloud-showers-heavy", color: "var(--accent)" };
+  if (code >= 71 && code <= 75) return { text: "눈", icon: "fa-solid fa-snowflake", color: "oklch(90% 0.02 200)" };
+  if (code >= 80 && code <= 82) return { text: "소나기", icon: "fa-solid fa-cloud-sun-rain", color: "var(--accent)" };
+  if (code === 95) return { text: "천둥번개", icon: "fa-solid fa-cloud-bolt", color: "oklch(60% 0.18 20)" };
+  return { text: "흐림", icon: "fa-solid fa-cloud", color: "var(--muted)" };
+}
+
+export function TripDashboardClient({
+  trip,
+  schedules,
+  places,
+  expenses,
+  totalBase,
+  dayNumber,
+  members
+}: TripDashboardClientProps) {
+  // Login user detection
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getUser().then(({ data }) => {
+        if (data?.user) {
+          setCurrentUserId(data.user.id);
+        }
+      });
+    }
+  }, []);
+
+  const hasSupabase = typeof window !== "undefined" && !!readPublicSupabaseEnv();
+  const isOwner = hasSupabase
+    ? (members.find((m) => m.id === currentUserId)?.role === "owner")
+    : true; // Default to true in demo mode to allow configuration edit
+
+  // Weather & Exchange states
+  const [weather, setWeather] = useState<{ temp: number; code: number } | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [rates, setRates] = useState<Record<string, number> | null>(null);
+  const [ratesLoading, setRatesLoading] = useState(false);
+
+  // Parse City & Country & Treasurer info
+  let countryName = "일본";
+  let cityName = "가고시마";
+  let coverImageUrl = "";
+  let treasurerId = "";
+  try {
+    if (trip.description && trip.description.startsWith("{")) {
+      const parsed = JSON.parse(trip.description);
+      if (parsed.country) countryName = parsed.country;
+      if (parsed.city) cityName = parsed.city;
+      if (parsed.coverImageUrl) coverImageUrl = parsed.coverImageUrl;
+      if (parsed.treasurerId) treasurerId = parsed.treasurerId;
+    } else {
+      const inferred = inferLocation(trip.title, trip.description || "");
+      countryName = inferred.country;
+      cityName = inferred.city;
+    }
+  } catch {
+    // Keep defaults
+  }
+
+  // Edit Trip states
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState(trip.title);
+  const [editStartDate, setEditStartDate] = useState(trip.startDate);
+  const [editEndDate, setEditEndDate] = useState(trip.endDate);
+  
+  // Find initial country key
+  let initialCountryKey = "JPN" as keyof typeof COUNTRY_CURRENCY_MAP;
+  const matchKey = Object.entries(COUNTRY_CURRENCY_MAP).find(([_, info]) => info.name === countryName)?.[0];
+  if (matchKey) {
+    initialCountryKey = matchKey as any;
+  }
+
+  const [editCountry, setEditCountry] = useState<keyof typeof COUNTRY_CURRENCY_MAP>(initialCountryKey);
+  const [editCity, setEditCity] = useState(cityName);
+  const [editCoverImageUrl, setEditCoverImageUrl] = useState(coverImageUrl);
+  const [editTreasurerId, setEditTreasurerId] = useState(treasurerId);
+  const [uploadingCover, setUploadingCover] = useState(false);
+
+  async function handleCoverImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      // Demo fallback
+      setEditCoverImageUrl(URL.createObjectURL(file));
+      return;
+    }
+
+    setUploadingCover(true);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const path = `covers/${trip.id}_${Date.now()}.${fileExt}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from("trip-assets")
+        .upload(path, file, { upsert: true });
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      const { data: { publicUrl } } = supabase.storage
+        .from("trip-assets")
+        .getPublicUrl(path);
+
+      setEditCoverImageUrl(publicUrl);
+    } catch (err) {
+      console.error("커버 이미지 업로드 실패:", err);
+      alert("커버 이미지 업로드에 실패했습니다.");
+    } finally {
+      setUploadingCover(false);
+    }
+  }
+
+  const editCountryInfo = COUNTRY_CURRENCY_MAP[editCountry];
+
+  function handleEditCountryChange(countryKey: keyof typeof COUNTRY_CURRENCY_MAP) {
+    setEditCountry(countryKey);
+    const info = COUNTRY_CURRENCY_MAP[countryKey];
+    if (info && info.cities[0]) {
+      setEditCity(info.cities[0]);
+    }
+  }
+
+  const packedDescription = JSON.stringify({
+    country: editCountryInfo.name,
+    city: editCity,
+    coverImageUrl: editCoverImageUrl,
+    treasurerId: editTreasurerId
+  });
+
+  // Fetch real-time exchange rates
+  useEffect(() => {
+    async function fetchExchangeRates() {
+      setRatesLoading(true);
+      try {
+        const res = await fetch(`https://open.er-api.com/v6/latest/${trip.baseCurrency}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.rates) {
+            setRates(data.rates);
+          }
+        }
+      } catch (err) {
+        console.error("대시보드 실시간 환율 API 호출 실패:", err);
+      } finally {
+        setRatesLoading(false);
+      }
+    }
+    fetchExchangeRates();
+  }, [trip.baseCurrency]);
+
+  // Fetch weather data based on city coordinates
+  useEffect(() => {
+    async function fetchWeather() {
+      setWeatherLoading(true);
+      const coords = getCityCoords(cityName);
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&current_weather=true`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.current_weather) {
+            setWeather({
+              temp: data.current_weather.temperature,
+              code: data.current_weather.weathercode
+            });
+          }
+        }
+      } catch (err) {
+        console.error("날씨 API 호출 실패:", err);
+      } finally {
+        setWeatherLoading(false);
+      }
+    }
+    fetchWeather();
+  }, [cityName]);
+
+  // Dynamic Shared Budget calculation based on deposits (회비 걷은 총액)
+  const sharedDeposits = expenses.filter((e) => e.isDeposit === true);
+  const budgetLimit = sharedDeposits.reduce((sum, e) => sum + e.amountBase, 0);
+  const totalSharedExpense = expenses.filter((e) => !e.isDeposit && e.payerType === "shared").reduce((sum, e) => sum + e.amountBase, 0);
+
+  const usagePercentage = budgetLimit > 0 ? Math.min(Math.round((totalSharedExpense / budgetLimit) * 100), 100) : 0;
+
+  // Safely find current location and next plan from data
+  const currentLocation = places[0]?.name ?? "기리시마 야끼니꾸";
+  const nextPlan = schedules[0]?.title ?? "시로야마 전망대";
+
+  // Format dates
+  const formattedStart = trip.startDate.replace(/-/g, ". ");
+  const formattedEnd = trip.endDate.replace(/-/g, ". ");
+
+  // Custom Dialog state
+  const [dialog, setDialog] = useState<{
+    isOpen: boolean;
+    type: "alert" | "confirm";
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    onCancel?: () => void;
+  }>({
+    isOpen: false,
+    type: "alert",
+    title: "",
+    message: "",
+    onConfirm: () => {}
+  });
+
+  // Hybrid Invitation Link Share / Copy Handler
+  async function handleInviteShare() {
+    const inviteUrl = `${window.location.origin}/trips/invite/demo-invite-token-${trip.id}`;
+    
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${trip.title} 여행 초대장 ✈️`,
+          text: `우리들의 여행 일정 '${trip.title}'에 초대되었습니다. 모여행(moyeo)에서 함께 확인해 보세요!`,
+          url: inviteUrl
+        });
+      } catch (err) {
+        handleCopyFallback(inviteUrl);
+      }
+    } else {
+      handleCopyFallback(inviteUrl);
+    }
+  }
+
+  function handleCopyFallback(url: string) {
+    navigator.clipboard.writeText(url)
+      .then(() => {
+        setDialog({
+          isOpen: true,
+          type: "alert",
+          title: "초대 링크 복사 완료 🔗",
+          message: `공유 기능이 미지원되어 초대 링크를 클립보드에 복사했습니다.\n동행 친구에게 전달해 여행 계획에 참여하게 해보세요!\n\n링크: ${url}`,
+          onConfirm: () => setDialog(prev => ({ ...prev, isOpen: false }))
+        });
+      })
+      .catch(() => {
+        setDialog({
+          isOpen: true,
+          type: "alert",
+          title: "복사 실패 ❌",
+          message: "링크 복사에 실패했습니다. 브라우저 권한을 확인해주세요.",
+          onConfirm: () => setDialog(prev => ({ ...prev, isOpen: false }))
+        });
+      });
+  }
+
+  const weatherInfo = weather ? getWeatherDesc(weather.code) : null;
+
+  return (
+    <div style={{ paddingBottom: "100px" }}>
+      <header className="trip-hero" style={{ padding: "44px 24px 20px" }}>
+        {/* Navigation back and Action buttons */}
+        <div className="flex justify-between items-center" style={{ marginBottom: "20px" }}>
+          <Link href="/trips" style={{ color: "var(--muted)", fontSize: "14px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}>
+            <i className="fa-solid fa-chevron-left"></i> 나의 여행들
+          </Link>
+          <div style={{ display: "flex", gap: "8px" }}>
+            {isOwner && (
+              <button
+                onClick={() => setIsEditModalOpen(true)}
+                className="text-muted font-bold"
+                style={{
+                  fontSize: "13px",
+                  border: "1px solid var(--border)",
+                  padding: "5px 12px",
+                  borderRadius: "8px",
+                  backgroundColor: "var(--surface)",
+                  cursor: "pointer"
+                }}
+              >
+                <i className="fa-solid fa-pen-to-square"></i> 여행 수정
+              </button>
+            )}
+            <button
+              onClick={handleInviteShare}
+              className="text-accent font-bold"
+              style={{
+                fontSize: "13px",
+                border: "1px solid var(--accent)",
+                padding: "5px 12px",
+                borderRadius: "8px",
+                backgroundColor: "var(--accent-subtle)",
+                cursor: "pointer"
+              }}
+            >
+              <i className="fa-solid fa-user-plus"></i> 친구 초대
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+          <div>
+            <div className="badge">여행 {dayNumber}일차</div>
+            <h1 style={{ marginTop: "6px", fontSize: "24px", fontWeight: 900 }}>{trip.title}</h1>
+            <p style={{ marginTop: "4px", fontSize: "13px", color: "var(--muted)" }}>
+              <i className="fa-regular fa-calendar" style={{ marginRight: "6px" }}></i>
+              {formattedStart} — {formattedEnd}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Container */}
+      <div style={{ padding: "0 20px" }}>
+        
+        {/* Prominent Weather Status Card replacing Current Location / Next Plan */}
+        {weatherLoading ? (
+          <div className="card" style={{ padding: "20px", textAlign: "center", marginBottom: "16px", borderRadius: "18px" }}>
+            <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--accent)" }}></i>날씨 정보를 불러오는 중...
+          </div>
+        ) : (weatherInfo && weather) ? (
+          <div className="card" style={{
+            margin: "0 0 16px",
+            padding: "20px",
+            borderRadius: "20px",
+            border: "1px solid var(--border)",
+            boxShadow: "var(--shadow-sm)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            backgroundColor: "var(--surface)"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+              <div style={{ fontSize: "36px", color: weatherInfo.color }}>
+                <i className={weatherInfo.icon}></i>
+              </div>
+              <div>
+                <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>현재 날씨 ({cityName})</span>
+                <span style={{ fontSize: "22px", fontWeight: 900, color: "var(--fg)", fontFamily: "var(--font-mono)" }}>{weather.temp}°C</span>
+                <span className="text-sm" style={{ color: "var(--muted)", marginLeft: "8px" }}>{weatherInfo.text}</span>
+              </div>
+            </div>
+            <div style={{ textAlign: "right", fontSize: "11px", color: "var(--muted)", lineHeight: "1.4" }}>
+              바람막이 등을 챙겨<br />외출에 대비하세요 🧥
+            </div>
+          </div>
+        ) : (
+          <div className="card" style={{ padding: "20px", textAlign: "center", marginBottom: "16px", color: "var(--muted)", borderRadius: "18px" }}>
+            날씨 정보를 불러올 수 없습니다.
+          </div>
+        )}
+
+        {/* Exchange Rate Card */}
+        {ratesLoading ? (
+          <div className="card" style={{ padding: "20px", textAlign: "center", marginBottom: "16px", borderRadius: "18px" }}>
+            <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--secondary)" }}></i>실시간 환율 정보를 불러오는 중...
+          </div>
+        ) : (rates && COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency !== trip.baseCurrency) ? (() => {
+          const targetCurrency = COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency;
+          const rate = rates[targetCurrency];
+          if (!rate) return null;
+
+          const displayRate = targetCurrency === "JPY" ? (1 / rate) * 100 : (1 / rate);
+          const unit = targetCurrency === "JPY" ? "100 JPY" : `1 ${targetCurrency}`;
+
+          return (
+            <div className="card" style={{
+              margin: "0 0 16px",
+              padding: "16px 20px",
+              borderRadius: "20px",
+              border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-sm)",
+              backgroundColor: "var(--surface)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between"
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                <div style={{ fontSize: "28px", color: "var(--secondary)" }}>
+                  <i className="fa-solid fa-coins"></i>
+                </div>
+                <div>
+                  <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>실시간 환율 ({trip.baseCurrency} 기준)</span>
+                  <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "4px" }}>
+                    <span style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
+                      {unit} ≈ <span style={{ fontFamily: "var(--font-mono)", color: "var(--accent)" }}>{Math.round(displayRate).toLocaleString()}</span>{trip.baseCurrency === "KRW" ? "원" : ` ${trip.baseCurrency}`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })() : null}
+
+        {/* Budget Panel */}
+        <div className="budget-card" style={{ margin: "0 0 20px", padding: "20px", borderRadius: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
+          <div className="budget-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px", alignItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div className="label font-bold" style={{ fontSize: "13px", color: "var(--fg)" }}>공금 예산 현황</div>
+              {isOwner && (
+                <button 
+                  onClick={() => setIsEditModalOpen(true)} 
+                  style={{ fontSize: "11px", color: "var(--accent)", padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--accent-subtle)", fontWeight: "bold" }}
+                  title="총무 지정 및 설정"
+                >
+                  <i className="fa-solid fa-user-gear"></i> 총무/예산 설정
+                </button>
+              )}
+            </div>
+            <div className="text-accent font-bold" style={{ fontSize: "13px" }}>
+              {budgetLimit > 0 ? `${usagePercentage}% 사용됨` : "회비 미입금"}
+            </div>
+          </div>
+          <div className="budget-progress" style={{ height: "8px", borderRadius: "4px", backgroundColor: "var(--border)", overflow: "hidden", marginBottom: "12px" }}>
+            <div className="budget-bar" style={{ width: `${budgetLimit > 0 ? usagePercentage : 0}%`, height: "100%", backgroundColor: "var(--accent)" }}></div>
+          </div>
+          <div className="flex justify-between items-center">
+            <div>
+              <span className="value font-bold" style={{ fontSize: "20px", color: "var(--fg)" }}>
+                {trip.baseCurrency === "JPY" ? "¥" : "₩"} {totalSharedExpense.toLocaleString()}
+              </span>
+              <span className="text-sm text-muted">
+                {" "}
+                / 걷은 공금: {trip.baseCurrency === "JPY" ? "¥" : "₩"} {budgetLimit.toLocaleString()}
+              </span>
+            </div>
+            {budgetLimit > 0 && (
+              <div className="text-xs text-muted" style={{ fontWeight: 600 }}>
+                잔액: <span style={{ color: "var(--secondary)", fontWeight: "bold" }}>{trip.baseCurrency === "JPY" ? "¥" : "₩"} {(budgetLimit - totalSharedExpense).toLocaleString()}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Today Itinerary Quick Preview Board */}
+        <div style={{
+          backgroundColor: "var(--surface)",
+          borderRadius: "20px",
+          padding: "20px",
+          border: "1px solid var(--border)",
+          boxShadow: "var(--shadow-sm)"
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+            <h3 style={{ fontSize: "15px", fontWeight: 900, color: "var(--fg)" }}>
+              📅 오늘의 일정 리스트
+            </h3>
+            <Link 
+              href={`/trips/${trip.id}/schedule`} 
+              style={{ fontSize: "11px", color: "var(--accent)", fontWeight: 700, textDecoration: "none" }}
+            >
+              전체 보기 <i className="fa-solid fa-chevron-right" style={{ fontSize: "8px" }}></i>
+            </Link>
+          </div>
+
+          {(() => {
+            // Filter today's schedules based on actual calendar date
+            const todayObj = new Date();
+            const yyyy = todayObj.getFullYear();
+            const mm = String(todayObj.getMonth() + 1).padStart(2, "0");
+            const dd = String(todayObj.getDate()).padStart(2, "0");
+            const todayStr = `${yyyy}-${mm}-${dd}`;
+
+            const todaySchedules = schedules.filter((item) => {
+              if (!item.startAt) return false;
+              return item.startAt.startsWith(todayStr);
+            });
+
+            // Helper to get place name
+            const getPlaceName = (placeId?: string, fallbackTitle?: string): string => {
+              if (!placeId) return fallbackTitle || "미지정 장소";
+              const pl = places.find(p => p.id === placeId);
+              return pl ? pl.name : (fallbackTitle || "미지정 장소");
+            };
+
+            if (todaySchedules.length === 0) {
+              return (
+                <div style={{ textAlign: "center", padding: "24px 10px", color: "var(--muted)", fontSize: "13px" }}>
+                  <i className="fa-solid fa-calendar-xmark" style={{ fontSize: "28px", display: "block", marginBottom: "10px" }}></i>
+                  오늘 등록된 일정이 없습니다.<br />일정 탭에서 새로운 여행 경로를 추가해 보세요!
+                </div>
+              );
+            }
+
+            return (
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                {todaySchedules.slice(0, 5).map((item, idx) => {
+                  let startStr = "";
+                  if (item.startAt) {
+                    try {
+                      const start = new Date(item.startAt);
+                      const isNoTime = start.getHours() === 0 && start.getMinutes() === 0;
+                      if (!isNoTime) {
+                        startStr = start.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+                      }
+                    } catch {
+                      // Ignore
+                    }
+                  }
+
+                  const placeName = getPlaceName(item.placeId, item.title);
+
+                  return (
+                    <div key={item.id} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                      <div style={{
+                        width: "24px",
+                        height: "24px",
+                        borderRadius: "50%",
+                        backgroundColor: "var(--accent-subtle)",
+                        color: "var(--accent)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "11px",
+                        fontWeight: "bold",
+                        flexShrink: 0
+                      }}>
+                        {idx + 1}
+                      </div>
+                      <div style={{ flex: 1, overflow: "hidden" }}>
+                        <span className="text-sm font-bold" style={{ color: "var(--fg)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "block" }}>
+                          {placeName}
+                        </span>
+                        {startStr && <span style={{ fontSize: "10px", color: "var(--muted)" }}>🕒 {startStr}</span>}
+                      </div>
+                      <Link 
+                        href={`/trips/${trip.id}/schedule/${item.id}`}
+                        style={{ fontSize: "11px", color: "var(--muted)", textDecoration: "none" }}
+                      >
+                        상세 <i className="fa-solid fa-chevron-right" style={{ fontSize: "8px" }}></i>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+
+      </div>
+
+      {/* Common dialog component */}
+      <CustomDialog
+        isOpen={dialog.isOpen}
+        type={dialog.type}
+        title={dialog.title}
+        message={dialog.message}
+        onConfirm={dialog.onConfirm}
+        onCancel={dialog.onCancel}
+      />
+
+      {/* Edit Trip Modal Sheet */}
+      {isEditModalOpen && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(4px)",
+          zIndex: 9000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "20px"
+        }} onClick={() => setIsEditModalOpen(false)}>
+          <div 
+            style={{
+              backgroundColor: "var(--surface)",
+              width: "100%",
+              maxWidth: "400px",
+              borderRadius: "28px",
+              padding: "28px 24px",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
+              border: "1px solid var(--border)",
+              position: "relative"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close */}
+            <button
+              onClick={() => setIsEditModalOpen(false)}
+              style={{
+                position: "absolute",
+                top: "20px",
+                right: "20px",
+                border: "none",
+                background: "none",
+                fontSize: "18px",
+                color: "var(--muted)",
+                cursor: "pointer"
+              }}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
+            <h3 style={{ fontSize: "18px", fontWeight: 900, marginBottom: "20px", color: "var(--fg)" }}>
+              ✈️ 여행 정보 수정
+            </h3>
+
+            <form className="stacked-form" action={updateTripAction} onSubmit={() => setIsEditModalOpen(false)}>
+              <input type="hidden" name="id" value={trip.id} />
+              <input type="hidden" name="description" value={packedDescription} />
+              <input type="hidden" name="baseCurrency" value={trip.baseCurrency} />
+
+              <div className="input-group" style={{ marginBottom: "12px" }}>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>여행 제목</label>
+                <input 
+                  name="title" 
+                  type="text" 
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
+                  required 
+                />
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>국가 (수정 불가)</label>
+                  <select 
+                    value={editCountry}
+                    disabled
+                    style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--border)", color: "var(--muted)", fontSize: "12px", height: "38px" }}
+                  >
+                    {Object.entries(COUNTRY_CURRENCY_MAP).map(([key, info]) => (
+                      <option key={key} value={key}>{info.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>도시 (수정 불가)</label>
+                  <select 
+                    value={editCity}
+                    disabled
+                    style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--border)", color: "var(--muted)", fontSize: "12px", height: "38px" }}
+                  >
+                    {editCountryInfo.cities.map((city) => (
+                      <option key={city} value={city}>{city}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>시작일</label>
+                  <input 
+                    name="startDate" 
+                    type="date" 
+                    value={editStartDate}
+                    onChange={(e) => setEditStartDate(e.target.value)}
+                    style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "12px" }}
+                    required 
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>종료일</label>
+                  <input 
+                    name="endDate" 
+                    type="date" 
+                    value={editEndDate}
+                    onChange={(e) => setEditEndDate(e.target.value)}
+                    style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "12px" }}
+                    required 
+                  />
+                </div>
+              </div>
+
+              <div className="input-group" style={{ marginBottom: "12px" }}>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>커버 이미지 업로드</label>
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  onChange={handleCoverImageChange}
+                  style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "12px" }}
+                />
+                {uploadingCover && (
+                  <span style={{ fontSize: "11px", color: "var(--accent)", marginTop: "4px", display: "block" }}>
+                    <i className="fa-solid fa-spinner fa-spin"></i> 업로드 중...
+                  </span>
+                )}
+                {editCoverImageUrl && (
+                  <div style={{ marginTop: "8px", borderRadius: "8px", overflow: "hidden", height: "80px", border: "1px solid var(--border)" }}>
+                    <img src={editCoverImageUrl} alt="Cover Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  </div>
+                )}
+              </div>
+
+              <div className="input-group" style={{ marginBottom: "20px" }}>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>여행 총무 (공금 관리자)</label>
+                <select
+                  value={editTreasurerId}
+                  onChange={(e) => setEditTreasurerId(e.target.value)}
+                  style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px", height: "38px" }}
+                >
+                  <option value="">총무 지정 안 함 (누구나 공금 등록 가능)</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button 
+                  type="button" 
+                  className="btn-secondary" 
+                  onClick={() => setIsEditModalOpen(false)}
+                  style={{ flex: 1, padding: "10px", fontSize: "13px" }}
+                >
+                  취소
+                </button>
+                <button 
+                  type="submit" 
+                  className="btn-primary" 
+                  style={{ flex: 2, padding: "10px", fontSize: "13px" }}
+                >
+                  수정 완료
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <TripNav tripId={trip.id} />
+    </div>
+  );
+}
+

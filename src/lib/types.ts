@@ -1,0 +1,88 @@
+import type { PlaceCategory, TripRole } from "./constants";
+
+export type Trip = {
+  readonly id: string;
+  readonly title: string;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly description: string;
+  readonly baseCurrency: string;
+  readonly gphotosAlbumUrl?: string;
+};
+
+export type TripMember = {
+  readonly id: string;
+  readonly name: string;
+  readonly role: TripRole;
+  readonly status: "accepted" | "pending";
+  readonly uploadCount: number;
+};
+
+export type Place = {
+  readonly id: string;
+  readonly tripId: string;
+  readonly name: string;
+  readonly address: string;
+  readonly lat: number;
+  readonly lng: number;
+  readonly category: PlaceCategory;
+  readonly memo: string;
+  readonly review: string;
+};
+
+export type ScheduleItem = {
+  readonly id: string;
+  readonly tripId: string;
+  readonly placeId?: string;
+  readonly title: string;
+  readonly description: string;
+  readonly startAt?: string | null;
+  readonly endAt?: string | null;
+  readonly sortOrder: number;
+};
+
+export type ExpenseParticipant = {
+  readonly userId: string;
+  readonly amount: number;
+  readonly isSettled: boolean;
+};
+
+export type Expense = {
+  readonly id: string;
+  readonly tripId: string;
+  readonly scheduleId?: string;
+  readonly title: string;
+  readonly totalAmount: number;
+  readonly currency: string;
+  readonly fxRate: number;
+  readonly amountBase: number;
+  readonly paidBy: string;
+  readonly splitType: "equal" | "item";
+  readonly settlementStatus?: "unsplit" | "unsettled" | "settled";
+  readonly expenseDate: string;
+  readonly participants: readonly ExpenseParticipant[];
+  readonly memo?: string;
+  readonly payerType?: "shared" | "individual";
+  readonly payMethod?: "cash" | "card";
+  readonly isDeposit?: boolean;
+};
+
+export type Photo = {
+  readonly id: string;
+  readonly tripId: string;
+  readonly placeId?: string;
+  readonly scheduleId?: string;
+  readonly uploadedBy: string;
+  readonly thumbnailUrl: string;
+  readonly compressedUrl: string;
+  readonly originalUrl?: string;
+  readonly originalExpiresAt?: string;
+  readonly takenAt: string;
+  readonly fileSize: number;
+};
+
+export type RouteStop = {
+  readonly label: string;
+  readonly lat: number;
+  readonly lng: number;
+};

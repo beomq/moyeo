@@ -1,0 +1,117 @@
+import { describe, expect, it } from "bun:test";
+import { parseDeleteEntityFormData, parseEqualExpenseFormData, parseInviteFormData, parsePlaceFormData, parseScheduleFormData, parseTripFormData } from "@/lib/formData";
+
+function form(entries: readonly (readonly [string, string])[]): FormData {
+  const formData = new FormData();
+  for (const [key, value] of entries) {
+    formData.append(key, value);
+  }
+  return formData;
+}
+
+describe("form data parsers", () => {
+  it("parses trip creation form with uppercased base currency", () => {
+    // Given
+    const data = form([
+      ["title", "Tokyo"],
+      ["startDate", "2026-04-10"],
+      ["endDate", "2026-04-15"],
+      ["description", "Spring trip"],
+      ["baseCurrency", "krw"]
+    ]);
+
+    // When
+    const result = parseTripFormData(data);
+
+    // Then
+    expect(result.baseCurrency).toBe("KRW");
+    expect(result.title).toBe("Tokyo");
+  });
+
+  it("parses place form coordinates and category", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["name", "Senso-ji"],
+      ["lat", "35.7148"],
+      ["lng", "139.7967"],
+      ["category", "landmark"]
+    ]);
+
+    // When
+    const result = parsePlaceFormData(data);
+
+    // Then
+    expect(result.lat).toBe(35.7148);
+    expect(result.category).toBe("landmark");
+  });
+
+  it("parses schedule form with optional empty place", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["placeId", ""],
+      ["title", "Free walk"],
+      ["startAt", "2026-04-11T09:00"],
+      ["sortOrder", "2.5"]
+    ]);
+
+    // When
+    const result = parseScheduleFormData(data);
+
+    // Then
+    expect(result.placeId).toBeUndefined();
+    expect(result.sortOrder).toBe(2.5);
+  });
+
+  it("parses delete entity form for safe server actions", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["id", "place-1"]
+    ]);
+
+    // When
+    const result = parseDeleteEntityFormData(data);
+
+    // Then
+    expect(result).toEqual({ tripId: "tokyo-2026", id: "place-1" });
+  });
+
+  it("parses invite form with viewer-safe constraints", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["email", "friend@example.com"],
+      ["expiresInDays", "7"],
+      ["maxUses", "10"]
+    ]);
+
+    // When
+    const result = parseInviteFormData(data);
+
+    // Then
+    expect(result).toEqual({ tripId: "tokyo-2026", email: "friend@example.com", expiresInDays: 7, maxUses: 10 });
+  });
+
+  it("parses equal expense with multiple participants and currency normalization", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["title", "Ramen"],
+      ["totalAmount", "9600"],
+      ["currency", "jpy"],
+      ["fxRate", "9.1"],
+      ["expenseDate", "2026-04-11"],
+      ["participantIds", "u-owner"],
+      ["participantIds", "u-editor"]
+    ]);
+
+    // When
+    const result = parseEqualExpenseFormData(data);
+
+    // Then
+    expect(result.currency).toBe("JPY");
+    expect(result.participantIds).toEqual(["u-owner", "u-editor"]);
+  });
+});
