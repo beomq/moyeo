@@ -1,6 +1,15 @@
+import { redirect } from "next/navigation";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AuthPanel } from "@/components/AuthPanel";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const supabase = await createSupabaseServerClient();
+  if (supabase !== null) {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user !== null) {
+      redirect("/trips");
+    }
+  }
   return (
     <section className="narrow-panel">
       <p className="section-kicker">Supabase Auth</p>

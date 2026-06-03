@@ -1,6 +1,15 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const supabase = await createSupabaseServerClient();
+  if (supabase !== null) {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user !== null) {
+      redirect("/trips");
+    }
+  }
   return (
     <div className="login-container" style={{ justifyContent: "center", minHeight: "90vh" }}>
       <div className="brand-section">
