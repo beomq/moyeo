@@ -4,21 +4,21 @@
 
 :root {
   /* Round Modern Palette */
-  --bg: oklch(98% 0.01 220);
-  --surface: oklch(100% 0 0);
-  --fg: oklch(20% 0.02 240);
-  --muted: oklch(50% 0.02 240); /* Slightly darker for better readability */
-  --border: oklch(93% 0.01 230);
+  --bg: #fafafb;
+  --surface: #ffffff;
+  --fg: #1c1d1f;
+  --muted: #797a7e;
+  --border: #e6e6e8;
   
-  --accent: oklch(58% 0.18 253); /* Softened Brand Blue */
-  --accent-subtle: oklch(95% 0.03 253);
-  --accent-fg: oklch(100% 0 0);
+  --accent: #2c6bf7; /* Softened Brand Blue */
+  --accent-subtle: #f0f4fe;
+  --accent-fg: #ffffff;
   
-  --secondary: oklch(75% 0.15 150); /* Soft Green */
-  --secondary-subtle: oklch(95% 0.03 150);
+  --secondary: #4ade80; /* Soft Green */
+  --secondary-subtle: #f0fdf4;
   
-  --warning: oklch(75% 0.18 70);
-  --danger: oklch(65% 0.2 30);
+  --warning: #fbbf24;
+  --danger: #ef4444;
 
   /* Typography - Baemin Fonts */
   --font-body: 'Jua', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -38,7 +38,7 @@
   --shadow-md: 0 10px 24px rgba(0, 0, 0, 0.06);
 
   /* Existing Leaflet Map layout helpers */
-  --line: color-mix(in oklch, var(--fg), transparent 84%);
+  --line: rgba(28, 29, 31, 0.16);
 }
 
 * {
@@ -175,11 +175,11 @@ button:active {
   border-radius: var(--radius-full);
   background: linear-gradient(135deg, var(--accent-subtle) 0%, rgba(255, 255, 255, 0.8) 100%);
   color: var(--accent);
-  border: 1px solid color-mix(in oklch, var(--accent) 25%, transparent);
+  border: 1px solid rgba(44, 107, 247, 0.25);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent) 0%, oklch(50% 0.18 253) 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, #1a56db 100%);
   color: var(--accent-fg);
   padding: 14px 24px;
   border-radius: var(--radius-md);
@@ -189,7 +189,7 @@ button:active {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 6px 20px oklch(58% 0.18 253 / 0.25);
+  box-shadow: 0 6px 20px rgba(44, 107, 247, 0.25);
 }
 
 .btn-primary:hover {
@@ -265,7 +265,7 @@ select {
 }
 
 select:hover:not(:disabled) {
-  border-color: color-mix(in oklch, var(--accent) 45%, var(--border));
+  border-color: rgba(44, 107, 247, 0.45);
   background-color: var(--bg);
 }
 
@@ -423,7 +423,7 @@ input:focus, textarea:focus, select:focus {
   justify-content: center;
   font-size: 32px;
   margin: 0 auto 16px;
-  box-shadow: 0 8px 16px oklch(65% 0.18 240 / 0.2);
+  box-shadow: 0 8px 16px rgba(44, 107, 247, 0.2);
 }
 .brand-section h1 {
   font-size: 28px;
@@ -557,7 +557,7 @@ input:focus, textarea:focus, select:focus {
   align-items: center;
   justify-content: center;
   font-size: 24px;
-  box-shadow: 0 8px 24px oklch(65% 0.18 240 / 0.3);
+  box-shadow: 0 8px 24px rgba(44, 107, 247, 0.3);
   z-index: 1100;
 }
 
@@ -1001,11 +1001,11 @@ input:focus, textarea:focus, select:focus {
 .button--dark {
   background: var(--accent);
   color: var(--accent-fg);
-  box-shadow: 0 4px 12px oklch(65% 0.18 240 / 0.2);
+  box-shadow: 0 4px 12px rgba(44, 107, 247, 0.2);
 }
 
 .button--dark:hover {
-  background: oklch(60% 0.18 240);
+  background: #1d4ed8;
 }
 
 .button--light {

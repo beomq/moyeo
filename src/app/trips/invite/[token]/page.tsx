@@ -219,7 +219,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
         {/* Action Flows based on Authentication state */}
         {!isLoggedIn && supabase !== null ? (
           <div>
-            <div className="auth-status" style={{ marginBottom: "20px", backgroundColor: "oklch(95% 0.05 70)", color: "oklch(60% 0.18 70)", padding: "12px", borderRadius: "12px" }}>
+            <div className="auth-status" style={{ marginBottom: "20px", backgroundColor: "#fef3c7", color: "#d97706", padding: "12px", borderRadius: "12px" }}>
               ⚠️ 여행 일정에 참여하려면 로그인이 필요합니다.
             </div>
             <Link 

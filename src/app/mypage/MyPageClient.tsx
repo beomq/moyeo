@@ -100,10 +100,10 @@ export function MyPageClient({
   const displayCompanions = companions.filter((c) => c.name !== userEmail && c.name !== displayName && c.name !== "여행자");
 
   const categoryColors: Record<string, string> = {
-    식비: "oklch(65% 0.18 20)",      // Reddish
-    쇼핑: "oklch(75% 0.15 150)",     // Greenish
-    교통: "oklch(65% 0.18 240)",     // Blueish
-    숙박: "oklch(60% 0.18 300)",     // Purple/Pink
+    식비: "#ef4444",      // Reddish
+    쇼핑: "#10b981",     // Greenish
+    교통: "#3b82f6",     // Blueish
+    숙박: "#ec4899",     // Purple/Pink
     기타: "var(--muted)"
   };
 
@@ -153,8 +153,8 @@ export function MyPageClient({
                 padding: "4px 10px",
                 borderRadius: "8px",
                 fontSize: "11px",
-                color: "oklch(60% 0.15 20)",
-                backgroundColor: "color-mix(in oklch, var(--danger) 8%, var(--surface))",
+                color: "#dc2626",
+                backgroundColor: "#fef2f2",
                 border: "1px solid var(--border)",
                 cursor: "pointer",
                 margin: "0 auto 12px",
@@ -318,7 +318,7 @@ export function MyPageClient({
               gap: "8px",
               fontWeight: 700,
               fontSize: "14px",
-              color: "oklch(60% 0.15 20)",
+              color: "#dc2626",
               border: "1px solid var(--border)"
             }}
           >

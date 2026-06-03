@@ -139,7 +139,7 @@ export function NewTripClient() {
               name="baseCurrency" 
               type="text" 
               value={currentCountryInfo.currency} 
-              style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "oklch(95% 0 0)", fontWeight: "bold", color: "var(--muted)", textAlign: "center" }}
+              style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "#f3f4f6", fontWeight: "bold", color: "var(--muted)", textAlign: "center" }}
               readOnly 
               required 
             />

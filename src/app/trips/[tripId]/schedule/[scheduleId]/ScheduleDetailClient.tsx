@@ -758,7 +758,7 @@ export function ScheduleDetailClient({
         );
       case "unsettled":
         return (
-          <span className="badge" style={{ backgroundColor: "oklch(95% 0.05 70)", color: "oklch(70% 0.18 70)", fontSize: "10px", padding: "3px 8px" }}>
+          <span className="badge" style={{ backgroundColor: "#fef3c7", color: "#d97706", fontSize: "10px", padding: "3px 8px" }}>
             <i className="fa-solid fa-hourglass-half" style={{ marginRight: "4px" }}></i>송금 대기
           </span>
         );
@@ -828,7 +828,7 @@ export function ScheduleDetailClient({
           <div style={{
             width: "100%",
             height: "100%",
-            backgroundColor: "oklch(96% 0.01 250)",
+            backgroundColor: "#f3f4f6",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -950,7 +950,7 @@ export function ScheduleDetailClient({
                 padding: "12px",
                 borderRadius: "14px",
                 border: "1px solid var(--border)",
-                backgroundColor: "oklch(95% 0.02 20)",
+                backgroundColor: "#fef2f2",
                 color: "#FF0000",
                 textDecoration: "none",
                 fontSize: "12px",
@@ -1009,7 +1009,7 @@ export function ScheduleDetailClient({
                         background: "none",
                         border: "none",
                         fontSize: "28px",
-                        color: isActive ? "oklch(76% 0.18 80)" : "var(--border)",
+                        color: isActive ? "#eab308" : "var(--border)",
                         cursor: "pointer",
                         transition: "transform 0.15s ease"
                       }}
@@ -1042,7 +1042,7 @@ export function ScheduleDetailClient({
                           />
                           <span style={{ fontWeight: 700, color: "var(--fg)" }}>{memberName}</span>
                         </div>
-                        <div style={{ color: "oklch(76% 0.18 80)", letterSpacing: "2px", fontSize: "12px" }}>
+                        <div style={{ color: "#eab308", letterSpacing: "2px", fontSize: "12px" }}>
                           {"★".repeat(rating.rating)}
                           {"☆".repeat(5 - rating.rating)}
                         </div>
@@ -1116,7 +1116,7 @@ export function ScheduleDetailClient({
                 <div key={idx} className="card" style={{ padding: "12px 16px", marginBottom: "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <a href={link.url} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, overflow: "hidden" }}>
                     <div style={{
-                      backgroundColor: link.type === "youtube" ? "oklch(95% 0.02 20)" : "var(--accent-subtle)",
+                      backgroundColor: link.type === "youtube" ? "#fef2f2" : "var(--accent-subtle)",
                       color: link.type === "youtube" ? "#FF0000" : "var(--accent)",
                       width: "36px",
                       height: "36px",

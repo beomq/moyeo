@@ -122,8 +122,8 @@ export function CustomDialog({
               fontSize: "14px",
               fontWeight: 700,
               boxShadow: type === "confirm" 
-                ? "0 4px 12px oklch(65% 0.18 240 / 0.15)" 
-                : "0 4px 12px oklch(75% 0.15 150 / 0.15)"
+                ? "0 4px 12px rgba(44, 107, 247, 0.15)" 
+                : "0 4px 12px rgba(74, 222, 128, 0.15)"
             }}
           >
             {confirmLabel}

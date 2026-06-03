@@ -446,9 +446,9 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
               style={{
                 padding: "14px",
                 textAlign: "center",
-                backgroundColor: isSumMatched ? "var(--secondary-subtle)" : "oklch(95% 0.03 30)",
+                backgroundColor: isSumMatched ? "var(--secondary-subtle)" : "#fef2f2",
                 color: isSumMatched ? "var(--secondary)" : "var(--danger)",
-                borderColor: isSumMatched ? "var(--secondary)" : "oklch(80% 0.1 30)",
+                borderColor: isSumMatched ? "var(--secondary)" : "#fca5a5",
                 fontSize: "13px",
                 fontWeight: 700,
                 marginTop: "16px"

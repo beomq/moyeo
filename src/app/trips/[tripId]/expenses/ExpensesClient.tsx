@@ -302,7 +302,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       case "settled":
         return <span className="badge" style={{ backgroundColor: "var(--secondary-subtle)", color: "var(--secondary)", fontSize: "9px" }}>정산 완료</span>;
       case "unsettled":
-        return <span className="badge" style={{ backgroundColor: "oklch(95% 0.05 70)", color: "oklch(70% 0.18 70)", fontSize: "9px" }}>송금 대기</span>;
+        return <span className="badge" style={{ backgroundColor: "#fef3c7", color: "#d97706", fontSize: "9px" }}>송금 대기</span>;
       case "unsplit":
       default:
         return <span className="badge" style={{ backgroundColor: "var(--accent-subtle)", color: "var(--accent)", fontSize: "9px" }}>미배분</span>;
@@ -706,7 +706,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                             </span>
                             {getSettlementBadge(exp.settlementStatus, exp.payerType)}
                             <span className="badge" style={{ 
-                              backgroundColor: exp.payerType === "shared" ? "var(--secondary-subtle)" : "oklch(95% 0.02 240)", 
+                              backgroundColor: exp.payerType === "shared" ? "var(--secondary-subtle)" : "#f3f4f6", 
                               color: exp.payerType === "shared" ? "var(--secondary)" : "var(--fg)", 
                               fontSize: "9px",
                               padding: "2px 6px"

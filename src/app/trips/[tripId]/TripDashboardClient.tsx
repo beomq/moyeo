@@ -88,14 +88,14 @@ function getCityCoords(city: string) {
 }
 
 function getWeatherDesc(code: number) {
-  if (code === 0) return { text: "맑음", icon: "fa-solid fa-sun", color: "oklch(70% 0.18 85)" };
-  if (code >= 1 && code <= 3) return { text: "구름 조금", icon: "fa-solid fa-cloud-sun", color: "oklch(80% 0.05 85)" };
+  if (code === 0) return { text: "맑음", icon: "fa-solid fa-sun", color: "#fbbf24" };
+  if (code >= 1 && code <= 3) return { text: "구름 조금", icon: "fa-solid fa-cloud-sun", color: "#fcd34d" };
   if (code === 45 || code === 48) return { text: "안개", icon: "fa-solid fa-smog", color: "var(--muted)" };
   if (code >= 51 && code <= 55) return { text: "이슬비", icon: "fa-solid fa-cloud-rain", color: "var(--accent)" };
   if (code >= 61 && code <= 65) return { text: "비", icon: "fa-solid fa-cloud-showers-heavy", color: "var(--accent)" };
-  if (code >= 71 && code <= 75) return { text: "눈", icon: "fa-solid fa-snowflake", color: "oklch(90% 0.02 200)" };
+  if (code >= 71 && code <= 75) return { text: "눈", icon: "fa-solid fa-snowflake", color: "#93c5fd" };
   if (code >= 80 && code <= 82) return { text: "소나기", icon: "fa-solid fa-cloud-sun-rain", color: "var(--accent)" };
-  if (code === 95) return { text: "천둥번개", icon: "fa-solid fa-cloud-bolt", color: "oklch(60% 0.18 20)" };
+  if (code === 95) return { text: "천둥번개", icon: "fa-solid fa-cloud-bolt", color: "#ef4444" };
   return { text: "흐림", icon: "fa-solid fa-cloud", color: "var(--muted)" };
 }
 
@@ -477,7 +477,7 @@ export function TripDashboardClient({
                   border: "1px solid var(--danger)",
                   padding: "5px 12px",
                   borderRadius: "8px",
-                  backgroundColor: "oklch(95% 0.05 20)",
+                  backgroundColor: "#fef2f2",
                   color: "var(--danger)",
                   cursor: "pointer"
                 }}
@@ -1021,8 +1021,8 @@ export function TripDashboardClient({
                   width: "100%",
                   padding: "11px",
                   borderRadius: "12px",
-                  border: "1px solid color-mix(in oklch, var(--danger) 55%, var(--border))",
-                  background: "color-mix(in oklch, var(--danger) 8%, var(--surface))",
+                  border: "1px solid #fca5a5",
+                  background: "#fef2f2",
                   color: "var(--danger)",
                   fontSize: "13px",
                   fontWeight: 900
