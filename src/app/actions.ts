@@ -366,7 +366,12 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   if (supabase === null) {
     throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
-  const userId = await currentUserIdOrRedirect("/mypage");
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError !== null || userData.user === null) {
+    redirect(`/login?next=${encodeURIComponent("/mypage")}`);
+  }
+  const userId = userData.user.id;
+  const userEmail = userData.user.email ?? "여행자";
 
   let finalAvatarUrl: string | null = fallbackAvatarUrl || null;
 
@@ -395,12 +400,13 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
 
   const { error } = await supabase
     .from("profiles")
-    .update({
+    .upsert({
+      id: userId,
+      email: userEmail,
       name: name.length > 0 ? name : null,
       avatar_url: finalAvatarUrl,
       updated_at: new Date().toISOString()
-    })
-    .eq("id", userId);
+    });
 
   if (error !== null) {
     throw new ServerActionError("update_profile_failed", error.message);
