@@ -75,6 +75,7 @@ export function TripsClient({ trips }: TripsClientProps) {
         </div>
         <Link
           href="/mypage"
+          prefetch={false}
           style={{
             width: "40px",
             height: "40px",

@@ -110,7 +110,7 @@ export function MyPageClient({
     <div style={{ paddingBottom: "60px", minHeight: "100vh", backgroundColor: "var(--bg)" }}>
       {/* Unified Common Header without back link since My Page is a root settings view, but a back arrow to trips list is helpful */}
       <header className="page-header glass" style={{ display: "flex", alignItems: "center", padding: "16px 20px" }}>
-        <Link href="/trips" style={{ color: "var(--fg)", fontSize: "16px", textDecoration: "none" }} aria-label="나의 여행들로 돌아가기">
+        <Link href="/trips" prefetch={false} style={{ color: "var(--fg)", fontSize: "16px", textDecoration: "none" }} aria-label="나의 여행들로 돌아가기">
           <i className="fa-solid fa-chevron-left" style={{ marginRight: "8px" }}></i>
         </Link>
         <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>마이페이지</h2>
@@ -299,6 +299,7 @@ export function MyPageClient({
           </button>
           <Link 
             href="/trips"
+            prefetch={false}
             className="btn-primary"
             style={{
               width: "100%",

@@ -437,6 +437,7 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   }
   revalidatePath("/mypage");
   revalidatePath("/trips");
+  revalidatePath("/", "layout");
 }
 
 export async function createDepositRequestAction(formData: FormData): Promise<void> {

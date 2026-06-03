@@ -1,0 +1,186 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1780489480117,
+  "projectRoot": "/Users/beomseok/Desktop/프로젝트/trip",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "tsconfig.json"
+        ]
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "next",
+        "version": "latest",
+        "category": "fullstack"
+      },
+      {
+        "name": "react",
+        "version": "latest",
+        "category": "frontend"
+      },
+      {
+        "name": "react-dom",
+        "version": "latest",
+        "category": "frontend"
+      }
+    ],
+    "packageManager": "npm",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": "npm run build",
+    "testCommand": "npm test",
+    "lintCommand": null,
+    "devCommand": "npm run dev",
+    "scripts": {
+      "dev": "next dev",
+      "build": "next build",
+      "start": "next start",
+      "test": "bun test",
+      "typecheck": "tsc --noEmit",
+      "check": "bun run typecheck && bun test && bun run build"
+    }
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": "type-based"
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "public",
+      "src"
+    ],
+    "gitBranches": null
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "design": {
+      "path": "design",
+      "purpose": null,
+      "fileCount": 10,
+      "lastAccessed": 1780489479920,
+      "keyFiles": [
+        "css_style.css",
+        "index.html",
+        "login.html",
+        "screens_expenses.html",
+        "screens_itinerary.html"
+      ]
+    },
+    "public": {
+      "path": "public",
+      "purpose": "Public files",
+      "fileCount": 11,
+      "lastAccessed": 1780489480006,
+      "keyFiles": [
+        "icon.svg",
+        "manifest.webmanifest",
+        "moyeo_logo.png",
+        "photo-compressed-arrival.svg",
+        "photo-compressed-sensoji.svg"
+      ]
+    },
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 0,
+      "lastAccessed": 1780489480052,
+      "keyFiles": []
+    },
+    "supabase": {
+      "path": "supabase",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1780489480053,
+      "keyFiles": [
+        "setup_supabase.sql"
+      ]
+    },
+    "src/app": {
+      "path": "src/app",
+      "purpose": "Application code",
+      "fileCount": 5,
+      "lastAccessed": 1780489480096,
+      "keyFiles": [
+        "actions.ts",
+        "deleteActions.ts",
+        "globals.css"
+      ]
+    },
+    "src/components": {
+      "path": "src/components",
+      "purpose": "UI components",
+      "fileCount": 11,
+      "lastAccessed": 1780489480109,
+      "keyFiles": [
+        "AuthPanel.tsx",
+        "CustomDialog.tsx",
+        "CustomSelect.tsx"
+      ]
+    },
+    "src/data": {
+      "path": "src/data",
+      "purpose": "Data files",
+      "fileCount": 3,
+      "lastAccessed": 1780489480113,
+      "keyFiles": [
+        "fixtures.ts",
+        "mock.ts",
+        "tripRepository.ts"
+      ]
+    },
+    "src/lib": {
+      "path": "src/lib",
+      "purpose": "Library code",
+      "fileCount": 15,
+      "lastAccessed": 1780489480114,
+      "keyFiles": [
+        "assert.ts",
+        "constants.ts",
+        "env.ts"
+      ]
+    },
+    "src/test": {
+      "path": "src/test",
+      "purpose": "Test files",
+      "fileCount": 13,
+      "lastAccessed": 1780489480114,
+      "keyFiles": [
+        "formData.test.ts",
+        "invite.test.ts",
+        "leafletMap.test.ts"
+      ]
+    },
+    "supabase/migrations": {
+      "path": "supabase/migrations",
+      "purpose": "Database migrations",
+      "fileCount": 8,
+      "lastAccessed": 1780489480115,
+      "keyFiles": [
+        "202606030001_trip_compass_v1.sql",
+        "202606030002_storage_and_cleanup.sql",
+        "202606030003_child_table_policies.sql"
+      ]
+    }
+  },
+  "hotPaths": [],
+  "userDirectives": []
+}
