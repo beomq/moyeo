@@ -16,7 +16,7 @@ type MockInvite = {
     start_date: string;
     end_date: string;
     description: string | null;
-  };
+  } | null;
   profiles: {
     name: string | null;
   } | null;
@@ -78,7 +78,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
     }
   }
 
-  if (!invite) {
+  if (!invite || !invite.trips) {
     return (
       <div className="narrow-panel" style={{ textAlign: "center", padding: "80px 24px" }}>
         <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: "48px", color: "var(--danger)", marginBottom: "20px" }}></i>
