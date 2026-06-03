@@ -8,6 +8,7 @@ import type { Trip, Place, ScheduleItem, Expense, TripMember, Photo } from "@/li
 import { CustomDialog } from "@/components/CustomDialog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { preparePhotoUpload } from "@/lib/photoPipeline";
+import { buildLocalDateTimeWithOffset, isTimeUnspecifiedDateTime, localDateStringFromDateTime } from "@/lib/scheduleDateTime";
 
 type ScheduleDetailClientProps = {
   readonly trip: Trip;
@@ -48,6 +49,7 @@ export function ScheduleDetailClient({
       const d = new Date(isoStr);
       const hh = String(d.getHours()).padStart(2, "0");
       const mm = String(d.getMinutes()).padStart(2, "0");
+      if (isTimeUnspecifiedDateTime(isoStr)) return "";
       return `${hh}:${mm}`;
     } catch {
       return "";
@@ -71,8 +73,8 @@ export function ScheduleDetailClient({
   const [editMemo, setEditMemo] = useState(initialMeta.memo);
   const [editStartTime, setEditStartTime] = useState(getIsoTimeString(localSchedule.startAt));
 
-  const dateBase = (localSchedule.startAt ? (localSchedule.startAt.split("T")[0] ?? trip.startDate) : trip.startDate);
-  const startAtValue = editStartTime ? `${dateBase}T${editStartTime}:00` : `${dateBase}T00:00:00`;
+  const dateBase = localSchedule.startAt ? localDateStringFromDateTime(localSchedule.startAt, trip.startDate) : trip.startDate;
+  const startAtValue = buildLocalDateTimeWithOffset({ date: dateBase, time: editStartTime });
   const endAtValue = null;
 
   const editPackedDescription = JSON.stringify({
@@ -241,8 +243,7 @@ export function ScheduleDetailClient({
       
       const dateStr = `${yyyy}.${mm}.${dd} (${dayOfWeek})`;
       
-      const isNoTime = start.getHours() === 0 && start.getMinutes() === 0;
-      if (isNoTime) {
+      if (isTimeUnspecifiedDateTime(localSchedule.startAt)) {
         return { dateStr, timeStr: "시간 미지정" };
       }
 

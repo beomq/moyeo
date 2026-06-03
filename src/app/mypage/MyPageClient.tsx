@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { updateProfileAction } from "@/app/actions";
 import { CustomDialog } from "@/components/CustomDialog";
 
 type CompanionInfo = {
@@ -17,16 +18,27 @@ type MyPageClientProps = {
   readonly totalSpending: number;
   readonly categorySpending: Record<string, number>;
   readonly companions: readonly CompanionInfo[];
+  readonly currentProfile: {
+    readonly id: string;
+    readonly email: string;
+    readonly name: string | null;
+    readonly avatarUrl: string | null;
+  } | null;
 };
 
 export function MyPageClient({
   totalTrips,
   totalSpending,
   categorySpending,
-  companions
+  companions,
+  currentProfile
 }: MyPageClientProps) {
   const router = useRouter();
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(currentProfile?.email ?? null);
+  const [profileName, setProfileName] = useState(currentProfile?.name ?? "");
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState(currentProfile?.avatarUrl ?? "");
+  const [profileMessage, setProfileMessage] = useState("");
+  const [isProfileSaving, setIsProfileSaving] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
   useEffect(() => {
@@ -34,13 +46,13 @@ export function MyPageClient({
       const supabase = createSupabaseBrowserClient();
       if (supabase !== null) {
         const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
+        if (user && userEmail === null) {
           setUserEmail(user.email ?? "여행자");
         }
       }
     }
     fetchUser();
-  }, []);
+  }, [userEmail]);
 
   async function handleLogout() {
     setIsLogoutConfirmOpen(false);
@@ -51,6 +63,21 @@ export function MyPageClient({
     router.push("/login");
   }
 
+  async function handleProfileSubmit(formData: FormData) {
+    setIsProfileSaving(true);
+    setProfileMessage("");
+    try {
+      await updateProfileAction(formData);
+      setProfileMessage("프로필이 저장되었습니다.");
+      router.refresh();
+    } catch (error) {
+      console.error("프로필 저장 실패:", error);
+      setProfileMessage("프로필 저장에 실패했습니다. 사진 URL 형식을 확인해주세요.");
+    } finally {
+      setIsProfileSaving(false);
+    }
+  }
+
   // Get percentage for each category
   const categoriesList = Object.entries(categorySpending)
     .map(([category, amount]) => {
@@ -59,10 +86,12 @@ export function MyPageClient({
     })
     .sort((a, b) => b.amount - a.amount);
 
-  const userInitials = userEmail ? userEmail.slice(0, 2).toUpperCase() : "TR";
+  const trimmedProfileName = profileName.trim();
+  const displayName = trimmedProfileName || userEmail?.split("@")[0] || "여행자";
+  const userInitials = displayName.slice(0, 2).toUpperCase();
 
   // Filter out own dummy member names from display list for readability if needed
-  const displayCompanions = companions.filter((c) => c.name !== userEmail && c.name !== "여행자");
+  const displayCompanions = companions.filter((c) => c.name !== userEmail && c.name !== displayName && c.name !== "여행자");
 
   const categoryColors: Record<string, string> = {
     식비: "oklch(65% 0.18 20)",      // Reddish
@@ -87,8 +116,8 @@ export function MyPageClient({
         {/* User Card */}
         <div className="card" style={{ padding: "24px", borderRadius: "24px", textAlign: "center", marginBottom: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
           <div style={{
-            width: "64px",
-            height: "64px",
+            width: "72px",
+            height: "72px",
             borderRadius: "50%",
             backgroundColor: "var(--accent-subtle)",
             color: "var(--accent)",
@@ -98,22 +127,71 @@ export function MyPageClient({
             fontSize: "20px",
             fontWeight: 900,
             margin: "0 auto 12px",
-            border: "2px solid var(--border)"
+            border: "2px solid var(--border)",
+            overflow: "hidden"
           }}>
-            {userInitials}
+            {profileAvatarUrl.trim() ? (
+              <img src={profileAvatarUrl.trim()} alt={`${displayName} 프로필 사진`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : (
+              userInitials
+            )}
           </div>
           <h2 style={{ fontSize: "18px", fontWeight: 800, color: "var(--fg)", marginBottom: "4px" }}>
-            {userEmail || "여행자"}
+            {displayName}
           </h2>
-          <p style={{ fontSize: "13px", color: "var(--muted)", marginBottom: "16px" }}>즐겁고 안전한 여행 되세요!</p>
+          <p style={{ fontSize: "13px", color: "var(--muted)", marginBottom: "16px" }}>
+            {userEmail ?? "로그인 후 프로필을 저장할 수 있습니다."}
+          </p>
           <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
             <span className="badge" style={{ backgroundColor: "var(--bg)", border: "1px solid var(--border)", color: "var(--fg)" }}>
               총 {totalTrips}개의 여행
             </span>
             <span className="badge" style={{ backgroundColor: "var(--accent-subtle)", color: "var(--accent)" }}>
-              {userEmail ? "정회원" : "미로그인"}
+              {userEmail ? "여행자" : "미로그인"}
             </span>
           </div>
+
+          <form action={handleProfileSubmit} style={{ marginTop: "18px", textAlign: "left", display: "grid", gap: "10px" }}>
+            <div>
+              <label style={{ fontSize: "11px", color: "var(--muted)", fontWeight: 800, display: "block", marginBottom: "4px" }}>
+                표시 이름
+              </label>
+              <input
+                name="name"
+                type="text"
+                value={profileName}
+                onChange={(event) => setProfileName(event.target.value)}
+                placeholder="동행들이 알아볼 이름"
+                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: "11px", color: "var(--muted)", fontWeight: 800, display: "block", marginBottom: "4px" }}>
+                프로필 사진 URL
+              </label>
+              <input
+                name="avatarUrl"
+                type="url"
+                value={profileAvatarUrl}
+                onChange={(event) => setProfileAvatarUrl(event.target.value)}
+                placeholder="https://..."
+                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={isProfileSaving || userEmail === null}
+              style={{ width: "100%", padding: "12px", borderRadius: "12px", fontSize: "13px", fontWeight: 800, opacity: isProfileSaving || userEmail === null ? 0.7 : 1 }}
+            >
+              {isProfileSaving ? "저장 중..." : "프로필 저장"}
+            </button>
+            {profileMessage && (
+              <p style={{ margin: 0, fontSize: "12px", color: profileMessage.includes("실패") ? "var(--danger)" : "var(--accent)", textAlign: "center" }}>
+                {profileMessage}
+              </p>
+            )}
+          </form>
         </div>
 
         {/* Unified Statistics Card: Cumulative spending */}
@@ -159,29 +237,14 @@ export function MyPageClient({
         {/* Companions Breakdown */}
         <div className="card" style={{ padding: "20px", borderRadius: "24px", marginBottom: "24px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
           <h3 style={{ fontSize: "15px", fontWeight: 900, color: "var(--fg)", marginBottom: "16px" }}>
-            👥 누구랑 여행을 같이 갔나요?
+            누구랑 여행을 같이 갔나요?
           </h3>
           {displayCompanions.length === 0 ? (
             <p style={{ fontSize: "13px", color: "var(--muted)", textAlign: "center", padding: "12px 0" }}>아직 등록된 다른 멤버가 없습니다.</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               {displayCompanions.map((comp) => (
-                <div key={comp.name} style={{ display: "flex", alignItems: "center", gap: "12px", paddingBottom: "8px", borderBottom: "1px dashed var(--border)" }}>
-                  <div style={{
-                    width: "36px",
-                    height: "36px",
-                    borderRadius: "50%",
-                    backgroundColor: "var(--surface)",
-                    border: "1px solid var(--border)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "13px",
-                    fontWeight: "bold",
-                    color: "var(--muted)"
-                  }}>
-                    {comp.name.slice(0, 2).toUpperCase()}
-                  </div>
+                <div key={comp.name} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "10px 0", borderBottom: "1px dashed var(--border)" }}>
                   <div style={{ flex: 1 }}>
                     <span style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", display: "block" }}>{comp.name}</span>
                     <span style={{ fontSize: "11px", color: "var(--muted)" }}>

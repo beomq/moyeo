@@ -1,11 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createEqualExpenseAction } from "@/app/actions";
 import type { Trip, TripMember, ScheduleItem } from "@/lib/types";
-import DatePicker from "react-datepicker";
-import "react-datepicker/dist/react-datepicker.css";
-import { ko } from "date-fns/locale/ko";
+import { buildTripExpenseDateOptions, getTripExpenseDateOptionId, getTripExpenseDateOptionIdForDate, resolveTripExpenseDateOptionDate } from "@/lib/tripDateOptions";
 
 export type OcrExpenseDraft = {
   readonly title: string;
@@ -26,6 +24,55 @@ type ExpenseFormModalProps = {
   readonly schedules: readonly ScheduleItem[];
   readonly treasurerId: string;
 };
+
+const PAYMENT_TYPES = ["individual-card", "individual-cash", "shared-card", "shared-cash"] as const;
+type PaymentType = (typeof PAYMENT_TYPES)[number];
+
+type PaymentParts = {
+  readonly payerType: "shared" | "individual";
+  readonly payMethod: "card" | "cash";
+};
+
+function readPaymentType(value: string): PaymentType {
+  switch (value) {
+    case "individual-card":
+    case "individual-cash":
+    case "shared-card":
+    case "shared-cash":
+      return value;
+    default:
+      return "individual-card";
+  }
+}
+
+function assertNever(value: never): never {
+  throw new Error(`Unhandled payment type: ${value}`);
+}
+
+function unpackPaymentType(paymentType: PaymentType): PaymentParts {
+  switch (paymentType) {
+    case "individual-card":
+      return { payerType: "individual", payMethod: "card" };
+    case "individual-cash":
+      return { payerType: "individual", payMethod: "cash" };
+    case "shared-card":
+      return { payerType: "shared", payMethod: "card" };
+    case "shared-cash":
+      return { payerType: "shared", payMethod: "cash" };
+    default:
+      return assertNever(paymentType);
+  }
+}
+
+const compactFieldStyle = {
+  padding: "12px",
+  borderRadius: "12px",
+  border: "1px solid var(--border)",
+  width: "100%",
+  height: "46px",
+  backgroundColor: "var(--surface)",
+  fontSize: "14px"
+} as const;
 
 export function ExpenseFormModal({ 
   trip, 
@@ -56,30 +103,24 @@ export function ExpenseFormModal({
     fetchRates();
   }, [trip.baseCurrency]);
 
-  const formatDateString = (d: Date) => {
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  };
-
   // Standard Form states
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
   const [titleText, setTitleText] = useState("");
   const [amountInput, setAmountInput] = useState<number | "">("");
   const [currency, setCurrency] = useState(trip.baseCurrency === "KRW" && trip.title.includes("Tokyo") ? "JPY" : trip.baseCurrency);
-  const [dateText, setDateText] = useState(trip.startDate);
+  const expenseDateOptions = useMemo(() => buildTripExpenseDateOptions(trip.startDate, trip.endDate), [trip.startDate, trip.endDate]);
+  const [selectedExpenseDateOptionId, setSelectedExpenseDateOptionId] = useState(getTripExpenseDateOptionId(trip.startDate));
   const [isDateReadOnly, setIsDateReadOnly] = useState(false);
-  const [paymentType, setPaymentType] = useState<"individual-card" | "individual-cash" | "shared-card" | "shared-cash">("individual-card");
+  const [paymentType, setPaymentType] = useState<PaymentType>("individual-card");
   const [noteText, setNoteText] = useState("");
 
   // OCR Form states
-  const [ocrPaymentType, setOcrPaymentType] = useState<"individual-card" | "individual-cash" | "shared-card" | "shared-cash">("individual-card");
+  const [ocrPaymentType, setOcrPaymentType] = useState<PaymentType>("individual-card");
 
   // Shared Budget Deposit (회비 입금) Form states
   const [depositAmount, setDepositAmount] = useState<number | "">("");
   const [depositPaidBy, setDepositPaidBy] = useState(members[0]?.id || "u-owner");
-  const [depositDate, setDepositDate] = useState(trip.startDate);
+  const [selectedDepositDateOptionId, setSelectedDepositDateOptionId] = useState(getTripExpenseDateOptionId(trip.startDate));
   const [depositMemo, setDepositMemo] = useState("회비 납부");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -111,17 +152,18 @@ export function ExpenseFormModal({
     setSelectedScheduleId(scheduleId);
     if (!scheduleId) {
       setTitleText("");
-      setDateText(trip.startDate);
+      setSelectedExpenseDateOptionId(getTripExpenseDateOptionId(trip.startDate));
       setIsDateReadOnly(false);
     } else {
       const sch = schedules.find((s) => s.id === scheduleId);
       if (sch) {
         setTitleText(sch.title);
         if (sch.startAt) {
-          setDateText(sch.startAt.split("T")[0] || trip.startDate);
+          const scheduleDate = sch.startAt.split("T")[0] ?? trip.startDate;
+          setSelectedExpenseDateOptionId(getTripExpenseDateOptionIdForDate(scheduleDate, trip.startDate, trip.endDate));
           setIsDateReadOnly(true);
         } else {
-          setDateText(trip.startDate);
+          setSelectedExpenseDateOptionId(getTripExpenseDateOptionId(trip.startDate));
           setIsDateReadOnly(false);
         }
       }
@@ -142,19 +184,21 @@ export function ExpenseFormModal({
   }
 
   // Pack memo strings
-  const [payerType, payMethod] = paymentType.split("-") as ["shared" | "individual", "card" | "cash"];
+  const expenseDate = resolveTripExpenseDateOptionDate(expenseDateOptions, selectedExpenseDateOptionId, trip.startDate);
+  const depositDate = resolveTripExpenseDateOptionDate(expenseDateOptions, selectedDepositDateOptionId, trip.startDate);
+  const paymentParts = unpackPaymentType(paymentType);
   const packedMemo = JSON.stringify({
     note: noteText,
-    payerType,
-    payMethod,
+    payerType: paymentParts.payerType,
+    payMethod: paymentParts.payMethod,
     isDeposit: false
   });
 
-  const [ocrPayerType, ocrPayMethod] = ocrPaymentType.split("-") as ["shared" | "individual", "card" | "cash"];
+  const ocrPaymentParts = unpackPaymentType(ocrPaymentType);
   const packedOcrMemo = JSON.stringify({
     note: ocrDraft.memo || "",
-    payerType: ocrPayerType,
-    payMethod: ocrPayMethod,
+    payerType: ocrPaymentParts.payerType,
+    payMethod: ocrPaymentParts.payMethod,
     isDeposit: false
   });
 
@@ -265,7 +309,7 @@ export function ExpenseFormModal({
             <input name="settlementStatus" type="hidden" value="unsplit" />
             <input name="fxRate" type="hidden" value={calculatedFxRate} />
             <input name="memo" type="hidden" value={packedMemo} />
-            <input name="expenseDate" type="hidden" value={dateText} />
+            <input name="expenseDate" type="hidden" value={expenseDate} />
 
             {/* Itinerary Schedule linkage */}
             <div className="input-group">
@@ -337,7 +381,7 @@ export function ExpenseFormModal({
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>결제자</label>
                 <select
                   name="paidBy"
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
+                  style={compactFieldStyle}
                 >
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>{m.name}</option>
@@ -346,23 +390,21 @@ export function ExpenseFormModal({
               </div>
               <div>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>결제 일자</label>
-                <div className="datepicker-input-wrapper">
-                  <DatePicker
-                    selected={dateText ? new Date(dateText) : null}
-                    onChange={(date: Date | null) => {
-                      if (date && !isDateReadOnly) {
-                        setDateText(formatDateString(date));
-                      }
-                    }}
-                    dateFormat="yyyy년 MM월 dd일"
-                    locale={ko}
-                    placeholderText="결제 일자를 선택하세요"
-                    className="datepicker-input"
-                    disabled={isDateReadOnly}
-                    required
-                  />
-                  <i className="fa-regular fa-calendar"></i>
-                </div>
+                <select
+                  value={selectedExpenseDateOptionId}
+                  onChange={(event) => setSelectedExpenseDateOptionId(event.target.value)}
+                  disabled={isDateReadOnly}
+                  style={{
+                    ...compactFieldStyle,
+                    backgroundColor: isDateReadOnly ? "var(--border)" : "var(--surface)",
+                    color: isDateReadOnly ? "var(--muted)" : "var(--fg)"
+                  }}
+                  required
+                >
+                  {expenseDateOptions.map((option) => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -371,8 +413,8 @@ export function ExpenseFormModal({
               <label>결제 방식 및 수단</label>
               <select
                 value={paymentType}
-                onChange={(e) => setPaymentType(e.target.value as any)}
-                style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)", fontSize: "14px" }}
+                onChange={(e) => setPaymentType(readPaymentType(e.target.value))}
+                style={compactFieldStyle}
               >
                 <option value="individual-card">개인돈 - 카드</option>
                 <option value="individual-cash">개인돈 - 현금</option>
@@ -460,8 +502,8 @@ export function ExpenseFormModal({
                 <label>결제 방식 및 수단</label>
                 <select
                   value={ocrPaymentType}
-                  onChange={(e) => setOcrPaymentType(e.target.value as any)}
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)", fontSize: "14px" }}
+                  onChange={(e) => setOcrPaymentType(readPaymentType(e.target.value))}
+                  style={compactFieldStyle}
                 >
                   <option value="individual-card">개인돈 - 카드</option>
                   <option value="individual-cash">개인돈 - 현금</option>
@@ -517,7 +559,7 @@ export function ExpenseFormModal({
                   name="paidBy"
                   value={depositPaidBy}
                   onChange={(e) => setDepositPaidBy(e.target.value)}
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", height: "46px", backgroundColor: "var(--surface)" }}
+                  style={compactFieldStyle}
                 >
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>{m.name}</option>
@@ -526,22 +568,16 @@ export function ExpenseFormModal({
               </div>
               <div>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>납부 일자</label>
-                <div className="datepicker-input-wrapper">
-                  <DatePicker
-                    selected={depositDate ? new Date(depositDate) : null}
-                    onChange={(date: Date | null) => {
-                      if (date) {
-                        setDepositDate(formatDateString(date));
-                      }
-                    }}
-                    dateFormat="yyyy년 MM월 dd일"
-                    locale={ko}
-                    placeholderText="납부 일자를 선택하세요"
-                    className="datepicker-input"
-                    required
-                  />
-                  <i className="fa-regular fa-calendar"></i>
-                </div>
+                <select
+                  value={selectedDepositDateOptionId}
+                  onChange={(event) => setSelectedDepositDateOptionId(event.target.value)}
+                  style={compactFieldStyle}
+                  required
+                >
+                  {expenseDateOptions.map((option) => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
+                  ))}
+                </select>
               </div>
             </div>
 

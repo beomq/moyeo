@@ -356,6 +356,44 @@ export async function updateTripAction(formData: FormData): Promise<void> {
   revalidatePath(`/trips/${tripId}`);
 }
 
+export async function updateProfileAction(formData: FormData): Promise<void> {
+  const nameValue = formData.get("name");
+  const avatarUrlValue = formData.get("avatarUrl");
+  const name = typeof nameValue === "string" ? nameValue.trim() : "";
+  const avatarUrl = typeof avatarUrlValue === "string" ? avatarUrlValue.trim() : "";
+
+  if (avatarUrl.length > 0) {
+    try {
+      const parsedUrl = new URL(avatarUrl);
+      if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+        throw new ServerActionError("update_profile_failed", "invalid avatar url");
+      }
+    } catch {
+      throw new ServerActionError("update_profile_failed", "invalid avatar url");
+    }
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+  const userId = await currentUserIdOrRedirect("/mypage");
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      name: name.length > 0 ? name : null,
+      avatar_url: avatarUrl.length > 0 ? avatarUrl : null,
+      updated_at: new Date().toISOString()
+    })
+    .eq("id", userId);
+
+  if (error !== null) {
+    throw new ServerActionError("update_profile_failed", error.message);
+  }
+  revalidatePath("/mypage");
+}
+
 export async function createDepositRequestAction(formData: FormData): Promise<void> {
   const tripId = formData.get("tripId") as string;
   const amountStr = formData.get("amount") as string;
@@ -446,4 +484,3 @@ export async function updateDepositRequestStatusAction(formData: FormData): Prom
   revalidatePath(`/trips/${tripId}/expenses`);
   redirect(`/trips/${tripId}/expenses`);
 }
-

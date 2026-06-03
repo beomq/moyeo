@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createScheduleAction } from "@/app/actions";
 import { deleteScheduleAction } from "@/app/deleteActions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember } from "@/lib/types";
+import { buildLocalDateTimeWithOffset, isTimeUnspecifiedDateTime, localDateStringFromDateTime } from "@/lib/scheduleDateTime";
 import { TripNav } from "@/components/TripNav";
 import { CustomDialog } from "@/components/CustomDialog";
 import { AddPlaceModal } from "../places/AddPlaceModal";
@@ -111,7 +112,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
   // Filter schedules matching the selected date
   const filteredSchedules = localSchedules.filter((item) => {
-    const itemDate = item.startAt ? item.startAt.split("T")[0] : "";
+    const itemDate = item.startAt ? localDateStringFromDateTime(item.startAt, selectedDateStr) : "";
     return itemDate === selectedDateStr;
   });
   
@@ -145,8 +146,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   function formatTimeRange(startIso?: string | null): string {
     if (!startIso) return "";
     const start = new Date(startIso);
-    const isNoTime = start.getHours() === 0 && start.getMinutes() === 0;
-    if (isNoTime) {
+    if (isTimeUnspecifiedDateTime(startIso)) {
       return "";
     }
     return start.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -396,7 +396,11 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               <input name="tripId" type="hidden" value={trip.id} />
               
               {/* Auto designated form parameters based on selectedDateStr and simplified input fields */}
-              <input type="hidden" name="startAt" value={inputStartTime ? `${selectedDateStr}T${inputStartTime}` : `${selectedDateStr}T00:00`} />
+              <input
+                type="hidden"
+                name="startAt"
+                value={buildLocalDateTimeWithOffset({ date: selectedDateStr, time: inputStartTime })}
+              />
 
               {/* 1. Place select box first (triggers auto title) */}
               <div className="input-group">
@@ -450,7 +454,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
               {/* 3. Time selector (Simple optional inputs, no checkboxes) */}
               <div className="card" style={{ padding: "16px", marginBottom: "16px", backgroundColor: "var(--surface)" }}>
-                <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--fg)", marginBottom: "8px" }}>⏱️ 시간 설정 (선택 사항)</div>
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--fg)", marginBottom: "8px" }}>시간 설정 (선택 사항)</div>
                 <div>
                   <label style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "4px", display: "block" }}>시작 시각</label>
                   <input 

@@ -1,7 +1,40 @@
 import { listTrips, getTripWorkspace } from "@/data/tripRepository";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MyPageClient } from "./MyPageClient";
 
+type CurrentProfile = {
+  readonly id: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly avatarUrl: string | null;
+};
+
+async function getCurrentProfile(): Promise<CurrentProfile | null> {
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    return null;
+  }
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError !== null || authData.user === null) {
+    return null;
+  }
+  const fallbackEmail = authData.user.email ?? "여행자";
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, email, name, avatar_url")
+    .eq("id", authData.user.id)
+    .maybeSingle();
+
+  return {
+    id: authData.user.id,
+    email: profile?.email ?? fallbackEmail,
+    name: profile?.name ?? null,
+    avatarUrl: profile?.avatar_url ?? null
+  };
+}
+
 export default async function MyPage() {
+  const currentProfile = await getCurrentProfile();
   const trips = await listTrips();
   
   // Consolidate data across all trips
@@ -43,6 +76,9 @@ export default async function MyPage() {
 
     // 2. Companions count (excluding default self-identities for demo if possible)
     ws.members.forEach((member) => {
+      if (currentProfile !== null && member.id === currentProfile.id) {
+        return;
+      }
       // In demo or supabase, let's group by member names
       const name = member.name;
       if (!companionCounts[name]) {
@@ -65,6 +101,7 @@ export default async function MyPage() {
       totalSpending={totalSpending}
       categorySpending={categorySpending}
       companions={companionsList}
+      currentProfile={currentProfile}
     />
   );
 }

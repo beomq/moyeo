@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { TripNav } from "@/components/TripNav";
 import type { Trip, ScheduleItem, Place, Expense, TripMember } from "@/lib/types";
 import { CustomDialog } from "@/components/CustomDialog";
 import { updateTripAction } from "@/app/actions";
+import { deleteTripAction } from "@/app/deleteActions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -166,6 +167,7 @@ export function TripDashboardClient({
   // Edit Trip states
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isTreasurerModalOpen, setIsTreasurerModalOpen] = useState(false);
+  const deleteTripFormRef = useRef<HTMLFormElement>(null);
   const [editTitle, setEditTitle] = useState(trip.title);
 
   const [editDateRange, setEditDateRange] = useState<[Date | null, Date | null]>([
@@ -319,6 +321,8 @@ export function TripDashboardClient({
     type: "alert" | "confirm";
     title: string;
     message: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
     onConfirm: () => void;
     onCancel?: () => void;
   }>({
@@ -393,6 +397,18 @@ export function TripDashboardClient({
     }
   }
 
+  const weatherCardStyle = {
+    margin: "0 0 16px",
+    padding: "20px",
+    borderRadius: "20px",
+    border: "1px solid var(--border)",
+    boxShadow: "var(--shadow-sm)",
+    backgroundColor: "var(--surface)",
+    minHeight: "112px",
+    display: "flex",
+    alignItems: "center"
+  } as const;
+
   return (
     <div style={{ paddingBottom: "100px" }}>
       <header className="trip-hero" style={{ padding: "44px 24px 20px" }}>
@@ -452,20 +468,13 @@ export function TripDashboardClient({
         
         {/* Prominent Weather Status Card replacing Current Location / Next Plan */}
         {weatherLoading ? (
-          <div className="card" style={{ padding: "20px", textAlign: "center", marginBottom: "16px", borderRadius: "18px" }}>
+          <div className="card" style={{ ...weatherCardStyle, justifyContent: "center", textAlign: "center" }}>
             <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--accent)" }}></i>날씨 정보를 불러오는 중...
           </div>
         ) : (weatherInfo && weather) ? (
           <div className="card" style={{
-            margin: "0 0 16px",
-            padding: "20px",
-            borderRadius: "20px",
-            border: "1px solid var(--border)",
-            boxShadow: "var(--shadow-sm)",
-            display: "flex",
-            alignItems: "center",
+            ...weatherCardStyle,
             justifyContent: "space-between",
-            backgroundColor: "var(--surface)"
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
               <div style={{ fontSize: "36px", color: weatherInfo.color }}>
@@ -482,7 +491,7 @@ export function TripDashboardClient({
             </div>
           </div>
         ) : (
-          <div className="card" style={{ padding: "20px", textAlign: "center", marginBottom: "16px", color: "var(--muted)", borderRadius: "18px" }}>
+          <div className="card" style={{ ...weatherCardStyle, justifyContent: "center", textAlign: "center", color: "var(--muted)" }}>
             날씨 정보를 불러올 수 없습니다.
           </div>
         )}
@@ -707,6 +716,8 @@ export function TripDashboardClient({
         type={dialog.type}
         title={dialog.title}
         message={dialog.message}
+        {...(dialog.confirmLabel === undefined ? {} : { confirmLabel: dialog.confirmLabel })}
+        {...(dialog.cancelLabel === undefined ? {} : { cancelLabel: dialog.cancelLabel })}
         onConfirm={dialog.onConfirm}
         onCancel={dialog.onCancel}
       />
@@ -733,7 +744,9 @@ export function TripDashboardClient({
               padding: "28px 24px",
               boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
               border: "1px solid var(--border)",
-              position: "relative"
+              position: "relative",
+              maxHeight: "90vh",
+              overflowY: "auto"
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -755,7 +768,7 @@ export function TripDashboardClient({
             </button>
 
             <h3 style={{ fontSize: "18px", fontWeight: 900, marginBottom: "20px", color: "var(--fg)" }}>
-              ✈️ 여행 정보 수정
+              여행 정보 수정
             </h3>
 
             <form className="stacked-form" action={updateTripAction} onSubmit={() => setIsEditModalOpen(false)}>
@@ -819,10 +832,9 @@ export function TripDashboardClient({
                     dateFormat="yyyy년 MM월 dd일"
                     locale={ko}
                     placeholderText="여행 시작일과 종료일을 선택하세요"
-                    className="datepicker-input-sm"
+                    className="datepicker-input-sm datepicker-input-no-icon"
                     required
                   />
-                  <i className="fa-regular fa-calendar" style={{ fontSize: "11px" }}></i>
                 </div>
               </div>
 
@@ -866,6 +878,45 @@ export function TripDashboardClient({
                 </button>
               </div>
             </form>
+
+            <form ref={deleteTripFormRef} action={deleteTripAction}>
+              <input type="hidden" name="tripId" value={trip.id} />
+            </form>
+            <div style={{ marginTop: "18px", paddingTop: "16px", borderTop: "1px dashed var(--border)" }}>
+              <p style={{ margin: "0 0 10px", fontSize: "11px", lineHeight: 1.5, color: "var(--muted)" }}>
+                여행을 삭제하면 사진, 일정, 장소, 경비 기록이 모두 함께 삭제됩니다. 삭제 후에는 되돌릴 수 없습니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDialog({
+                    isOpen: true,
+                    type: "confirm",
+                    title: "여행 삭제",
+        message: `"${trip.title}" 여행을 삭제하시겠습니까?\n사진, 일정, 장소, 경비 기록이 모두 삭제되며 되돌릴 수 없습니다.`,
+                    confirmLabel: "삭제하기",
+                    cancelLabel: "취소",
+                    onConfirm: () => {
+                      setDialog((prev) => ({ ...prev, isOpen: false }));
+                      deleteTripFormRef.current?.requestSubmit();
+                    },
+                    onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
+                  });
+                }}
+                style={{
+                  width: "100%",
+                  padding: "11px",
+                  borderRadius: "12px",
+                  border: "1px solid color-mix(in oklch, var(--danger) 55%, var(--border))",
+                  background: "color-mix(in oklch, var(--danger) 8%, var(--surface))",
+                  color: "var(--danger)",
+                  fontSize: "13px",
+                  fontWeight: 900
+                }}
+              >
+                여행 삭제하기
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -968,4 +1019,3 @@ export function TripDashboardClient({
     </div>
   );
 }
-

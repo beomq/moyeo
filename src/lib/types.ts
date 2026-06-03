@@ -13,6 +13,7 @@ export type Trip = {
 export type TripMember = {
   readonly id: string;
   readonly name: string;
+  readonly avatarUrl?: string;
   readonly role: TripRole;
   readonly status: "accepted" | "pending";
   readonly uploadCount: number;

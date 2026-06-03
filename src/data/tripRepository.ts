@@ -37,6 +37,7 @@ function mapMember(row: TripMemberRow): TripMember {
   return {
     id: row.user_id,
     name: row.profiles?.name ?? row.profiles?.email ?? "여행 멤버",
+    ...(row.profiles?.avatar_url === null || row.profiles?.avatar_url === undefined ? {} : { avatarUrl: row.profiles.avatar_url }),
     role: row.role,
     status: row.status,
     uploadCount: 0
@@ -201,7 +202,7 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
   }
 
   const [members, places, schedules, expenses, photoRows] = await Promise.all([
-    requireData(supabase.from("trip_members").select("*, profiles(name, email)").eq("trip_id", tripId).eq("status", "accepted")),
+    requireData(supabase.from("trip_members").select("*, profiles(name, email, avatar_url)").eq("trip_id", tripId).eq("status", "accepted")),
     requireData(supabase.from("places").select("*").eq("trip_id", tripId).order("created_at")),
     requireData(supabase.from("schedules").select("*").eq("trip_id", tripId).order("sort_order")),
     requireData(supabase.from("expenses").select("*, expense_participants(*)").eq("trip_id", tripId).order("expense_date")),
