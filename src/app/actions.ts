@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { parseEqualExpenseFormData, parseInviteFormData, parsePlaceFormData, parseScheduleFormData, parseTripFormData } from "@/lib/formData";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { normalizeAvatarPath } from "@/lib/supabase/avatar";
 import { splitEqualInBase } from "@/lib/settlement";
 
 class ServerActionError extends Error {
@@ -360,7 +361,6 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   const nameValue = formData.get("name");
   const name = typeof nameValue === "string" ? nameValue.trim() : "";
   const avatarFile = formData.get("avatarFile");
-  const fallbackAvatarUrl = formData.get("fallbackAvatarUrl") as string | null;
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
@@ -373,7 +373,9 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
   const userId = userData.user.id;
   const userEmail = userData.user.email ?? "여행자";
 
-  let finalAvatarUrl: string | null = fallbackAvatarUrl || null;
+  // 새 이미지를 업로드한 경우에만 avatar_url 을 갱신한다. 비공개 버킷이므로
+  // public URL 이 아닌 storage object path 를 저장하고, 표시 시점에 signed URL 로 변환한다.
+  let newAvatarPath: string | null = null;
 
   if (avatarFile instanceof File && avatarFile.size > 0) {
     const fileExt = avatarFile.name.split(".").pop();
@@ -391,11 +393,7 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
       throw new ServerActionError("update_profile_failed", `프로필 이미지 업로드 실패: ${uploadError.message}`);
     }
 
-    const { data } = supabase.storage
-      .from("trip-assets")
-      .getPublicUrl(filePath);
-
-    finalAvatarUrl = data.publicUrl;
+    newAvatarPath = filePath;
   }
 
   const { data: existingProfile, error: selectError } = await supabase
@@ -416,24 +414,62 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
         id: userId,
         email: userEmail,
         name: name.length > 0 ? name : null,
-        avatar_url: finalAvatarUrl,
+        avatar_url: newAvatarPath,
         updated_at: new Date().toISOString()
       });
     dbError = insertError;
   } else {
+    const updatePayload: { name: string | null; updated_at: string; avatar_url?: string } = {
+      name: name.length > 0 ? name : null,
+      updated_at: new Date().toISOString()
+    };
+    if (newAvatarPath !== null) {
+      updatePayload.avatar_url = newAvatarPath;
+    }
     const { error: updateError } = await supabase
       .from("profiles")
-      .update({
-        name: name.length > 0 ? name : null,
-        avatar_url: finalAvatarUrl,
-        updated_at: new Date().toISOString()
-      })
+      .update(updatePayload)
       .eq("id", userId);
     dbError = updateError;
   }
 
   if (dbError !== null && dbError !== undefined) {
     throw new ServerActionError("update_profile_failed", dbError.message);
+  }
+  revalidatePath("/mypage");
+  revalidatePath("/trips");
+  revalidatePath("/", "layout");
+}
+
+export async function removeProfileAvatarAction(): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError !== null || userData.user === null) {
+    redirect(`/login?next=${encodeURIComponent("/mypage")}`);
+  }
+  const userId = userData.user.id;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("avatar_url")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const storedPath = normalizeAvatarPath(profile?.avatar_url ?? null);
+  if (storedPath !== null) {
+    // 스토리지 파일 삭제 실패는 치명적이지 않으므로 무시하고 DB 비우기를 진행한다.
+    await supabase.storage.from("trip-assets").remove([storedPath]);
+  }
+
+  const { error: updateError } = await supabase
+    .from("profiles")
+    .update({ avatar_url: null, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+  if (updateError !== null) {
+    throw new ServerActionError("remove_avatar_failed", updateError.message);
   }
   revalidatePath("/mypage");
   revalidatePath("/trips");

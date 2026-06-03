@@ -1,5 +1,6 @@
 import { listTrips, getTripWorkspace } from "@/data/tripRepository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { signAvatarUrl } from "@/lib/supabase/avatar";
 import { MyPageClient } from "./MyPageClient";
 
 export const dynamic = "force-dynamic";
@@ -27,11 +28,13 @@ async function getCurrentProfile(): Promise<CurrentProfile | null> {
     .eq("id", authData.user.id)
     .maybeSingle();
 
+  const avatarUrl = await signAvatarUrl(supabase, profile?.avatar_url ?? null);
+
   return {
     id: authData.user.id,
     email: profile?.email ?? fallbackEmail,
     name: profile?.name ?? null,
-    avatarUrl: profile?.avatar_url ?? null
+    avatarUrl
   };
 }
 
@@ -45,7 +48,7 @@ export default async function MyPage() {
 
   // Statistics calculation
   let totalSpending = 0;
-  const companionCounts: Record<string, { count: number; trips: string[] }> = {};
+  const companionCounts: Record<string, { count: number; trips: string[]; avatarUrl?: string }> = {};
   const categorySpending = {
     식비: 0,
     쇼핑: 0,
@@ -87,6 +90,9 @@ export default async function MyPage() {
         companionCounts[name] = { count: 0, trips: [] };
       }
       companionCounts[name].count += 1;
+      if (member.avatarUrl && !companionCounts[name].avatarUrl) {
+        companionCounts[name].avatarUrl = member.avatarUrl;
+      }
       if (!companionCounts[name].trips.includes(ws.trip.title)) {
         companionCounts[name].trips.push(ws.trip.title);
       }

@@ -181,6 +181,67 @@
       ]
     }
   },
-  "hotPaths": [],
+  "hotPaths": [
+    {
+      "path": "src/app/mypage/page.tsx",
+      "accessCount": 5,
+      "lastAccessed": 1780490420380,
+      "type": "file"
+    },
+    {
+      "path": "src/app/actions.ts",
+      "accessCount": 4,
+      "lastAccessed": 1780490388570,
+      "type": "file"
+    },
+    {
+      "path": "src/data/tripRepository.ts",
+      "accessCount": 4,
+      "lastAccessed": 1780490441415,
+      "type": "file"
+    },
+    {
+      "path": "src/app/mypage/MyPageClient.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1780489624941,
+      "type": "file"
+    },
+    {
+      "path": "supabase/migrations/202606030005_profiles_self_update.sql",
+      "accessCount": 1,
+      "lastAccessed": 1780489688884,
+      "type": "file"
+    },
+    {
+      "path": "supabase/migrations/202606030009_profiles_update_policy_repair.sql",
+      "accessCount": 1,
+      "lastAccessed": 1780489773183,
+      "type": "file"
+    },
+    {
+      "path": "supabase/migrations/202606030007_storage_avatar_policies.sql",
+      "accessCount": 1,
+      "lastAccessed": 1780490082429,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/types.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780490229467,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/supabase/server.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780490300828,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/supabase/avatar.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780490339019,
+      "type": "file"
+    }
+  ],
   "userDirectives": []
 }

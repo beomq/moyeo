@@ -1,5 +1,6 @@
 import { getTrip, getTripExpenses, getTripMembers, getTripPhotos, getTripPlaces, getTripSchedules } from "./fixtures";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { normalizeAvatarPath, signAvatarUrlMap } from "@/lib/supabase/avatar";
 import type { Expense, Photo, Place, ScheduleItem, Trip, TripMember } from "@/lib/types";
 import type { Database, ExpenseRow, PhotoRow, PlaceRow, ScheduleRow, TripMemberRow, TripRow } from "@/lib/supabase/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -33,11 +34,16 @@ function mapTrip(row: TripRow): Trip {
   };
 }
 
-function mapMember(row: TripMemberRow): TripMember {
+function mapMember(row: TripMemberRow, signedAvatarUrls?: ReadonlyMap<string, string>): TripMember {
+  const rawAvatarUrl = row.profiles?.avatar_url;
+  const normalizedPath = rawAvatarUrl ? normalizeAvatarPath(rawAvatarUrl) : null;
+  const signedUrl = (normalizedPath && signedAvatarUrls) ? signedAvatarUrls.get(normalizedPath) : null;
+  const avatarUrl = signedUrl || rawAvatarUrl || undefined;
+
   return {
     id: row.user_id,
     name: row.profiles?.name ?? row.profiles?.email ?? "여행 멤버",
-    ...(row.profiles?.avatar_url === null || row.profiles?.avatar_url === undefined ? {} : { avatarUrl: row.profiles.avatar_url }),
+    ...(avatarUrl ? { avatarUrl } : {}),
     role: row.role,
     status: row.status,
     uploadCount: 0
@@ -208,12 +214,17 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
     requireData(supabase.from("expenses").select("*, expense_participants(*)").eq("trip_id", tripId).order("expense_date")),
     requireData(supabase.from("photos").select("*").eq("trip_id", tripId).order("taken_at"))
   ]);
-  const photoSignedUrls = await createPhotoSignedUrlMap(supabase, photoRows);
+
+  const avatarUrls = members.map((m) => m.profiles?.avatar_url).filter((url): url is string => !!url);
+  const [photoSignedUrls, avatarSignedUrls] = await Promise.all([
+    createPhotoSignedUrlMap(supabase, photoRows),
+    signAvatarUrlMap(supabase, avatarUrls)
+  ]);
 
   return {
     source: "supabase",
     trip: mapTrip(trip),
-    members: members.map(mapMember),
+    members: members.map((m) => mapMember(m, avatarSignedUrls)),
     places: places.map(mapPlace),
     schedules: schedules.map(mapSchedule),
     expenses: expenses.map(mapExpense),
