@@ -398,18 +398,42 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
     finalAvatarUrl = data.publicUrl;
   }
 
-  const { error } = await supabase
+  const { data: existingProfile, error: selectError } = await supabase
     .from("profiles")
-    .upsert({
-      id: userId,
-      email: userEmail,
-      name: name.length > 0 ? name : null,
-      avatar_url: finalAvatarUrl,
-      updated_at: new Date().toISOString()
-    });
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
 
-  if (error !== null) {
-    throw new ServerActionError("update_profile_failed", error.message);
+  if (selectError !== null) {
+    throw new ServerActionError("update_profile_failed", `기존 프로필 조회 실패: ${selectError.message}`);
+  }
+
+  let dbError;
+  if (existingProfile === null) {
+    const { error: insertError } = await supabase
+      .from("profiles")
+      .insert({
+        id: userId,
+        email: userEmail,
+        name: name.length > 0 ? name : null,
+        avatar_url: finalAvatarUrl,
+        updated_at: new Date().toISOString()
+      });
+    dbError = insertError;
+  } else {
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .update({
+        name: name.length > 0 ? name : null,
+        avatar_url: finalAvatarUrl,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", userId);
+    dbError = updateError;
+  }
+
+  if (dbError !== null && dbError !== undefined) {
+    throw new ServerActionError("update_profile_failed", dbError.message);
   }
   revalidatePath("/mypage");
   revalidatePath("/trips");
