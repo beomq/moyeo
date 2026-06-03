@@ -344,7 +344,30 @@ export function TripDashboardClient({
 
   // Hybrid Invitation Link Share / Copy Handler
   async function handleInviteShare() {
-    const inviteUrl = `${window.location.origin}/trips/invite/demo-invite-token-${trip.id}`;
+    let inviteUrl = `${window.location.origin}/trips/invite/demo-invite-token-${trip.id}`;
+    
+    const supabase = createSupabaseBrowserClient();
+    if (supabase !== null && currentUserId !== null) {
+      try {
+        const { data: newInvite, error: inviteError } = await supabase
+          .from("trip_invites")
+          .insert({
+            trip_id: trip.id,
+            role: "editor",
+            created_by: currentUserId
+          })
+          .select("token")
+          .single();
+
+        if (inviteError === null && newInvite && newInvite.token) {
+          inviteUrl = `${window.location.origin}/trips/invite/${newInvite.token}`;
+        } else {
+          console.error("초대장 생성 실패:", inviteError);
+        }
+      } catch (err) {
+        console.error("초대 요청 오류:", err);
+      }
+    }
     
     if (navigator.share) {
       try {
