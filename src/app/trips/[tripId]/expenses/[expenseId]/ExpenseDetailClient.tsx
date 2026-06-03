@@ -7,6 +7,7 @@ import { updateExpenseSplitAction } from "@/app/actions";
 import type { Trip, Expense, TripMember } from "@/lib/types";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { TripNav } from "@/components/TripNav";
+import { CustomSelect } from "@/components/CustomSelect";
 
 type ExpenseDetailClientProps = {
   readonly trip: Trip;
@@ -29,6 +30,7 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
   const isPayer = expense.paidBy === currentUser.id;
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [rates, setRates] = useState<Record<string, number> | null>(null);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -39,6 +41,23 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
         }
       });
     }
+  }, []);
+
+  useEffect(() => {
+    async function fetchExchangeRates() {
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/KRW");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.rates) {
+            setRates(data.rates);
+          }
+        }
+      } catch (err) {
+        console.error("정산 방식 지정 실시간 환율 API 호출 실패:", err);
+      }
+    }
+    fetchExchangeRates();
   }, []);
 
   const isUserTreasurer = currentUserId ? members.some((m) => m.id === currentUserId && m.role === "owner") : false;
@@ -60,9 +79,22 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
     isDeposit: false
   });
 
+  let currentFxRate = expense.fxRate;
+  if (rates) {
+    const rate = rates[expense.currency];
+    if (rate) {
+      currentFxRate = 1 / rate;
+    }
+  }
+  const currentAmountBase = expense.currency === "KRW"
+    ? expense.totalAmount
+    : Math.round(expense.totalAmount * currentFxRate);
+
   // EQUAL split state (Which members participate in the N-split)
   const [equalParticipants, setEqualParticipants] = useState<string[]>(
-    expense.participants.map((p) => p.userId)
+    expense.usageType === "individual"
+      ? [expense.paidBy]
+      : expense.participants.map((p) => p.userId)
   );
 
   // ITEMIZED split state (Sub-items and member tags)
@@ -183,7 +215,9 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
     calculatedShares[m.id] = 0;
   });
 
-  if (splitType === "equal") {
+  if (usageType === "individual") {
+    calculatedShares[expense.paidBy] = expense.totalAmount;
+  } else if (splitType === "equal") {
     equalParticipants.forEach((userId) => {
       calculatedShares[userId] = equalAmountPerPerson;
     });
@@ -203,7 +237,7 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
 
   // Convert calculated shares to base currency (KRW) for DB storage
   const participantsList = Object.entries(calculatedShares).map(([userId, amount]) => {
-    const amountBase = Math.round(amount * expense.fxRate);
+    const amountBase = Math.round(amount * currentFxRate);
     return {
       userId,
       amount: amountBase
@@ -215,7 +249,7 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
   const itemsJson = JSON.stringify(
     items.map((it) => ({
       name: it.name,
-      amount: Math.round(it.amount * expense.fxRate),
+      amount: Math.round(it.amount * currentFxRate),
       participantIds: it.participantIds
     }))
   );
@@ -230,11 +264,24 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
     }
   }
 
+  const getCleanMemo = (memoStr: string | null) => {
+    if (!memoStr) return "";
+    try {
+      const parsed = JSON.parse(memoStr);
+      if (parsed && typeof parsed === "object" && "note" in parsed) {
+        return parsed.note || "";
+      }
+    } catch (e) {
+      // ignore
+    }
+    return memoStr;
+  };
+
   return (
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass">
         <Link href={`/trips/${trip.id}/expenses`}>
-          <i className="fa-solid fa-chevron-left"></i>
+          <span>&larr;</span>
         </Link>
         <h2 style={{ fontSize: "18px", marginLeft: "16px" }}>정산 방식 지정</h2>
       </header>
@@ -250,11 +297,11 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
               {expense.currency === "JPY" ? "¥" : expense.currency} {expense.totalAmount.toLocaleString()}
             </span>
             <span className="text-xs text-muted" style={{ marginLeft: "8px" }}>
-              (환율: {expense.fxRate})
+              (환율: {currentFxRate.toFixed(2)})
             </span>
           </div>
           <div className="amount-krw" style={{ fontSize: "13px", fontWeight: 700 }}>
-            ≈ ₩ {expense.amountBase.toLocaleString()}
+            ≈ ₩ {currentAmountBase.toLocaleString()}
           </div>
         </div>
 
@@ -269,16 +316,16 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "8px", fontSize: "12px", color: "var(--muted)" }}>
           <div>
-            결제 구분: <strong>{expense.payerType === "shared" ? "👥 공금" : "👤 개인돈"}</strong>
+            결제 구분: <strong>{expense.payerType === "shared" ? "공금" : "개인돈"}</strong>
           </div>
           <div className="text-right">
-            지출 용도: <strong>{expense.usageType === "individual" ? "🛍️ 개인 용도" : "🤝 공동 용도"}</strong>
+            지출 용도: <strong>{expense.usageType === "individual" ? "개인 용도" : "공동 용도"}</strong>
           </div>
         </div>
 
-        {expense.memo && (
+        {expense.memo && getCleanMemo(expense.memo) && (
           <div style={{ marginTop: "12px", padding: "10px 14px", backgroundColor: "var(--bg)", borderRadius: "10px", fontSize: "12px", color: "var(--fg)", borderLeft: "3px solid var(--accent)" }}>
-            💬 {expense.memo}
+            메모: {getCleanMemo(expense.memo)}
           </div>
         )}
       </div>
@@ -286,253 +333,321 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
       {/* Editor Warning if not the payer */}
       {!isPayer && (
         <div className="card" style={{ margin: "0 24px 16px", padding: "12px", backgroundColor: "var(--secondary-subtle)", borderColor: "var(--secondary)", color: "var(--secondary)", fontSize: "13px", fontWeight: 600 }}>
-          <i className="fa-solid fa-circle-info" style={{ marginRight: "6px" }}></i>
-          이 경비의 등록자({members.find((m) => m.id === expense.paidBy)?.name})만 분할 방식을 변경할 수 있으며, 현재는 조회만 가능합니다.
+          [안내] 이 경비의 등록자({members.find((m) => m.id === expense.paidBy)?.name})만 분할 방식을 변경할 수 있으며, 현재는 조회만 가능합니다.
         </div>
       )}
 
-      {/* Split strategy tab selectors */}
-      <div className="tab-container" style={{ margin: "0 24px 20px" }}>
-        <button
-          className={`tab-btn ${splitType === "equal" ? "active" : ""}`}
-          onClick={() => isPayer && setSplitType("equal")}
-          disabled={!isPayer}
-          style={{ cursor: isPayer ? "pointer" : "default" }}
-        >
-          N빵 균등 분할
-        </button>
-        <button
-          className={`tab-btn ${splitType === "item" ? "active" : ""}`}
-          onClick={() => isPayer && setSplitType("item")}
-          disabled={!isPayer}
-          style={{ cursor: isPayer ? "pointer" : "default" }}
-        >
-          항목별 분할
-        </button>
-      </div>
+      {/* Split strategy tab selectors & Split logic configurations & Summary calculation results */}
+      {usageType !== "individual" ? (
+        <>
+          <div className="tab-container" style={{ margin: "0 24px 20px" }}>
+            <button
+              className={`tab-btn ${splitType === "equal" ? "active" : ""}`}
+              onClick={() => isPayer && setSplitType("equal")}
+              disabled={!isPayer}
+              style={{ cursor: isPayer ? "pointer" : "default" }}
+            >
+              N빵 균등 분할
+            </button>
+            <button
+              className={`tab-btn ${splitType === "item" ? "active" : ""}`}
+              onClick={() => isPayer && setSplitType("item")}
+              disabled={!isPayer}
+              style={{ cursor: isPayer ? "pointer" : "default" }}
+            >
+              항목별 분할
+            </button>
+          </div>
 
-      {/* Split logic configurations */}
-      <div style={{ padding: "0 24px" }}>
-        {splitType === "equal" ? (
-          /* EQUAL SPLIT UI */
-          <div className="card" style={{ padding: "20px" }}>
-            <h4 style={{ fontSize: "15px", marginBottom: "16px" }}>함께 정산할 멤버 선택</h4>
-            <div style={{ display: "grid", gap: "12px" }}>
-              {members.map((member) => {
-                const isSelected = equalParticipants.includes(member.id);
-                return (
-                  <div
-                    key={member.id}
-                    onClick={() => handleToggleEqualParticipant(member.id)}
-                    className="flex justify-between items-center"
-                    style={{
-                      padding: "12px 16px",
-                      borderRadius: "12px",
-                      border: "1px solid var(--border)",
-                      backgroundColor: isSelected ? "var(--accent-subtle)" : "var(--surface)",
-                      borderColor: isSelected ? "var(--accent)" : "var(--border)",
-                      cursor: isPayer ? "pointer" : "default"
-                    }}
-                  >
-                    <span className="font-bold" style={{ color: isSelected ? "var(--accent)" : "inherit" }}>
-                      {member.name} {member.id === currentUser.id ? "(나)" : ""}
-                    </span>
-                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                      {isSelected ? (
-                        <>
-                          <span className="text-xs font-bold text-accent" style={{ fontFamily: "var(--font-mono)" }}>
-                            {expense.currency === "JPY" ? "¥" : ""}{" "}
-                            {Math.round(equalAmountPerPerson).toLocaleString()}
-                          </span>
-                          <i className="fa-solid fa-circle-check" style={{ color: "var(--accent)" }}></i>
-                        </>
-                      ) : (
-                        <i className="fa-regular fa-circle" style={{ color: "var(--muted)" }}></i>
+          <div style={{ padding: "0 24px" }}>
+            {splitType === "equal" ? (
+              /* EQUAL SPLIT UI */
+              <div className="card" style={{ padding: "20px" }}>
+                <h4 style={{ fontSize: "15px", marginBottom: "16px" }}>함께 정산할 멤버 선택</h4>
+                <div style={{ display: "grid", gap: "12px" }}>
+                  {members.map((member) => {
+                    const isSelected = equalParticipants.includes(member.id);
+                    return (
+                      <div
+                        key={member.id}
+                        onClick={() => handleToggleEqualParticipant(member.id)}
+                        className="flex justify-between items-center"
+                        style={{
+                          padding: "12px 16px",
+                          borderRadius: "12px",
+                          border: "1px solid var(--border)",
+                          backgroundColor: isSelected ? "var(--accent-subtle)" : "var(--surface)",
+                          borderColor: isSelected ? "var(--accent)" : "var(--border)",
+                          cursor: isPayer ? "pointer" : "default"
+                        }}
+                      >
+                        <span className="font-bold" style={{ color: isSelected ? "var(--accent)" : "inherit" }}>
+                          {member.name} {member.id === currentUser.id ? "(나)" : ""}
+                        </span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                          {isSelected ? (
+                            <>
+                              <span className="text-xs font-bold text-accent" style={{ fontFamily: "var(--font-mono)", display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                                <span>
+                                  {expense.currency === "JPY" ? "¥" : expense.currency} {Math.round(equalAmountPerPerson).toLocaleString()}
+                                </span>
+                                {expense.currency !== "KRW" && (
+                                  <span style={{ fontSize: "10px", color: "var(--muted)", fontWeight: "normal", marginTop: "2px" }}>
+                                    (≈ ₩ {Math.round(equalAmountPerPerson * currentFxRate).toLocaleString()})
+                                  </span>
+                                )}
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={true}
+                                readOnly
+                                style={{
+                                  accentColor: "var(--accent)",
+                                  width: "18px",
+                                  height: "18px",
+                                  cursor: isPayer ? "pointer" : "default"
+                                }}
+                              />
+                            </>
+                          ) : (
+                            <input
+                              type="checkbox"
+                              checked={false}
+                              readOnly
+                              style={{
+                                width: "18px",
+                                height: "18px",
+                                cursor: isPayer ? "pointer" : "default"
+                              }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              /* ITEMIZED SPLIT UI */
+              <div>
+                <div className="flex justify-between items-center mb-4">
+                  <h4 style={{ fontSize: "15px" }}>세부 지출 항목 지정</h4>
+                  {isPayer && (
+                    <button
+                      type="button"
+                      onClick={handleAddItem}
+                      className="text-accent font-bold"
+                      style={{ fontSize: "13px", display: "flex", alignItems: "center", gap: "4px" }}
+                    >
+                      + 항목 추가
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: "grid", gap: "16px" }}>
+                  {items.map((item, idx) => (
+                    <div key={item.id} className="card" style={{ padding: "16px", position: "relative" }}>
+                      {isPayer && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(item.id)}
+                          style={{ 
+                            position: "absolute", 
+                            top: "12px", 
+                            right: "12px", 
+                            color: "var(--danger)", 
+                            opacity: 0.8, 
+                            padding: "6px"
+                          }}
+                          title="항목 삭제"
+                        >
+                          <i className="fa-regular fa-trash-can" style={{ fontSize: "16px" }}></i>
+                        </button>
                       )}
+
+                      <div className="input-group" style={{ marginBottom: "12px", width: "90%" }}>
+                        <label style={{ fontSize: "11px" }}>항목 이름</label>
+                        <input
+                          type="text"
+                          value={item.name}
+                          onChange={(e) => handleUpdateItemField(item.id, "name", e.target.value)}
+                          disabled={!isPayer}
+                          style={{ padding: "8px 12px", fontSize: "14px" }}
+                        />
+                      </div>
+
+                      <div className="input-group" style={{ marginBottom: "16px" }}>
+                        <label style={{ fontSize: "11px" }}>금액 ({expense.currency === "JPY" ? "¥" : "원"})</label>
+                        <input
+                          type="number"
+                          value={item.amount || ""}
+                          onChange={(e) => handleUpdateItemField(item.id, "amount", e.target.value)}
+                          disabled={!isPayer}
+                          placeholder="0"
+                          style={{ padding: "8px 12px", fontSize: "14px", fontFamily: "var(--font-mono)" }}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs text-muted mb-2 font-bold" style={{ display: "block" }}>이 항목을 같이 쓴 사람</label>
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                          {members.map((member) => {
+                            const isSelected = item.participantIds.includes(member.id);
+                            return (
+                              <button
+                                key={member.id}
+                                type="button"
+                                onClick={() => handleToggleItemParticipant(item.id, member.id)}
+                                disabled={!isPayer}
+                                className={`action-tag`}
+                                style={{
+                                  padding: "6px 12px",
+                                  backgroundColor: isSelected ? "var(--accent-subtle)" : "var(--bg)",
+                                  borderColor: isSelected ? "var(--accent)" : "var(--border)",
+                                  borderWidth: "1px",
+                                  borderStyle: "solid",
+                                  color: isSelected ? "var(--accent)" : "var(--muted)",
+                                  fontWeight: isSelected ? 700 : "normal",
+                                  borderRadius: "8px",
+                                  fontSize: "12px"
+                                }}
+                              >
+                                {member.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
+                  ))}
+                </div>
+
+                {/* Sum validation indicator */}
+                <div
+                  className="card"
+                  style={{
+                    padding: "14px",
+                    textAlign: "center",
+                    backgroundColor: isSumMatched ? "var(--secondary-subtle)" : "#fef2f2",
+                    color: isSumMatched ? "var(--secondary)" : "var(--danger)",
+                    borderColor: isSumMatched ? "var(--secondary)" : "#fca5a5",
+                    fontSize: "13px",
+                    fontWeight: 700,
+                    marginTop: "16px"
+                  }}
+                >
+                  {isSumMatched ? (
+                    <span>
+                      ✓ 항목 총금액과 지출 총액이 일치합니다!
+                    </span>
+                  ) : (
+                    <span>
+                      ⚠️ 항목 금액 합계(
+                      {expense.currency === "JPY" ? "¥" : ""}{totalItemizedAmount.toLocaleString()}
+                      )가 총액(
+                      {expense.currency === "JPY" ? "¥" : ""}{expense.totalAmount.toLocaleString()}
+                      )과 일치해야 합니다. (차액: {expense.totalAmount - totalItemizedAmount})
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Summary calculation results */}
+          <div className="card" style={{ margin: "20px 24px", padding: "20px", borderTop: "2px solid var(--accent)" }}>
+            <h4 style={{ fontSize: "15px", marginBottom: "12px" }}>최종 인원별 정산 요약</h4>
+            <div style={{ display: "grid", gap: "8px" }}>
+              {members.map((member) => {
+                const memberShare = calculatedShares[member.id] || 0;
+                const memberBaseShare = Math.round(memberShare * currentFxRate);
+                return (
+                  <div key={member.id} className="flex justify-between items-center" style={{ fontSize: "14px", padding: "6px 0", borderBottom: "1px solid var(--bg)" }}>
+                    <span>{member.name}</span>
+                    <span className="font-bold">
+                      {expense.currency === "JPY" ? "¥" : ""}{" "}
+                      {Math.round(memberShare).toLocaleString()}
+                      {expense.currency !== "KRW" && (
+                        <span style={{ fontSize: "11px", color: "var(--muted)", fontWeight: "normal", marginLeft: "6px" }}>
+                          (≈ ₩ {memberBaseShare.toLocaleString()})
+                        </span>
+                      )}
+                    </span>
                   </div>
                 );
               })}
             </div>
           </div>
-        ) : (
-          /* ITEMIZED SPLIT UI */
-          <div>
-            <div className="flex justify-between items-center mb-4">
-              <h4 style={{ fontSize: "15px" }}>세부 지출 항목 지정</h4>
-              {isPayer && (
-                <button
-                  onClick={handleAddItem}
-                  className="text-accent font-bold"
-                  style={{ fontSize: "13px", display: "flex", alignItems: "center", gap: "4px" }}
-                >
-                  <i className="fa-solid fa-circle-plus"></i> 항목 추가
-                </button>
-              )}
-            </div>
-
-            <div style={{ display: "grid", gap: "16px" }}>
-              {items.map((item, idx) => (
-                <div key={item.id} className="card" style={{ padding: "16px", position: "relative" }}>
-                  {isPayer && (
-                    <button
-                      onClick={() => handleRemoveItem(item.id)}
-                      style={{ position: "absolute", top: "16px", right: "16px", color: "var(--danger)", opacity: 0.8 }}
-                    >
-                      <i className="fa-regular fa-trash-can"></i>
-                    </button>
-                  )}
-
-                  <div className="input-group" style={{ marginBottom: "12px", width: "90%" }}>
-                    <label style={{ fontSize: "11px" }}>항목 이름</label>
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) => handleUpdateItemField(item.id, "name", e.target.value)}
-                      disabled={!isPayer}
-                      style={{ padding: "8px 12px", fontSize: "14px" }}
-                    />
-                  </div>
-
-                  <div className="input-group" style={{ marginBottom: "16px" }}>
-                    <label style={{ fontSize: "11px" }}>금액 ({expense.currency === "JPY" ? "¥" : "원"})</label>
-                    <input
-                      type="number"
-                      value={item.amount || ""}
-                      onChange={(e) => handleUpdateItemField(item.id, "amount", e.target.value)}
-                      disabled={!isPayer}
-                      placeholder="0"
-                      style={{ padding: "8px 12px", fontSize: "14px", fontFamily: "var(--font-mono)" }}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-xs text-muted mb-2 font-bold" style={{ display: "block" }}>이 항목을 같이 쓴 사람</label>
-                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                      {members.map((member) => {
-                        const isSelected = item.participantIds.includes(member.id);
-                        return (
-                          <button
-                            key={member.id}
-                            type="button"
-                            onClick={() => handleToggleItemParticipant(item.id, member.id)}
-                            disabled={!isPayer}
-                            className={`action-tag`}
-                            style={{
-                              padding: "6px 12px",
-                              backgroundColor: isSelected ? "var(--accent-subtle)" : "var(--bg)",
-                              borderColor: isSelected ? "var(--accent)" : "var(--border)",
-                              borderWidth: "1px",
-                              borderStyle: "solid",
-                              color: isSelected ? "var(--accent)" : "var(--muted)",
-                              fontWeight: isSelected ? 700 : "normal",
-                              borderRadius: "8px",
-                              fontSize: "12px"
-                            }}
-                          >
-                            {member.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Sum validation indicator */}
-            <div
-              className="card"
-              style={{
-                padding: "14px",
-                textAlign: "center",
-                backgroundColor: isSumMatched ? "var(--secondary-subtle)" : "#fef2f2",
-                color: isSumMatched ? "var(--secondary)" : "var(--danger)",
-                borderColor: isSumMatched ? "var(--secondary)" : "#fca5a5",
-                fontSize: "13px",
-                fontWeight: 700,
-                marginTop: "16px"
-              }}
-            >
-              {isSumMatched ? (
-                <span>
-                  <i className="fa-solid fa-circle-check"></i> 항목 총금액과 지출 총액이 일치합니다!
-                </span>
-              ) : (
-                <span>
-                  <i className="fa-solid fa-triangle-exclamation"></i> 항목 금액 합계(
-                  {expense.currency === "JPY" ? "¥" : ""}{totalItemizedAmount.toLocaleString()}
-                  )가 총액(
-                  {expense.currency === "JPY" ? "¥" : ""}{expense.totalAmount.toLocaleString()}
-                  )과 일치해야 합니다. (차액: {expense.totalAmount - totalItemizedAmount})
-                </span>
-              )}
-            </div>
+        </>
+      ) : (
+        /* INDIVIDUAL EXCLUSION UI */
+        <div
+          className="card"
+          style={{
+            margin: "0 24px 20px",
+            padding: "24px 20px",
+            textAlign: "center",
+            backgroundColor: "var(--accent-subtle)",
+            borderColor: "var(--accent)",
+            borderRadius: "16px"
+          }}
+        >
+          <div style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px", color: "var(--accent)" }}>
+            개인 용도 지출
           </div>
-        )}
-      </div>
-
-      {/* Summary calculation results */}
-      <div className="card" style={{ margin: "20px 24px", padding: "20px", borderTop: "2px solid var(--accent)" }}>
-        <h4 style={{ fontSize: "15px", marginBottom: "12px" }}>최종 인원별 정산 요약</h4>
-        <div style={{ display: "grid", gap: "8px" }}>
-          {members.map((member) => {
-            const memberShare = calculatedShares[member.id] || 0;
-            const memberBaseShare = Math.round(memberShare * expense.fxRate);
-            return (
-              <div key={member.id} className="flex justify-between items-center" style={{ fontSize: "14px", padding: "6px 0", borderBottom: "1px solid var(--bg)" }}>
-                <span>{member.name}</span>
-                <span className="font-bold">
-                  {expense.currency === "JPY" ? "¥" : ""}{" "}
-                  {Math.round(memberShare).toLocaleString()}
-                  {expense.currency !== trip.baseCurrency && (
-                    <span style={{ fontSize: "11px", color: "var(--muted)", fontWeight: "normal", marginLeft: "6px" }}>
-                      (≈ ₩ {memberBaseShare.toLocaleString()})
-                    </span>
-                  )}
-                </span>
-              </div>
-            );
-          })}
+          <p style={{ fontSize: "13px", color: "var(--muted)", margin: 0, lineHeight: "1.6" }}>
+            이 지출은 개인 용도이므로 정산 대상에서 제외됩니다. <br />
+            해당 금액 전체가 결제자(<strong>{members.find((m) => m.id === expense.paidBy)?.name || "지정되지 않음"}</strong>)의 개인 쇼핑/경비로 기록됩니다.
+          </p>
         </div>
-      </div>
+      )}
 
       {/* Submit Action */}
       {isPayer && (
         <form action={updateExpenseSplitAction} onSubmit={handleDemoSubmit} style={{ padding: "0 24px" }}>
           {/* Payer Configuration Form */}
           <div className="card" style={{ padding: "20px", marginBottom: "16px", backgroundColor: "var(--surface)" }}>
-            <h4 style={{ fontSize: "13px", fontWeight: "bold", marginBottom: "12px", color: "var(--fg)" }}>🛠️ 결제 정보 및 메모 수정</h4>
+            <h4 style={{ fontSize: "13px", fontWeight: "bold", marginBottom: "12px", color: "var(--fg)" }}>결제 정보 및 메모 수정</h4>
             
             <div className="input-group" style={{ marginBottom: "12px" }}>
               <label style={{ fontSize: "11px", fontWeight: "bold", color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제 구분</label>
-              <select
+              <CustomSelect
+                name="payerType"
                 value={payerType}
-                onChange={(e) => {
-                  const newType = e.target.value as "individual" | "shared";
+                onChange={(val) => {
+                  const newType = val as "individual" | "shared";
                   setPayerType(newType);
                   if (newType === "shared") {
                     setUsageType("shared"); // 공금일 때는 공동용도로 강제 고정
                   }
                 }}
-                style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
-              >
-                <option value="individual">개인돈</option>
-                {isUserTreasurer && <option value="shared">공금 (총무 전용)</option>}
-              </select>
+                options={[
+                  { value: "individual", label: "개인돈" },
+                  ...(isUserTreasurer ? [{ value: "shared", label: "공금 (총무 전용)" }] : [])
+                ]}
+                disabled={!isPayer}
+              />
             </div>
 
             <div className="input-group" style={{ marginBottom: "12px" }}>
               <label style={{ fontSize: "11px", fontWeight: "bold", color: "var(--muted)", display: "block", marginBottom: "4px" }}>지출 용도</label>
-              <select
+              <CustomSelect
+                name="usageType"
                 value={usageType}
-                onChange={(e) => setUsageType(e.target.value as "shared" | "individual")}
-                disabled={payerType === "shared"}
-                style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
-              >
-                <option value="shared">공동 용도 (정산 대상)</option>
-                <option value="individual">개인 용도 (쇼핑 등)</option>
-              </select>
+                onChange={(val) => {
+                  const newUsage = val as "shared" | "individual";
+                  setUsageType(newUsage);
+                  if (newUsage === "individual") {
+                    setSplitType("equal");
+                    setEqualParticipants([expense.paidBy]);
+                  }
+                }}
+                disabled={payerType === "shared" || !isPayer}
+                options={[
+                  { value: "shared", label: "공동 용도 (정산 대상)" },
+                  { value: "individual", label: "개인 용도 (쇼핑 등)" }
+                ]}
+              />
             </div>
 
             <div className="input-group" style={{ marginBottom: "0" }}>
@@ -562,7 +677,7 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
               opacity: (splitType === "item" && !isSumMatched) ? 0.5 : 1
             }}
           >
-            <i className="fa-solid fa-save"></i> 정산 방식 및 정보 저장
+            정산 방식 및 정보 저장
           </button>
         </form>
       )}

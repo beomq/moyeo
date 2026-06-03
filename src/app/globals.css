@@ -56,6 +56,7 @@ body {
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.01em;
   min-height: 100vh;
+  touch-action: pan-x pan-y;
 }
 
 h1, h2, h3, h4 {
@@ -93,6 +94,7 @@ button:active {
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.04);
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);
+  touch-action: pan-x pan-y;
 }
 
 .has-nav {
@@ -236,7 +238,7 @@ select {
   border: 1px solid var(--border);
   background: var(--surface);
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px; /* Prevents auto-zoom on iOS Safari */
   transition: all 0.2s;
 }
 
@@ -582,7 +584,7 @@ input:focus, textarea:focus, select:focus {
 .date-btn {
   flex: 0 0 auto;
   padding: 12px 20px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
   text-align: center;

@@ -10,6 +10,7 @@ import { CustomDialog } from "@/components/CustomDialog";
 import { ExpenseFormModal, type OcrExpenseDraft } from "./ExpenseFormModal";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { createDepositRequestAction, updateDepositRequestStatusAction } from "@/app/actions";
+import { buildTripExpenseDateOptions, getTripExpenseDateOptionIdForDate } from "@/lib/tripDateOptions";
 
 type ExpensesClientProps = {
   readonly trip: Trip;
@@ -23,6 +24,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const [activeTab, setActiveTab] = useState<"all" | "unsplit" | "unsettled" | "settled">("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<"standard" | "ocr" | "deposit">("standard");
+  const [viewMode, setViewMode] = useState<"date-group" | "latest">("date-group");
 
   const [localExpenses, setLocalExpenses] = useState<Expense[]>([]);
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -249,32 +251,40 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
     return status === activeTab;
   });
 
-  // Group filtered expenses by Schedule
-  const groupedExpenses: { scheduleId: string; scheduleTitle: string; expenses: typeof computedExpenses }[] = [];
+  // 1. Build date options for the trip
+  const dateOptions = buildTripExpenseDateOptions(trip.startDate, trip.endDate);
 
-  // 1. Group for schedules
-  schedules.forEach((sch) => {
-    const schExpenses = filteredExpenses.filter((e) => e.scheduleId === sch.id);
-    if (schExpenses.length > 0) {
+  // 2. Group filtered expenses by Date Option (결제 일자별 그룹화)
+  const groupedExpenses: { 
+    dateOptionId: string; 
+    dateOptionLabel: string; 
+    expenses: typeof computedExpenses;
+    totalAmountBase: number;
+    totalAmountForeign: Record<string, number>;
+  }[] = [];
+
+  dateOptions.forEach((opt) => {
+    const matchedExpenses = filteredExpenses.filter((e) => {
+      const gId = getTripExpenseDateOptionIdForDate(e.expenseDate, trip.startDate, trip.endDate);
+      return gId === opt.id;
+    });
+
+    if (matchedExpenses.length > 0) {
+      const totalAmountBase = matchedExpenses.reduce((sum, e) => sum + e.amountBase, 0);
+      const totalAmountForeign: Record<string, number> = {};
+      matchedExpenses.forEach((e) => {
+        totalAmountForeign[e.currency] = (totalAmountForeign[e.currency] || 0) + e.totalAmount;
+      });
+
       groupedExpenses.push({
-        scheduleId: sch.id,
-        scheduleTitle: sch.title,
-        expenses: schExpenses.sort((a, b) => new Date(a.expenseDate).getTime() - new Date(b.expenseDate).getTime())
+        dateOptionId: opt.id,
+        dateOptionLabel: opt.label,
+        expenses: matchedExpenses.sort((a, b) => new Date(a.expenseDate).getTime() - new Date(b.expenseDate).getTime()),
+        totalAmountBase,
+        totalAmountForeign
       });
     }
   });
-
-  // 2. Group for unassociated expenses
-  const unassociated = filteredExpenses.filter(
-    (e) => !e.scheduleId || !schedules.some((s) => s.id === e.scheduleId)
-  );
-  if (unassociated.length > 0) {
-    groupedExpenses.push({
-      scheduleId: "unassociated",
-      scheduleTitle: "공동 경비 (일정 미지정)",
-      expenses: unassociated.sort((a, b) => new Date(b.expenseDate).getTime() - new Date(a.expenseDate).getTime())
-    });
-  }
 
   // Get font awesome icon class depending on expense title / context
   function getExpenseIcon(title: string): string {
@@ -336,13 +346,31 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
     await deleteExpenseAction(formData);
   }
 
+  const getGroupTotalText = (group: typeof groupedExpenses[number]) => {
+    const currencies = Object.keys(group.totalAmountForeign);
+    const isOnlyKRW = currencies.length === 1 && currencies[0] === "KRW";
+    
+    if (isOnlyKRW || trip.baseCurrency === "KRW") {
+      return `₩ ${group.totalAmountBase.toLocaleString()}`;
+    } else {
+      const foreignTotalsStr = Object.entries(group.totalAmountForeign)
+        .map(([curr, amt]) => `${curr === "JPY" ? "¥" : curr} ${Math.round(amt).toLocaleString()}`)
+        .join(" + ");
+      return `${foreignTotalsStr} (≈ ₩ ${group.totalAmountBase.toLocaleString()})`;
+    }
+  };
+
+  const sortedLatestExpenses = [...filteredExpenses].sort(
+    (a, b) => new Date(b.expenseDate).getTime() - new Date(a.expenseDate).getTime()
+  );
+
   return (
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
         <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>정산 & 경비</h2>
         {ratesLoading && (
           <span style={{ fontSize: "11px", color: "var(--accent)", marginLeft: "auto", fontWeight: "bold" }}>
-            <i className="fa-solid fa-arrows-rotate fa-spin" style={{ marginRight: "4px" }}></i>환율 동기화 중
+            [동기화 중] 환율 동기화 중
           </span>
         )}
       </header>
@@ -423,7 +451,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                     cursor: "pointer"
                   }}
                 >
-                  <i className="fa-solid fa-paper-plane"></i> 공금 요청하기
+                  공금 요청하기
                 </button>
               )}
             </div>
@@ -521,7 +549,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
 
                         {reqMeta.requestStatus === "completed" && (
                           <span style={{ fontSize: "11px", color: "var(--secondary)", fontWeight: "bold" }}>
-                            납부 완료 🎉
+                            납부 완료
                           </span>
                         )}
 
@@ -560,7 +588,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       })()}
 
       {/* Tab toggle - Customized to support 4 settlement states */}
-      <div className="tab-container" style={{ display: "flex", overflowX: "auto", padding: "8px 16px", gap: "8px", whiteSpace: "nowrap", scrollbarWidth: "none" }}>
+      <div className="tab-container" style={{ display: "flex", overflowX: "auto", padding: "8px 16px 0", gap: "8px", whiteSpace: "nowrap", scrollbarWidth: "none" }}>
         <button
           className={`tab-btn ${activeTab === "all" ? "active" : ""}`}
           onClick={() => setActiveTab("all")}
@@ -591,9 +619,47 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
         </button>
       </div>
 
+      {/* View Mode Segmented Control */}
+      <div style={{ display: "flex", padding: "8px 16px 12px", gap: "8px" }}>
+        <button
+          onClick={() => setViewMode("date-group")}
+          style={{
+            flex: 1,
+            padding: "8px 12px",
+            borderRadius: "10px",
+            border: "1px solid " + (viewMode === "date-group" ? "var(--accent)" : "var(--border)"),
+            backgroundColor: viewMode === "date-group" ? "var(--accent-subtle)" : "var(--surface)",
+            color: viewMode === "date-group" ? "var(--accent)" : "var(--muted)",
+            fontSize: "12px",
+            fontWeight: "bold",
+            cursor: "pointer",
+            textAlign: "center"
+          }}
+        >
+          날짜별 분류
+        </button>
+        <button
+          onClick={() => setViewMode("latest")}
+          style={{
+            flex: 1,
+            padding: "8px 12px",
+            borderRadius: "10px",
+            border: "1px solid " + (viewMode === "latest" ? "var(--accent)" : "var(--border)"),
+            backgroundColor: viewMode === "latest" ? "var(--accent-subtle)" : "var(--surface)",
+            color: viewMode === "latest" ? "var(--accent)" : "var(--muted)",
+            fontSize: "12px",
+            fontWeight: "bold",
+            cursor: "pointer",
+            textAlign: "center"
+          }}
+        >
+          전체 최신순
+        </button>
+      </div>
+
       {/* Grouped expenses list by Schedule */}
-      <div className="expense-list" style={{ padding: "0 16px", marginTop: "12px" }}>
-        {groupedExpenses.length === 0 ? (
+      <div className="expense-list" style={{ padding: "0 16px", marginTop: "4px" }}>
+        {filteredExpenses.length === 0 ? (
           <div className="card" style={{ 
             textAlign: "center", 
             padding: "48px 24px", 
@@ -603,20 +669,6 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
             background: "var(--bg)",
             boxShadow: "none"
           }}>
-            <div style={{ 
-              width: "64px", 
-              height: "64px", 
-              borderRadius: "50%", 
-              background: "var(--accent-subtle)", 
-              color: "var(--accent)", 
-              display: "flex", 
-              alignItems: "center", 
-              justifyContent: "center", 
-              margin: "0 auto 16px",
-              fontSize: "24px"
-            }}>
-              <i className="fa-solid fa-receipt"></i>
-            </div>
             <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", marginBottom: "6px" }}>
               등록된 지출 내역이 없습니다
             </h3>
@@ -624,10 +676,11 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
               우측 하단 플러스(+) 버튼을 눌러<br />첫 번째 경비를 추가해보세요!
             </p>
           </div>
-        ) : (
+        ) : viewMode === "date-group" ? (
+          /* 1. DATE-GROUP VIEW MODE */
           groupedExpenses.map((group) => (
             <div 
-              key={group.scheduleId} 
+              key={group.dateOptionId} 
               style={{
                 marginBottom: "20px",
                 backgroundColor: "var(--surface)",
@@ -638,18 +691,15 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
               }}
             >
               {/* Group Header */}
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", borderBottom: "1px solid var(--border)", paddingBottom: "10px", marginBottom: "12px" }}>
-                <div style={{
-                  width: "8px",
-                  height: "8px",
-                  borderRadius: "50%",
-                  backgroundColor: group.scheduleId === "unassociated" ? "var(--muted)" : "var(--accent)"
-                }} />
+              <div style={{ display: "flex", alignItems: "baseline", borderBottom: "1px solid var(--border)", paddingBottom: "10px", marginBottom: "12px" }}>
                 <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", margin: 0 }}>
-                  {group.scheduleTitle}
+                  {group.dateOptionLabel}
                 </h3>
-                <span className="text-xs text-muted" style={{ marginLeft: "auto" }}>
+                <span className="text-xs text-muted" style={{ marginLeft: "8px" }}>
                   {group.expenses.length}건
+                </span>
+                <span className="font-bold" style={{ marginLeft: "auto", fontSize: "12px", color: "var(--accent)" }}>
+                  {getGroupTotalText(group)}
                 </span>
               </div>
 
@@ -677,28 +727,13 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                         style={{
                           display: "flex",
                           alignItems: "center",
-                          gap: "12px",
+                          gap: "8px",
                           flex: 1,
                           textDecoration: "none",
                           color: "inherit",
                           overflow: "hidden"
                         }}
                       >
-                        <div style={{
-                          width: "36px",
-                          height: "36px",
-                          borderRadius: "10px",
-                          backgroundColor: "var(--bg)",
-                          border: "1px solid var(--border)",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "14px",
-                          color: "var(--muted)",
-                          flexShrink: 0
-                        }}>
-                          <i className={getExpenseIcon(exp.title)}></i>
-                        </div>
                         <div style={{ overflow: "hidden" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                             <span className="text-sm font-bold" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -711,7 +746,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                               fontSize: "9px",
                               padding: "2px 6px"
                             }}>
-                              {exp.payerType === "shared" ? "👥 공금" : "👤 개인돈"} • {exp.usageType === "individual" ? "🛍️ 개인용도" : "🤝 공동용도"}
+                              {exp.payerType === "shared" ? "공금" : "개인돈"} • {exp.usageType === "individual" ? "개인용도" : "공동용도"}
                             </span>
                           </div>
                           <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--muted)" }}>
@@ -725,27 +760,30 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                           <div className="font-bold text-sm" style={{ color: "var(--fg)" }}>
                             {exp.currency === "JPY" ? "¥" : exp.currency} {exp.totalAmount.toLocaleString()}
                           </div>
-                          {exp.currency !== trip.baseCurrency && (
+                          {exp.currency !== "KRW" && (
                             <div style={{ fontSize: "10px", color: isLiveFx ? "var(--accent)" : "var(--muted)" }}>
-                              ≈ ₩ {exp.amountBase.toLocaleString()} {isLiveFx && "⚡"}
+                              ≈ ₩ {exp.amountBase.toLocaleString()} {isLiveFx && "[실시간]"}
                             </div>
                           )}
                         </div>
 
-                        {/* Trash icon for action */}
+                        {/* Trash icon for action replaced with text */}
                         <button 
                           onClick={() => triggerDelete(exp.id, exp.title)}
                           style={{ 
                             color: "var(--danger)", 
-                            opacity: 0.6, 
+                            opacity: 0.7, 
                             padding: "8px", 
                             backgroundColor: "transparent",
                             border: "none",
-                            cursor: "pointer"
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center"
                           }} 
                           title="경비 삭제"
                         >
-                          <i className="fa-regular fa-trash-can" style={{ fontSize: "14px" }}></i>
+                          <i className="fa-regular fa-trash-can" style={{ fontSize: "16px" }}></i>
                         </button>
                       </div>
                     </div>
@@ -754,6 +792,96 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
               </div>
             </div>
           ))
+        ) : (
+          /* 2. LATEST ALL LIST VIEW MODE */
+          <div className="card" style={{ padding: "20px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {sortedLatestExpenses.map((exp) => {
+                const payerName = memberName(exp.paidBy);
+                const isShared = exp.splitType === "equal";
+                const isLiveFx = (exp as any).isLiveFx;
+
+                return (
+                  <div 
+                    key={exp.id} 
+                    style={{ 
+                      display: "flex", 
+                      alignItems: "center", 
+                      justifyContent: "space-between", 
+                      paddingBottom: "12px", 
+                      borderBottom: "1px solid var(--border)",
+                      position: "relative"
+                    }}
+                  >
+                    <Link
+                      href={`/trips/${trip.id}/expenses/${exp.id}`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        flex: 1,
+                        textDecoration: "none",
+                        color: "inherit",
+                        overflow: "hidden"
+                      }}
+                    >
+                      <div style={{ overflow: "hidden" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                          <span className="text-sm font-bold" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {exp.title}
+                          </span>
+                          {getSettlementBadge(exp.settlementStatus, exp.payerType)}
+                          <span className="badge" style={{ 
+                            backgroundColor: exp.payerType === "shared" ? "var(--secondary-subtle)" : "#f3f4f6", 
+                            color: exp.payerType === "shared" ? "var(--secondary)" : "var(--fg)", 
+                            fontSize: "9px",
+                            padding: "2px 6px"
+                          }}>
+                            {exp.payerType === "shared" ? "공금" : "개인돈"} • {exp.usageType === "individual" ? "개인용도" : "공동용도"}
+                          </span>
+                        </div>
+                        <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--muted)" }}>
+                          일자: {exp.expenseDate} | 결제: {payerName} | {exp.payerType === "shared" ? "공금 지출" : (isShared ? "N분의 1" : "개별 항목")}
+                        </p>
+                      </div>
+                    </Link>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      <div style={{ textAlign: "right" }}>
+                        <div className="font-bold text-sm" style={{ color: "var(--fg)" }}>
+                          {exp.currency === "JPY" ? "¥" : exp.currency} {exp.totalAmount.toLocaleString()}
+                        </div>
+                        {exp.currency !== "KRW" && (
+                          <div style={{ fontSize: "10px", color: isLiveFx ? "var(--accent)" : "var(--muted)" }}>
+                            ≈ ₩ {exp.amountBase.toLocaleString()} {isLiveFx && "[실시간]"}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Trash icon for action replaced with text */}
+                      <button 
+                        onClick={() => triggerDelete(exp.id, exp.title)}
+                        style={{ 
+                          color: "var(--danger)", 
+                          opacity: 0.7, 
+                          padding: "8px", 
+                          backgroundColor: "transparent",
+                          border: "none",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center"
+                        }} 
+                        title="경비 삭제"
+                      >
+                        <i className="fa-regular fa-trash-can" style={{ fontSize: "16px" }}></i>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
 
@@ -761,10 +889,10 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       <button
         onClick={() => setIsModalOpen(true)}
         className="btn-fab"
-        style={{ bottom: "100px", right: "24px" }}
+        style={{ bottom: "100px", right: "24px", fontSize: "20px", fontWeight: "bold" }}
         aria-label="경비 추가"
       >
-        <i className="fa-solid fa-plus"></i>
+        +
       </button>
 
       {/* Add Expense Slide-up Modal */}
@@ -812,11 +940,10 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
           >
             <div className="flex justify-between items-center mb-6" style={{ borderBottom: "1px solid var(--border)", paddingBottom: "12px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <i className="fa-solid fa-paper-plane" style={{ color: "var(--accent)", fontSize: "18px" }}></i>
                 <h2 style={{ fontSize: "17px", fontWeight: 900 }}>공금 회비 요청하기</h2>
               </div>
-              <button onClick={() => setIsRequestModalOpen(false)} style={{ fontSize: "20px", color: "var(--muted)" }}>
-                <i className="fa-solid fa-xmark"></i>
+              <button onClick={() => setIsRequestModalOpen(false)} style={{ fontSize: "16px", color: "var(--muted)", fontWeight: "bold" }}>
+                X
               </button>
             </div>
 
@@ -851,7 +978,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
               </p>
 
               <button className="btn-primary" type="submit" style={{ width: "100%", height: "50px", borderRadius: "12px", fontSize: "15px", fontWeight: 800 }}>
-                <i className="fa-solid fa-paper-plane"></i> 요청 전송
+                요청 전송
               </button>
             </form>
           </div>

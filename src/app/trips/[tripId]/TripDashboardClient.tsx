@@ -193,7 +193,12 @@ export function TripDashboardClient({
   
   // Find initial country key
   let initialCountryKey = "JPN" as keyof typeof COUNTRY_CURRENCY_MAP;
-  const matchKey = Object.entries(COUNTRY_CURRENCY_MAP).find(([_, info]) => info.name === countryName)?.[0];
+  const matchKey = Object.entries(COUNTRY_CURRENCY_MAP).find(([key, info]) => 
+    key.toLowerCase() === countryName.toLowerCase() || 
+    info.name === countryName || 
+    info.name.includes(countryName) || 
+    countryName.includes(info.name)
+  )?.[0];
   if (matchKey) {
     initialCountryKey = matchKey as any;
   }
@@ -201,6 +206,7 @@ export function TripDashboardClient({
   const [editCountry, setEditCountry] = useState<keyof typeof COUNTRY_CURRENCY_MAP>(initialCountryKey);
   const [editCity, setEditCity] = useState(cityName);
   const [editCoverImageUrl, setEditCoverImageUrl] = useState(coverImageUrl);
+  const [previewCoverUrl, setPreviewCoverUrl] = useState("");
   const [editTreasurerId, setEditTreasurerId] = useState(treasurerId);
   const [uploadingCover, setUploadingCover] = useState(false);
 
@@ -211,7 +217,9 @@ export function TripDashboardClient({
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
       // Demo fallback
-      setEditCoverImageUrl(URL.createObjectURL(file));
+      const demoUrl = URL.createObjectURL(file);
+      setEditCoverImageUrl(demoUrl);
+      setPreviewCoverUrl(demoUrl);
       return;
     }
 
@@ -228,11 +236,15 @@ export function TripDashboardClient({
         throw uploadError;
       }
 
-      const { data: { publicUrl } } = supabase.storage
+      // Fetch dynamic signed URL for immediate client-side preview
+      const { data: signedData } = await supabase.storage
         .from("trip-assets")
-        .getPublicUrl(path);
+        .createSignedUrl(path, 60 * 60);
 
-      setEditCoverImageUrl(publicUrl);
+      const signedUrl = signedData?.signedUrl || "";
+
+      setEditCoverImageUrl(path);
+      setPreviewCoverUrl(signedUrl);
     } catch (err) {
       console.error("커버 이미지 업로드 실패:", err);
       alert("커버 이미지 업로드에 실패했습니다.");
@@ -270,7 +282,7 @@ export function TripDashboardClient({
     async function fetchExchangeRates() {
       setRatesLoading(true);
       try {
-        const res = await fetch(`https://open.er-api.com/v6/latest/${trip.baseCurrency}`);
+        const res = await fetch("https://open.er-api.com/v6/latest/KRW");
         if (res.ok) {
           const data = await res.json();
           if (data && data.rates) {
@@ -538,12 +550,25 @@ export function TripDashboardClient({
           <div className="card" style={{ padding: "20px", textAlign: "center", marginBottom: "16px", borderRadius: "18px" }}>
             <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--secondary)" }}></i>실시간 환율 정보를 불러오는 중...
           </div>
-        ) : (rates && COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency !== trip.baseCurrency) ? (() => {
-          const targetCurrency = COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency;
-          const rate = rates[targetCurrency];
-          if (!rate) return null;
+        ) : (initialCountryKey !== "KOR" && COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency !== "KRW") ? (() => {
+          const targetCurrency = COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency || "JPY";
+          
+          let displayRate = 1;
+          let isFallback = false;
+          
+          if (rates && rates[targetCurrency]) {
+            const rate = rates[targetCurrency];
+            displayRate = targetCurrency === "JPY" ? (1 / rate) * 100 : (1 / rate);
+          } else {
+            isFallback = true;
+            if (targetCurrency === "JPY") displayRate = 900; // 100 JPY ≈ 900 KRW
+            else if (targetCurrency === "USD") displayRate = 1350;
+            else if (targetCurrency === "EUR") displayRate = 1450;
+            else if (targetCurrency === "CNY") displayRate = 185;
+            else if (targetCurrency === "TWD") displayRate = 42;
+            else if (targetCurrency === "THB") displayRate = 37;
+          }
 
-          const displayRate = targetCurrency === "JPY" ? (1 / rate) * 100 : (1 / rate);
           const unit = targetCurrency === "JPY" ? "100 JPY" : `1 ${targetCurrency}`;
 
           return (
@@ -563,10 +588,12 @@ export function TripDashboardClient({
                   <i className="fa-solid fa-coins"></i>
                 </div>
                 <div>
-                  <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>실시간 환율 ({trip.baseCurrency} 기준)</span>
+                  <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>
+                    {isFallback ? "환율 정보 (오프라인/기본값)" : "실시간 환율"} (원화 대비)
+                  </span>
                   <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "4px" }}>
                     <span style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
-                      {unit} ≈ <span style={{ fontFamily: "var(--font-mono)", color: "var(--accent)" }}>{Math.round(displayRate).toLocaleString()}</span>{trip.baseCurrency === "KRW" ? "원" : ` ${trip.baseCurrency}`}
+                      {unit} ≈ <span style={{ fontFamily: "var(--font-mono)", color: "var(--accent)" }}>{Math.round(displayRate).toLocaleString()}</span>원
                     </span>
                   </div>
                 </div>
@@ -965,9 +992,9 @@ export function TripDashboardClient({
                     <i className="fa-solid fa-spinner fa-spin"></i> 업로드 중...
                   </span>
                 )}
-                {editCoverImageUrl && (
+                {(previewCoverUrl || editCoverImageUrl) && (
                   <div style={{ marginTop: "8px", borderRadius: "8px", overflow: "hidden", height: "80px", border: "1px solid var(--border)" }}>
-                    <img src={editCoverImageUrl} alt="Cover Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <img src={previewCoverUrl || editCoverImageUrl} alt="Cover Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   </div>
                 )}
               </div>

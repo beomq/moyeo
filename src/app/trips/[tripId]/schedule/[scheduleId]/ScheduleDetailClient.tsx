@@ -260,6 +260,23 @@ export function ScheduleDetailClient({
   const [expPayerType, setExpPayerType] = useState<"individual" | "shared">("individual");
   const [expUsageType, setExpUsageType] = useState<"shared" | "individual">("shared");
 
+  // Real-time exchange rate and currency states
+  const [expCurrency, setExpCurrency] = useState(trip.baseCurrency === "KRW" && trip.title.includes("Tokyo") ? "JPY" : trip.baseCurrency);
+  const [expFxRate, setExpFxRate] = useState("1");
+
+  useEffect(() => {
+    if (expCurrency === trip.baseCurrency) {
+      setExpFxRate("1");
+    } else if (rates && rates[expCurrency]) {
+      setExpFxRate((1 / rates[expCurrency]).toFixed(6));
+    } else {
+      if (expCurrency === "JPY") setExpFxRate("9.1");
+      else if (expCurrency === "USD") setExpFxRate("1350");
+      else if (expCurrency === "EUR") setExpFxRate("1450");
+      else setExpFxRate("1");
+    }
+  }, [expCurrency, rates, trip.baseCurrency]);
+
   // Photo Form State
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [uploadProgress, setUploadProgress] = useState("");
@@ -503,16 +520,19 @@ export function ScheduleDetailClient({
         throw uploadError;
       }
 
-      const { data: { publicUrl } } = supabase.storage
+      // Fetch dynamic signed URL for immediate client preview
+      const { data: signedData } = await supabase.storage
         .from("trip-assets")
-        .getPublicUrl(path);
+        .createSignedUrl(path, 60 * 60);
+
+      const signedUrl = signedData?.signedUrl || "";
 
       let originalMemo = associatedPlace.memo || "";
       let newMemo = "";
       if (originalMemo.startsWith("[coverImage:")) {
-        newMemo = originalMemo.replace(/^\[coverImage: [^\]]+\]/, `[coverImage: ${publicUrl}]`);
+        newMemo = originalMemo.replace(/^\[coverImage: [^\]]+\]/, `[coverImage: ${path}]`);
       } else {
-        newMemo = `[coverImage: ${publicUrl}]\n${originalMemo}`;
+        newMemo = `[coverImage: ${path}]\n${originalMemo}`;
       }
 
       const formData = new FormData();
@@ -522,7 +542,7 @@ export function ScheduleDetailClient({
       formData.append("memo", newMemo);
 
       await updatePlaceAction(formData);
-      setTempCoverImage(publicUrl);
+      setTempCoverImage(signedUrl);
       router.refresh();
       showAlertDialog("완료", "장소 대표 이미지가 정상적으로 등록되었습니다!");
     } catch (err: any) {
@@ -627,27 +647,19 @@ export function ScheduleDetailClient({
 
     const baseAmount = parseCommasToNumber(expAmountDisplay);
     
-    const packedMemo = JSON.stringify({
-      note: "",
-      payerType: expPayerType,
-      usageType: expUsageType,
-      payMethod: "card",
-      isDeposit: false
-    });
-    
     const formData = new FormData();
     formData.append("tripId", trip.id);
     formData.append("scheduleId", localSchedule.id);
     formData.append("title", expTitle);
     formData.append("totalAmount", String(baseAmount));
-    formData.append("currency", trip.baseCurrency);
+    formData.append("currency", expCurrency);
     formData.append("paidBy", currentUser.id); // 결제자는 본인 고정
     formData.append("payerType", expPayerType);
     formData.append("usageType", expUsageType);
     formData.append("settlementStatus", "unsplit");
-    formData.append("memo", packedMemo);
+    formData.append("memo", ""); // 서버에서 다시 JSON으로 패킹하므로 여기선 빈 텍스트를 전달합니다.
     formData.append("expenseDate", dateBase);
-    formData.append("fxRate", "1");
+    formData.append("fxRate", expFxRate);
 
     try {
       await createEqualExpenseAction(formData);
@@ -657,9 +669,12 @@ export function ScheduleDetailClient({
       router.refresh();
       showAlertDialog(
         "등록 완료", 
-        `경비 "${expTitle}"(₩ ${baseAmount.toLocaleString()})이 등록되었습니다!`
+        `경비 "${expTitle}"(${expCurrency} ${baseAmount.toLocaleString()})이 등록되었습니다!`
       );
-    } catch (err) {
+    } catch (err: any) {
+      if (err.message === "NEXT_REDIRECT" || err.digest?.startsWith("NEXT_REDIRECT")) {
+        throw err;
+      }
       console.error(err);
       showAlertDialog("오류", "경비를 등록하는 데 실패했습니다.");
     }
@@ -1229,19 +1244,35 @@ export function ScheduleDetailClient({
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "16px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "10px", marginBottom: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>금액 (₩)</label>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>지출 금액</label>
                   <input
                     type="text"
                     inputMode="numeric"
                     placeholder="지출 금액"
                     value={expAmountDisplay}
                     onChange={(e) => setExpAmountDisplay(formatNumberWithCommas(e.target.value))}
-                    style={{ padding: "10px", fontSize: "13px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--bg)", width: "100%" }}
+                    style={{ padding: "10px", fontSize: "13px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--bg)", width: "100%", height: "42px" }}
                     required
                   />
                 </div>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>통화</label>
+                  <CustomSelect
+                    value={expCurrency}
+                    onChange={(val) => setExpCurrency(val)}
+                    options={[
+                      { value: "KRW", label: "KRW" },
+                      { value: "JPY", label: "JPY" },
+                      { value: "USD", label: "USD" },
+                      { value: "EUR", label: "EUR" }
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "10px", marginBottom: "12px" }}>
                 <div>
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제자</label>
                   <CustomSelect
@@ -1255,8 +1286,14 @@ export function ScheduleDetailClient({
                 </div>
               </div>
 
+              {expCurrency !== trip.baseCurrency && (
+                <div style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "16px", padding: "8px 12px", backgroundColor: "var(--bg)", borderRadius: "8px" }}>
+                  ℹ️ 실시간 환율 적용: 1 {expCurrency} ≈ {Number(expFxRate).toLocaleString()}{trip.baseCurrency === "KRW" ? "원" : ` ${trip.baseCurrency}`}
+                </div>
+              )}
+
               <button type="submit" className="btn-primary" style={{ width: "100%", padding: "10px", background: "var(--secondary)", fontSize: "13px" }}>
-                <i className="fa-solid fa-won-sign"></i> 일정 사용 경비 등록
+                <i className="fa-solid fa-coins"></i> 일정 사용 경비 등록
               </button>
             </form>
           )}
@@ -1281,7 +1318,9 @@ export function ScheduleDetailClient({
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <span className="text-sm font-bold">{exp.title}</span>
-                      {getSettlementBadge(exp.settlementStatus)}
+                      <span className="badge" style={{ fontSize: "10px", padding: "2px 6px", backgroundColor: exp.usageType === "individual" ? "var(--accent-subtle)" : "var(--secondary-subtle)", color: exp.usageType === "individual" ? "var(--accent)" : "var(--secondary)", border: "none" }}>
+                        {exp.usageType === "individual" ? "개인" : "공동"}
+                      </span>
                     </div>
                     <p className="text-xs text-muted" style={{ marginTop: "4px" }}>
                       결제자: {members.find((m) => m.id === exp.paidBy)?.name || "지정 안 됨"}
@@ -1289,10 +1328,10 @@ export function ScheduleDetailClient({
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <span className="font-bold text-sm" style={{ fontFamily: "var(--font-mono)", color: "var(--fg)" }}>
-                      ₩ {exp.totalAmount.toLocaleString()}
+                      {exp.currency} {exp.totalAmount.toLocaleString()}
                     </span>
-                    <span style={{ display: "block", fontSize: "10px", color: "var(--accent)", marginTop: "2px", fontWeight: 700 }}>
-                      상세 정산하기 <i className="fa-solid fa-chevron-right" style={{ fontSize: "8px" }}></i>
+                    <span style={{ display: "block", fontSize: "10px", color: "var(--muted)", marginTop: "2px" }}>
+                      상세 보기 <i className="fa-solid fa-chevron-right" style={{ fontSize: "8px" }}></i>
                     </span>
                   </div>
                 </Link>

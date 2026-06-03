@@ -28,8 +28,10 @@ export function splitEqualInBase(amountBase: number, userIds: readonly string[],
 }
 
 export function summarizeBalances(expenses: readonly Expense[], members: readonly TripMember[]): readonly MemberBalance[] {
-  // 공금(shared) 결제 건 및 공금 회비 충전(deposit) 건은 개인 간 정산(송금) 계산에서 제외합니다.
-  const individualExpenses = expenses.filter((expense) => !expense.isDeposit && expense.payerType !== "shared");
+  // 공금(shared) 결제 건, 회비 충전(deposit) 건, 그리고 개인 용도(individual usage) 지출은 N빵 정산에서 제외합니다.
+  const individualExpenses = expenses.filter(
+    (expense) => !expense.isDeposit && expense.payerType !== "shared" && expense.usageType !== "individual"
+  );
 
   return members.map((member) => {
     const paid = individualExpenses

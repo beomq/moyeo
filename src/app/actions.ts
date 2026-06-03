@@ -315,8 +315,16 @@ export async function createEqualExpenseAction(formData: FormData): Promise<void
   const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/expenses`);
   
   // Custom checks for participantIds fallback (if empty, load all trip members)
+  const payerType = (formData.get("payerType") as string) || "individual";
+  const usageType = (formData.get("usageType") as string) || "shared";
+  const payMethod = (formData.get("payMethod") as string) || "card";
+
+  // Custom checks for participantIds fallback (if empty, load all trip members)
   let participantIds = input.participantIds;
-  if (participantIds.length === 0) {
+  if (payerType === "individual" && usageType === "individual") {
+    // 개인 돈으로 개인 용도로 산 것은 동행자들과 분할하지 않고 본인 1인에게만 매핑
+    participantIds = [userId];
+  } else if (participantIds.length === 0) {
     const { data: membersData } = await supabase
       .from("trip_members")
       .select("user_id")
@@ -334,9 +342,6 @@ export async function createEqualExpenseAction(formData: FormData): Promise<void
   // Handle schedule linkage and settlementStatus
   const scheduleId = formData.get("scheduleId");
   const settlementStatus = formData.get("settlementStatus") || "unsplit";
-
-  const payerType = (formData.get("payerType") as string) || "individual";
-  const usageType = (formData.get("usageType") as string) || "shared";
 
   // Authorization checks
   const { data: member } = await supabase
@@ -358,6 +363,7 @@ export async function createEqualExpenseAction(formData: FormData): Promise<void
     note: input.memo ?? "",
     payerType,
     usageType,
+    payMethod,
     isDeposit: false
   });
 
@@ -413,6 +419,9 @@ export async function updateExpenseSplitAction(formData: FormData): Promise<void
   const itemsJson = formData.get("itemsJson") as string;
   const memo = formData.get("memo") as string | null;
 
+  const payerType = (formData.get("payerType") as string) || "individual";
+  const usageType = (formData.get("usageType") as string) || "shared";
+
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
     throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
@@ -420,11 +429,12 @@ export async function updateExpenseSplitAction(formData: FormData): Promise<void
   
   const participants = JSON.parse(participantsJson) as Array<{ userId: string; amount: number }>;
   
-  // 1. Update expense split_type and memo
+  // 1. Update expense split_type, memo, and usage_type
   const { error: expenseError } = await supabase
     .from("expenses")
     .update({ 
       split_type: splitType,
+      usage_type: usageType,
       ...(memo ? { memo } : {})
     })
     .eq("id", expenseId);

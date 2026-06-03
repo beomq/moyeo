@@ -11,6 +11,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   themeColor: "#f4efe4"
 };
 
@@ -29,6 +31,28 @@ export default function RootLayout({ children }: RootLayoutProps) {
           <ServiceWorkerRegistrar />
           {children}
         </div>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              // Pinch-zoom prevention
+              document.addEventListener('touchstart', function (event) {
+                if (event.touches.length > 1) {
+                  event.preventDefault();
+                }
+              }, { passive: false });
+
+              // Double-tap zoom prevention
+              var lastTouchEnd = 0;
+              document.addEventListener('touchend', function (event) {
+                var now = new Date().getTime();
+                if (now - lastTouchEnd <= 300) {
+                  event.preventDefault();
+                }
+                lastTouchEnd = now;
+              }, { passive: false });
+            `
+          }}
+        />
       </body>
     </html>
   );

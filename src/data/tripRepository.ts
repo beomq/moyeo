@@ -22,13 +22,27 @@ export class TripRepositoryError extends Error {
   }
 }
 
-function mapTrip(row: TripRow): Trip {
+function mapTrip(row: TripRow, signedUrls?: ReadonlyMap<string, string>): Trip {
+  let description = row.description ?? "";
+  try {
+    if (description.startsWith("{")) {
+      const parsed = JSON.parse(description);
+      if (parsed.coverImageUrl && !parsed.coverImageUrl.startsWith("http") && signedUrls) {
+        const signedUrl = signedUrls.get(parsed.coverImageUrl);
+        if (signedUrl) {
+          parsed.coverImageUrl = signedUrl;
+          description = JSON.stringify(parsed);
+        }
+      }
+    }
+  } catch {}
+
   return {
     id: row.id,
     title: row.title,
     startDate: row.start_date,
     endDate: row.end_date,
-    description: row.description ?? "",
+    description: description,
     baseCurrency: row.base_currency,
     ...(row.gphotos_album_url === null ? {} : { gphotosAlbumUrl: row.gphotos_album_url })
   };
@@ -50,7 +64,21 @@ function mapMember(row: TripMemberRow, signedAvatarUrls?: ReadonlyMap<string, st
   };
 }
 
-function mapPlace(row: PlaceRow): Place {
+function mapPlace(row: PlaceRow, signedUrls?: ReadonlyMap<string, string>): Place {
+  let memo = row.memo ?? "";
+  if (memo.startsWith("[coverImage:") && signedUrls) {
+    const match = memo.match(/^\[coverImage: ([^\]]+)\]/);
+    if (match) {
+      const path = match[1];
+      if (path) {
+        const signedUrl = signedUrls.get(path);
+        if (signedUrl) {
+          memo = memo.replace(/^\[coverImage: [^\]]+\]/, `[coverImage: ${signedUrl}]`);
+        }
+      }
+    }
+  }
+
   return {
     id: row.id,
     tripId: row.trip_id,
@@ -59,7 +87,7 @@ function mapPlace(row: PlaceRow): Place {
     lat: row.lat,
     lng: row.lng,
     category: row.category,
-    memo: row.memo ?? "",
+    memo: memo,
     review: row.review ?? ""
   };
 }
@@ -96,6 +124,7 @@ function mapExpense(row: ExpenseRow): Expense {
   return {
     id: row.id,
     tripId: row.trip_id,
+    ...(row.schedule_id === null ? {} : { scheduleId: row.schedule_id }),
     title: row.title,
     totalAmount: row.total_amount,
     currency: row.currency,
@@ -205,10 +234,7 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
     return null;
   }
 
-  const trip = await requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle());
-  if (trip === null) {
-    return null;
-  }
+  const trip = (await requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle())) as TripRow;
 
   const [members, places, schedules, expenses, photoRows] = await Promise.all([
     requireData(supabase.from("trip_members").select("*, profiles(name, email, avatar_url)").eq("trip_id", tripId).eq("status", "accepted")),
@@ -219,16 +245,56 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
   ]);
 
   const avatarUrls = members.map((m) => m.profiles?.avatar_url).filter((url): url is string => !!url);
-  const [photoSignedUrls, avatarSignedUrls] = await Promise.all([
+
+  // Extract place cover image paths and trip cover image path for signing
+  const placeCoverPaths: string[] = [];
+  places.forEach((p) => {
+    if (p.memo && p.memo.startsWith("[coverImage:")) {
+      const match = p.memo.match(/^\[coverImage: ([^\]]+)\]/);
+      if (match) {
+        const path = match[1];
+        if (path && !path.startsWith("http")) {
+          placeCoverPaths.push(path);
+        }
+      }
+    }
+  });
+
+  const tripCoverPaths: string[] = [];
+  try {
+    if (trip.description && trip.description.startsWith("{")) {
+      const parsed = JSON.parse(trip.description);
+      if (parsed.coverImageUrl && !parsed.coverImageUrl.startsWith("http")) {
+        tripCoverPaths.push(parsed.coverImageUrl);
+      }
+    }
+  } catch {}
+
+  const assetPathsToSign = [...placeCoverPaths, ...tripCoverPaths];
+
+  const [photoSignedUrls, avatarSignedUrls, assetSignedUrls] = await Promise.all([
     createPhotoSignedUrlMap(supabase, photoRows),
-    signAvatarUrlMap(supabase, avatarUrls)
+    signAvatarUrlMap(supabase, avatarUrls),
+    (async () => {
+      const urlMap = new Map<string, string>();
+      if (assetPathsToSign.length === 0) return urlMap;
+      const { data, error } = await supabase.storage.from("trip-assets").createSignedUrls(assetPathsToSign, 60 * 60 * 24); // 24 hours
+      if (error === null && data !== null) {
+        data.forEach((item) => {
+          if (item.path !== null && item.signedUrl !== null) {
+            urlMap.set(item.path, item.signedUrl);
+          }
+        });
+      }
+      return urlMap;
+    })()
   ]);
 
   return {
     source: "supabase",
-    trip: mapTrip(trip),
+    trip: mapTrip(trip, assetSignedUrls),
     members: members.map((m) => mapMember(m, avatarSignedUrls)),
-    places: places.map(mapPlace),
+    places: places.map((p) => mapPlace(p, assetSignedUrls)),
     schedules: schedules.map(mapSchedule),
     expenses: expenses.map(mapExpense),
     photos: photoRows.map((photo) => mapPhoto(photo, photoSignedUrls))
@@ -241,5 +307,31 @@ export async function listTrips(): Promise<readonly Trip[]> {
     return [];
   }
   const rows = await requireData(supabase.from("trips").select("*").order("start_date"));
-  return rows.map(mapTrip);
+  
+  // Extract cover image paths for all trips to sign in batch
+  const coverPaths: string[] = [];
+  rows.forEach((row) => {
+    try {
+      if (row.description && row.description.startsWith("{")) {
+        const parsed = JSON.parse(row.description);
+        if (parsed.coverImageUrl && !parsed.coverImageUrl.startsWith("http")) {
+          coverPaths.push(parsed.coverImageUrl);
+        }
+      }
+    } catch {}
+  });
+
+  let coverSignedUrls = new Map<string, string>();
+  if (coverPaths.length > 0) {
+    const { data, error } = await supabase.storage.from("trip-assets").createSignedUrls(coverPaths, 60 * 60 * 24);
+    if (error === null && data !== null) {
+      data.forEach((item) => {
+        if (item.path !== null && item.signedUrl !== null) {
+          coverSignedUrls.set(item.path, item.signedUrl);
+        }
+      });
+    }
+  }
+
+  return rows.map((row) => mapTrip(row, coverSignedUrls));
 }
