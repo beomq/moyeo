@@ -80,6 +80,78 @@ export async function createPlaceAction(formData: FormData): Promise<void> {
   redirect(targetRedirect);
 }
 
+export async function updatePlaceAction(formData: FormData): Promise<void> {
+  const id = formData.get("id");
+  const tripId = formData.get("tripId");
+  if (typeof id !== "string" || id.length === 0) {
+    throw new ServerActionError("update_place_failed", "missing place id");
+  }
+  if (typeof tripId !== "string" || tripId.length === 0) {
+    throw new ServerActionError("update_place_failed", "missing trip id");
+  }
+  const name = formData.get("name") as string | null;
+  const address = formData.get("address") as string | null;
+  const memo = formData.get("memo") as string | null;
+  const category = formData.get("category") as string | null;
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+  const scheduleId = formData.get("scheduleId") as string | null;
+  const redirectUrl = scheduleId ? `/trips/${tripId}/schedule/${scheduleId}` : `/trips/${tripId}/schedule`;
+  const userId = await currentUserIdOrRedirect(redirectUrl);
+
+  const { data: place, error: placeError } = await supabase
+    .from("places")
+    .select("created_by")
+    .eq("id", id)
+    .single();
+
+  if (placeError !== null || !place) {
+    throw new ServerActionError("update_place_failed", "장소를 찾을 수 없습니다.");
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("trip_members")
+    .select("role")
+    .eq("trip_id", tripId)
+    .eq("user_id", userId)
+    .eq("status", "accepted")
+    .maybeSingle();
+
+  if (membershipError !== null) {
+    throw new ServerActionError("update_place_failed", membershipError.message);
+  }
+
+  const isOwner = membership?.role === "owner";
+  const isCreator = place.created_by === userId;
+
+  if (!isOwner && !isCreator) {
+    throw new ServerActionError("update_place_forbidden", "장소 작성자 또는 방장만 수정할 수 있습니다.");
+  }
+
+  const updates: any = {};
+  if (name !== null) updates.name = name;
+  if (address !== null) updates.address = address;
+  if (memo !== null) updates.memo = memo;
+  if (category !== null) updates.category = category;
+
+  const { error } = await supabase
+    .from("places")
+    .update(updates)
+    .eq("id", id);
+
+  if (error !== null) {
+    throw new ServerActionError("update_place_failed", error.message);
+  }
+
+  revalidatePath(`/trips/${tripId}/schedule`);
+  if (scheduleId) {
+    revalidatePath(`/trips/${tripId}/schedule/${scheduleId}`);
+  }
+}
+
 export async function createScheduleAction(formData: FormData): Promise<void> {
   const input = parseScheduleFormData(formData);
   const supabase = await createSupabaseServerClient();
@@ -87,9 +159,44 @@ export async function createScheduleAction(formData: FormData): Promise<void> {
     throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/schedule`);
+
+  // 1. 만약 장소 검색 정보가 전달되었다면, places 테이블에 먼저 장소 등록
+  let finalPlaceId: string | null = null;
+  const placeAddress = formData.get("placeAddress") as string | null;
+  const placeLatStr = formData.get("placeLat") as string | null;
+  const placeLngStr = formData.get("placeLng") as string | null;
+  const placeCategory = formData.get("placeCategory") as string | null;
+
+  if (placeLatStr && placeLngStr && placeLatStr.trim().length > 0 && placeLngStr.trim().length > 0) {
+    const lat = Number(placeLatStr);
+    const lng = Number(placeLngStr);
+    
+    const { data: newPlace, error: placeError } = await supabase
+      .from("places")
+      .insert({
+        trip_id: input.tripId,
+        name: input.title, // 사용자가 입력/수정한 장소 이름
+        address: placeAddress || null,
+        lat,
+        lng,
+        category: (placeCategory as any) || "etc",
+        created_by: userId
+      })
+      .select("id")
+      .single();
+
+    if (placeError !== null) {
+      throw new ServerActionError("create_place_failed", `장소 등록 실패: ${placeError.message}`);
+    }
+    if (newPlace) {
+      finalPlaceId = newPlace.id;
+    }
+  }
+
+  // 2. 일정 등록
   const { error } = await supabase.from("schedules").insert({
     trip_id: input.tripId,
-    place_id: input.placeId ?? null,
+    place_id: finalPlaceId || (input.placeId ?? null),
     title: input.title,
     description: input.description ?? null,
     start_at: input.startAt,
@@ -114,9 +221,38 @@ export async function updateScheduleAction(formData: FormData): Promise<void> {
   if (supabase === null) {
     throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
-  await currentUserIdOrRedirect(`/trips/${input.tripId}/schedule/${scheduleId}`);
+  const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/schedule/${scheduleId}`);
+
+  const { data: schedule, error: scheduleError } = await supabase
+    .from("schedules")
+    .select("created_by")
+    .eq("id", scheduleId)
+    .single();
+
+  if (scheduleError !== null || !schedule) {
+    throw new ServerActionError("update_schedule_failed", "일정을 찾을 수 없습니다.");
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("trip_members")
+    .select("role")
+    .eq("trip_id", input.tripId)
+    .eq("user_id", userId)
+    .eq("status", "accepted")
+    .maybeSingle();
+
+  if (membershipError !== null) {
+    throw new ServerActionError("update_schedule_failed", membershipError.message);
+  }
+
+  const isOwner = membership?.role === "owner";
+  const isCreator = schedule.created_by === userId;
+
+  if (!isOwner && !isCreator) {
+    throw new ServerActionError("update_schedule_forbidden", "일정 작성자 또는 방장만 수정할 수 있습니다.");
+  }
   
-  const { error } = await supabase
+  const { data: updatedSchedule, error } = await supabase
     .from("schedules")
     .update({
       place_id: input.placeId ?? null,
@@ -126,11 +262,21 @@ export async function updateScheduleAction(formData: FormData): Promise<void> {
       end_at: input.endAt ?? null,
       sort_order: input.sortOrder
     })
-    .eq("id", scheduleId);
+    .eq("id", scheduleId)
+    .select("place_id")
+    .single();
 
   if (error !== null) {
     throw new ServerActionError("update_schedule_failed", error.message);
   }
+
+  if (updatedSchedule && updatedSchedule.place_id) {
+    await supabase
+      .from("places")
+      .update({ name: input.title })
+      .eq("id", updatedSchedule.place_id);
+  }
+
   revalidatePath(`/trips/${input.tripId}/schedule`);
   revalidatePath(`/trips/${input.tripId}/schedule/${scheduleId}`);
 }
@@ -189,6 +335,32 @@ export async function createEqualExpenseAction(formData: FormData): Promise<void
   const scheduleId = formData.get("scheduleId");
   const settlementStatus = formData.get("settlementStatus") || "unsplit";
 
+  const payerType = (formData.get("payerType") as string) || "individual";
+  const usageType = (formData.get("usageType") as string) || "shared";
+
+  // Authorization checks
+  const { data: member } = await supabase
+    .from("trip_members")
+    .select("role")
+    .eq("trip_id", input.tripId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  const isOwner = member?.role === "owner";
+
+  if (payerType === "shared" && !isOwner) {
+    throw new ServerActionError("create_expense_failed", "공금 경비는 총무만 등록할 수 있습니다.");
+  }
+  if (payerType === "shared" && usageType === "individual") {
+    throw new ServerActionError("create_expense_failed", "공금은 개인 용도로 사용할 수 없습니다.");
+  }
+
+  const packedMemo = JSON.stringify({
+    note: input.memo ?? "",
+    payerType,
+    usageType,
+    isDeposit: false
+  });
+
   const { data: expense, error: expenseError } = await supabase
     .from("expenses")
     .insert({
@@ -198,11 +370,12 @@ export async function createEqualExpenseAction(formData: FormData): Promise<void
       total_amount: input.totalAmount,
       currency: input.currency,
       fx_rate: input.fxRate,
-      paid_by: userId,
+      paid_by: userId, // 결제자는 항상 본인
       split_type: "equal",
       settlement_status: typeof settlementStatus === "string" ? settlementStatus : "unsplit",
+      usage_type: usageType,
       expense_date: input.expenseDate,
-      memo: input.memo ?? null,
+      memo: packedMemo,
       created_by: userId
     } as any)
     .select("id, amount_base")

@@ -75,6 +75,17 @@ const compactFieldStyle = {
   fontSize: "14px"
 } as const;
 
+function formatNumberWithCommas(value: string | number): string {
+  const numStr = String(value).replace(/[^0-9]/g, "");
+  if (!numStr) return "";
+  return Number(numStr).toLocaleString("ko-KR");
+}
+
+function parseCommasToNumber(value: string): number {
+  const clean = value.replace(/[^0-9]/g, "");
+  return clean ? Number(clean) : 0;
+}
+
 export function ExpenseFormModal({ 
   trip, 
   members, 
@@ -107,19 +118,21 @@ export function ExpenseFormModal({
   // Standard Form states
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
   const [titleText, setTitleText] = useState("");
-  const [amountInput, setAmountInput] = useState<number | "">("");
+  const [amountDisplay, setAmountDisplay] = useState("");
   const [currency, setCurrency] = useState(trip.baseCurrency === "KRW" && trip.title.includes("Tokyo") ? "JPY" : trip.baseCurrency);
   const expenseDateOptions = useMemo(() => buildTripExpenseDateOptions(trip.startDate, trip.endDate), [trip.startDate, trip.endDate]);
   const [selectedExpenseDateOptionId, setSelectedExpenseDateOptionId] = useState(getTripExpenseDateOptionId(trip.startDate));
   const [isDateReadOnly, setIsDateReadOnly] = useState(false);
-  const [paymentType, setPaymentType] = useState<PaymentType>("individual-card");
+  const [payerType, setPayerType] = useState<"individual" | "shared">("individual");
+  const [usageType, setUsageType] = useState<"shared" | "individual">("shared");
   const [noteText, setNoteText] = useState("");
 
   // OCR Form states
-  const [ocrPaymentType, setOcrPaymentType] = useState<PaymentType>("individual-card");
+  const [ocrPayerType, setOcrPayerType] = useState<"individual" | "shared">("individual");
+  const [ocrUsageType, setOcrUsageType] = useState<"shared" | "individual">("shared");
 
   // Shared Budget Deposit (회비 입금) Form states
-  const [depositAmount, setDepositAmount] = useState<number | "">("");
+  const [depositAmountDisplay, setDepositAmountDisplay] = useState("");
   const [depositPaidBy, setDepositPaidBy] = useState(members[0]?.id || "u-owner");
   const [selectedDepositDateOptionId, setSelectedDepositDateOptionId] = useState(getTripExpenseDateOptionId(trip.startDate));
   const [depositMemo, setDepositMemo] = useState("회비 납부");
@@ -189,19 +202,19 @@ export function ExpenseFormModal({
   // Pack memo strings
   const expenseDate = resolveTripExpenseDateOptionDate(expenseDateOptions, selectedExpenseDateOptionId, trip.startDate);
   const depositDate = resolveTripExpenseDateOptionDate(expenseDateOptions, selectedDepositDateOptionId, trip.startDate);
-  const paymentParts = unpackPaymentType(paymentType);
   const packedMemo = JSON.stringify({
     note: noteText,
-    payerType: paymentParts.payerType,
-    payMethod: paymentParts.payMethod,
+    payerType,
+    usageType,
+    payMethod: "card",
     isDeposit: false
   });
 
-  const ocrPaymentParts = unpackPaymentType(ocrPaymentType);
   const packedOcrMemo = JSON.stringify({
     note: ocrDraft.memo || "",
-    payerType: ocrPaymentParts.payerType,
-    payMethod: ocrPaymentParts.payMethod,
+    payerType: ocrPayerType,
+    usageType: ocrUsageType,
+    payMethod: "card",
     isDeposit: false
   });
 
@@ -351,29 +364,40 @@ export function ExpenseFormModal({
               />
             </div>
 
-            <div className="input-group" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
+            <div className="input-group" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px", alignItems: "flex-end" }}>
               <div>
                 <label>지출 금액</label>
+                <input type="hidden" name="totalAmount" value={parseCommasToNumber(amountDisplay)} />
                 <input 
-                  name="totalAmount" 
-                  type="number" 
-                  placeholder="예: 4200" 
-                  value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value !== "" ? Number(e.target.value) : "")}
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%" }}
+                  type="text" 
+                  inputMode="numeric"
+                  placeholder="예: 4,200" 
+                  value={amountDisplay}
+                  onChange={(e) => setAmountDisplay(formatNumberWithCommas(e.target.value))}
+                  style={{ 
+                    padding: "13px 16px", 
+                    borderRadius: "14px", 
+                    border: "1px solid var(--border)", 
+                    width: "100%", 
+                    boxSizing: "border-box",
+                    height: "48px",
+                    fontSize: "14px",
+                    backgroundColor: "var(--surface)",
+                    color: "var(--fg)"
+                  }}
                   required 
                 />
               </div>
               <div>
                 <label>통화 종류</label>
-                <input 
-                  name="currency" 
-                  type="text" 
-                  value={currency} 
-                  onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                  maxLength={3} 
-                  style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%", textAlign: "center", textTransform: "uppercase" }}
-                  required 
+                <CustomSelect
+                  name="currency"
+                  value={currency}
+                  onChange={setCurrency}
+                  options={[
+                    { value: "KRW", label: "KRW" },
+                    { value: "JPY", label: "JPY" }
+                  ]}
                 />
               </div>
             </div>
@@ -381,14 +405,14 @@ export function ExpenseFormModal({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
               <div>
                 <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "6px" }}>결제자</label>
+                <input type="hidden" name="paidBy" value={currentUser.id} />
                 <CustomSelect
-                  name="paidBy"
-                  value={paidBy}
-                  onChange={setPaidBy}
-                  options={members.map((m) => ({
-                    value: m.id,
-                    label: m.name
-                  }))}
+                  value={currentUser.id}
+                  onChange={() => {}}
+                  disabled={true}
+                  options={[
+                    { value: currentUser.id, label: `${currentUser.name} (본인 고정)` }
+                  ]}
                 />
               </div>
               <div>
@@ -405,19 +429,38 @@ export function ExpenseFormModal({
               </div>
             </div>
 
-            {/* Payment type selector - hidden/filtered if Treasurer exists and user is not Treasurer */}
+            {/* Payment type selector - split into payerType and usageType */}
             <div className="input-group">
-              <label>결제 방식 및 수단</label>
+              <label>결제 구분</label>
+              <input type="hidden" name="payerType" value={payerType} />
               <CustomSelect
-                value={paymentType}
-                onChange={(val) => setPaymentType(readPaymentType(val))}
+                value={payerType}
+                onChange={(val) => {
+                  const newType = val as "individual" | "shared";
+                  setPayerType(newType);
+                  if (newType === "shared") {
+                    setUsageType("shared"); // 공금일 때는 용도가 공동용도로 강제 고정
+                  }
+                }}
                 options={[
-                  { value: "individual-card", label: "개인돈 - 카드" },
-                  { value: "individual-cash", label: "개인돈 - 현금" },
+                  { value: "individual", label: "개인돈" },
                   ...(isUserTreasurer ? [
-                    { value: "shared-card", label: "공금 - 카드" },
-                    { value: "shared-cash", label: "공금 - 현금" }
+                    { value: "shared", label: "공금 (총무 전용)" }
                   ] : [])
+                ]}
+              />
+            </div>
+
+            <div className="input-group" style={{ marginTop: "12px" }}>
+              <label>지출 용도</label>
+              <input type="hidden" name="usageType" value={usageType} />
+              <CustomSelect
+                value={usageType}
+                onChange={(val) => setUsageType(val as "shared" | "individual")}
+                disabled={payerType === "shared"} // 공금일 때는 선택 불가
+                options={[
+                  { value: "shared", label: "공동 용도 (정산 대상)" },
+                  { value: "individual", label: "개인 용도 (쇼핑 등)" }
                 ]}
               />
             </div>
@@ -492,19 +535,39 @@ export function ExpenseFormModal({
               <input name="fxRate" type="hidden" value={ocrDraft.fxRate} />
               <input name="expenseDate" type="hidden" value={ocrDraft.expenseDate} />
               
-              {/* OCR Payment category selector */}
+              {/* OCR Payment category selector - split into payerType and usageType */}
+              <input type="hidden" name="paidBy" value={currentUser.id} />
               <div className="input-group">
-                <label>결제 방식 및 수단</label>
+                <label>결제 구분</label>
+                <input type="hidden" name="payerType" value={ocrPayerType} />
                 <CustomSelect
-                  value={ocrPaymentType}
-                  onChange={(val) => setOcrPaymentType(readPaymentType(val))}
+                  value={ocrPayerType}
+                  onChange={(val) => {
+                    const newType = val as "individual" | "shared";
+                    setOcrPayerType(newType);
+                    if (newType === "shared") {
+                      setOcrUsageType("shared"); // 공금일 때는 용도가 공동용도로 강제 고정
+                    }
+                  }}
                   options={[
-                    { value: "individual-card", label: "개인돈 - 카드" },
-                    { value: "individual-cash", label: "개인돈 - 현금" },
+                    { value: "individual", label: "개인돈" },
                     ...(isUserTreasurer ? [
-                      { value: "shared-card", label: "공금 - 카드" },
-                      { value: "shared-cash", label: "공금 - 현금" }
+                      { value: "shared", label: "공금 (총무 전용)" }
                     ] : [])
+                  ]}
+                />
+              </div>
+
+              <div className="input-group" style={{ marginTop: "12px" }}>
+                <label>지출 용도</label>
+                <input type="hidden" name="usageType" value={ocrUsageType} />
+                <CustomSelect
+                  value={ocrUsageType}
+                  onChange={(val) => setOcrUsageType(val as "shared" | "individual")}
+                  disabled={ocrPayerType === "shared"} // 공금일 때는 선택 불가
+                  options={[
+                    { value: "shared", label: "공동 용도 (정산 대상)" },
+                    { value: "individual", label: "개인 용도 (쇼핑 등)" }
                   ]}
                 />
               </div>
@@ -534,12 +597,13 @@ export function ExpenseFormModal({
 
             <div className="input-group">
               <label>납부 금액 ({trip.baseCurrency})</label>
+              <input type="hidden" name="totalAmount" value={parseCommasToNumber(depositAmountDisplay)} />
               <input 
-                name="totalAmount"
-                type="number"
-                placeholder="예: 50000"
-                value={depositAmount}
-                onChange={(e) => setDepositAmount(e.target.value !== "" ? Number(e.target.value) : "")}
+                type="text"
+                inputMode="numeric"
+                placeholder="예: 50,000"
+                value={depositAmountDisplay}
+                onChange={(e) => setDepositAmountDisplay(formatNumberWithCommas(e.target.value))}
                 style={{ padding: "12px", borderRadius: "12px", border: "1px solid var(--border)", width: "100%" }}
                 required 
               />

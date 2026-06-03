@@ -28,20 +28,36 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
   const currentUser = members[0] || { id: "u-owner", name: "여행자" };
   const isPayer = expense.paidBy === currentUser.id;
 
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getUser().then(({ data }) => {
+        if (data?.user) {
+          setCurrentUserId(data.user.id);
+        }
+      });
+    }
+  }, []);
+
+  const isUserTreasurer = currentUserId ? members.some((m) => m.id === currentUserId && m.role === "owner") : false;
+
   // Split Type State
   const [splitType, setSplitType] = useState<"equal" | "item">(
     (expense.splitType as "equal" | "item") || "equal"
   );
 
-  const initialPaymentType = `${expense.payerType || "individual"}-${expense.payMethod || "card"}` as "individual-card" | "individual-cash" | "shared-card" | "shared-cash";
-  const [paymentType, setPaymentType] = useState<"individual-card" | "individual-cash" | "shared-card" | "shared-cash">(initialPaymentType);
+  const [payerType, setPayerType] = useState<"individual" | "shared">(expense.payerType || "individual");
+  const [usageType, setUsageType] = useState<"shared" | "individual">(expense.usageType || "shared");
   const [noteText, setNoteText] = useState(expense.memo || "");
 
-  const [payerType, payMethod] = paymentType.split("-") as ["shared" | "individual", "card" | "cash"];
   const packedMemo = JSON.stringify({
     note: noteText,
     payerType,
-    payMethod
+    usageType,
+    payMethod: "card",
+    isDeposit: false
   });
 
   // EQUAL split state (Which members participate in the N-split)
@@ -253,10 +269,10 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "8px", fontSize: "12px", color: "var(--muted)" }}>
           <div>
-            방식: <strong>{expense.payerType === "shared" ? "👥 공금 지출" : "👤 개인 지출"}</strong>
+            결제 구분: <strong>{expense.payerType === "shared" ? "👥 공금" : "👤 개인돈"}</strong>
           </div>
           <div className="text-right">
-            수단: <strong>{expense.payMethod === "cash" ? "💵 현금" : "💳 카드"}</strong>
+            지출 용도: <strong>{expense.usageType === "individual" ? "🛍️ 개인 용도" : "🤝 공동 용도"}</strong>
           </div>
         </div>
 
@@ -489,16 +505,33 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
             <h4 style={{ fontSize: "13px", fontWeight: "bold", marginBottom: "12px", color: "var(--fg)" }}>🛠️ 결제 정보 및 메모 수정</h4>
             
             <div className="input-group" style={{ marginBottom: "12px" }}>
-              <label style={{ fontSize: "11px", fontWeight: "bold", color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제 방식 및 수단</label>
+              <label style={{ fontSize: "11px", fontWeight: "bold", color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제 구분</label>
               <select
-                value={paymentType}
-                onChange={(e) => setPaymentType(e.target.value as any)}
+                value={payerType}
+                onChange={(e) => {
+                  const newType = e.target.value as "individual" | "shared";
+                  setPayerType(newType);
+                  if (newType === "shared") {
+                    setUsageType("shared"); // 공금일 때는 공동용도로 강제 고정
+                  }
+                }}
                 style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
               >
-                <option value="individual-card">💳 개인돈 - 카드</option>
-                <option value="individual-cash">💵 개인돈 - 현금</option>
-                <option value="shared-card">💳 공금 - 카드</option>
-                <option value="shared-cash">💵 공금 - 현금</option>
+                <option value="individual">개인돈</option>
+                {isUserTreasurer && <option value="shared">공금 (총무 전용)</option>}
+              </select>
+            </div>
+
+            <div className="input-group" style={{ marginBottom: "12px" }}>
+              <label style={{ fontSize: "11px", fontWeight: "bold", color: "var(--muted)", display: "block", marginBottom: "4px" }}>지출 용도</label>
+              <select
+                value={usageType}
+                onChange={(e) => setUsageType(e.target.value as "shared" | "individual")}
+                disabled={payerType === "shared"}
+                style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "13px" }}
+              >
+                <option value="shared">공동 용도 (정산 대상)</option>
+                <option value="individual">개인 용도 (쇼핑 등)</option>
               </select>
             </div>
 

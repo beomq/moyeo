@@ -3,13 +3,24 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createEqualExpenseAction, updateScheduleAction } from "@/app/actions";
+import { createEqualExpenseAction, updatePlaceAction, updateScheduleAction } from "@/app/actions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember, Photo } from "@/lib/types";
 import { CustomDialog } from "@/components/CustomDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { preparePhotoUpload } from "@/lib/photoPipeline";
 import { buildLocalDateTimeWithOffset, isTimeUnspecifiedDateTime, localDateStringFromDateTime } from "@/lib/scheduleDateTime";
+
+function formatNumberWithCommas(value: string | number): string {
+  const numStr = String(value).replace(/[^0-9]/g, "");
+  if (!numStr) return "";
+  return Number(numStr).toLocaleString("ko-KR");
+}
+
+function parseCommasToNumber(value: string): number {
+  const clean = value.replace(/[^0-9]/g, "");
+  return clean ? Number(clean) : 0;
+}
 
 type ScheduleDetailClientProps = {
   readonly trip: Trip;
@@ -30,6 +41,18 @@ type LinkItem = {
 type ScheduleMeta = {
   memo: string;
   links: LinkItem[];
+};
+
+type PlaceRating = {
+  id: string;
+  place_id: string;
+  user_id: string;
+  rating: number;
+  created_at: string;
+  profiles?: {
+    name: string;
+    email: string;
+  } | undefined;
 };
 
 export function ScheduleDetailClient({
@@ -69,13 +92,80 @@ export function ScheduleDetailClient({
 
   // Local states
   const [localSchedule, setLocalSchedule] = useState<ScheduleItem>(schedule);
+  const [tempCoverImage, setTempCoverImage] = useState<string | null>(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [ratings, setRatings] = useState<PlaceRating[]>([]);
+  const [myRating, setMyRating] = useState<number>(0);
+  const [loadingRatings, setLoadingRatings] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getUser().then(({ data }) => {
+        if (data?.user) {
+          setCurrentUserId(data.user.id);
+        }
+      });
+    }
+  }, []);
+
+  const isOwner = currentUserId ? members.some((m) => m.id === currentUserId && m.role === "owner") : false;
+  const isCreator = currentUserId === localSchedule.createdBy;
+  const canEditOrDelete = isOwner || isCreator;
+
+  // Parse Schedule description metadata
+  function parseDescriptionMeta(description: string): ScheduleMeta {
+    try {
+      if (description.startsWith("{") && description.endsWith("}")) {
+        const parsed = JSON.parse(description);
+        return {
+          memo: parsed.memo || "",
+          links: parsed.links || []
+        };
+      }
+    } catch {
+      // Treat as plain text
+    }
+    return {
+      memo: description || "",
+      links: []
+    };
+  }
+
+  const meta = parseDescriptionMeta(localSchedule.description);
+  const associatedPlace = places.find((p) => p.id === localSchedule.placeId);
+
+  // Parse place memo for background image if exists
+  let placeCoverImage = "";
+  if (associatedPlace && associatedPlace.memo && associatedPlace.memo.startsWith("[coverImage:")) {
+    const match = associatedPlace.memo.match(/^\[coverImage: ([^\]]+)\]/);
+    if (match && match[1]) {
+      placeCoverImage = match[1];
+    }
+  }
+
+  const displayCoverImage = tempCoverImage || placeCoverImage;
+
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(localSchedule.title);
   const [editMemo, setEditMemo] = useState(initialMeta.memo);
-  const [editStartTime, setEditStartTime] = useState(getIsoTimeString(localSchedule.startAt));
+
+  // AM/PM, Hour, Minute helper states for edit time picker
+  const [ampm, setAmpm] = useState<string>("");
+  const [hourSelect, setHourSelect] = useState<string>("");
+  const [minuteSelect, setMinuteSelect] = useState<string>("");
+
+  let derivedStartTime = "";
+  if (ampm && hourSelect && minuteSelect) {
+    let hh = parseInt(hourSelect);
+    if (ampm === "PM" && hh < 12) hh += 12;
+    if (ampm === "AM" && hh === 12) hh = 0;
+    derivedStartTime = `${String(hh).padStart(2, "0")}:${minuteSelect.padStart(2, "0")}`;
+  }
 
   const dateBase = localSchedule.startAt ? localDateStringFromDateTime(localSchedule.startAt, trip.startDate) : trip.startDate;
-  const startAtValue = buildLocalDateTimeWithOffset({ date: dateBase, time: editStartTime });
+  const startAtValue = buildLocalDateTimeWithOffset({ date: dateBase, time: derivedStartTime });
   const endAtValue = null;
 
   const editPackedDescription = JSON.stringify({
@@ -84,6 +174,35 @@ export function ScheduleDetailClient({
   });
   const [localExpenses, setLocalExpenses] = useState<Expense[]>([]);
   const [localPhotos, setLocalPhotos] = useState<Photo[]>([]);
+  const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+
+  // Sync editStartTime to dropdowns ONLY ONCE when modal toggles open
+  useEffect(() => {
+    if (isEditModalOpen) {
+      const initialTime = getIsoTimeString(localSchedule.startAt);
+      if (initialTime) {
+        const match = initialTime.match(/^([0-1]?[0-9]|2[0-3]):([0-5][0-9])$/);
+        if (match && match[1] && match[2]) {
+          let hh = parseInt(match[1]);
+          const mm = match[2];
+          const nextAmpm = hh >= 12 ? "PM" : "AM";
+          let displayHh = hh % 12;
+          if (displayHh === 0) displayHh = 12;
+          setAmpm(nextAmpm);
+          setHourSelect(String(displayHh));
+          setMinuteSelect(mm);
+        } else {
+          setAmpm("");
+          setHourSelect("");
+          setMinuteSelect("");
+        }
+      } else {
+        setAmpm("");
+        setHourSelect("");
+        setMinuteSelect("");
+      }
+    }
+  }, [isEditModalOpen, localSchedule.startAt]);
   
   const [isLinkDrawerOpen, setIsLinkDrawerOpen] = useState(false);
   const [isExpenseDrawerOpen, setIsExpenseDrawerOpen] = useState(false);
@@ -136,12 +255,13 @@ export function ScheduleDetailClient({
 
   // Expense Form State
   const [expTitle, setExpTitle] = useState(schedule.title);
-  const [expAmount, setExpAmount] = useState<number | "">("");
+  const [expAmountDisplay, setExpAmountDisplay] = useState("");
   const [expPaidBy, setExpPaidBy] = useState(members[0]?.id || "u-owner");
-  const [expPaymentType, setExpPaymentType] = useState<"individual-card" | "individual-cash" | "shared-card" | "shared-cash">("individual-card");
+  const [expPayerType, setExpPayerType] = useState<"individual" | "shared">("individual");
+  const [expUsageType, setExpUsageType] = useState<"shared" | "individual">("shared");
 
   // Photo Form State
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [uploadProgress, setUploadProgress] = useState("");
 
   // Custom Dialog state
@@ -203,36 +323,117 @@ export function ScheduleDetailClient({
     setLocalPhotos(tiedPhotos);
   }, [photos, schedule.id]);
 
-  // Parse Schedule description metadata
-  function parseDescriptionMeta(description: string): ScheduleMeta {
-    try {
-      if (description.startsWith("{") && description.endsWith("}")) {
-        const parsed = JSON.parse(description);
-        return {
-          memo: parsed.memo || "",
-          links: parsed.links || []
-        };
+  useEffect(() => {
+    async function loadRatings() {
+      if (!associatedPlace) return;
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+      
+      setLoadingRatings(true);
+      try {
+        const { data, error } = await (supabase.from("place_ratings") as any)
+          .select("*, profiles(name, email)")
+          .eq("place_id", associatedPlace.id);
+
+        if (error) throw error;
+        if (data) {
+          const mappedRatings: PlaceRating[] = (data as any[]).map((d: any) => ({
+            id: d.id,
+            place_id: d.place_id,
+            user_id: d.user_id,
+            rating: d.rating,
+            created_at: d.created_at,
+            profiles: d.profiles ? {
+              name: d.profiles.name,
+              email: d.profiles.email
+            } : undefined
+          }));
+          setRatings(mappedRatings);
+
+          const { data: userData } = await supabase.auth.getUser();
+          if (userData && userData.user) {
+            const myRatingRow = mappedRatings.find((r) => r.user_id === userData.user?.id);
+            if (myRatingRow) {
+              setMyRating(myRatingRow.rating);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("평점 로딩 실패:", err);
+      } finally {
+        setLoadingRatings(false);
       }
-    } catch {
-      // Treat as plain text
     }
-    return {
-      memo: description || "",
-      links: []
-    };
+    loadRatings();
+  }, [associatedPlace]);
+
+  async function handleRate(stars: number) {
+    if (!associatedPlace) return;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setMyRating(stars);
+      const demoRating: PlaceRating = {
+        id: `demo-rating-${Date.now()}`,
+        place_id: associatedPlace.id,
+        user_id: currentUser.id,
+        rating: stars,
+        created_at: new Date().toISOString(),
+        profiles: { name: currentUser.name, email: "demo@demo.com" }
+      };
+      setRatings((prev) => {
+        const filtered = prev.filter((r) => r.user_id !== currentUser.id);
+        return [...filtered, demoRating];
+      });
+      showAlertDialog("데모 모드 알림", `이 장소에 평점 ${stars}점을 임시 부여했습니다.`);
+      return;
+    }
+
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData || !userData.user) {
+        showAlertDialog("오류", "로그인한 사용자만 평가를 진행할 수 있습니다.");
+        return;
+      }
+
+      const userId = userData.user.id;
+      
+      const { error } = await (supabase.from("place_ratings") as any)
+        .upsert({
+          place_id: associatedPlace.id,
+          user_id: userId,
+          rating: stars
+        }, { onConflict: "place_id, user_id" });
+
+      if (error) throw error;
+
+      setMyRating(stars);
+      
+      const { data: latestRatings, error: reloadError } = await (supabase.from("place_ratings") as any)
+        .select("*, profiles(name, email)")
+        .eq("place_id", associatedPlace.id);
+
+      if (reloadError) throw reloadError;
+      if (latestRatings) {
+        setRatings((latestRatings as any[]).map((d: any) => ({
+          id: d.id,
+          place_id: d.place_id,
+          user_id: d.user_id,
+          rating: d.rating,
+          created_at: d.created_at,
+          profiles: d.profiles ? {
+            name: d.profiles.name,
+            email: d.profiles.email
+          } : undefined
+        })));
+      }
+      showAlertDialog("평가 완료", `이 장소에 평점 ${stars}점을 매겼습니다!`);
+    } catch (err: any) {
+      console.error("평가 실패:", err);
+      showAlertDialog("오류", `평점 등록 실패: ${err.message || "알 수 없는 에러"}`);
+    }
   }
 
-  const meta = parseDescriptionMeta(localSchedule.description);
-  const associatedPlace = places.find((p) => p.id === localSchedule.placeId);
 
-  // Parse place memo for background image if exists
-  let placeCoverImage = "https://images.unsplash.com/photo-1542044896530-05d85be9b11a?q=80&w=800";
-  if (associatedPlace && associatedPlace.memo && associatedPlace.memo.startsWith("[coverImage:")) {
-    const match = associatedPlace.memo.match(/^\[coverImage: ([^\]]+)\]/);
-    if (match && match[1]) {
-      placeCoverImage = match[1];
-    }
-  }
 
   // Compute creator name (same index-based demo mechanism as ScheduleClient)
   const scheduleIndex = allSchedules.findIndex((s) => s.id === schedule.id);
@@ -274,6 +475,66 @@ export function ScheduleDetailClient({
   const unsplitAmount = unsplitExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
   const unsettledAmount = unsettledExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
   const settledAmount = settledExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
+
+  // Handle Place Cover Photo Upload
+  async function handlePlaceCoverChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !associatedPlace) return;
+
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      // Demo mode fallback preview
+      const demoUrl = URL.createObjectURL(file);
+      setTempCoverImage(demoUrl);
+      showAlertDialog("데모 모드 알림", "Supabase 환경변수가 없어 데모 모드로 커버 이미지를 임시 변경했습니다.");
+      return;
+    }
+
+    setUploadingCover(true);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const path = `trips/${trip.id}/places/${associatedPlace.id}/${Date.now()}.${fileExt}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from("trip-assets")
+        .upload(path, file, { upsert: true });
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      const { data: { publicUrl } } = supabase.storage
+        .from("trip-assets")
+        .getPublicUrl(path);
+
+      let originalMemo = associatedPlace.memo || "";
+      let newMemo = "";
+      if (originalMemo.startsWith("[coverImage:")) {
+        newMemo = originalMemo.replace(/^\[coverImage: [^\]]+\]/, `[coverImage: ${publicUrl}]`);
+      } else {
+        newMemo = `[coverImage: ${publicUrl}]\n${originalMemo}`;
+      }
+
+      const formData = new FormData();
+      formData.append("id", associatedPlace.id);
+      formData.append("tripId", trip.id);
+      formData.append("scheduleId", localSchedule.id);
+      formData.append("memo", newMemo);
+
+      await updatePlaceAction(formData);
+      setTempCoverImage(publicUrl);
+      router.refresh();
+      showAlertDialog("완료", "장소 대표 이미지가 정상적으로 등록되었습니다!");
+    } catch (err: any) {
+      if (err.message === "NEXT_REDIRECT" || err.digest?.startsWith("NEXT_REDIRECT")) {
+        throw err;
+      }
+      console.error("커버 이미지 업로드 실패:", err);
+      showAlertDialog("오류", `커버 이미지 업로드 실패: ${err.message || "알 수 없는 에러"}`);
+    } finally {
+      setUploadingCover(false);
+    }
+  }
 
   // Add Share Link
   async function handleAddLink(e: React.FormEvent) {
@@ -359,18 +620,18 @@ export function ScheduleDetailClient({
   // Add Expense (Removed setLocalExpenses double pushing to avoid duplicates)
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
-    if (!expTitle || !expAmount) {
+    if (!expTitle || !expAmountDisplay) {
       showAlertDialog("경고", "경비 내용과 금액을 모두 입력해주세요.");
       return;
     }
 
-    const baseAmount = Number(expAmount);
+    const baseAmount = parseCommasToNumber(expAmountDisplay);
     
-    const [payerType, payMethod] = expPaymentType.split("-") as ["shared" | "individual", "card" | "cash"];
     const packedMemo = JSON.stringify({
       note: "",
-      payerType,
-      payMethod,
+      payerType: expPayerType,
+      usageType: expUsageType,
+      payMethod: "card",
       isDeposit: false
     });
     
@@ -380,7 +641,9 @@ export function ScheduleDetailClient({
     formData.append("title", expTitle);
     formData.append("totalAmount", String(baseAmount));
     formData.append("currency", trip.baseCurrency);
-    formData.append("paidBy", expPaidBy);
+    formData.append("paidBy", currentUser.id); // 결제자는 본인 고정
+    formData.append("payerType", expPayerType);
+    formData.append("usageType", expUsageType);
     formData.append("settlementStatus", "unsplit");
     formData.append("memo", packedMemo);
     formData.append("expenseDate", dateBase);
@@ -389,7 +652,7 @@ export function ScheduleDetailClient({
     try {
       await createEqualExpenseAction(formData);
       setExpTitle(schedule.title);
-      setExpAmount("");
+      setExpAmountDisplay("");
       setIsExpenseDrawerOpen(false);
       router.refresh();
       showAlertDialog(
@@ -405,71 +668,78 @@ export function ScheduleDetailClient({
   // Add Photo tied directly to this Schedule
   async function handleUploadPhoto(e: React.FormEvent) {
     e.preventDefault();
-    if (!photoFile) {
+    if (photoFiles.length === 0) {
       showAlertDialog("경고", "업로드할 사진 파일을 선택해주세요.");
       return;
     }
 
     const supabase = createSupabaseBrowserClient();
     if (supabase === null) {
-      // Demo fallback mock photo
-      const tempPhoto: Photo = {
-        id: `photo-temp-${Date.now()}`,
+      // Demo fallback mock photos
+      const demoPhotos: Photo[] = photoFiles.map((file, idx) => ({
+        id: `photo-temp-${Date.now()}-${idx}`,
         tripId: trip.id,
         scheduleId: localSchedule.id,
         ...(localSchedule.placeId ? { placeId: localSchedule.placeId } : {}),
         uploadedBy: members[0]?.id || "u-owner",
-        thumbnailUrl: URL.createObjectURL(photoFile),
-        compressedUrl: URL.createObjectURL(photoFile),
+        thumbnailUrl: URL.createObjectURL(file),
+        compressedUrl: URL.createObjectURL(file),
         takenAt: new Date().toISOString(),
-        fileSize: photoFile.size
-      };
-      setLocalPhotos([...localPhotos, tempPhoto]);
-      setPhotoFile(null);
+        fileSize: file.size
+      }));
+      setLocalPhotos([...localPhotos, ...demoPhotos]);
+      setPhotoFiles([]);
       setIsPhotoDrawerOpen(false);
       showAlertDialog("데모 모드 알림", "Supabase 환경변수가 없어 데모 모드 미리보기 사진 등록이 완료되었습니다.");
       return;
     }
 
-    setUploadProgress("EXIF 분석 및 이미지 변환 중...");
+    setUploadProgress(`0 / ${photoFiles.length} 업로드 시작 중...`);
     try {
-      const prepared = await preparePhotoUpload({ tripId: trip.id, file: photoFile, uploadedAt: new Date() });
       const bucket = supabase.storage.from("trip-assets");
-      const originalPath = prepared.plan.paths.find(c => c.kind === "original")?.path || "";
-      const compressedPath = prepared.plan.paths.find(c => c.kind === "compressed")?.path || "";
-      const thumbnailPath = prepared.plan.paths.find(c => c.kind === "thumbnail")?.path || "";
-
-      setUploadProgress("Storage 업로드 중...");
-      await Promise.all([
-        bucket.upload(originalPath, prepared.variants.original, { contentType: photoFile.type }),
-        bucket.upload(compressedPath, prepared.variants.compressed, { contentType: "image/webp" }),
-        bucket.upload(thumbnailPath, prepared.variants.thumbnail, { contentType: "image/webp" })
-      ]);
-
       const { data: userData } = await supabase.auth.getUser();
+      const uploaderId = userData.user?.id || members[0]?.id || "u-owner";
 
-      setUploadProgress("데이터베이스 정보 기록 중...");
-      await supabase.from("photos").insert({
-        id: prepared.plan.photoId,
-        trip_id: trip.id,
-        place_id: localSchedule.placeId || null,
-        schedule_id: localSchedule.id,
-        uploaded_by: userData.user?.id || members[0]?.id || "u-owner",
-        thumbnail_url: thumbnailPath,
-        compressed_url: compressedPath,
-        original_url: originalPath,
-        original_expires_at: prepared.plan.originalExpiresAt.toISOString(),
-        taken_at: (prepared.exif.takenAt ?? new Date()).toISOString(),
-        file_size: photoFile.size,
-        width: prepared.variants.width,
-        height: prepared.variants.height
-      });
+      for (let i = 0; i < photoFiles.length; i++) {
+        const file = photoFiles[i];
+        if (!file) continue;
 
-      setPhotoFile(null);
+        setUploadProgress(`${i + 1} / ${photoFiles.length} 이미지 변환 중...`);
+        const prepared = await preparePhotoUpload({ tripId: trip.id, file, uploadedAt: new Date() });
+        const originalPath = prepared.plan.paths.find(c => c.kind === "original")?.path || "";
+        const compressedPath = prepared.plan.paths.find(c => c.kind === "compressed")?.path || "";
+        const thumbnailPath = prepared.plan.paths.find(c => c.kind === "thumbnail")?.path || "";
+
+        setUploadProgress(`${i + 1} / ${photoFiles.length} 스토리지 업로드 중...`);
+        await Promise.all([
+          bucket.upload(originalPath, prepared.variants.original, { contentType: file.type }),
+          bucket.upload(compressedPath, prepared.variants.compressed, { contentType: "image/webp" }),
+          bucket.upload(thumbnailPath, prepared.variants.thumbnail, { contentType: "image/webp" })
+        ]);
+
+        setUploadProgress(`${i + 1} / ${photoFiles.length} 데이터베이스 기록 중...`);
+        await supabase.from("photos").insert({
+          id: prepared.plan.photoId,
+          trip_id: trip.id,
+          place_id: localSchedule.placeId || null,
+          schedule_id: localSchedule.id,
+          uploaded_by: uploaderId,
+          thumbnail_url: thumbnailPath,
+          compressed_url: compressedPath,
+          original_url: originalPath,
+          original_expires_at: prepared.plan.originalExpiresAt.toISOString(),
+          taken_at: (prepared.exif.takenAt ?? new Date()).toISOString(),
+          file_size: file.size,
+          width: prepared.variants.width,
+          height: prepared.variants.height
+        });
+      }
+
+      setPhotoFiles([]);
       setIsPhotoDrawerOpen(false);
       setUploadProgress("");
       router.refresh();
-      showAlertDialog("완료", "추억 사진이 정상적으로 업로드되었습니다!");
+      showAlertDialog("완료", "추억 사진들이 모두 정상적으로 업로드되었습니다!");
     } catch (err: any) {
       console.error(err);
       setUploadProgress("");
@@ -524,11 +794,57 @@ export function ScheduleDetailClient({
         </Link>
 
         {/* Edit Schedule Button */}
-        <button 
-          onClick={() => setIsEditModalOpen(true)}
-          style={{
+        {canEditOrDelete && (
+          <button 
+            onClick={() => setIsEditModalOpen(true)}
+            style={{
+              position: "absolute",
+              top: "20px",
+              right: "20px",
+              width: "40px",
+              height: "40px",
+              borderRadius: "50%",
+              background: "rgba(255, 255, 255, 0.9)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+              zIndex: 10,
+              border: "none",
+              cursor: "pointer"
+            }}
+          >
+            <i className="fa-solid fa-pen-to-square" style={{ color: "var(--fg)" }}></i>
+          </button>
+        )}
+
+        {displayCoverImage ? (
+          <img 
+            src={displayCoverImage} 
+            alt={localSchedule.title} 
+            style={{ width: "100%", height: "100%", objectFit: "cover" }} 
+          />
+        ) : (
+          <div style={{
+            width: "100%",
+            height: "100%",
+            backgroundColor: "oklch(96% 0.01 250)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+            color: "var(--muted)"
+          }}>
+            <i className="fa-regular fa-image" style={{ fontSize: "40px", color: "var(--border)" }}></i>
+            <span style={{ fontSize: "14px", fontWeight: 700 }}>등록된 대표 사진이 없습니다.</span>
+          </div>
+        )}
+
+        {canEditOrDelete && associatedPlace && (
+          <label style={{
             position: "absolute",
-            top: "20px",
+            bottom: "20px",
             right: "20px",
             width: "40px",
             height: "40px",
@@ -539,17 +855,23 @@ export function ScheduleDetailClient({
             justifyContent: "center",
             boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
             zIndex: 10,
-            border: "none",
-            cursor: "pointer"
-          }}
-        >
-          <i className="fa-solid fa-pen-to-square" style={{ color: "var(--fg)" }}></i>
-        </button>
-        <img 
-          src={placeCoverImage} 
-          alt={localSchedule.title} 
-          style={{ width: "100%", height: "100%", objectFit: "cover" }} 
-        />
+            cursor: "pointer",
+            border: "none"
+          }}>
+            {uploadingCover ? (
+              <i className="fa-solid fa-spinner fa-spin" style={{ color: "var(--fg)" }}></i>
+            ) : (
+              <i className="fa-solid fa-camera" style={{ color: "var(--fg)" }}></i>
+            )}
+            <input 
+              type="file" 
+              accept="image/*" 
+              style={{ display: "none" }} 
+              onChange={handlePlaceCoverChange} 
+              disabled={uploadingCover}
+            />
+          </label>
+        )}
         <div style={{
           position: "absolute",
           inset: 0,
@@ -587,19 +909,21 @@ export function ScheduleDetailClient({
 
         {associatedPlace && (
           <div style={{ marginBottom: "20px" }}>
-            <Link 
-              href={`/trips/${trip.id}/places?placeId=${associatedPlace.id}`}
+            <a 
+              href={`https://www.google.com/maps/search/?api=1&query=${associatedPlace.lat},${associatedPlace.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
               style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "var(--accent)", fontSize: "13px", fontWeight: 700, textDecoration: "underline" }}
             >
               <i className="fa-solid fa-location-dot"></i> {associatedPlace.name} ({associatedPlace.address || "주소 없음"})
-            </Link>
+            </a>
           </div>
         )}
 
         {/* 3. Description Memo Card */}
         {meta.memo ? (
           <div className="card" style={{ padding: "16px", marginBottom: "24px", backgroundColor: "var(--surface)" }}>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", marginBottom: "6px", textTransform: "uppercase" }}>방문 설명</div>
+            <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", marginBottom: "12px" }}>방문 설명</h3>
             <p style={{ fontSize: "14px", lineHeight: "1.6", color: "var(--fg)", whiteSpace: "pre-wrap" }}>
               {meta.memo}
             </p>
@@ -610,10 +934,135 @@ export function ScheduleDetailClient({
           </div>
         )}
 
+        {/* 3.5 Portal & Search Info Section (Integrated from Place details) */}
+        <div style={{ marginBottom: "28px" }}>
+          <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", marginBottom: "12px" }}>포털 및 추천 정보</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+            <a 
+              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(localSchedule.title)}`} 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                padding: "12px",
+                borderRadius: "14px",
+                border: "1px solid var(--border)",
+                backgroundColor: "oklch(95% 0.02 20)",
+                color: "#FF0000",
+                textDecoration: "none",
+                fontSize: "12px",
+                fontWeight: "bold"
+              }}
+            >
+              <i className="fa-brands fa-youtube" style={{ fontSize: "16px" }}></i>
+              유튜브 검색
+            </a>
+            <a 
+              href={`https://search.naver.com/search.naver?query=${encodeURIComponent(localSchedule.title)}`} 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                padding: "12px",
+                borderRadius: "14px",
+                border: "1px solid var(--border)",
+                backgroundColor: "var(--accent-subtle)",
+                color: "var(--accent)",
+                textDecoration: "none",
+                fontSize: "12px",
+                fontWeight: "bold"
+              }}
+            >
+              <i className="fa-solid fa-globe" style={{ fontSize: "14px" }}></i>
+              네이버 검색
+            </a>
+          </div>
+        </div>
+
+        {/* 3.8 Place Ratings Section (Newly Added) */}
+        {associatedPlace && (
+          <div className="card" style={{ padding: "20px", marginBottom: "28px", backgroundColor: "var(--surface)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>동행자 평가 피드백</h3>
+              <span style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 700 }}>
+                평균 {ratings.length > 0 ? (ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length).toFixed(1) : "0.0"} / 5.0
+              </span>
+            </div>
+
+            <div style={{ textAlign: "center", marginBottom: "20px", padding: "10px 0", borderBottom: "1px dashed var(--border)" }}>
+              <div style={{ fontSize: "12px", color: "var(--muted)", marginBottom: "8px" }}>이 장소는 어떠셨나요? 내 점수를 매겨주세요:</div>
+              <div style={{ display: "flex", justifyContent: "center", gap: "8px" }}>
+                {[1, 2, 3, 4, 5].map((stars) => {
+                  const isActive = stars <= myRating;
+                  return (
+                    <button
+                      key={stars}
+                      type="button"
+                      onClick={() => handleRate(stars)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        fontSize: "28px",
+                        color: isActive ? "oklch(76% 0.18 80)" : "var(--border)",
+                        cursor: "pointer",
+                        transition: "transform 0.15s ease"
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.2)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1.0)"; }}
+                    >
+                      <i className={isActive ? "fa-solid fa-star" : "fa-regular fa-star"}></i>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", marginBottom: "10px" }}>평가 현황 ({ratings.length}명 참여)</div>
+              {ratings.length > 0 ? (
+                <div style={{ display: "grid", gap: "10px" }}>
+                  {ratings.map((rating) => {
+                    const ratingMember = members.find((m) => m.id === rating.user_id);
+                    const memberName = rating.profiles?.name || ratingMember?.name || "동행자";
+                    const avatarSrc = ratingMember?.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200";
+
+                    return (
+                      <div key={rating.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <img
+                            src={avatarSrc}
+                            alt={memberName}
+                            style={{ width: "24px", height: "24px", borderRadius: "50%", objectFit: "cover", backgroundColor: "var(--accent-subtle)" }}
+                          />
+                          <span style={{ fontWeight: 700, color: "var(--fg)" }}>{memberName}</span>
+                        </div>
+                        <div style={{ color: "oklch(76% 0.18 80)", letterSpacing: "2px", fontSize: "12px" }}>
+                          {"★".repeat(rating.rating)}
+                          {"☆".repeat(5 - rating.rating)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div style={{ fontSize: "12px", color: "var(--muted)", fontStyle: "italic", textAlign: "center", padding: "10px" }}>
+                  아직 등록된 동행자 평가가 없습니다.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* 4. Youtube & Blog Links Section (Round UI + Drawer) */}
         <div style={{ marginBottom: "28px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)" }}>
+            <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
               참고 정보 ({meta.links.length})
             </h3>
             <button
@@ -704,7 +1153,7 @@ export function ScheduleDetailClient({
         {/* 6. Expenses Section */}
         <div style={{ marginBottom: "28px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)" }}>
+            <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
               일정 지출 목록 ({localExpenses.length})
             </h3>
             <button
@@ -748,17 +1197,34 @@ export function ScheduleDetailClient({
               </div>
 
               <div className="input-group" style={{ marginBottom: "12px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제 방식 및 수단</label>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제 구분</label>
                 <CustomSelect
-                  value={expPaymentType}
-                  onChange={(val) => setExpPaymentType(val as any)}
+                  value={expPayerType}
+                  onChange={(val) => {
+                    const newType = val as "individual" | "shared";
+                    setExpPayerType(newType);
+                    if (newType === "shared") {
+                      setExpUsageType("shared"); // 공금일 때는 공동용도로 강제 고정
+                    }
+                  }}
                   options={[
-                    { value: "individual-card", label: "💳 개인돈 - 카드" },
-                    { value: "individual-cash", label: "💵 개인돈 - 현금" },
+                    { value: "individual", label: "개인돈" },
                     ...(isUserTreasurer ? [
-                      { value: "shared-card", label: "💳 공금 - 카드" },
-                      { value: "shared-cash", label: "💵 공금 - 현금" }
+                      { value: "shared", label: "공금 (총무 전용)" }
                     ] : [])
+                  ]}
+                />
+              </div>
+
+              <div className="input-group" style={{ marginBottom: "12px" }}>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>지출 용도</label>
+                <CustomSelect
+                  value={expUsageType}
+                  onChange={(val) => setExpUsageType(val as "shared" | "individual")}
+                  disabled={expPayerType === "shared"} // 공금일 때는 선택 불가
+                  options={[
+                    { value: "shared", label: "공동 용도 (정산 대상)" },
+                    { value: "individual", label: "개인 용도 (쇼핑 등)" }
                   ]}
                 />
               </div>
@@ -767,23 +1233,24 @@ export function ScheduleDetailClient({
                 <div>
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>금액 (₩)</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     placeholder="지출 금액"
-                    value={expAmount}
-                    onChange={(e) => setExpAmount(e.target.value !== "" ? Number(e.target.value) : "")}
+                    value={expAmountDisplay}
+                    onChange={(e) => setExpAmountDisplay(formatNumberWithCommas(e.target.value))}
                     style={{ padding: "10px", fontSize: "13px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--bg)", width: "100%" }}
+                    required
                   />
                 </div>
                 <div>
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>결제자</label>
                   <CustomSelect
-                    name="paidBy"
-                    value={expPaidBy}
-                    onChange={setExpPaidBy}
-                    options={members.map((m) => ({
-                      value: m.id,
-                      label: m.name
-                    }))}
+                    value={currentUser.id}
+                    onChange={() => {}}
+                    disabled={true}
+                    options={[
+                      { value: currentUser.id, label: `${currentUser.name} (본인 고정)` }
+                    ]}
                   />
                 </div>
               </div>
@@ -841,7 +1308,7 @@ export function ScheduleDetailClient({
         {/* 7. Photos Section (Newly added as requested!) */}
         <div style={{ marginBottom: "28px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)" }}>
+            <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
               함께 찍은 추억 사진 ({localPhotos.length})
             </h3>
             <button
@@ -862,16 +1329,54 @@ export function ScheduleDetailClient({
           {/* Drawer Form for uploading photo */}
           {isPhotoDrawerOpen && (
             <form onSubmit={handleUploadPhoto} className="card" style={{ padding: "16px", marginBottom: "16px", backgroundColor: "var(--surface)", border: "2px solid var(--accent)" }}>
-              <div style={{ fontSize: "13px", fontWeight: 700, marginBottom: "12px", color: "var(--fg)" }}>📸 이 일정의 추억 사진 파일 선택</div>
+              <div style={{ fontSize: "13px", fontWeight: 700, marginBottom: "12px", color: "var(--fg)" }}>📸 이 일정의 추억 사진 선택 (다중 선택 가능)</div>
               
               <div className="input-group" style={{ marginBottom: "16px" }}>
                 <input 
+                  id="multi-photo-input"
                   type="file" 
                   accept="image/*,.heic,.heif" 
-                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                  style={{ padding: "8px", border: "1px solid var(--border)", width: "100%", borderRadius: "10px", backgroundColor: "var(--bg)" }}
-                  required
+                  multiple
+                  onChange={(e) => {
+                    if (e.target.files) {
+                      setPhotoFiles(Array.from(e.target.files));
+                    }
+                  }}
+                  style={{ display: "none" }}
                 />
+                
+                <label 
+                  htmlFor="multi-photo-input"
+                  className="btn-secondary"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                    padding: "12px",
+                    borderRadius: "12px",
+                    border: "1px dashed var(--accent)",
+                    backgroundColor: "var(--accent-subtle)",
+                    color: "var(--accent)",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    textAlign: "center"
+                  }}
+                >
+                  <i className="fa-solid fa-images" style={{ fontSize: "16px" }}></i>
+                  {photoFiles.length > 0 ? `선택된 사진 변경 (${photoFiles.length}장)` : "사진 갤러리에서 선택하기"}
+                </label>
+
+                {photoFiles.length > 0 && (
+                  <div style={{ marginTop: "10px", maxHeight: "100px", overflowY: "auto", fontSize: "11px", color: "var(--muted)", padding: "8px", backgroundColor: "var(--bg)", borderRadius: "8px" }}>
+                    <div style={{ fontWeight: "bold", marginBottom: "4px" }}>선택된 파일 목록:</div>
+                    {photoFiles.map((file, idx) => (
+                      <div key={idx} style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                        • {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {uploadProgress && (
@@ -880,8 +1385,13 @@ export function ScheduleDetailClient({
                 </div>
               )}
 
-              <button type="submit" className="btn-primary" style={{ width: "100%", padding: "10px", fontSize: "13px" }}>
-                <i className="fa-solid fa-cloud-arrow-up"></i> 사진 3종 업로드 완료
+              <button 
+                type="submit" 
+                className="btn-primary" 
+                style={{ width: "100%", padding: "10px", fontSize: "13px" }}
+                disabled={photoFiles.length === 0}
+              >
+                <i className="fa-solid fa-cloud-arrow-up"></i> {photoFiles.length > 0 ? `사진 ${photoFiles.length}장 업로드 공유` : "업로드할 사진을 선택하세요"}
               </button>
             </form>
           )}
@@ -897,7 +1407,7 @@ export function ScheduleDetailClient({
               border: "1px solid var(--border)"
             }}>
               {localPhotos.map((photo) => (
-                <div key={photo.id} style={{ aspectRatio: "1", borderRadius: "12px", overflow: "hidden", position: "relative", cursor: "pointer" }} onClick={() => window.open(photo.compressedUrl)}>
+                <div key={photo.id} style={{ aspectRatio: "1", borderRadius: "12px", overflow: "hidden", position: "relative", cursor: "pointer" }} onClick={() => setSelectedPhoto(photo)}>
                   <img 
                     src={photo.thumbnailUrl} 
                     alt="일정 추억 사진" 
@@ -910,8 +1420,9 @@ export function ScheduleDetailClient({
               ))}
             </div>
           ) : (
-            <div className="card" style={{ padding: "20px", textAlign: "center", color: "var(--muted)", fontSize: "13px" }}>
-              아직 이 일정에 추가된 추억 사진이 없습니다.<br />첫 번째 추억 사진을 공유해 보세요!
+            <div className="card" style={{ padding: "30px 20px", textAlign: "center", color: "var(--muted)", fontSize: "13px", backgroundColor: "var(--surface)", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+              <i className="fa-regular fa-image" style={{ fontSize: "28px", color: "var(--border)" }}></i>
+              <span>아직 공유된 추억 사진이 없습니다. 첫 번째 사진을 올려 자랑해보세요! 📸</span>
             </div>
           )}
         </div>
@@ -961,7 +1472,7 @@ export function ScheduleDetailClient({
             </button>
 
             <h3 style={{ fontSize: "16px", fontWeight: 900, marginBottom: "16px", color: "var(--fg)" }}>
-              📝 일정 정보 수정
+              📝 장소 정보 수정
             </h3>
 
             <form className="stacked-form" action={updateScheduleAction} onSubmit={() => {
@@ -980,9 +1491,10 @@ export function ScheduleDetailClient({
               <input type="hidden" name="description" value={editPackedDescription} />
               {localSchedule.placeId && <input type="hidden" name="placeId" value={localSchedule.placeId} />}
               <input type="hidden" name="sortOrder" value={String(localSchedule.sortOrder)} />
+              <input type="hidden" name="startAt" value={startAtValue} />
 
               <div className="input-group" style={{ marginBottom: "12px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>일정 제목 (장소명)</label>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>장소 이름</label>
                 <input
                   name="title"
                   type="text"
@@ -995,14 +1507,47 @@ export function ScheduleDetailClient({
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "10px", marginBottom: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>시작 시간</label>
-                  <input
-                    name="startAt"
-                    type="time"
-                    value={editStartTime}
-                    onChange={(e) => setEditStartTime(e.target.value)}
-                    style={{ padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", width: "100%", backgroundColor: "var(--bg)", fontSize: "12px" }}
-                  />
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "8px" }}>시작 시간 설정 (선택 사항)</label>
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    <div style={{ flex: 1 }}>
+                      <CustomSelect
+                        value={ampm}
+                        onChange={setAmpm}
+                        placeholder="오전/오후"
+                        options={[
+                          { value: "AM", label: "오전" },
+                          { value: "PM", label: "오후" }
+                        ]}
+                      />
+                    </div>
+                    
+                    <div style={{ flex: 1 }}>
+                      <CustomSelect
+                        value={hourSelect}
+                        onChange={setHourSelect}
+                        placeholder="시"
+                        options={Array.from({ length: 12 }, (_, i) => i + 1).map((h) => ({
+                          value: String(h),
+                          label: `${h}시`
+                        }))}
+                      />
+                    </div>
+
+                    <div style={{ flex: 1 }}>
+                      <CustomSelect
+                        value={minuteSelect}
+                        onChange={setMinuteSelect}
+                        placeholder="분"
+                        options={Array.from({ length: 12 }, (_, i) => i * 5).map((m) => {
+                          const mStr = String(m).padStart(2, "0");
+                          return {
+                            value: mStr,
+                            label: `${mStr}분`
+                          };
+                        })}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1046,6 +1591,69 @@ export function ScheduleDetailClient({
         onConfirm={dialog.onConfirm}
         onCancel={dialog.onCancel}
       />
+
+      {/* Centered Lightbox Modal that fits image size with NO download button */}
+      {selectedPhoto && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(4px)",
+          zIndex: 9999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "20px"
+        }} onClick={() => setSelectedPhoto(null)}>
+          <div 
+            style={{
+              position: "relative",
+              background: "var(--surface)",
+              padding: "6px",
+              borderRadius: "16px",
+              boxShadow: "var(--shadow-md)",
+              maxWidth: "90vw",
+              maxHeight: "85vh",
+              display: "inline-flex",
+              flexDirection: "column",
+              alignItems: "center"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button 
+              onClick={() => setSelectedPhoto(null)}
+              style={{
+                position: "absolute",
+                top: "12px",
+                right: "12px",
+                width: "28px",
+                height: "28px",
+                borderRadius: "50%",
+                background: "rgba(0,0,0,0.5)",
+                color: "white",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                border: "none",
+                zIndex: 10
+              }}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+            <img
+              src={selectedPhoto.compressedUrl}
+              alt="확대 사진"
+              style={{
+                maxWidth: "100%",
+                maxHeight: "75vh",
+                objectFit: "contain",
+                borderRadius: "12px"
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

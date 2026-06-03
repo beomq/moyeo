@@ -44,8 +44,8 @@ export function CustomSelect({
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("touchstart", handleClickOutside);
     return () => {
-      document.addEventListener("mousedown", handleClickOutside);
-      document.addEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
     };
   }, []);
 
@@ -84,7 +84,7 @@ export function CustomSelect({
           width: "100%",
           padding: "13px 16px",
           borderRadius: "14px",
-          border: isOpen ? "1.5px solid var(--accent)" : "1px solid var(--border)",
+          border: isOpen ? "1px solid var(--accent)" : "1px solid var(--border)",
           background: disabled ? "var(--bg)" : "var(--surface)",
           color: selectedOption ? "var(--fg)" : "var(--muted)",
           cursor: disabled ? "not-allowed" : "pointer",

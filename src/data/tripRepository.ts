@@ -73,7 +73,8 @@ function mapSchedule(row: ScheduleRow): ScheduleItem {
     description: row.description ?? "",
     startAt: row.start_at,
     endAt: row.end_at ?? row.start_at,
-    sortOrder: row.sort_order
+    sortOrder: row.sort_order,
+    createdBy: row.created_by
   };
 }
 
@@ -111,7 +112,9 @@ function mapExpense(row: ExpenseRow): Expense {
     memo: note,
     payerType,
     payMethod,
-    isDeposit
+    isDeposit,
+    settlementStatus: (row.settlement_status as any) || "unsplit",
+    usageType: (row.usage_type as any) || "shared"
   };
 }
 

@@ -34,24 +34,15 @@ function pathForKind(plan: PhotoUploadPlan, kind: PhotoVariantKind): string {
   return variant.path;
 }
 
-function optionalSelectValue(formData: FormData, key: string): string | null {
-  const value = formData.get(key);
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function firstSelectedFile(formData: FormData): File | null {
-  const value = formData.get("photo");
-  return value instanceof File && value.size > 0 ? value : null;
-}
-
 export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps) {
   const [status, setStatus] = useState<UploadStatus>({ kind: "idle" });
   const [placeId, setPlaceId] = useState("");
   const [scheduleId, setScheduleId] = useState("");
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
 
-  async function uploadPhoto(formData: FormData): Promise<void> {
-    const file = firstSelectedFile(formData);
-    if (file === null) {
+  async function handleUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (photoFiles.length === 0) {
       setStatus({ kind: "error", message: "업로드할 사진을 선택해주세요." });
       return;
     }
@@ -60,70 +51,124 @@ export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps)
       setStatus({ kind: "error", message: "Supabase 환경변수가 없어 데모 모드에서는 업로드를 실행하지 않습니다." });
       return;
     }
-    setStatus({ kind: "working", message: "EXIF를 먼저 읽고 사진을 변환하는 중입니다." });
-    const prepared = await preparePhotoUpload({ tripId, file, uploadedAt: new Date() });
-    const bucket = supabase.storage.from("trip-assets");
-    const originalPath = pathForKind(prepared.plan, "original");
-    const compressedPath = pathForKind(prepared.plan, "compressed");
-    const thumbnailPath = pathForKind(prepared.plan, "thumbnail");
-    const uploadTargets = [
-      { path: originalPath, blob: prepared.variants.original, contentType: file.type || "application/octet-stream" },
-      { path: compressedPath, blob: prepared.variants.compressed, contentType: "image/webp" },
-      { path: thumbnailPath, blob: prepared.variants.thumbnail, contentType: "image/webp" }
-    ] as const;
-    async function cleanupUploadedObjects(paths: readonly string[]): Promise<string | null> {
-      if (paths.length === 0) {
-        return null;
+
+    setStatus({ kind: "working", message: `0 / ${photoFiles.length} 업로드 시작 중...` });
+    try {
+      const bucket = supabase.storage.from("trip-assets");
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError !== null || userData.user === null) {
+        setStatus({ kind: "error", message: "로그인한 사용자만 사진을 업로드할 수 있습니다." });
+        return;
       }
-      const { error } = await bucket.remove([...paths]);
-      return error?.message ?? null;
+
+      for (let i = 0; i < photoFiles.length; i++) {
+        const file = photoFiles[i];
+        if (!file) continue;
+
+        setStatus({ kind: "working", message: `${i + 1} / ${photoFiles.length} 이미지 변환 중...` });
+        const prepared = await preparePhotoUpload({ tripId, file, uploadedAt: new Date() });
+        const originalPath = pathForKind(prepared.plan, "original");
+        const compressedPath = pathForKind(prepared.plan, "compressed");
+        const thumbnailPath = pathForKind(prepared.plan, "thumbnail");
+
+        setStatus({ kind: "working", message: `${i + 1} / ${photoFiles.length} 스토리지 업로드 중...` });
+        await Promise.all([
+          bucket.upload(originalPath, prepared.variants.original, { contentType: file.type || "application/octet-stream", upsert: true }),
+          bucket.upload(compressedPath, prepared.variants.compressed, { contentType: "image/webp", upsert: true }),
+          bucket.upload(thumbnailPath, prepared.variants.thumbnail, { contentType: "image/webp", upsert: true })
+        ]);
+
+        setStatus({ kind: "working", message: `${i + 1} / ${photoFiles.length} 데이터베이스 기록 중...` });
+        const { error } = await supabase.from("photos").insert({
+          id: prepared.plan.photoId,
+          trip_id: tripId,
+          place_id: placeId || null,
+          schedule_id: scheduleId || null,
+          uploaded_by: userData.user.id,
+          thumbnail_url: thumbnailPath,
+          compressed_url: compressedPath,
+          original_url: originalPath,
+          original_expires_at: prepared.plan.originalExpiresAt.toISOString(),
+          taken_at: (prepared.exif.takenAt ?? new Date()).toISOString(),
+          file_size: file.size,
+          width: prepared.variants.width,
+          height: prepared.variants.height
+        });
+
+        if (error !== null) {
+          throw error;
+        }
+      }
+
+      setStatus({ kind: "success", message: `사진 ${photoFiles.length}장 업로드와 DB 저장이 완료되었습니다.` });
+      setPhotoFiles([]);
+    } catch (err: any) {
+      console.error(err);
+      setStatus({ kind: "error", message: err.message || "사진 업로드 중 알 수 없는 에러가 발생했습니다." });
     }
-    setStatus({ kind: "working", message: "원본, 압축본, 썸네일을 Storage에 업로드하는 중입니다." });
-    const uploads = await Promise.all(
-      uploadTargets.map((target) => bucket.upload(target.path, target.blob, { contentType: target.contentType, upsert: false }))
-    );
-    const successfulPaths = uploadTargets.flatMap((target, index) => (uploads[index]?.error === null ? [target.path] : []));
-    const failedUpload = uploads.find((result) => result.error !== null);
-    if (failedUpload !== undefined) {
-      await cleanupUploadedObjects(successfulPaths);
-      setStatus({ kind: "error", message: failedUpload.error?.message ?? "Storage 업로드에 실패했습니다." });
-      return;
-    }
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError !== null || userData.user === null) {
-      const cleanupMessage = await cleanupUploadedObjects(successfulPaths);
-      setStatus({ kind: "error", message: cleanupMessage === null ? "로그인한 사용자만 사진을 업로드할 수 있습니다." : `로그인 확인 실패 후 업로드 정리도 실패했습니다: ${cleanupMessage}` });
-      return;
-    }
-    const { error } = await supabase.from("photos").insert({
-      id: prepared.plan.photoId,
-      trip_id: tripId,
-      place_id: optionalSelectValue(formData, "placeId"),
-      schedule_id: optionalSelectValue(formData, "scheduleId"),
-      uploaded_by: userData.user.id,
-      thumbnail_url: thumbnailPath,
-      compressed_url: compressedPath,
-      original_url: originalPath,
-      original_expires_at: prepared.plan.originalExpiresAt.toISOString(),
-      taken_at: (prepared.exif.takenAt ?? new Date()).toISOString(),
-      file_size: file.size,
-      width: prepared.variants.width,
-      height: prepared.variants.height
-    });
-    if (error !== null) {
-      const cleanupMessage = await cleanupUploadedObjects(successfulPaths);
-      setStatus({ kind: "error", message: cleanupMessage === null ? error.message : `${error.message} 업로드 정리 실패: ${cleanupMessage}` });
-      return;
-    }
-    setStatus({ kind: "success", message: "사진 3종 업로드와 DB 저장이 완료되었습니다." });
   }
 
   return (
-    <form className="stacked-form upload-form" action={uploadPhoto}>
-      <label>
-        사진 파일
-        <input name="photo" type="file" accept="image/*,.heic,.heif" required style={{ display: "block", marginTop: "4px" }} />
+    <form className="stacked-form upload-form" onSubmit={handleUpload}>
+      <label style={{ display: "block", marginBottom: "16px" }}>
+        사진 파일 선택
+        <input 
+          id="photo-uploader-input"
+          type="file" 
+          accept="image/*,.heic,.heif" 
+          multiple
+          onChange={(e) => {
+            if (e.target.files) {
+              setPhotoFiles(Array.from(e.target.files));
+            }
+          }}
+          style={{ display: "none" }} 
+        />
+        
+        <label 
+          htmlFor="photo-uploader-input"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+            padding: "14px",
+            borderRadius: "14px",
+            border: "1.5px dashed var(--accent)",
+            backgroundColor: "var(--accent-subtle)",
+            color: "var(--accent)",
+            fontWeight: 700,
+            cursor: "pointer",
+            textAlign: "center",
+            marginTop: "6px"
+          }}
+        >
+          <i className="fa-solid fa-images" style={{ fontSize: "16px" }}></i>
+          {photoFiles.length > 0 ? `선택된 사진 변경 (${photoFiles.length}장)` : "사진 갤러리에서 선택하기"}
+        </label>
+
+        {photoFiles.length > 0 && (
+          <div style={{ 
+            marginTop: "10px", 
+            maxHeight: "120px", 
+            overflowY: "auto", 
+            fontSize: "12px", 
+            color: "var(--muted)", 
+            padding: "10px", 
+            backgroundColor: "var(--surface)", 
+            border: "1px solid var(--border)", 
+            borderRadius: "10px" 
+          }}>
+            <div style={{ fontWeight: "bold", marginBottom: "4px", color: "var(--fg)" }}>선택된 파일 목록 ({photoFiles.length}장):</div>
+            {photoFiles.map((file, idx) => (
+              <div key={idx} style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                • {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+              </div>
+            ))}
+          </div>
+        )}
       </label>
+
       <label style={{ display: "block", marginTop: "12px" }}>
         장소 태그
         <div style={{ marginTop: "4px" }}>
@@ -138,6 +183,7 @@ export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps)
           />
         </div>
       </label>
+      
       <label style={{ display: "block", marginTop: "12px", marginBottom: "16px" }}>
         일정 태그
         <div style={{ marginTop: "4px" }}>
@@ -152,8 +198,22 @@ export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps)
           />
         </div>
       </label>
-      <button className="button button--dark" type="submit" style={{ width: "100%", padding: "14px", borderRadius: "14px", fontWeight: 700 }}>사진 등록하기</button>
-      {status.kind === "idle" ? null : <p className={`upload-status upload-status--${status.kind}`}>{status.message}</p>}
+
+      <button 
+        className="button button--dark" 
+        type="submit" 
+        style={{ width: "100%", padding: "14px", borderRadius: "14px", fontWeight: 700 }}
+        disabled={photoFiles.length === 0}
+      >
+        {photoFiles.length > 0 ? `사진 ${photoFiles.length}장 업로드 공유` : "업로드할 사진을 선택하세요"}
+      </button>
+
+      {status.kind === "idle" ? null : (
+        <p className={`upload-status upload-status--${status.kind}`} style={{ marginTop: "12px" }}>
+          {status.kind === "working" && <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "6px" }}></i>}
+          {status.message}
+        </p>
+      )}
     </form>
   );
 }

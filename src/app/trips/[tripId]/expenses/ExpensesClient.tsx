@@ -711,7 +711,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                               fontSize: "9px",
                               padding: "2px 6px"
                             }}>
-                              {exp.payerType === "shared" ? "👥 공금" : "👤 개인"} • {exp.payMethod === "cash" ? "💵 현금" : "💳 카드"}
+                              {exp.payerType === "shared" ? "👥 공금" : "👤 개인돈"} • {exp.usageType === "individual" ? "🛍️ 개인용도" : "🤝 공동용도"}
                             </span>
                           </div>
                           <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--muted)" }}>

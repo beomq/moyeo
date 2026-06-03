@@ -112,6 +112,8 @@ export type ExpenseRow = {
   readonly split_type: "equal" | "item";
   readonly expense_date: string;
   readonly memo: string | null;
+  readonly settlement_status?: string | null;
+  readonly usage_type?: string | null;
   readonly receipt_id: string | null;
   readonly created_by: string;
   readonly created_at: string;

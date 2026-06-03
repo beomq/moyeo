@@ -121,6 +121,8 @@ create table if not exists public.expenses (
   split_type public.split_type not null default 'equal',
   expense_date date not null,
   memo text,
+  settlement_status text not null default 'unsplit',
+  usage_type text not null default 'shared',
   receipt_id uuid references public.receipts(id) on delete set null,
   created_by uuid not null references public.profiles(id),
   created_at timestamptz not null default now(),

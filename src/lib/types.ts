@@ -40,6 +40,7 @@ export type ScheduleItem = {
   readonly startAt?: string | null;
   readonly endAt?: string | null;
   readonly sortOrder: number;
+  readonly createdBy: string;
 };
 
 export type ExpenseParticipant = {
@@ -64,6 +65,7 @@ export type Expense = {
   readonly participants: readonly ExpenseParticipant[];
   readonly memo?: string;
   readonly payerType?: "shared" | "individual";
+  readonly usageType?: "shared" | "individual";
   readonly payMethod?: "cash" | "card";
   readonly isDeposit?: boolean;
 };

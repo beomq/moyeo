@@ -21,7 +21,20 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
   const [viewMode, setViewMode] = useState<"date" | "place" | "all">("date");
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [checkedPhotoIds, setCheckedPhotoIds] = useState<Set<string>>(new Set());
   const now = new Date();
+
+  function toggleCheckPhoto(photoId: string) {
+    setCheckedPhotoIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(photoId)) {
+        next.delete(photoId);
+      } else {
+        next.add(photoId);
+      }
+      return next;
+    });
+  }
 
   async function handleDownload(photoUrl: string, photoId: string) {
     if (isDownloading) return;
@@ -73,6 +86,7 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
 
   function renderPhotoItem(photo: Photo) {
     const hasOriginal = canDownloadOriginal(photo, now);
+    const isChecked = checkedPhotoIds.has(photo.id);
     return (
       <div className="gallery-item" key={photo.id} style={{ position: "relative", aspectRatio: "1/1", overflow: "hidden", borderRadius: "8px" }}>
         <img
@@ -82,6 +96,34 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
           style={{ cursor: "pointer", width: "100%", height: "100%", objectFit: "cover" }}
         />
         
+        {/* Checkbox Overlay for multi-download selection */}
+        <div 
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleCheckPhoto(photo.id);
+          }}
+          style={{
+            position: "absolute",
+            top: "6px",
+            left: "6px",
+            width: "22px",
+            height: "22px",
+            borderRadius: "50%",
+            backgroundColor: isChecked ? "var(--accent)" : "rgba(255, 255, 255, 0.4)",
+            border: isChecked ? "none" : "1.5px solid rgba(255, 255, 255, 0.8)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "white",
+            cursor: "pointer",
+            zIndex: 10,
+            boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
+            transition: "all 0.2s ease"
+          }}
+        >
+          {isChecked && <i className="fa-solid fa-check" style={{ fontSize: "11px" }}></i>}
+        </div>
+
         {hasOriginal && (
           <span className="tier-badge" style={{ position: "absolute", bottom: "4px", left: "4px", right: "auto", fontSize: "8px", padding: "2px 4px" }}>
             Original
@@ -130,19 +172,36 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
   return (
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
-        <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>추억 저장소</h2>
+        <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>사진 목록</h2>
         <button
-          onClick={() => {
-            alert("전체 고화질 다운로드가 시작됩니다. (데모)");
+          onClick={async () => {
+            const targets = checkedPhotoIds.size > 0 
+              ? photos.filter(p => checkedPhotoIds.has(p.id)) 
+              : photos;
+            
+            if (targets.length === 0) return;
+            
+            const confirmMsg = checkedPhotoIds.size > 0 
+              ? `선택한 ${targets.length}장의 사진 다운로드를 시작합니다.` 
+              : `전체 ${targets.length}장의 사진 다운로드를 시작합니다.`;
+            
+            alert(confirmMsg);
+            
+            // Sequential download
+            for (const photo of targets) {
+              const url = photo.originalUrl || photo.compressedUrl;
+              await handleDownload(url, photo.id);
+            }
           }}
           className="text-accent font-bold"
-          style={{ fontSize: "14px", border: "none", backgroundColor: "transparent", cursor: "pointer" }}
+          style={{ fontSize: "14px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
         >
-          <i className="fa-solid fa-download"></i> 전체 다운로드
+          <i className="fa-solid fa-download"></i> 
+          {checkedPhotoIds.size > 0 ? `선택 다운로드 (${checkedPhotoIds.size})` : "전체 다운로드"}
         </button>
       </header>
 
-      {/* View switcher tabs */}
+      {/* View switcher tabs (Removed emojis/icons as requested) */}
       <div 
         style={{ 
           padding: "12px 16px", 
@@ -175,7 +234,7 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
               boxShadow: viewMode === "date" ? "0 4px 12px rgba(0, 0, 0, 0.05)" : "none"
             }}
           >
-            📅 날짜별
+            날짜별
           </button>
           <button
             onClick={() => setViewMode("place")}
@@ -192,7 +251,7 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
               boxShadow: viewMode === "place" ? "0 4px 12px rgba(0, 0, 0, 0.05)" : "none"
             }}
           >
-            📍 장소별
+            장소별
           </button>
           <button
             onClick={() => setViewMode("all")}
@@ -209,7 +268,7 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
               boxShadow: viewMode === "all" ? "0 4px 12px rgba(0, 0, 0, 0.05)" : "none"
             }}
           >
-            🖼️ 전체 보기
+            전체보기
           </button>
         </div>
       </div>
@@ -336,76 +395,70 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
         </div>
       )}
 
-      {/* Photo Lightbox (Modal Detail + Download) */}
+      {/* Photo Lightbox (Centered Modal that fits image size with NO download button) */}
       {selectedPhoto && (
         <div style={{
           position: "fixed",
           inset: 0,
-          backgroundColor: "rgba(0, 0, 0, 0.9)",
-          backdropFilter: "blur(8px)",
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(4px)",
           zIndex: 3000,
           display: "flex",
-          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
           padding: "20px"
         }} onClick={() => setSelectedPhoto(null)}>
           
-          {/* Close button */}
-          <button 
-            onClick={() => setSelectedPhoto(null)}
-            style={{ position: "absolute", top: "24px", right: "24px", fontSize: "28px", color: "white", background: "none", border: "none", cursor: "pointer", zIndex: 10 }}
-            aria-label="닫기"
-          >
-            <i className="fa-solid fa-xmark"></i>
-          </button>
-
-          {/* Main Image View */}
+          {/* Main Image View Container - size bounds to the photo */}
           <div 
-            style={{ position: "relative", width: "100%", height: "70vh", display: "flex", alignItems: "center", justifyContent: "center" }}
+            style={{
+              position: "relative",
+              background: "var(--surface)",
+              padding: "6px",
+              borderRadius: "16px",
+              boxShadow: "var(--shadow-md)",
+              maxWidth: "90vw",
+              maxHeight: "85vh",
+              display: "inline-flex",
+              flexDirection: "column",
+              alignItems: "center"
+            }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Close button */}
+            <button 
+              onClick={() => setSelectedPhoto(null)}
+              style={{
+                position: "absolute",
+                top: "12px",
+                right: "12px",
+                width: "28px",
+                height: "28px",
+                borderRadius: "50%",
+                background: "rgba(0,0,0,0.5)",
+                color: "white",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                border: "none",
+                zIndex: 10
+              }}
+              aria-label="닫기"
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
             <img
               src={selectedPhoto.originalUrl || selectedPhoto.compressedUrl}
               alt="확대 사진"
-              style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain", borderRadius: "16px", boxShadow: "0 20px 50px rgba(0,0,0,0.6)" }}
-            />
-          </div>
-
-          {/* Action buttons (Download) */}
-          <div 
-            style={{ marginTop: "24px", display: "flex", gap: "12px" }} 
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => handleDownload(selectedPhoto.originalUrl || selectedPhoto.compressedUrl, selectedPhoto.id)}
-              disabled={isDownloading}
               style={{
-                border: "none",
-                cursor: isDownloading ? "not-allowed" : "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: "14px 28px",
-                borderRadius: "16px",
-                fontSize: "14px",
-                fontWeight: 800,
-                color: "white",
-                backgroundColor: isDownloading ? "var(--muted)" : "var(--accent)",
-                boxShadow: "0 8px 20px rgba(0,0,0,0.3)",
-                transition: "all 0.2s ease"
+                maxWidth: "100%",
+                maxHeight: "75vh",
+                objectFit: "contain",
+                borderRadius: "12px"
               }}
-            >
-              {isDownloading ? (
-                <>
-                  <i className="fa-solid fa-spinner fa-spin"></i> 다운로드 중...
-                </>
-              ) : (
-                <>
-                  <i className="fa-solid fa-download"></i> 사진 다운로드
-                </>
-              )}
-            </button>
+            />
           </div>
         </div>
       )}

@@ -68,24 +68,88 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
 
   // Selected Place State
   const [selectedPlace, setSelectedPlace] = useState<SearchResult | null>(null);
   const [customMemo, setCustomMemo] = useState("");
   const [category, setCategory] = useState("etc");
 
-  function handleSearch(e: React.FormEvent) {
+  async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     if (!searchQuery.trim()) return;
 
-    const filtered = MOCK_SEARCH_RESULTS.filter(
-      (res) =>
-        res.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        res.address.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    setSearching(true);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+          searchQuery
+        )}&limit=5&addressdetails=1`
+      );
+      if (!res.ok) throw new Error("Search request failed");
+      const data = await res.json();
 
-    setSearchResults(filtered.length > 0 ? filtered : MOCK_SEARCH_RESULTS.slice(0, 3));
-    setHasSearched(true);
+      if (data && Array.isArray(data) && data.length > 0) {
+        const mappedResults: SearchResult[] = data.map((item: any) => {
+          let category = "etc";
+          if (item.class === "amenity" && (item.type === "restaurant" || item.type === "cafe" || item.type === "fast_food")) {
+            category = item.type === "cafe" ? "cafe" : "restaurant";
+          } else if (item.class === "tourism" && (item.type === "hotel" || item.type === "motel" || item.type === "hostel" || item.type === "guest_house")) {
+            category = "accommodation";
+          } else if (item.class === "tourism" || item.class === "historic") {
+            category = "landmark";
+          } else if (item.class === "shop") {
+            category = "shopping";
+          } else if (item.class === "highway" || item.class === "railway" || item.type === "aeroway" || item.type === "airport") {
+            category = item.type === "airport" ? "airport" : "transport";
+          }
+
+          const fallbackCoverImages: Record<string, string> = {
+            airport: "https://images.unsplash.com/photo-1542438408-abb260104ef3?q=80&w=400",
+            accommodation: "https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=400",
+            restaurant: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400",
+            cafe: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?q=80&w=400",
+            landmark: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?q=80&w=400",
+            shopping: "https://images.unsplash.com/photo-1578916171728-46686eac8d58?q=80&w=400",
+            transport: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=400",
+            etc: "https://images.unsplash.com/photo-1506012787146-f92b2d7d6d96?q=80&w=400"
+          };
+          const coverImage = (fallbackCoverImages[category] || fallbackCoverImages["etc"]) as string;
+
+          const displayNameParts = item.display_name.split(",");
+          const name = displayNameParts[0]?.trim() || searchQuery;
+          const address = displayNameParts.slice(1).map((p: string) => p.trim()).join(", ");
+
+          return {
+            name,
+            address: address || item.display_name,
+            lat: Number(item.lat),
+            lng: Number(item.lon),
+            coverImage,
+            category
+          };
+        });
+        setSearchResults(mappedResults);
+      } else {
+        const filtered = MOCK_SEARCH_RESULTS.filter(
+          (res) =>
+            res.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            res.address.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+        setSearchResults(filtered.length > 0 ? filtered : MOCK_SEARCH_RESULTS.slice(0, 3));
+      }
+    } catch (err) {
+      console.error("OSM Nominatim API 호출 오류, MOCK fallback 실행:", err);
+      const filtered = MOCK_SEARCH_RESULTS.filter(
+        (res) =>
+          res.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          res.address.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      setSearchResults(filtered.length > 0 ? filtered : MOCK_SEARCH_RESULTS.slice(0, 3));
+    } finally {
+      setHasSearched(true);
+      setSearching(false);
+    }
   }
 
   function handleSelectPlace(place: SearchResult) {
@@ -140,10 +204,14 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
             placeholder="구글 지도 장소명 또는 주소 검색..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ flex: 1, padding: "12px", height: "46px", borderRadius: "12px", border: "1px solid var(--border)" }}
+            style={{ flex: 1, padding: "12px", height: "46px", borderRadius: "12px", border: "1px solid var(--border)", backgroundColor: "var(--surface)", color: "var(--fg)" }}
           />
-          <button type="submit" className="btn-primary" style={{ height: "46px", padding: "0 20px", borderRadius: "12px" }}>
-            <i className="fa-solid fa-magnifying-glass"></i>
+          <button type="submit" className="btn-primary" style={{ height: "46px", padding: "0 20px", borderRadius: "12px" }} disabled={searching}>
+            {searching ? (
+              <i className="fa-solid fa-spinner fa-spin"></i>
+            ) : (
+              <i className="fa-solid fa-magnifying-glass"></i>
+            )}
           </button>
         </form>
 

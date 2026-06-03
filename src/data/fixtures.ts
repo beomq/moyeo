@@ -10,7 +10,8 @@ export const schedules: readonly ScheduleItem[] = [
     description: "공항에서 전철로 아사쿠사 숙소 이동",
     startAt: "2026-04-10T18:30:00+09:00",
     endAt: "2026-04-10T21:00:00+09:00",
-    sortOrder: 1
+    sortOrder: 1,
+    createdBy: "u-owner"
   },
   {
     id: "ramen-walk",
@@ -20,7 +21,8 @@ export const schedules: readonly ScheduleItem[] = [
     description: "식비 기록 후 센소지 야간 산책",
     startAt: "2026-04-11T11:00:00+09:00",
     endAt: "2026-04-11T19:00:00+09:00",
-    sortOrder: 2
+    sortOrder: 2,
+    createdBy: "u-owner"
   }
 ];
 

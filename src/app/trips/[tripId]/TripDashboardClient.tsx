@@ -7,7 +7,7 @@ import type { Trip, ScheduleItem, Place, Expense, TripMember } from "@/lib/types
 import { CustomDialog } from "@/components/CustomDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { updateTripAction } from "@/app/actions";
-import { deleteTripAction } from "@/app/deleteActions";
+import { deleteTripAction, leaveTripAction } from "@/app/deleteActions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -176,7 +176,10 @@ export function TripDashboardClient({
   // Edit Trip states
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isTreasurerModalOpen, setIsTreasurerModalOpen] = useState(false);
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
+  const [deleteMyData, setDeleteMyData] = useState(false);
   const deleteTripFormRef = useRef<HTMLFormElement>(null);
+  const leaveTripFormRef = useRef<HTMLFormElement>(null);
   const [editTitle, setEditTitle] = useState(trip.title);
 
   const [editDateRange, setEditDateRange] = useState<[Date | null, Date | null]>([
@@ -215,7 +218,7 @@ export function TripDashboardClient({
     setUploadingCover(true);
     try {
       const fileExt = file.name.split(".").pop();
-      const path = `covers/${trip.id}_${Date.now()}.${fileExt}`;
+      const path = `trips/${trip.id}/covers/${Date.now()}.${fileExt}`;
       
       const { error: uploadError } = await supabase.storage
         .from("trip-assets")
@@ -450,7 +453,7 @@ export function TripDashboardClient({
             <i className="fa-solid fa-chevron-left"></i> 나의 여행들
           </Link>
           <div style={{ display: "flex", gap: "8px" }}>
-            {isOwner && (
+            {isOwner ? (
               <button
                 onClick={() => setIsEditModalOpen(true)}
                 className="text-muted font-bold"
@@ -465,21 +468,23 @@ export function TripDashboardClient({
               >
                 <i className="fa-solid fa-pen-to-square"></i> 여행 수정
               </button>
+            ) : (
+              <button
+                onClick={() => setIsLeaveModalOpen(true)}
+                className="text-danger font-bold"
+                style={{
+                  fontSize: "13px",
+                  border: "1px solid var(--danger)",
+                  padding: "5px 12px",
+                  borderRadius: "8px",
+                  backgroundColor: "oklch(95% 0.05 20)",
+                  color: "var(--danger)",
+                  cursor: "pointer"
+                }}
+              >
+                <i className="fa-solid fa-right-from-bracket"></i> 여행 나가기
+              </button>
             )}
-            <button
-              onClick={handleInviteShare}
-              className="text-accent font-bold"
-              style={{
-                fontSize: "13px",
-                border: "1px solid var(--accent)",
-                padding: "5px 12px",
-                borderRadius: "8px",
-                backgroundColor: "var(--accent-subtle)",
-                cursor: "pointer"
-              }}
-            >
-              <i className="fa-solid fa-user-plus"></i> 친구 초대
-            </button>
           </div>
         </div>
 
@@ -569,6 +574,81 @@ export function TripDashboardClient({
             </div>
           );
         })() : null}
+
+        {/* Members Panel */}
+        <div className="card" style={{
+          margin: "0 0 16px",
+          padding: "16px 20px",
+          borderRadius: "20px",
+          border: "1px solid var(--border)",
+          boxShadow: "var(--shadow-sm)",
+          backgroundColor: "var(--surface)"
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--fg)" }}>
+              여행 멤버 ({members.length}명)
+            </span>
+            <button
+              onClick={handleInviteShare}
+              style={{
+                fontSize: "11px",
+                color: "var(--accent)",
+                padding: "4px 10px",
+                borderRadius: "6px",
+                backgroundColor: "var(--accent-subtle)",
+                fontWeight: "bold",
+                border: "none",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "4px"
+              }}
+            >
+              <i className="fa-solid fa-user-plus"></i> 멤버 초대
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: "12px", overflowX: "auto", paddingBottom: "4px" }}>
+            {members.map((member) => (
+              <div key={member.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "50px" }}>
+                {member.avatarUrl ? (
+                  <img
+                    src={member.avatarUrl}
+                    alt={member.name}
+                    style={{
+                      width: "36px",
+                      height: "36px",
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                      border: "2px solid var(--border)"
+                    }}
+                  />
+                ) : (
+                  <div style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "50%",
+                    backgroundColor: "var(--accent-subtle)",
+                    color: "var(--accent)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: "bold",
+                    fontSize: "13px",
+                    border: "2px solid var(--border)"
+                  }}>
+                    {member.name.slice(0, 1)}
+                  </div>
+                )}
+                <span style={{ fontSize: "11px", color: "var(--fg)", marginTop: "4px", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", width: "50px" }}>
+                  {member.name}
+                </span>
+                <span style={{ fontSize: "9px", color: "var(--muted)" }}>
+                  {member.role === "owner" ? "방장" : member.role === "editor" ? "편집자" : "뷰어"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
 
         {/* Budget Panel */}
         <div className="budget-card" style={{ margin: "0 0 20px", padding: "20px", borderRadius: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
@@ -1040,6 +1120,104 @@ export function TripDashboardClient({
                   style={{ flex: 2, padding: "12px", borderRadius: "12px", fontSize: "13px" }}
                 >
                   설정 완료
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Leave Trip Modal */}
+      {isLeaveModalOpen && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(4px)",
+          zIndex: 9000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "20px"
+        }} onClick={() => setIsLeaveModalOpen(false)}>
+          <div 
+            style={{
+              backgroundColor: "var(--surface)",
+              width: "100%",
+              maxWidth: "400px",
+              borderRadius: "28px",
+              padding: "28px 24px",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
+              border: "1px solid var(--border)",
+              position: "relative"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close */}
+            <button
+              onClick={() => setIsLeaveModalOpen(false)}
+              style={{
+                position: "absolute",
+                top: "20px",
+                right: "20px",
+                border: "none",
+                background: "none",
+                fontSize: "18px",
+                color: "var(--muted)",
+                cursor: "pointer"
+              }}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
+            <h3 style={{ fontSize: "17px", fontWeight: 900, marginBottom: "16px", color: "var(--fg)", display: "flex", alignItems: "center", gap: "8px" }}>
+              <i className="fa-solid fa-right-from-bracket" style={{ color: "var(--danger)" }}></i> 여행 나가기
+            </h3>
+
+            <p style={{ fontSize: "13px", lineHeight: "1.6", color: "var(--fg)", marginBottom: "20px" }}>
+              이 여행 계획에서 정말 나가시겠습니까? 나가게 되면 해당 여행 대시보드에 더 이상 접근할 수 없습니다.
+            </p>
+
+            <form ref={leaveTripFormRef} action={leaveTripAction}>
+              <input type="hidden" name="tripId" value={trip.id} />
+              <input type="hidden" name="deleteMyData" value={deleteMyData ? "true" : "false"} />
+
+              <div style={{
+                backgroundColor: "var(--bg)",
+                border: "1px solid var(--border)",
+                borderRadius: "16px",
+                padding: "16px",
+                marginBottom: "24px"
+              }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer", fontSize: "13px", fontWeight: 700, color: "var(--fg)" }}>
+                  <input
+                    type="checkbox"
+                    checked={deleteMyData}
+                    onChange={(e) => setDeleteMyData(e.target.checked)}
+                    style={{ marginTop: "3px", width: "16px", height: "16px", cursor: "pointer" }}
+                  />
+                  <span>내가 등록한 데이터도 모두 삭제</span>
+                </label>
+                <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "6px", marginLeft: "26px", lineHeight: "1.4" }}>
+                  체크 시, 이 여행에서 내가 업로드한 사진, 등록한 일정, 장소, 경비 기록이 함께 삭제됩니다.
+                </p>
+              </div>
+
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button 
+                  type="button" 
+                  className="btn-secondary" 
+                  onClick={() => setIsLeaveModalOpen(false)}
+                  style={{ flex: 1, padding: "12px", borderRadius: "12px", fontSize: "13px" }}
+                >
+                  취소
+                </button>
+                <button 
+                  type="submit" 
+                  className="btn-primary" 
+                  style={{ flex: 2, padding: "12px", borderRadius: "12px", fontSize: "13px", backgroundColor: "var(--danger)", border: "1px solid var(--danger)" }}
+                >
+                  나가기 완료
                 </button>
               </div>
             </form>
