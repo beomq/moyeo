@@ -67,8 +67,8 @@ export default async function HomePage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: "12px",
-            border: "1px solid rgba(0, 0, 0, 0.03)"
+            border: "1px solid rgba(0, 0, 0, 0.03)",
+            overflow: "hidden"
           }}>
             <img 
               src="/login_logo.png" 
@@ -76,7 +76,8 @@ export default async function HomePage() {
               style={{ 
                 width: "100%", 
                 height: "100%", 
-                objectFit: "contain" 
+                objectFit: "cover",
+                borderRadius: "24px"
               }} 
             />
           </div>
