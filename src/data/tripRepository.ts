@@ -217,15 +217,15 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
     return null;
   }
 
-  const trip = (await requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle())) as TripRow;
-
-  const [members, places, schedules, expenses, photoRows] = await Promise.all([
+  const [tripRow, members, places, schedules, expenses, photoRows] = await Promise.all([
+    requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle()),
     requireData(supabase.from("trip_members").select("*, profiles(name, email, avatar_url)").eq("trip_id", tripId).eq("status", "accepted")),
     requireData(supabase.from("places").select("*").eq("trip_id", tripId).order("created_at")),
     requireData(supabase.from("schedules").select("*").eq("trip_id", tripId).order("sort_order")),
     requireData(supabase.from("expenses").select("*, expense_participants(*)").eq("trip_id", tripId).order("expense_date")),
     requireData(supabase.from("photos").select("*").eq("trip_id", tripId).order("taken_at"))
   ]);
+  const trip = tripRow as TripRow;
 
   const avatarUrls = members.map((m) => m.profiles?.avatar_url).filter((url): url is string => !!url);
 
