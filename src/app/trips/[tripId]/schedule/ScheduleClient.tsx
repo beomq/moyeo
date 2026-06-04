@@ -44,7 +44,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Local state for interactive order swap
-  const [localSchedules, setLocalSchedules] = useState<ScheduleItem[]>([]);
+  const [localSchedules, setLocalSchedules] = useState<ScheduleItem[]>(() => [...schedules]);
 
   // AM/PM, Hour, Minute helper states for time picker
   const [ampm, setAmpm] = useState<string>("");
@@ -346,7 +346,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
         <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>전체 일정</h2>
       </header>
       {/* Date selector tabs */}
-      <div className="date-selector">
+      <div className="date-selector" style={{ marginTop: "8px" }}>
         {dates.map((date) => {
           const dateStr = formatDate(date);
           const isActive = dateStr === selectedDateStr;
@@ -492,7 +492,9 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   </div>
                   
                   <div className="event-title">{item.title}</div>
-                  {meta.memo && <div className="event-desc">{meta.memo}</div>}
+                  <div className="event-desc" style={{ minHeight: "18px", color: meta.memo ? "var(--fg)" : "transparent", fontSize: "12px" }}>
+                    {meta.memo || "‎"}
+                  </div>
                   
                   {/* Links previews count */}
                   {meta.links.length > 0 && (
@@ -506,17 +508,14 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     </div>
                   )}
 
-                  <div className="event-actions" style={{ marginTop: "12px" }}>
+                  <div style={{ marginTop: "10px", height: "22px", display: "flex", alignItems: "center" }}>
                     {scheduleExpenses.length > 0 ? (
-                      <span className="action-tag" style={{ background: "var(--accent-subtle)", color: "var(--accent)", fontWeight: 700 }}>
-                        <i className="fa-solid fa-wallet" style={{ marginRight: "4px" }}></i>
+                      <span style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 700 }}>
+                        <i className="fa-solid fa-won-sign" style={{ marginRight: "4px", fontSize: "10px" }}></i>
                         {expenseString}
-                        {Object.keys(currencyTotals).length > 1 || !currencyTotals[trip.baseCurrency] ? ` (환산: ${totalAmountBase.toLocaleString()}원)` : ""}
                       </span>
                     ) : (
-                      <span className="action-tag" style={{ background: "var(--bg)", color: "var(--muted)", fontWeight: "normal" }}>
-                        <i className="fa-solid fa-wallet" style={{ marginRight: "4px" }}></i>지출 없음
-                      </span>
+                      <span style={{ fontSize: "12px", color: "var(--border)", fontWeight: 500 }}>—</span>
                     )}
                   </div>
                 </Link>

@@ -30,7 +30,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const [modalTab, setModalTab] = useState<"standard" | "ocr" | "deposit">("standard");
   const [viewMode, setViewMode] = useState<"date-group" | "latest">("date-group");
 
-  const [localExpenses, setLocalExpenses] = useState<Expense[]>([]);
+  const [localExpenses, setLocalExpenses] = useState<Expense[]>(() => [...expenses]);
   const [isSupabaseMissing, setIsSupabaseMissing] = useState(false);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestAmount, setRequestAmount] = useState<number | "">("");
@@ -638,7 +638,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       })()}
 
       {/* Tab toggle - Customized to support 4 settlement states */}
-      <div className="tab-container" style={{ display: "flex", overflowX: "auto", padding: "8px 16px 0", gap: "8px", whiteSpace: "nowrap", scrollbarWidth: "none" }}>
+      <div className="tab-container" style={{ display: "flex", overflowX: "auto", padding: "16px 16px 0", gap: "8px", whiteSpace: "nowrap", scrollbarWidth: "none" }}>
         <button
           className={`tab-btn ${activeTab === "all" ? "active" : ""}`}
           onClick={() => setActiveTab("all")}
