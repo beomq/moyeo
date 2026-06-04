@@ -894,7 +894,7 @@ export function ScheduleDetailClient({
         {associatedPlace && (
           <div style={{ marginBottom: "20px" }}>
             <a 
-              href={`https://www.google.com/maps/search/?api=1&query=${associatedPlace.lat},${associatedPlace.lng}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([associatedPlace.name, associatedPlace.address].filter(Boolean).join(" "))}`}
               target="_blank"
               rel="noopener noreferrer"
               style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "var(--accent)", fontSize: "13px", fontWeight: 700, textDecoration: "underline" }}

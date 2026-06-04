@@ -11,11 +11,16 @@ const googleTextSearchPlaceSchema = z.object({
     longitude: z.number().min(-180).max(180)
   }),
   primaryType: z.string().optional(),
-  types: z.array(z.string()).optional()
+  types: z.array(z.string()).optional(),
+  photos: z.array(z.object({ name: z.string().min(1) })).optional()
 });
 
 const googleTextSearchResponseSchema = z.object({
   places: z.array(googleTextSearchPlaceSchema).optional()
+});
+
+const googlePhotoMediaResponseSchema = z.object({
+  photoUri: z.string().url()
 });
 
 type GoogleTextSearchPlace = z.infer<typeof googleTextSearchPlaceSchema>;
@@ -46,7 +51,8 @@ const googlePlacesFieldMask = [
   "places.formattedAddress",
   "places.location",
   "places.primaryType",
-  "places.types"
+  "places.types",
+  "places.photos.name"
 ].join(",");
 
 function readGooglePlacesApiKey(): string {
@@ -69,7 +75,8 @@ function mapGooglePlace(place: GoogleTextSearchPlace, fallbackName: string): Pla
     lat: place.location.latitude,
     lng: place.location.longitude,
     category,
-    coverImage: fallbackCoverImageForCategory(category)
+    coverImage: fallbackCoverImageForCategory(category),
+    photoName: place.photos?.[0]?.name ?? null
   };
 }
 
@@ -110,6 +117,37 @@ export async function searchGooglePlaces(input: SearchGooglePlacesInput): Promis
 
     const parsed = googleTextSearchResponseSchema.parse(response);
     return (parsed.places ?? []).map((place) => mapGooglePlace(place, query));
+  } catch (error) {
+    if (error instanceof HTTPError) {
+      throw new GooglePlacesRequestError(error.response.status, await googleErrorDetail(error));
+    }
+    throw error;
+  }
+}
+
+// 사진 리소스 이름은 반드시 구글 Places 경로(places/ID/photos/REF)여야 한다(SSRF 방지).
+const googlePhotoNamePattern = /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/;
+
+export function isValidGooglePhotoName(name: string): boolean {
+  return googlePhotoNamePattern.test(name);
+}
+
+export async function fetchGooglePlacePhotoUri(photoName: string, maxWidthPx: number): Promise<string> {
+  if (!isValidGooglePhotoName(photoName)) {
+    throw new GooglePlacesRequestError(400, "유효하지 않은 사진 리소스 이름입니다.");
+  }
+
+  try {
+    const response = await ky
+      .get(`https://places.googleapis.com/v1/${photoName}/media`, {
+        searchParams: { maxWidthPx: String(maxWidthPx), skipHttpRedirect: "true" },
+        headers: { "X-Goog-Api-Key": readGooglePlacesApiKey() },
+        timeout: 8_000,
+        retry: { limit: 1 }
+      })
+      .json<unknown>();
+
+    return googlePhotoMediaResponseSchema.parse(response).photoUri;
   } catch (error) {
     if (error instanceof HTTPError) {
       throw new GooglePlacesRequestError(error.response.status, await googleErrorDetail(error));

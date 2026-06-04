@@ -236,7 +236,8 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
       const match = p.memo.match(/^\[coverImage: ([^\]]+)\]/);
       if (match) {
         const path = match[1];
-        if (path && !path.startsWith("http")) {
+        // http(외부 URL)나 / (앱 내부 프록시 경로, 예: /api/places/photo)는 이미 완성된 표시용 URL이므로 storage signing 대상에서 제외한다.
+        if (path && !path.startsWith("http") && !path.startsWith("/")) {
           placeCoverPaths.push(path);
         }
       }

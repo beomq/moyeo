@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createPlaceAction } from "@/app/actions";
 import { CustomSelect } from "@/components/CustomSelect";
 import { placeCategories, placeCategoryLabels, type PlaceCategory } from "@/lib/constants";
-import type { PlaceSearchResult } from "@/lib/placeSearch";
+import { placePhotoProxyUrl, type PlaceSearchResult } from "@/lib/placeSearch";
 import type { Trip } from "@/lib/types";
 import { usePlaceSearch } from "@/lib/usePlaceSearch";
 
@@ -19,7 +19,8 @@ function coercePlaceCategory(value: string): PlaceCategory {
 }
 
 export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps) {
-  const placeSearch = usePlaceSearch();
+  const prefix = trip.title.replace(/\s*여행\s*$/, "").trim();
+  const placeSearch = usePlaceSearch({ prefix });
   const [selectedPlace, setSelectedPlace] = useState<PlaceSearchResult | null>(null);
   const [customMemo, setCustomMemo] = useState("");
   const [category, setCategory] = useState<PlaceCategory>("etc");
@@ -39,7 +40,12 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
     setCategory(coercePlaceCategory(value));
   }
 
-  const serializedMemo = selectedPlace === null ? customMemo : `[coverImage: ${selectedPlace.coverImage}]\n${customMemo}`;
+  // 구글 사진이 있으면 서버 프록시 URL, 없으면 카테고리 기본 이미지를 커버로 사용한다.
+  function coverImageFor(place: PlaceSearchResult): string {
+    return place.photoName === null ? place.coverImage : placePhotoProxyUrl(place.photoName);
+  }
+
+  const serializedMemo = selectedPlace === null ? customMemo : `[coverImage: ${coverImageFor(selectedPlace)}]\n${customMemo}`;
 
   return (
     <div
@@ -80,7 +86,7 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
           </button>
         </div>
 
-        <form onSubmit={handleSearch} style={{ display: "flex", gap: "8px", marginBottom: "20px" }}>
+        <form onSubmit={handleSearch} style={{ display: "flex", gap: "8px", marginBottom: "20px", alignItems: "center" }}>
           <input
             type="text"
             placeholder="구글 지도 장소명 또는 주소 검색..."
@@ -119,7 +125,7 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
                     transition: "transform 0.2s ease"
                   }}
                 >
-                  <img src={result.coverImage} alt={result.name} style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "10px", flexShrink: 0 }} />
+                  <img src={coverImageFor(result)} alt={result.name} style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "10px", flexShrink: 0 }} />
                   <div style={{ overflow: "hidden" }}>
                     <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--fg)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{result.name}</h4>
                     <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{result.address}</p>
@@ -150,7 +156,7 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
                 재검색 <i className="fa-solid fa-rotate-left" style={{ fontSize: "9px" }}></i>
               </button>
               <div style={{ display: "flex", gap: "14px", alignItems: "center" }}>
-                <img src={selectedPlace.coverImage} alt={selectedPlace.name} style={{ width: "70px", height: "70px", objectFit: "cover", borderRadius: "12px", flexShrink: 0 }} />
+                <img src={coverImageFor(selectedPlace)} alt={selectedPlace.name} style={{ width: "70px", height: "70px", objectFit: "cover", borderRadius: "12px", flexShrink: 0 }} />
                 <div style={{ overflow: "hidden" }}>
                   <span className="badge" style={{ marginBottom: "6px", fontSize: "10px" }}>{placeCategoryLabels[category]}</span>
                   <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{selectedPlace.name}</h3>

@@ -7,8 +7,16 @@ export const placeSearchResultSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   coverImage: z.string().url(),
-  category: z.enum(placeCategories)
+  category: z.enum(placeCategories),
+  // 구글 Places 사진 리소스 이름(places/ID/photos/REF). 사진이 없으면 null.
+  photoName: z.string().nullable()
 });
+
+// 구글 사진은 서버 프록시(/api/places/photo)로 받아온다. 키를 노출하지 않고,
+// 매번 신선한 photoUri로 리다이렉트되므로 저장해 둔 커버 URL이 만료되지 않는다.
+export function placePhotoProxyUrl(photoName: string, maxWidthPx = 800): string {
+  return `/api/places/photo?name=${encodeURIComponent(photoName)}&maxWidthPx=${maxWidthPx}`;
+}
 
 export const placeSearchResultsSchema = z.object({
   results: z.array(placeSearchResultSchema)

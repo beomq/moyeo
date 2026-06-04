@@ -37,7 +37,8 @@ describe("Google Places search mapping", () => {
       lat: 35.659,
       lng: 139.7,
       category,
-      coverImage: fallbackCoverImageForCategory(category)
+      coverImage: fallbackCoverImageForCategory(category),
+      photoName: null
     };
 
     // When
@@ -46,5 +47,6 @@ describe("Google Places search mapping", () => {
     // Then
     expect(result.category).toBe("cafe");
     expect(result.coverImage).toContain("images.unsplash.com");
+    expect(result.photoName).toBeNull();
   });
 });

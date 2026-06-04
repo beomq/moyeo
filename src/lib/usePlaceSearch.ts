@@ -20,7 +20,11 @@ type UsePlaceSearchResult = {
   readonly reset: () => void;
 };
 
-export function usePlaceSearch(): UsePlaceSearchResult {
+export type UsePlaceSearchOptions = {
+  readonly prefix?: string;
+};
+
+export function usePlaceSearch(options?: UsePlaceSearchOptions): UsePlaceSearchResult {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<readonly PlaceSearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -37,10 +41,15 @@ export function usePlaceSearch(): UsePlaceSearchResult {
     setHasSearched(true);
     setErrorMessage(null);
 
+    const prefix = options?.prefix?.trim();
+    const searchQuery = prefix && !trimmedQuery.startsWith(prefix)
+      ? `${prefix} ${trimmedQuery}`
+      : trimmedQuery;
+
     try {
       const response = await ky
         .get("/api/places/search", {
-          searchParams: { query: trimmedQuery },
+          searchParams: { query: searchQuery },
           timeout: 10_000,
           retry: { limit: 0 }
         })
