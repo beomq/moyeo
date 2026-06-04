@@ -13,7 +13,7 @@ export default async function TripLayout({
 
   await queryClient.prefetchQuery({
     queryKey: ["tripWorkspace", tripId],
-    queryFn: () => getTripWorkspace(tripId),
+    queryFn: () => getTripWorkspace(tripId, { includePhotos: false }),
   });
 
   return (
