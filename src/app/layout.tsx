@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       <body>
         <div className="mobile-frame">
           <ServiceWorkerRegistrar />
+          <PwaInstallPrompt />
           {children}
         </div>
         <script
