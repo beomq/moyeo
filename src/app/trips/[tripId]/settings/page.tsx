@@ -10,7 +10,7 @@ type SettingsPageProps = {
 
 export default async function SettingsPage({ params }: SettingsPageProps) {
   const { tripId } = await params;
-  const workspace = await getTripWorkspace(tripId);
+  const workspace = await getTripWorkspace(tripId, { includePhotos: false });
   if (workspace === null) {
     notFound();
   }

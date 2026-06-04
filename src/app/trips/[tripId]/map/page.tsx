@@ -10,7 +10,7 @@ type MapPageProps = {
 
 export default async function MapPage({ params }: MapPageProps) {
   const { tripId } = await params;
-  const workspace = await getTripWorkspace(tripId);
+  const workspace = await getTripWorkspace(tripId, { includePhotos: false });
   if (workspace === null) {
     notFound();
   }

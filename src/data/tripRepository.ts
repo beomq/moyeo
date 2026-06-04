@@ -211,11 +211,19 @@ async function requireData<T>(promise: PromiseLike<{ readonly data: T | null; re
   return data;
 }
 
-export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | null> {
+export async function getTripWorkspace(
+  tripId: string,
+  options: { includePhotos?: boolean } = {}
+): Promise<TripWorkspace | null> {
+  const { includePhotos = true } = options;
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
     return null;
   }
+
+  const photoQuery = includePhotos
+    ? requireData(supabase.from("photos").select("*").eq("trip_id", tripId).order("taken_at"))
+    : Promise.resolve([] as any[]);
 
   const [tripRow, members, places, schedules, expenses, photoRows] = await Promise.all([
     requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle()),
@@ -223,7 +231,7 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
     requireData(supabase.from("places").select("*").eq("trip_id", tripId).order("created_at")),
     requireData(supabase.from("schedules").select("*").eq("trip_id", tripId).order("sort_order")),
     requireData(supabase.from("expenses").select("*, expense_participants(*)").eq("trip_id", tripId).order("expense_date")),
-    requireData(supabase.from("photos").select("*").eq("trip_id", tripId).order("taken_at"))
+    photoQuery
   ]);
   const trip = tripRow as TripRow;
 
@@ -257,7 +265,7 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
   const assetPathsToSign = [...placeCoverPaths, ...tripCoverPaths];
 
   const [photoSignedUrls, avatarSignedUrls, assetSignedUrls] = await Promise.all([
-    createPhotoSignedUrlMap(supabase, photoRows),
+    includePhotos ? createPhotoSignedUrlMap(supabase, photoRows) : Promise.resolve(new Map<string, string>()),
     signAvatarUrlMap(supabase, avatarUrls),
     (async () => {
       const urlMap = new Map<string, string>();
@@ -281,7 +289,7 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspace | 
     places: places.map((p) => mapPlace(p, assetSignedUrls)),
     schedules: schedules.map(mapSchedule),
     expenses: expenses.map(mapExpense),
-    photos: photoRows.map((photo) => mapPhoto(photo, photoSignedUrls))
+    photos: includePhotos ? photoRows.map((photo) => mapPhoto(photo, photoSignedUrls)) : []
   };
 }
 
