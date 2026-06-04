@@ -305,14 +305,19 @@ export function TripDashboardClient({
       setWeatherLoading(true);
       const coords = getCityCoords(cityName);
       try {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&current_weather=true`;
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = tomorrow.toISOString().split("T")[0];
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&start_date=${tomorrowStr}&end_date=${tomorrowStr}`;
         const res = await fetch(url);
         if (res.ok) {
           const data = await res.json();
-          if (data && data.current_weather) {
+          if (data?.daily?.weathercode?.[0] !== undefined) {
+            const max = data.daily.temperature_2m_max[0];
+            const min = data.daily.temperature_2m_min[0];
             setWeather({
-              temp: data.current_weather.temperature,
-              code: data.current_weather.weathercode
+              temp: Math.round((max + min) / 2),
+              code: data.daily.weathercode[0]
             });
           }
         }
@@ -547,13 +552,10 @@ export function TripDashboardClient({
                 <i className={weatherInfo.icon}></i>
               </div>
               <div>
-                <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>현재 날씨 ({cityName})</span>
+                <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>내일 날씨 ({cityName})</span>
                 <span style={{ fontSize: "22px", fontWeight: 900, color: "var(--fg)", fontFamily: "var(--font-mono)" }}>{weather.temp}°C</span>
                 <span className="text-sm" style={{ color: "var(--muted)", marginLeft: "8px" }}>{weatherInfo.text}</span>
               </div>
-            </div>
-            <div style={{ textAlign: "right", fontSize: "11px", color: "var(--muted)", lineHeight: "1.4" }}>
-              바람막이 등을 챙겨<br />외출에 대비하세요 🧥
             </div>
           </div>
         ) : (
@@ -564,8 +566,23 @@ export function TripDashboardClient({
 
         {/* Exchange Rate Card */}
         {ratesLoading ? (
-          <div className="card" style={{ padding: "20px", textAlign: "center", marginBottom: "16px", borderRadius: "18px" }}>
-            <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--secondary)" }}></i>실시간 환율 정보를 불러오는 중...
+          <div className="card" style={{
+            margin: "0 0 16px",
+            padding: "16px 20px",
+            borderRadius: "20px",
+            border: "1px solid var(--border)",
+            boxShadow: "var(--shadow-sm)",
+            backgroundColor: "var(--surface)",
+            display: "flex",
+            alignItems: "center",
+            gap: "14px",
+            minHeight: "64px"
+          }}>
+            <div style={{ fontSize: "28px", color: "var(--secondary)" }}><i className="fa-solid fa-coins"></i></div>
+            <div>
+              <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>실시간 환율</span>
+              <i className="fa-solid fa-spinner fa-spin" style={{ color: "var(--secondary)", fontSize: "14px" }}></i>
+            </div>
           </div>
         ) : (initialCountryKey !== "KOR" && COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency !== "KRW") ? (() => {
           const targetCurrency = COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency || "JPY";
