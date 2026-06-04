@@ -17,10 +17,18 @@ export function AuthPanel() {
       setStatus({ kind: "missing-env" });
       return;
     }
+
+    const searchParams = new URLSearchParams(window.location.search);
+    const nextParam = searchParams.get("next");
+    const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
+    if (nextParam) {
+      callbackUrl.searchParams.set("next", nextParam);
+    }
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`
+        redirectTo: callbackUrl.toString()
       }
     });
     if (error !== null) {

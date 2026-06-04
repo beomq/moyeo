@@ -307,6 +307,24 @@ export function MyPageClient({
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           <button 
             className="btn-secondary"
+            onClick={() => window.dispatchEvent(new CustomEvent("pwa-prompt-open"))}
+            style={{
+              width: "100%",
+              padding: "14px",
+              borderRadius: "14px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+              fontWeight: 700,
+              fontSize: "14px",
+              border: "1px solid var(--border)"
+            }}
+          >
+            <i className="fa-solid fa-mobile-screen-button"></i> 홈 화면에 앱 추가 (가이드)
+          </button>
+          <button 
+            className="btn-secondary"
             onClick={() => setIsLogoutConfirmOpen(true)}
             style={{
               width: "100%",

@@ -8,35 +8,18 @@ export function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
   useEffect(() => {
-    // 1. Standalone 모드 여부 확인 (이미 설치되어 앱 모드로 실행 중인지)
-    const isStandalone = window.matchMedia("(display-mode: standalone)").matches 
-      || (navigator as any).standalone === true;
-    
-    // 2. 모바일 디바이스 여부 확인
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-      navigator.userAgent
-    );
+    // 기기에 따른 기본 탭 자동 감지 설정
+    const userAgent = navigator.userAgent;
+    const isIos = /iPhone|iPad|iPod/i.test(userAgent);
+    setActiveTab(isIos ? "ios" : "android");
 
-    // 3. 로컬스토리지에 만료일 확인 (보지 않기 설정)
-    const dismissUntil = localStorage.getItem("pwa-prompt-dismissed-until");
-    const isDismissed = dismissUntil && new Date().getTime() < Number(dismissUntil);
-
-    let timer: any = null;
-    if (isMobile && !isStandalone && !isDismissed) {
-      // 기기에 따른 기본 탭 자동 감지 설정
-      const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-      setActiveTab(isIos ? "ios" : "android");
-      
-      // 사용자 경험을 위해 진입 후 2.5초 지연 노출
-      timer = setTimeout(() => {
-        setIsVisible(true);
-      }, 2500);
-    }
-
+    // 수동 트리거를 위한 이벤트 리스너 등록
+    const handleOpen = () => {
+      setIsVisible(true);
+    };
+    window.addEventListener("pwa-prompt-open", handleOpen);
     return () => {
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
+      window.removeEventListener("pwa-prompt-open", handleOpen);
     };
   }, []);
 
@@ -61,12 +44,6 @@ export function PwaInstallPrompt() {
       setDeferredPrompt(null);
       setIsVisible(false);
     }
-  };
-
-  const handleDismiss = (days: number) => {
-    const expireTime = new Date().getTime() + days * 24 * 60 * 60 * 1000;
-    localStorage.setItem("pwa-prompt-dismissed-until", String(expireTime));
-    setIsVisible(false);
   };
 
   if (!isVisible) return null;
@@ -387,12 +364,13 @@ export function PwaInstallPrompt() {
             </div>
           )}
 
-          <div className="pwa-footer">
-            <button className="pwa-dismiss-btn" onClick={() => handleDismiss(1)}>
-              오늘 하루 보지 않기
-            </button>
-            <button className="pwa-dismiss-btn" onClick={() => handleDismiss(7)}>
-              7일간 보지 않기
+          <div className="pwa-footer" style={{ justifyContent: "center" }}>
+            <button
+              className="pwa-dismiss-btn"
+              onClick={() => setIsVisible(false)}
+              style={{ padding: "10px 24px", width: "100%", textAlign: "center", backgroundColor: "var(--accent-subtle)", color: "var(--accent)", borderRadius: "12px", fontWeight: "bold" }}
+            >
+              닫기
             </button>
           </div>
         </div>

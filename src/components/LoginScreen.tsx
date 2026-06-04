@@ -84,6 +84,23 @@ export function LoginScreen() {
           일정, 장소, 경비, 사진을 초대된 멤버와 실시간으로 공유하고 함께 작성하는 여행 오퍼레이팅 시스템
         </p>
         <AuthPanel />
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("pwa-prompt-open"))}
+          style={{
+            marginTop: "12px",
+            background: "none",
+            border: "none",
+            color: "var(--accent)",
+            fontSize: "13px",
+            fontWeight: "bold",
+            textDecoration: "underline",
+            cursor: "pointer",
+            textAlign: "center"
+          }}
+        >
+          홈 화면에 앱 추가하기 (가이드 보기)
+        </button>
       </div>
     </div>
   );
