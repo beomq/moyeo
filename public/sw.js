@@ -28,6 +28,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.includes("webpack") ||
     url.pathname.includes("turbopack") ||
     url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/auth") ||
     url.pathname.startsWith("/chrome-extension") ||
     url.searchParams.has("ts")
   ) {
