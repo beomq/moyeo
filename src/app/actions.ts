@@ -7,6 +7,7 @@ import { placeCategories } from "@/lib/constants";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeAvatarPath } from "@/lib/supabase/avatar";
 import { splitEqualInBase } from "@/lib/settlement";
+import { triggerPushNotification } from "@/lib/pushTrigger";
 
 class ServerActionError extends Error {
   constructor(readonly code: string, readonly detail: string) {
@@ -523,6 +524,31 @@ export async function acceptInviteAction(formData: FormData): Promise<void> {
   if (error !== null) {
     throw new ServerActionError("accept_invite_failed", error.message);
   }
+
+  // Trigger push notification to other trip members in background
+  try {
+    const { data: membersData } = await supabase
+      .from("trip_members")
+      .select("user_id")
+      .eq("trip_id", tripId);
+    
+    if (membersData) {
+      const otherMemberIds = membersData
+        .map((m: any) => m.user_id)
+        .filter((id): id is string => typeof id === "string" && id !== userId);
+      
+      if (otherMemberIds.length > 0) {
+        triggerPushNotification({
+          userIds: otherMemberIds,
+          title: "새로운 멤버 합류 🎉",
+          body: `${userName}님이 여행 동행자로 합류하셨습니다!`,
+          url: `/trips/${tripId}`
+        });
+      }
+    }
+  } catch (pushErr) {
+    console.error("멤버 합류 알림 발송 중 오류:", pushErr);
+  }
   
   revalidatePath(`/trips/${tripId}`);
   revalidatePath("/trips");
@@ -734,6 +760,26 @@ export async function createDepositRequestAction(formData: FormData): Promise<vo
     throw new ServerActionError("create_deposit_request_failed", error.message);
   }
 
+  // Trigger push notification to targeted member
+  try {
+    const { data: senderProfile } = await supabase
+      .from("profiles")
+      .select("name")
+      .eq("id", userId)
+      .maybeSingle();
+    
+    const senderName = senderProfile?.name || "총무";
+
+    triggerPushNotification({
+      userIds: [targetUserId],
+      title: "공금 회비 납부 요청 💰",
+      body: `${senderName}님이 회비 ${amount.toLocaleString()}원 납부를 요청했습니다: "${note || '공금 회비 요청'}"`,
+      url: `/trips/${tripId}/expenses`
+    });
+  } catch (pushErr) {
+    console.error("회비 납부 요청 알림 발송 중 오류:", pushErr);
+  }
+
   revalidatePath(`/trips/${tripId}/expenses`);
   redirect(`/trips/${tripId}/expenses`);
 }
@@ -782,4 +828,84 @@ export async function updateDepositRequestStatusAction(formData: FormData): Prom
 
   revalidatePath(`/trips/${tripId}/expenses`);
   redirect(`/trips/${tripId}/expenses`);
+}
+
+export async function savePushSubscriptionAction(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+  const userId = await currentUserIdOrRedirect("/mypage");
+
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .upsert({
+      user_id: userId,
+      endpoint: input.endpoint,
+      p256dh: input.p256dh,
+      auth: input.auth
+    }, {
+      onConflict: "endpoint"
+    });
+
+  if (error !== null) {
+    console.error("Save push subscription error:", error);
+    throw new Error(`구독 저장 실패: ${error.message}`);
+  }
+}
+
+export async function deletePushSubscriptionAction(endpoint: string): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+  const userId = await currentUserIdOrRedirect("/mypage");
+
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("user_id", userId)
+    .eq("endpoint", endpoint);
+
+  if (error !== null) {
+    console.error("Delete push subscription error:", error);
+    throw new Error(`구독 해제 실패: ${error.message}`);
+  }
+}
+
+export async function sendSettlementReminderAction(formData: FormData): Promise<void> {
+  const tripId = formData.get("tripId") as string;
+  const toUserId = formData.get("toUserId") as string;
+  const fromUserId = formData.get("fromUserId") as string;
+  const amountStr = formData.get("amount") as string;
+  const amount = Number(amountStr);
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+  }
+  const userId = await currentUserIdOrRedirect(`/trips/${tripId}/expenses`);
+
+  if (userId !== toUserId) {
+    throw new Error("권한이 없습니다.");
+  }
+
+  const { data: senderProfile } = await supabase
+    .from("profiles")
+    .select("name")
+    .eq("id", toUserId)
+    .maybeSingle();
+
+  const senderName = senderProfile?.name || "결제자";
+
+  await triggerPushNotification({
+    userIds: [fromUserId],
+    title: "여행 경비 정산 요청 💸",
+    body: `${senderName}님이 정산 금액 ${Math.round(amount).toLocaleString()}원 송금을 요청했습니다.`,
+    url: `/trips/${tripId}/expenses`
+  });
 }

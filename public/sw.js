@@ -50,3 +50,54 @@ self.addEventListener("fetch", (event) => {
     })()
   );
 });
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+
+  try {
+    const data = event.data.json();
+    const options = {
+      body: data.body || "",
+      icon: data.icon || "/login_logo.png",
+      badge: "/login_logo.png",
+      data: data.data || {},
+      vibrate: [100, 50, 100],
+    };
+
+    event.waitUntil(
+      self.registration.showNotification(data.title || "모여행 알림", options)
+    );
+  } catch (err) {
+    console.error("Error parsing push notification data:", err);
+    const text = event.data.text();
+    event.waitUntil(
+      self.registration.showNotification("모여행 알림", {
+        body: text,
+        icon: "/login_logo.png",
+        badge: "/login_logo.png",
+      })
+    );
+  }
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const clickUrl = event.notification.data?.url || "/trips";
+
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && "focus" in client) {
+          return client.focus().then(() => {
+            if ("navigate" in client) {
+              return client.navigate(clickUrl);
+            }
+          });
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(clickUrl);
+      }
+    })
+  );
+});

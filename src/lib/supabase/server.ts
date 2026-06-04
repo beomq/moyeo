@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { readPublicSupabaseEnv } from "@/lib/env";
 import type { Database } from "./database";
@@ -33,4 +34,19 @@ export async function createSupabaseServerClient() {
       }
     }
   } as any);
+}
+
+export function createSupabaseAdminClient() {
+  const url = process.env['NEXT_PUBLIC_SUPABASE_URL'];
+  const serviceKey = process.env['SUPABASE_SERVICE_ROLE_KEY'];
+  if (!url || !serviceKey) {
+    console.warn("Supabase Admin credentials are missing in server environment variables.");
+    return null;
+  }
+  return createClient<Database>(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  });
 }

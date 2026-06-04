@@ -147,6 +147,15 @@ export type PhotoRow = {
   readonly created_at: string;
 };
 
+export type PushSubscriptionRow = {
+  readonly id: string;
+  readonly user_id: string;
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly auth: string;
+  readonly created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -160,6 +169,7 @@ export type Database = {
       expense_participants: Table<ExpenseParticipantRow>;
       photos: Table<PhotoRow>;
       receipts: Table<ReceiptRow>;
+      push_subscriptions: Table<PushSubscriptionRow>;
     };
     Views: Record<string, never>;
     Functions: {

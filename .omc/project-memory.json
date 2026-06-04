@@ -42,8 +42,8 @@
     "runtime": null
   },
   "build": {
-    "buildCommand": "npm run build",
-    "testCommand": "npm test",
+    "buildCommand": "rtk npm run build 2>&1 | tail -25",
+    "testCommand": "cd /Users/beomseok/Desktop/프로젝트/trip\necho \"=== typecheck ===\"; rtk tsc --noEmit 2>&1 | tail -5; echo \"tsc:$?\"\necho \"=== test ===\"; npm test 2>&1 | tail -6",
     "lintCommand": null,
     "devCommand": "npm run dev",
     "scripts": {
@@ -184,26 +184,86 @@
   "hotPaths": [
     {
       "path": "src/app/mypage/page.tsx",
-      "accessCount": 5,
-      "lastAccessed": 1780490420380,
+      "accessCount": 10,
+      "lastAccessed": 1780531517040,
       "type": "file"
     },
     {
-      "path": "src/app/actions.ts",
-      "accessCount": 4,
-      "lastAccessed": 1780490388570,
+      "path": "src/app/trips/[tripId]/places/AddPlaceModal.tsx",
+      "accessCount": 8,
+      "lastAccessed": 1780539059293,
       "type": "file"
     },
     {
       "path": "src/data/tripRepository.ts",
+      "accessCount": 7,
+      "lastAccessed": 1780539205767,
+      "type": "file"
+    },
+    {
+      "path": "src/app/actions.ts",
+      "accessCount": 5,
+      "lastAccessed": 1780531290015,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/googlePlaces.ts",
+      "accessCount": 5,
+      "lastAccessed": 1780539024285,
+      "type": "file"
+    },
+    {
+      "path": "src/app/trips/[tripId]/expenses/ExpenseFormModal.tsx",
       "accessCount": 4,
-      "lastAccessed": 1780490441415,
+      "lastAccessed": 1780531350002,
+      "type": "file"
+    },
+    {
+      "path": "src/components/AuthPanel.tsx",
+      "accessCount": 3,
+      "lastAccessed": 1780531026126,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/placeSearch.ts",
+      "accessCount": 3,
+      "lastAccessed": 1780538992985,
+      "type": "file"
+    },
+    {
+      "path": "public/sw.js",
+      "accessCount": 2,
+      "lastAccessed": 1780530840064,
       "type": "file"
     },
     {
       "path": "src/app/mypage/MyPageClient.tsx",
-      "accessCount": 1,
-      "lastAccessed": 1780489624941,
+      "accessCount": 2,
+      "lastAccessed": 1780531240207,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/types.ts",
+      "accessCount": 2,
+      "lastAccessed": 1780531268711,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/usePlaceSearch.ts",
+      "accessCount": 2,
+      "lastAccessed": 1780538856151,
+      "type": "file"
+    },
+    {
+      "path": "src/app/trips/[tripId]/schedule/[scheduleId]/ScheduleDetailClient.tsx",
+      "accessCount": 2,
+      "lastAccessed": 1780539067484,
+      "type": "file"
+    },
+    {
+      "path": "src/test/googlePlaces.test.ts",
+      "accessCount": 2,
+      "lastAccessed": 1780539139583,
       "type": "file"
     },
     {
@@ -225,12 +285,6 @@
       "type": "file"
     },
     {
-      "path": "src/lib/types.ts",
-      "accessCount": 1,
-      "lastAccessed": 1780490229467,
-      "type": "file"
-    },
-    {
       "path": "src/lib/supabase/server.ts",
       "accessCount": 1,
       "lastAccessed": 1780490300828,
@@ -240,6 +294,66 @@
       "path": "src/lib/supabase/avatar.ts",
       "accessCount": 1,
       "lastAccessed": 1780490339019,
+      "type": "file"
+    },
+    {
+      "path": "public/manifest.webmanifest",
+      "accessCount": 1,
+      "lastAccessed": 1780530794629,
+      "type": "file"
+    },
+    {
+      "path": "src/components/ServiceWorkerRegistrar.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1780530795142,
+      "type": "file"
+    },
+    {
+      "path": "src/app/layout.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1780530795379,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/settlement.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780531239037,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/formData.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780531291003,
+      "type": "file"
+    },
+    {
+      "path": "src/app/trips/[tripId]/expenses/ExpensesClient.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1780531291675,
+      "type": "file"
+    },
+    {
+      "path": "src/components/CustomSelect.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1780531375095,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/constants.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780532240196,
+      "type": "file"
+    },
+    {
+      "path": "src/app/api/places/search/route.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780538762611,
+      "type": "file"
+    },
+    {
+      "path": "src/app/api/places/photo/route.ts",
+      "accessCount": 1,
+      "lastAccessed": 1780539033055,
       "type": "file"
     }
   ],

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { updateProfileAction } from "@/app/actions";
 import { CustomDialog } from "@/components/CustomDialog";
+import { getPushSubscriptionState, subscribeUserToPush, unsubscribeUserFromPush } from "@/lib/push";
 
 type CompanionInfo = {
   name: string;
@@ -42,6 +43,39 @@ export function MyPageClient({
   const [isProfileSaving, setIsProfileSaving] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushSupported, setPushSupported] = useState(true);
+
+  useEffect(() => {
+    async function checkPushState() {
+      if (typeof window !== "undefined" && "PushManager" in window) {
+        const state = await getPushSubscriptionState();
+        setPushEnabled(state.hasSubscription);
+      } else {
+        setPushSupported(false);
+      }
+    }
+    checkPushState();
+  }, []);
+
+  async function handlePushToggle() {
+    if (pushEnabled) {
+      const success = await unsubscribeUserFromPush();
+      if (success) {
+        setPushEnabled(false);
+      } else {
+        alert("알림 구독 해제에 실패했습니다.");
+      }
+    } else {
+      const success = await subscribeUserToPush();
+      if (success) {
+        setPushEnabled(true);
+      } else {
+        alert("알림 구독에 실패했습니다. (알림 권한 허용이 필요합니다)");
+      }
+    }
+  }
 
   useEffect(() => {
     async function fetchUser() {
@@ -235,6 +269,39 @@ export function MyPageClient({
               </p>
             )}
           </form>
+        </div>
+
+        {/* push notification toggle card */}
+        <div className="card" style={{ padding: "16px 20px", borderRadius: "24px", marginBottom: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ textAlign: "left" }}>
+            <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--fg)" }}>실시간 푸시 알림 받기</div>
+            <div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px", wordBreak: "keep-all" }}>
+              {pushSupported ? "멤버 합류, 회비 요청 및 정산 독촉 알림 수신" : "이 브라우저는 알림을 지원하지 않습니다."}
+            </div>
+          </div>
+          {pushSupported && (
+            <button
+              type="button"
+              onClick={handlePushToggle}
+              style={{
+                border: "none",
+                backgroundColor: pushEnabled ? "var(--secondary-subtle)" : "var(--border)",
+                color: pushEnabled ? "var(--secondary)" : "var(--muted)",
+                padding: "8px 14px",
+                borderRadius: "10px",
+                fontSize: "12px",
+                fontWeight: "bold",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                transition: "all 0.2s ease"
+              }}
+            >
+              <i className={pushEnabled ? "fa-solid fa-bell" : "fa-regular fa-bell-slash"}></i>
+              {pushEnabled ? "활성화됨" : "비활성화"}
+            </button>
+          )}
         </div>
 
         {/* Unified Statistics Card: Cumulative spending */}

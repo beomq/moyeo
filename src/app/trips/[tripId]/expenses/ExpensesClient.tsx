@@ -9,7 +9,7 @@ import { TripNav } from "@/components/TripNav";
 import { CustomDialog } from "@/components/CustomDialog";
 import { ExpenseFormModal, type OcrExpenseDraft } from "./ExpenseFormModal";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { createDepositRequestAction, updateDepositRequestStatusAction } from "@/app/actions";
+import { createDepositRequestAction, updateDepositRequestStatusAction, sendSettlementReminderAction } from "@/app/actions";
 import { buildTripExpenseDateOptions, getTripExpenseDateOptionIdForDate } from "@/lib/tripDateOptions";
 
 type ExpensesClientProps = {
@@ -39,6 +39,22 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const [currentUser, setCurrentUser] = useState<TripMember>(
     members[0] || { id: "u-owner", name: "여행자", role: "viewer", status: "accepted", uploadCount: 0 }
   );
+
+  async function handleSendReminder(debtorId: string, amount: number) {
+    try {
+      const fd = new FormData();
+      fd.append("tripId", trip.id);
+      fd.append("toUserId", currentUser.id); // 채권자 (본인)
+      fd.append("fromUserId", debtorId);    // 채무자 (돈 보낼 사람)
+      fd.append("amount", String(amount));
+
+      await sendSettlementReminderAction(fd);
+      alert(`${memberName(debtorId)}님에게 정산 요청 알림을 보냈습니다!`);
+    } catch (err: any) {
+      console.error("정산 알림 발송 실패:", err);
+      alert("알림을 발송하는 도중 오류가 발생했습니다.");
+    }
+  }
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -411,12 +427,41 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
               <span className="font-bold">{currencySymbol(trip.baseCurrency)} {Math.round(t.amount).toLocaleString()}</span>
             </div>
           ))}
-          {myTransfersToReceive.map((t) => (
-            <div key={`${t.fromUserId}-${t.toUserId}`} className="settlement-item">
-              <span className="text-sm">From. {memberName(t.fromUserId)} (받기)</span>
-              <span className="font-bold">{currencySymbol(trip.baseCurrency)} {Math.round(t.amount).toLocaleString()}</span>
-            </div>
-          ))}
+          {myTransfersToReceive.map((t) => {
+            const debtorId = t.fromUserId;
+            const amount = t.amount;
+            return (
+              <div key={`${t.fromUserId}-${t.toUserId}`} className="settlement-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <span className="text-sm">From. {memberName(t.fromUserId)} (받기)</span>
+                  <span className="font-bold" style={{ marginLeft: "8px" }}>
+                    {currencySymbol(trip.baseCurrency)} {Math.round(t.amount).toLocaleString()}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSendReminder(debtorId, amount)}
+                  title="정산 요청 알림 보내기"
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "var(--accent)",
+                    cursor: "pointer",
+                    padding: "4px 8px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    fontSize: "11px",
+                    fontWeight: "bold",
+                    backgroundColor: "rgba(254, 220, 86, 0.1)",
+                    borderRadius: "6px"
+                  }}
+                >
+                  <i className="fa-regular fa-bell"></i> 알림
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
 
