@@ -1,3 +1,5 @@
+"use client";
+
 import { AuthPanel } from "@/components/AuthPanel";
 
 export function LoginScreen() {
