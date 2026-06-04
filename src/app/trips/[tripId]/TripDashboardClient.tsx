@@ -129,7 +129,7 @@ export function TripDashboardClient({
     ? true // 하이드레이션 이전에는 서버 렌더링 값(Default true)과 일치시킴
     : hasSupabase
       ? (members.find((m) => m.id === currentUserId)?.role === "owner")
-      : true; // Default to true in demo mode to allow configuration edit
+      : false;
 
   // Weather & Exchange states
   const [weather, setWeather] = useState<{ temp: number; code: number } | null>(null);
@@ -216,10 +216,7 @@ export function TripDashboardClient({
 
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
-      // Demo fallback
-      const demoUrl = URL.createObjectURL(file);
-      setEditCoverImageUrl(demoUrl);
-      setPreviewCoverUrl(demoUrl);
+      showAlertDialog("설정 오류", "Supabase 설정이 없어 커버 이미지를 업로드할 수 없습니다.");
       return;
     }
 
@@ -357,31 +354,47 @@ export function TripDashboardClient({
     onConfirm: () => {}
   });
 
+  function showAlertDialog(title: string, message: string) {
+    setDialog({
+      isOpen: true,
+      type: "alert",
+      title,
+      message,
+      onConfirm: () => setDialog((prev) => ({ ...prev, isOpen: false }))
+    });
+  }
+
   // Hybrid Invitation Link Share / Copy Handler
   async function handleInviteShare() {
-    let inviteUrl = `${window.location.origin}/trips/invite/demo-invite-token-${trip.id}`;
-    
     const supabase = createSupabaseBrowserClient();
-    if (supabase !== null && currentUserId !== null) {
-      try {
-        const { data: newInvite, error: inviteError } = await supabase
-          .from("trip_invites")
-          .insert({
-            trip_id: trip.id,
-            role: "editor",
-            created_by: currentUserId
-          })
-          .select("token")
-          .single();
+    if (supabase === null || currentUserId === null) {
+      showAlertDialog("초대 링크 생성 실패", "로그인 또는 Supabase 설정을 확인해 주세요.");
+      return;
+    }
 
-        if (inviteError === null && newInvite && newInvite.token) {
-          inviteUrl = `${window.location.origin}/trips/invite/${newInvite.token}`;
-        } else {
-          console.error("초대장 생성 실패:", inviteError);
-        }
-      } catch (err) {
-        console.error("초대 요청 오류:", err);
+    let inviteUrl = "";
+    try {
+      const { data: newInvite, error: inviteError } = await supabase
+        .from("trip_invites")
+        .insert({
+          trip_id: trip.id,
+          role: "editor",
+          created_by: currentUserId
+        })
+        .select("token")
+        .single();
+
+      if (inviteError === null && newInvite && newInvite.token) {
+        inviteUrl = `${window.location.origin}/trips/invite/${newInvite.token}`;
+      } else {
+        console.error("초대장 생성 실패:", inviteError);
+        showAlertDialog("초대 링크 생성 실패", "초대 링크를 다시 생성해 주세요.");
+        return;
       }
+    } catch (err) {
+      console.error("초대 요청 오류:", err);
+      showAlertDialog("초대 링크 생성 실패", "초대 링크를 다시 생성해 주세요.");
+      return;
     }
     
     if (navigator.share) {

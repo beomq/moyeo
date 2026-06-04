@@ -24,7 +24,6 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
           <p className="section-kicker">Invite policy</p>
           <h2>초대 링크는 viewer로만 참여</h2>
           <p>만료일, 최대 사용 횟수, 즉시 비활성화를 Edge Function/RPC에서 원자적으로 처리합니다.</p>
-          <code>/trips/invite/demo-secure-token</code>
           <form className="stacked-form" action={createInviteAction}>
             <input name="tripId" type="hidden" value={trip.id} />
             <label>

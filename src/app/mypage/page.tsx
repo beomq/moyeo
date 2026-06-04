@@ -109,12 +109,12 @@ export default async function MyPage() {
       }
     });
 
-    // 2. Companions count (excluding default self-identities for demo if possible)
+    // 2. Companions count (excluding the current profile when available)
     ws.members.forEach((member) => {
       if (currentProfile !== null && member.id === currentProfile.id) {
         return;
       }
-      // In demo or supabase, let's group by member names
+      // Group by member names across trips.
       const name = member.name;
       if (!companionCounts[name]) {
         companionCounts[name] = { count: 0, trips: [] };

@@ -56,6 +56,6 @@ describe("trip repository photo storage helpers", () => {
 
     // When / Then
     expect(signedUrlFor(signedUrls, "object/path.webp")).toBe("https://signed.example/object/path.webp");
-    expect(signedUrlFor(signedUrls, "/demo-public.svg")).toBe("/demo-public.svg");
+    expect(signedUrlFor(signedUrls, "/public-image.svg")).toBe("/public-image.svg");
   });
 });

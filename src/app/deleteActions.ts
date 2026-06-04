@@ -27,7 +27,7 @@ async function deleteById(formData: FormData, config: DeleteConfig): Promise<voi
   const returnPath = `/trips/${input.tripId}/${config.pathSegment}`;
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`${returnPath}?demoAction=delete-${config.table}`);
+    redirect(`/login?next=${encodeURIComponent(returnPath)}`);
   }
   const { error } = await supabase.from(config.table).delete().eq("id", input.id).eq("trip_id", input.tripId);
   if (error !== null) {
@@ -60,7 +60,7 @@ export async function deleteScheduleAction(formData: FormData): Promise<void> {
   const returnPath = `/trips/${input.tripId}/schedule`;
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect(`${returnPath}?demoAction=delete-schedules`);
+    redirect(`/login?next=${encodeURIComponent(returnPath)}`);
   }
 
   const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -118,7 +118,7 @@ export async function deleteTripAction(formData: FormData): Promise<void> {
   const tripId = tripIdFromFormData(formData);
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect("/trips?demoAction=delete-trips");
+    redirect(`/login?next=${encodeURIComponent(`/trips/${tripId}`)}`);
   }
 
   const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -178,7 +178,7 @@ export async function leaveTripAction(formData: FormData): Promise<void> {
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    redirect("/trips?demoAction=leave-trip");
+    redirect(`/login?next=${encodeURIComponent(`/trips/${tripId}`)}`);
   }
 
   const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -277,4 +277,3 @@ export async function leaveTripAction(formData: FormData): Promise<void> {
   revalidatePath(`/trips/${tripId}`);
   redirect("/trips");
 }
-

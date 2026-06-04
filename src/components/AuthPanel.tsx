@@ -97,7 +97,7 @@ export function AuthPanel() {
           border: "1px solid rgba(59, 98, 217, 0.1)"
         }}>
           <p style={{ fontSize: "12px", color: "var(--accent)", textAlign: "center", margin: 0, lineHeight: "1.5", fontWeight: "bold" }}>
-            💡 Supabase 설정이 감지되지 않아 현재 임시 데모 모드로 구동 중입니다.
+            Supabase 로그인 설정이 감지되지 않았습니다. 환경변수를 확인해 주세요.
           </p>
         </div>
       )}

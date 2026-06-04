@@ -2,6 +2,30 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readPublicSupabaseEnv } from "@/lib/env";
 
+const publicUnauthenticatedPathPrefixes = ["/auth/callback"] as const;
+
+export function isPublicUnauthenticatedPath(pathname: string): boolean {
+  return pathname === "/login" || publicUnauthenticatedPathPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function redirectToLogin(request: NextRequest): NextResponse {
+  const redirectUrl = request.nextUrl.clone();
+  redirectUrl.pathname = "/login";
+  redirectUrl.search = "";
+  const nextPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  if (nextPath !== "/") {
+    redirectUrl.searchParams.set("next", nextPath);
+  }
+  return NextResponse.redirect(redirectUrl);
+}
+
+function redirectToTrips(request: NextRequest): NextResponse {
+  const redirectUrl = request.nextUrl.clone();
+  redirectUrl.pathname = "/trips";
+  redirectUrl.search = "";
+  return NextResponse.redirect(redirectUrl);
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -9,8 +33,7 @@ export async function updateSession(request: NextRequest) {
 
   const env = readPublicSupabaseEnv();
   if (env === null) {
-    // Supabase 환경변수가 설정되지 않은 경우 (데모 모드) 바로 패스
-    return supabaseResponse;
+    return isPublicUnauthenticatedPath(request.nextUrl.pathname) ? supabaseResponse : redirectToLogin(request);
   }
 
   const supabase = createServerClient(env.url, env.anonKey, {
@@ -31,7 +54,17 @@ export async function updateSession(request: NextRequest) {
   });
 
   // 중요: 사용자 세션 정보를 로드하면서 만료 임박한 세션 쿠키를 갱신합니다.
-  await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
+  const isLoggedIn = data.user !== null;
+  const isPublicPath = isPublicUnauthenticatedPath(request.nextUrl.pathname);
+
+  if (!isLoggedIn && !isPublicPath) {
+    return redirectToLogin(request);
+  }
+
+  if (isLoggedIn && request.nextUrl.pathname === "/login") {
+    return redirectToTrips(request);
+  }
 
   return supabaseResponse;
 }

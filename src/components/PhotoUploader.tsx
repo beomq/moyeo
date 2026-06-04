@@ -48,7 +48,7 @@ export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps)
     }
     const supabase = createSupabaseBrowserClient();
     if (supabase === null) {
-      setStatus({ kind: "error", message: "Supabase 환경변수가 없어 데모 모드에서는 업로드를 실행하지 않습니다." });
+      setStatus({ kind: "error", message: "Supabase 설정이 없어 업로드를 실행할 수 없습니다." });
       return;
     }
 

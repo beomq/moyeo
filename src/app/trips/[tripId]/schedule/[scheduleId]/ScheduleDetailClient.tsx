@@ -388,20 +388,7 @@ export function ScheduleDetailClient({
     if (!associatedPlace) return;
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
-      setMyRating(stars);
-      const demoRating: PlaceRating = {
-        id: `demo-rating-${Date.now()}`,
-        place_id: associatedPlace.id,
-        user_id: currentUser.id,
-        rating: stars,
-        created_at: new Date().toISOString(),
-        profiles: { name: currentUser.name, email: "demo@demo.com" }
-      };
-      setRatings((prev) => {
-        const filtered = prev.filter((r) => r.user_id !== currentUser.id);
-        return [...filtered, demoRating];
-      });
-      showAlertDialog("데모 모드 알림", `이 장소에 평점 ${stars}점을 임시 부여했습니다.`);
+      showAlertDialog("설정 오류", "Supabase 설정이 없어 장소 평점을 저장할 수 없습니다.");
       return;
     }
 
@@ -452,9 +439,9 @@ export function ScheduleDetailClient({
 
 
 
-  // Compute creator name (same index-based demo mechanism as ScheduleClient)
+  // Compute creator name from member ordering when the persisted creator is unavailable.
   const scheduleIndex = allSchedules.findIndex((s) => s.id === schedule.id);
-  const creatorName = members[scheduleIndex >= 0 ? (scheduleIndex % members.length) : 0]?.name || "재석 (데모)";
+  const creatorName = members[scheduleIndex >= 0 ? (scheduleIndex % members.length) : 0]?.name || "여행자";
 
   // Format Date and Time
   function formatScheduleDateTime() {
@@ -500,10 +487,7 @@ export function ScheduleDetailClient({
 
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
-      // Demo mode fallback preview
-      const demoUrl = URL.createObjectURL(file);
-      setTempCoverImage(demoUrl);
-      showAlertDialog("데모 모드 알림", "Supabase 환경변수가 없어 데모 모드로 커버 이미지를 임시 변경했습니다.");
+      showAlertDialog("설정 오류", "Supabase 설정이 없어 커버 이미지를 업로드할 수 없습니다.");
       return;
     }
 
@@ -690,22 +674,7 @@ export function ScheduleDetailClient({
 
     const supabase = createSupabaseBrowserClient();
     if (supabase === null) {
-      // Demo fallback mock photos
-      const demoPhotos: Photo[] = photoFiles.map((file, idx) => ({
-        id: `photo-temp-${Date.now()}-${idx}`,
-        tripId: trip.id,
-        scheduleId: localSchedule.id,
-        ...(localSchedule.placeId ? { placeId: localSchedule.placeId } : {}),
-        uploadedBy: members[0]?.id || "u-owner",
-        thumbnailUrl: URL.createObjectURL(file),
-        compressedUrl: URL.createObjectURL(file),
-        takenAt: new Date().toISOString(),
-        fileSize: file.size
-      }));
-      setLocalPhotos([...localPhotos, ...demoPhotos]);
-      setPhotoFiles([]);
-      setIsPhotoDrawerOpen(false);
-      showAlertDialog("데모 모드 알림", "Supabase 환경변수가 없어 데모 모드 미리보기 사진 등록이 완료되었습니다.");
+      showAlertDialog("설정 오류", "Supabase 설정이 없어 사진을 업로드할 수 없습니다.");
       return;
     }
 

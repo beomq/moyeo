@@ -1,4 +1,3 @@
-import { getTrip, getTripExpenses, getTripMembers, getTripPhotos, getTripPlaces, getTripSchedules } from "./fixtures";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeAvatarPath, signAvatarUrlMap } from "@/lib/supabase/avatar";
 import type { Expense, Photo, Place, ScheduleItem, Trip, TripMember } from "@/lib/types";
@@ -6,7 +5,7 @@ import type { Database, ExpenseRow, PhotoRow, PlaceRow, ScheduleRow, TripMemberR
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type TripWorkspace = {
-  readonly source: "demo" | "supabase";
+  readonly source: "supabase";
   readonly trip: Trip;
   readonly members: readonly TripMember[];
   readonly places: readonly Place[];
@@ -199,22 +198,6 @@ async function createPhotoSignedUrlMap(supabase: TripSupabaseClient, rows: reado
     throw new TripRepositoryError(`missing signed url for ${missingPath}`);
   }
   return signedUrls;
-}
-
-function demoWorkspace(tripId: string): TripWorkspace | null {
-  const trip = getTrip(tripId);
-  if (trip === undefined) {
-    return null;
-  }
-  return {
-    source: "demo",
-    trip,
-    members: getTripMembers(),
-    places: getTripPlaces(trip.id),
-    schedules: getTripSchedules(trip.id),
-    expenses: getTripExpenses(trip.id),
-    photos: getTripPhotos(trip.id)
-  };
 }
 
 async function requireData<T>(promise: PromiseLike<{ readonly data: T | null; readonly error: { readonly message: string } | null }>): Promise<T> {

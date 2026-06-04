@@ -27,7 +27,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const [viewMode, setViewMode] = useState<"date-group" | "latest">("date-group");
 
   const [localExpenses, setLocalExpenses] = useState<Expense[]>([]);
-  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [isSupabaseMissing, setIsSupabaseMissing] = useState(false);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestAmount, setRequestAmount] = useState<number | "">("");
   const [requestNote, setRequestNote] = useState("1차 회비 납부");
@@ -56,31 +56,23 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
-    setIsDemoMode(supabase === null);
+    setIsSupabaseMissing(supabase === null);
   }, []);
 
   async function handleRequestStatusChange(expenseId: string, status: "pending" | "sent" | "completed") {
-    if (isDemoMode) {
-      setLocalExpenses(prev => prev.map(e => {
-        if (e.id === expenseId) {
-          try {
-            const parsed = JSON.parse(e.memo || "{}");
-            parsed.requestStatus = status;
-            return { ...e, memo: JSON.stringify(parsed) };
-          } catch {}
-        }
-        return e;
-      }));
-    } else {
-      try {
-        const fd = new FormData();
-        fd.append("tripId", trip.id);
-        fd.append("expenseId", expenseId);
-        fd.append("status", status);
-        await updateDepositRequestStatusAction(fd);
-      } catch (err) {
-        console.error("이체 상태 업데이트 실패:", err);
-      }
+    if (isSupabaseMissing) {
+      alert("Supabase 설정이 없어 이체 상태를 업데이트할 수 없습니다.");
+      return;
+    }
+
+    try {
+      const fd = new FormData();
+      fd.append("tripId", trip.id);
+      fd.append("expenseId", expenseId);
+      fd.append("status", status);
+      await updateDepositRequestStatusAction(fd);
+    } catch (err) {
+      console.error("이체 상태 업데이트 실패:", err);
     }
   }
 
@@ -94,51 +86,26 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       return;
     }
 
-    if (isDemoMode) {
-      const newReqs = targetMembers.map(m => ({
-        id: `demo-req-${Date.now()}-${m.id}`,
-        tripId: trip.id,
-        title: `회비 요청: ${requestNote}`,
-        totalAmount: Number(requestAmount),
-        currency: trip.baseCurrency,
-        fxRate: 1,
-        amountBase: Number(requestAmount),
-        paidBy: m.id,
-        splitType: "equal" as const,
-        expenseDate: (new Date().toISOString().split("T")[0]) ?? "",
-        isDeposit: true,
-        payerType: "shared" as const,
-        payMethod: "cash" as const,
-        memo: JSON.stringify({
-          note: requestNote,
-          payerType: "shared",
-          payMethod: "cash",
-          isDeposit: true,
-          isRequest: true,
-          requestStatus: "pending"
-        }),
-        participants: [] as any
-      }));
-      setLocalExpenses(prev => [...prev, ...newReqs]);
+    if (isSupabaseMissing) {
+      alert("Supabase 설정이 없어 공금 요청을 저장할 수 없습니다.");
+      return;
+    }
+
+    try {
+      for (const m of targetMembers) {
+        const fd = new FormData();
+        fd.append("tripId", trip.id);
+        fd.append("amount", String(requestAmount));
+        fd.append("note", `회비 요청: ${requestNote}`);
+        fd.append("targetUserId", m.id);
+        fd.append("expenseDate", (new Date().toISOString().split("T")[0]) ?? "");
+        await createDepositRequestAction(fd);
+      }
       setIsRequestModalOpen(false);
       setRequestAmount("");
-    } else {
-      try {
-        for (const m of targetMembers) {
-          const fd = new FormData();
-          fd.append("tripId", trip.id);
-          fd.append("amount", String(requestAmount));
-          fd.append("note", `회비 요청: ${requestNote}`);
-          fd.append("targetUserId", m.id);
-          fd.append("expenseDate", (new Date().toISOString().split("T")[0]) ?? "");
-          await createDepositRequestAction(fd);
-        }
-        setIsRequestModalOpen(false);
-        setRequestAmount("");
-      } catch (err) {
-        console.error("공금 요청 실패:", err);
-        alert("공금 요청 중 오류가 발생했습니다.");
-      }
+    } catch (err) {
+      console.error("공금 요청 실패:", err);
+      alert("공금 요청 중 오류가 발생했습니다.");
     }
   }
 

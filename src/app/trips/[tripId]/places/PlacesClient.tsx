@@ -47,7 +47,7 @@ export function PlacesClient({ trip, places, expenses, photos, schedules }: Plac
     ? photos.filter((p) => p.placeId === selectedPlace.id)
     : [];
 
-  // Default mock category details if category matches
+  // Default category details if category matches
   function getCategoryDetail(category: Place["category"]): string {
     return placeCategoryLabels[category] || "기타";
   }
@@ -242,9 +242,9 @@ export function PlacesClient({ trip, places, expenses, photos, schedules }: Plac
               ) : (
                 <div>
                   <div className="photo-grid">
-                    <img src="https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=400" alt="Demo 1" />
-                    <img src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=400" alt="Demo 2" />
-                    <img src="https://images.unsplash.com/photo-1514326640560-7d063ef2aed5?q=80&w=400" alt="Demo 3" />
+                    <img src="https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=400" alt="추천 장소 사진 1" />
+                    <img src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=400" alt="추천 장소 사진 2" />
+                    <img src="https://images.unsplash.com/photo-1514326640560-7d063ef2aed5?q=80&w=400" alt="추천 장소 사진 3" />
                   </div>
                   <Link href={`/trips/${trip.id}/photos`} className="btn-secondary mt-4" style={{ display: "block", textDecoration: "none", textAlign: "center", fontWeight: 700 }}>
                     <i className="fa-solid fa-camera"></i> 사진 등록하러 가기

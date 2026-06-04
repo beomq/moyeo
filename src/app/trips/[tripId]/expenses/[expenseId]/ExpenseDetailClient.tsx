@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { updateExpenseSplitAction } from "@/app/actions";
 import type { Trip, Expense, TripMember } from "@/lib/types";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -23,7 +22,6 @@ type ItemInput = {
 };
 
 export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailClientProps) {
-  const router = useRouter();
 
   // Determine if current user is the payer (only payer/creator can configure split details)
   const currentUser = members[0] || { id: "u-owner", name: "여행자" };
@@ -109,9 +107,8 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
 
   // Load existing items if any or initialize
   useEffect(() => {
-    // If expense has splitType 'item', we can mock load them
-    // (In full DB integration, these would be fetched from expense_items, 
-    // for this demo/missing storage schema, we pre-fill based on total amount)
+    // If expense has splitType 'item', item rows can be pre-filled from participants.
+    // Persisted item rows are not part of the current expense payload, so edits start from total amount.
     if (expense.splitType === "item") {
       setItems([
         {
@@ -254,13 +251,11 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
     }))
   );
 
-  async function handleDemoSubmit(e: React.FormEvent) {
+  async function handleMissingSupabaseSubmit(e: React.FormEvent) {
     const supabase = createSupabaseBrowserClient();
     if (supabase === null) {
       e.preventDefault();
-      // Supabase is missing (demo environment), simulate save locally
-      alert(`지출 정산 정리가 저장되었습니다! (데모 모드)\n\n방식: ${splitType === "equal" ? "N빵 균등 분할" : "항목별 개별 분할"}`);
-      router.push(`/trips/${trip.id}/expenses`);
+      alert("Supabase 설정이 없어 지출 정산을 저장할 수 없습니다.");
     }
   }
 
@@ -604,7 +599,7 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
 
       {/* Submit Action */}
       {isPayer && (
-        <form action={updateExpenseSplitAction} onSubmit={handleDemoSubmit} style={{ padding: "0 24px" }}>
+        <form action={updateExpenseSplitAction} onSubmit={handleMissingSupabaseSubmit} style={{ padding: "0 24px" }}>
           {/* Payer Configuration Form */}
           <div className="card" style={{ padding: "20px", marginBottom: "16px", backgroundColor: "var(--surface)" }}>
             <h4 style={{ fontSize: "13px", fontWeight: "bold", marginBottom: "12px", color: "var(--fg)" }}>결제 정보 및 메모 수정</h4>

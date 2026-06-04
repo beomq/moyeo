@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { acceptInviteAction } from "@/app/actions";
 
@@ -32,24 +31,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
   let isLoggedIn = false;
   let isAlreadyMember = false;
 
-  if (supabase === null) {
-    // Demo Mode fallback mockup
-    invite = {
-      trips: {
-        id: "demo-trip",
-        title: "가고시마 3박 4일 온천 여행 ♨️",
-        start_date: "2026-07-25",
-        end_date: "2026-07-28",
-        description: "친구들과 함께 떠나는 가고시마 힐링 및 미식 일정"
-      },
-      profiles: {
-        name: "재석 (데모)"
-      },
-      is_active: true,
-      expires_at: new Date(Date.now() + 86400000).toISOString()
-    };
-  } else {
-    // Fetch real invite details
+  if (supabase !== null) {
     const { data: inviteData } = await supabase
       .from("trip_invites")
       .select("*, trips:trip_id(*), profiles:created_by(name)")
