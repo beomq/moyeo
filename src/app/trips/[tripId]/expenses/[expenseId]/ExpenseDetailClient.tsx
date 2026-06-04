@@ -8,6 +8,10 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { TripNav } from "@/components/TripNav";
 import { CustomSelect } from "@/components/CustomSelect";
 
+function currencySymbol(currency: string): string {
+  return currency === "JPY" ? "¥" : currency === "USD" ? "$" : "₩";
+}
+
 type ExpenseDetailClientProps = {
   readonly trip: Trip;
   readonly expense: Expense;
@@ -289,14 +293,14 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
         <div className="flex justify-between items-center" style={{ marginTop: "12px" }}>
           <div>
             <span className="font-bold" style={{ fontSize: "22px", fontFamily: "var(--font-mono)" }}>
-              {expense.currency === "JPY" ? "¥" : expense.currency} {expense.totalAmount.toLocaleString()}
+              {currencySymbol(expense.currency)} {expense.totalAmount.toLocaleString()}
             </span>
             <span className="text-xs text-muted" style={{ marginLeft: "8px" }}>
               (환율: {currentFxRate.toFixed(2)})
             </span>
           </div>
           <div className="amount-krw" style={{ fontSize: "13px", fontWeight: 700 }}>
-            ≈ ₩ {currentAmountBase.toLocaleString()}
+            ≈ {currencySymbol(trip.baseCurrency)} {currentAmountBase.toLocaleString()}
           </div>
         </div>
 
@@ -384,11 +388,11 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
                             <>
                               <span className="text-xs font-bold text-accent" style={{ fontFamily: "var(--font-mono)", display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
                                 <span>
-                                  {expense.currency === "JPY" ? "¥" : expense.currency} {Math.round(equalAmountPerPerson).toLocaleString()}
+                                  {currencySymbol(expense.currency)} {Math.round(equalAmountPerPerson).toLocaleString()}
                                 </span>
-                                {expense.currency !== "KRW" && (
+                                {expense.currency !== trip.baseCurrency && (
                                   <span style={{ fontSize: "10px", color: "var(--muted)", fontWeight: "normal", marginTop: "2px" }}>
-                                    (≈ ₩ {Math.round(equalAmountPerPerson * currentFxRate).toLocaleString()})
+                                    (≈ {currencySymbol(trip.baseCurrency)} {Math.round(equalAmountPerPerson * currentFxRate).toLocaleString()})
                                   </span>
                                 )}
                               </span>
@@ -538,9 +542,9 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
                   ) : (
                     <span>
                       ⚠️ 항목 금액 합계(
-                      {expense.currency === "JPY" ? "¥" : ""}{totalItemizedAmount.toLocaleString()}
+                      {currencySymbol(expense.currency)}{totalItemizedAmount.toLocaleString()}
                       )가 총액(
-                      {expense.currency === "JPY" ? "¥" : ""}{expense.totalAmount.toLocaleString()}
+                      {currencySymbol(expense.currency)}{expense.totalAmount.toLocaleString()}
                       )과 일치해야 합니다. (차액: {expense.totalAmount - totalItemizedAmount})
                     </span>
                   )}
@@ -560,11 +564,11 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
                   <div key={member.id} className="flex justify-between items-center" style={{ fontSize: "14px", padding: "6px 0", borderBottom: "1px solid var(--bg)" }}>
                     <span>{member.name}</span>
                     <span className="font-bold">
-                      {expense.currency === "JPY" ? "¥" : ""}{" "}
+                      {currencySymbol(expense.currency)}{" "}
                       {Math.round(memberShare).toLocaleString()}
-                      {expense.currency !== "KRW" && (
+                      {expense.currency !== trip.baseCurrency && (
                         <span style={{ fontSize: "11px", color: "var(--muted)", fontWeight: "normal", marginLeft: "6px" }}>
-                          (≈ ₩ {memberBaseShare.toLocaleString()})
+                          (≈ {currencySymbol(trip.baseCurrency)} {memberBaseShare.toLocaleString()})
                         </span>
                       )}
                     </span>

@@ -410,9 +410,7 @@ export async function createEqualExpenseAction(formData: FormData): Promise<void
   revalidatePath(`/trips/${input.tripId}/expenses`);
   if (typeof scheduleId === "string" && scheduleId.length > 0) {
     revalidatePath(`/trips/${input.tripId}/schedule/${scheduleId}`);
-    redirect(`/trips/${input.tripId}/schedule/${scheduleId}`);
   }
-  redirect(`/trips/${input.tripId}/expenses`);
 }
 
 export async function updateExpenseSplitAction(formData: FormData): Promise<void> {

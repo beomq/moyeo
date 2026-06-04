@@ -656,9 +656,6 @@ export function ScheduleDetailClient({
         `경비 "${expTitle}"(${expCurrency} ${baseAmount.toLocaleString()})이 등록되었습니다!`
       );
     } catch (err: any) {
-      if (err.message === "NEXT_REDIRECT" || err.digest?.startsWith("NEXT_REDIRECT")) {
-        throw err;
-      }
       console.error(err);
       showAlertDialog("오류", "경비를 등록하는 데 실패했습니다.");
     }

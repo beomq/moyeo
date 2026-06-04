@@ -24,6 +24,10 @@ const COUNTRY_CURRENCY_MAP = {
   FRA: { name: "프랑스", currency: "EUR", cities: ["파리"] }
 };
 
+function currencySymbol(currency: string): string {
+  return currency === "JPY" ? "¥" : currency === "USD" ? "$" : "₩";
+}
+
 type TripDashboardClientProps = {
   readonly trip: Trip;
   readonly schedules: readonly ScheduleItem[];
@@ -715,16 +719,16 @@ export function TripDashboardClient({
           <div className="flex justify-between items-center">
             <div>
               <span className="value font-bold" style={{ fontSize: "20px", color: "var(--fg)" }}>
-                {trip.baseCurrency === "JPY" ? "¥" : "₩"} {totalSharedExpense.toLocaleString()}
+                {currencySymbol(trip.baseCurrency)} {totalSharedExpense.toLocaleString()}
               </span>
               <span className="text-sm text-muted">
                 {" "}
-                / 걷은 공금: {trip.baseCurrency === "JPY" ? "¥" : "₩"} {budgetLimit.toLocaleString()}
+                / 걷은 공금: {currencySymbol(trip.baseCurrency)} {budgetLimit.toLocaleString()}
               </span>
             </div>
             {budgetLimit > 0 && (
               <div className="text-xs text-muted" style={{ fontWeight: 600 }}>
-                잔액: <span style={{ color: "var(--secondary)", fontWeight: "bold" }}>{trip.baseCurrency === "JPY" ? "¥" : "₩"} {(budgetLimit - totalSharedExpense).toLocaleString()}</span>
+                잔액: <span style={{ color: "var(--secondary)", fontWeight: "bold" }}>{currencySymbol(trip.baseCurrency)} {(budgetLimit - totalSharedExpense).toLocaleString()}</span>
               </div>
             )}
           </div>

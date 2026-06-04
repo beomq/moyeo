@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createEqualExpenseAction } from "@/app/actions";
 import { CustomSelect } from "@/components/CustomSelect";
 import type { Trip, TripMember, ScheduleItem } from "@/lib/types";
@@ -96,6 +97,7 @@ export function ExpenseFormModal({
   schedules,
   treasurerId
 }: ExpenseFormModalProps) {
+  const router = useRouter();
   // Real-time exchange rate state
   const [rates, setRates] = useState<Record<string, number> | null>(null);
   useEffect(() => {
@@ -147,11 +149,9 @@ export function ExpenseFormModal({
     const formData = new FormData(e.currentTarget);
     try {
       await createEqualExpenseAction(formData);
+      router.refresh();
       onClose();
     } catch (err: any) {
-      if (err.message === "NEXT_REDIRECT" || err.digest?.startsWith("NEXT_REDIRECT")) {
-        return;
-      }
       console.error("경비 등록 실패:", err);
       alert("경비 등록 도중 오류가 발생했습니다.");
     } finally {

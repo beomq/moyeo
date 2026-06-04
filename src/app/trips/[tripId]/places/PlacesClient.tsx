@@ -8,6 +8,10 @@ import { placeCategoryLabels } from "@/lib/constants";
 import { TripNav } from "@/components/TripNav";
 import { AddPlaceModal } from "./AddPlaceModal";
 
+function currencySymbol(currency: string): string {
+  return currency === "JPY" ? "¥" : currency === "USD" ? "$" : "₩";
+}
+
 type PlacesClientProps = {
   readonly trip: Trip;
   readonly places: readonly Place[];
@@ -195,14 +199,14 @@ export function PlacesClient({ trip, places, expenses, photos, schedules }: Plac
                               <div key={exp.id} className="flex justify-between items-center text-xs">
                                 <span>{exp.title}</span>
                                 <span className="font-bold" style={{ fontFamily: "var(--font-mono)" }}>
-                                  {exp.currency === "JPY" ? "¥" : "₩"} {exp.totalAmount.toLocaleString()}
+                                  {currencySymbol(exp.currency)} {exp.totalAmount.toLocaleString()}
                                 </span>
                               </div>
                             ))}
                             <div className="flex justify-between items-center text-xs" style={{ borderTop: "1px dashed var(--border)", paddingTop: "6px", marginTop: "4px", fontWeight: 700 }}>
                               <span>소계</span>
                               <span style={{ color: "var(--accent)" }}>
-                                {trip.baseCurrency === "JPY" ? "¥" : "₩"} {scheduleTotal.toLocaleString()}
+                                {currencySymbol(trip.baseCurrency)} {scheduleTotal.toLocaleString()}
                               </span>
                             </div>
                           </div>
