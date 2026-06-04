@@ -167,6 +167,7 @@ export async function createScheduleAction(formData: FormData): Promise<void> {
   const placeLatStr = formData.get("placeLat") as string | null;
   const placeLngStr = formData.get("placeLng") as string | null;
   const placeCategory = formData.get("placeCategory") as string | null;
+  const placeMemo = formData.get("placeMemo") as string | null;
   const parsedPlaceCategory = placeCategories.find((category) => category === placeCategory) ?? "etc";
 
   if (placeLatStr && placeLngStr && placeLatStr.trim().length > 0 && placeLngStr.trim().length > 0) {
@@ -182,6 +183,7 @@ export async function createScheduleAction(formData: FormData): Promise<void> {
         lat,
         lng,
         category: parsedPlaceCategory,
+        memo: placeMemo || null,
         created_by: userId
       })
       .select("id")

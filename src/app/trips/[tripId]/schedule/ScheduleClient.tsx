@@ -592,6 +592,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               <input type="hidden" name="placeLat" value={placeLat} />
               <input type="hidden" name="placeLng" value={placeLng} />
               <input type="hidden" name="placeCategory" value={placeCategory} />
+              <input type="hidden" name="placeMemo" value={selectedSearchResult ? `[coverImage: ${coverImageFor(selectedSearchResult)}]` : ""} />
               <input name="sortOrder" type="hidden" value={localSchedules.length + 1} />
 
               {/* 1. Place Name Input (Editable, Moved to Top) */}
