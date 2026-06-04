@@ -13,6 +13,7 @@ import { CustomDialog } from "@/components/CustomDialog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { placePhotoProxyUrl, type PlaceSearchResult } from "@/lib/placeSearch";
 import { usePlaceSearch } from "@/lib/usePlaceSearch";
+import { placeCategoryLabels, type PlaceCategory } from "@/lib/constants";
 
 type ScheduleClientProps = {
   readonly trip: Trip;
@@ -419,15 +420,20 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               .map(([curr, amt]) => `${amt.toLocaleString()}${curr === "KRW" ? "원" : curr === "JPY" ? "엔" : " " + curr}`)
               .join(" + ");
 
+            const linkedPlace = places.find((p) => p.id === item.placeId);
+            const categoryLabel = linkedPlace?.category
+              ? (placeCategoryLabels[linkedPlace.category as PlaceCategory] ?? null)
+              : null;
+
             return (
               <div key={item.id} className="timeline-item">
                 <div className="time-node" style={{ fontSize: "11px", fontWeight: 800, color: "var(--accent)" }}>{idx + 1}</div>
                 <Link
                   href={`/trips/${trip.id}/schedule/${item.id}`}
                   className="event-card"
-                  style={{ 
-                    display: "block", 
-                    textDecoration: "none", 
+                  style={{
+                    display: "block",
+                    textDecoration: "none",
                     color: "inherit",
                     opacity: isDraggingThis ? 0.4 : 1,
                     cursor: canEditOrDelete ? "grab" : "pointer",
@@ -440,82 +446,76 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   onDrop={(e) => handleDrop(e, idx)}
                   onDragEnd={handleDragEnd}
                 >
-                  <div className="flex justify-between items-start">
-                    {timeRange ? (
-                      <div className="event-time">{timeRange}</div>
-                    ) : (
-                      <div className="event-time" style={{ color: "var(--muted)", fontWeight: "normal" }}>
-                        <i className="fa-regular fa-clock" style={{ marginRight: "4px" }}></i>시간 미지정
-                      </div>
-                    )}
-                    
-                    {/* Trash element (Removing swappers and grip icons) */}
-                    {canEditOrDelete && (
-                      <div 
-                        style={{ display: "flex", alignItems: "center", gap: "8px" }} 
-                        onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
-                      >
-                        <form 
-                          action={deleteScheduleAction} 
-                          id={`delete-schedule-form-${item.id}`}
-                          onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                        >
-                          <input name="tripId" type="hidden" value={trip.id} />
-                          <input name="id" type="hidden" value={item.id} />
-                          <button 
-                            type="button" 
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setDialog({
-                                isOpen: true,
-                                type: "confirm",
-                                title: "일정 삭제",
-                                message: `"${item.title}" 일정을 삭제하시겠습니까?`,
-                                onConfirm: () => {
-                                  setDialog((prev) => ({ ...prev, isOpen: false }));
-                                  const targetForm = document.getElementById(`delete-schedule-form-${item.id}`) as HTMLFormElement;
-                                  if (targetForm) targetForm.submit();
-                                },
-                                onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
-                              });
-                            }}
-                            style={{ color: "var(--danger)", opacity: 0.7, padding: "4px" }} 
-                            title="일정 삭제"
-                          >
-                            <i className="fa-regular fa-trash-can"></i>
-                          </button>
-                        </form>
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="event-title">{item.title}</div>
-                  <div className="event-desc" style={{ minHeight: "18px", color: meta.memo ? "var(--fg)" : "transparent", fontSize: "12px" }}>
-                    {meta.memo || "‎"}
-                  </div>
-                  
-                  {/* Links previews count */}
-                  {meta.links.length > 0 && (
-                    <div style={{ margin: "6px 0", display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                      {meta.links.map((link, lidx) => (
-                        <span key={lidx} className="badge" style={{ fontSize: "10px", padding: "2px 6px", background: "var(--accent-subtle)", color: "var(--accent)" }}>
-                          <i className={link.type === "youtube" ? "fa-brands fa-youtube" : "fa-solid fa-blog"} style={{ marginRight: "4px" }}></i>
-                          {link.type === "youtube" ? "유튜브" : "블로그"}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div style={{ marginTop: "10px", height: "22px", display: "flex", alignItems: "center" }}>
-                    {scheduleExpenses.length > 0 ? (
-                      <span style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 700 }}>
-                        <i className="fa-solid fa-won-sign" style={{ marginRight: "4px", fontSize: "10px" }}></i>
-                        {expenseString}
+                  {/* Row 1: 시간 + 카테고리 */}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent)", fontFamily: "var(--font-mono)" }}>
+                      {timeRange ? timeRange : <span style={{ color: "var(--muted)", fontWeight: 400 }}><i className="fa-regular fa-clock" style={{ marginRight: "4px" }}></i>시간 미지정</span>}
+                    </span>
+                    {categoryLabel && (
+                      <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--muted)", background: "var(--bg)", padding: "2px 8px", borderRadius: "6px", border: "1px solid var(--border)" }}>
+                        {categoryLabel}
                       </span>
-                    ) : (
-                      <span style={{ fontSize: "12px", color: "var(--border)", fontWeight: 500 }}>—</span>
+                    )}
+                  </div>
+
+                  {/* Row 2: 제목 */}
+                  <div style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", lineHeight: "1.3", marginBottom: "4px" }}>
+                    {item.title}
+                  </div>
+
+                  {/* Row 3: 메모 (고정 높이) */}
+                  <div style={{ fontSize: "12px", color: "var(--muted)", height: "18px", overflow: "hidden", marginBottom: "8px", lineHeight: "18px" }}>
+                    {meta.memo}
+                  </div>
+
+                  {/* Row 4: 링크 뱃지 (고정 높이) */}
+                  <div style={{ height: "22px", display: "flex", gap: "6px", alignItems: "center", marginBottom: "8px" }}>
+                    {meta.links.map((link, lidx) => (
+                      <span key={lidx} style={{ fontSize: "10px", padding: "2px 8px", background: "var(--accent-subtle)", color: "var(--accent)", borderRadius: "6px", fontWeight: 700 }}>
+                        <i className={link.type === "youtube" ? "fa-brands fa-youtube" : "fa-solid fa-blog"} style={{ marginRight: "4px" }}></i>
+                        {link.type === "youtube" ? "유튜브" : "블로그"}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Row 5: 경비 + 삭제 */}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: "13px", fontWeight: 700, color: scheduleExpenses.length > 0 ? "var(--fg)" : "var(--muted)" }}>
+                      {scheduleExpenses.length > 0 ? expenseString : "—"}
+                    </span>
+                    {canEditOrDelete && (
+                      <form
+                        action={deleteScheduleAction}
+                        id={`delete-schedule-form-${item.id}`}
+                        onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                      >
+                        <input name="tripId" type="hidden" value={trip.id} />
+                        <input name="id" type="hidden" value={item.id} />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDialog({
+                              isOpen: true,
+                              type: "confirm",
+                              title: "일정 삭제",
+                              message: `"${item.title}" 일정을 삭제하시겠습니까?`,
+                              onConfirm: () => {
+                                setDialog((prev) => ({ ...prev, isOpen: false }));
+                                const targetForm = document.getElementById(`delete-schedule-form-${item.id}`) as HTMLFormElement;
+                                if (targetForm) targetForm.submit();
+                              },
+                              onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
+                            });
+                          }}
+                          style={{ color: "var(--muted)", padding: "4px 8px", fontSize: "16px", letterSpacing: "2px" }}
+                          title="일정 삭제"
+                        >
+                          ···
+                        </button>
+                      </form>
                     )}
                   </div>
                 </Link>
