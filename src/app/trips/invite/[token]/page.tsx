@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { acceptInviteAction } from "@/app/actions";
+import { AutoAcceptInvite } from "./AutoAcceptInvite";
 
 export const dynamic = "force-dynamic";
 
 type InvitePageProps = {
   readonly params: Promise<{ readonly token: string }>;
+  readonly searchParams: Promise<{ readonly autoaccept?: string }>;
 };
 
 type MockInvite = {
@@ -23,8 +25,10 @@ type MockInvite = {
   expires_at: string;
 };
 
-export default async function InvitePage({ params }: InvitePageProps) {
+export default async function InvitePage({ params, searchParams }: InvitePageProps) {
   const { token } = await params;
+  const { autoaccept } = await searchParams;
+  const shouldAutoAccept = autoaccept === "1";
   const supabase = await createSupabaseServerClient();
   
   let invite: MockInvite | null = null;
@@ -204,20 +208,23 @@ export default async function InvitePage({ params }: InvitePageProps) {
             <div className="auth-status" style={{ marginBottom: "20px", backgroundColor: "#fef3c7", color: "#d97706", padding: "12px", borderRadius: "12px" }}>
               ⚠️ 여행 일정에 참여하려면 로그인이 필요합니다.
             </div>
-            <Link 
-              className="btn-primary" 
-              href={`/login?next=/trips/invite/${token}`}
+            <Link
+              className="btn-primary"
+              href={`/login?next=${encodeURIComponent(`/trips/invite/${token}?autoaccept=1`)}`}
               style={{ width: "100%", height: "52px", borderRadius: "14px", fontSize: "15px", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}
             >
               <i className="fa-solid fa-right-to-bracket"></i> 로그인하고 참여하기
             </Link>
           </div>
+        ) : shouldAutoAccept ? (
+          // 로그인 흐름으로 돌아온 경우: 자동으로 초대를 수락한다.
+          <AutoAcceptInvite token={token} />
         ) : (
           <form action={acceptInviteAction}>
             <input type="hidden" name="token" value={token} />
-            <button 
-              type="submit" 
-              className="btn-primary" 
+            <button
+              type="submit"
+              className="btn-primary"
               style={{ width: "100%", height: "52px", borderRadius: "14px", fontSize: "15px", fontWeight: 800 }}
             >
               <i className="fa-solid fa-circle-check"></i> 여행 초대 수락하기
