@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readPublicSupabaseEnv } from "@/lib/env";
 
-const publicUnauthenticatedPathPrefixes = ["/auth/callback"] as const;
+// 초대 링크(/trips/invite/...)는 비로그인 상태에서도 초대 카드를 보여줘야 하므로 공개 경로로 둔다.
+const publicUnauthenticatedPathPrefixes = ["/auth/callback", "/trips/invite"] as const;
 
 export function isPublicUnauthenticatedPath(pathname: string): boolean {
   return pathname === "/login" || publicUnauthenticatedPathPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -63,6 +64,14 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isLoggedIn && request.nextUrl.pathname === "/login") {
+    // 로그인 후 돌아갈 경로(next)가 앱 내부 경로면 그쪽으로, 아니면 여행 목록으로 보낸다.
+    const nextPath = request.nextUrl.searchParams.get("next");
+    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = nextPath.split("?")[0] ?? "/trips";
+      redirectUrl.search = nextPath.includes("?") ? `?${nextPath.split("?").slice(1).join("?")}` : "";
+      return NextResponse.redirect(redirectUrl);
+    }
     return redirectToTrips(request);
   }
 
