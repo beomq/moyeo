@@ -137,6 +137,7 @@ export function TripDashboardClient({
 
   // Weather & Exchange states
   const [weather, setWeather] = useState<{ temp: number; code: number } | null>(null);
+  const [weatherTomorrow, setWeatherTomorrow] = useState<{ temp: number; code: number } | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [rates, setRates] = useState<Record<string, number> | null>(null);
   const [ratesLoading, setRatesLoading] = useState(false);
@@ -308,14 +309,20 @@ export function TripDashboardClient({
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowStr = tomorrow.toISOString().split("T")[0];
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&start_date=${tomorrowStr}&end_date=${tomorrowStr}`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&start_date=${tomorrowStr}&end_date=${tomorrowStr}`;
         const res = await fetch(url);
         if (res.ok) {
           const data = await res.json();
+          if (data?.current_weather) {
+            setWeather({
+              temp: data.current_weather.temperature,
+              code: data.current_weather.weathercode
+            });
+          }
           if (data?.daily?.weathercode?.[0] !== undefined) {
             const max = data.daily.temperature_2m_max[0];
             const min = data.daily.temperature_2m_min[0];
-            setWeather({
+            setWeatherTomorrow({
               temp: Math.round((max + min) / 2),
               code: data.daily.weathercode[0]
             });
@@ -552,11 +559,23 @@ export function TripDashboardClient({
                 <i className={weatherInfo.icon}></i>
               </div>
               <div>
-                <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>내일 날씨 ({cityName})</span>
+                <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>현재 날씨 ({cityName})</span>
                 <span style={{ fontSize: "22px", fontWeight: 900, color: "var(--fg)", fontFamily: "var(--font-mono)" }}>{weather.temp}°C</span>
                 <span className="text-sm" style={{ color: "var(--muted)", marginLeft: "8px" }}>{weatherInfo.text}</span>
               </div>
             </div>
+            {weatherTomorrow && (() => {
+              const tomorrowInfo = getWeatherDesc(weatherTomorrow.code);
+              return (
+                <div style={{ textAlign: "right" }}>
+                  <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>내일</span>
+                  <span style={{ fontSize: "16px", fontWeight: 800, color: "var(--fg)", fontFamily: "var(--font-mono)" }}>{weatherTomorrow.temp}°C</span>
+                  <span className="text-sm" style={{ color: tomorrowInfo.color, marginLeft: "6px" }}>
+                    <i className={tomorrowInfo.icon}></i>
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         ) : (
           <div className="card" style={{ ...weatherCardStyle, justifyContent: "center", textAlign: "center", color: "var(--muted)" }}>
