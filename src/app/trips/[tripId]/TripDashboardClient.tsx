@@ -129,8 +129,8 @@ export function TripDashboardClient({
   }, []);
 
   const hasSupabase = typeof window !== "undefined" && !!readPublicSupabaseEnv();
-  const isOwner = !mounted
-    ? true // 하이드레이션 이전에는 서버 렌더링 값(Default true)과 일치시킴
+  const isOwner = (!mounted || currentUserId === null)
+    ? true // 하이드레이션 이전 또는 userId 로딩 중에는 owner로 가정 (깜빡임 방지)
     : hasSupabase
       ? (members.find((m) => m.id === currentUserId)?.role === "owner")
       : false;
