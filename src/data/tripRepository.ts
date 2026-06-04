@@ -290,7 +290,31 @@ export async function listTrips(): Promise<readonly Trip[]> {
   if (supabase === null) {
     return [];
   }
-  const rows = await requireData(supabase.from("trips").select("*").order("start_date"));
+
+  // RLS에만 의존하지 않고, 현재 사용자가 'accepted' 멤버인 여행만 명시적으로 조회한다.
+  // (RLS가 느슨하거나 미적용이어도 남의 여행이 노출되지 않도록 방어)
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData.user?.id;
+  if (!userId) {
+    return [];
+  }
+
+  const { data: memberships, error: membershipError } = await supabase
+    .from("trip_members")
+    .select("trip_id")
+    .eq("user_id", userId)
+    .eq("status", "accepted");
+  if (membershipError !== null) {
+    throw membershipError;
+  }
+  const tripIds = (memberships ?? [])
+    .map((m) => m.trip_id)
+    .filter((id): id is string => typeof id === "string");
+  if (tripIds.length === 0) {
+    return [];
+  }
+
+  const rows = await requireData(supabase.from("trips").select("*").in("id", tripIds).order("start_date"));
   
   // Extract cover image paths for all trips to sign in batch
   const coverPaths: string[] = [];
