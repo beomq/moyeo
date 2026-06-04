@@ -11,7 +11,7 @@ import { TripNav } from "@/components/TripNav";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CustomDialog } from "@/components/CustomDialog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import type { PlaceSearchResult } from "@/lib/placeSearch";
+import { placePhotoProxyUrl, type PlaceSearchResult } from "@/lib/placeSearch";
 import { usePlaceSearch } from "@/lib/usePlaceSearch";
 
 type ScheduleClientProps = {
@@ -319,10 +319,12 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     setDraggedIndex(null);
   };
 
+  const prefix = trip.title.replace(/\s*여행\s*$/, "").trim();
+
   async function handleSearchPlace(event: React.FormEvent) {
     event.preventDefault();
     setSelectedSearchResult(null);
-    await placeSearch.search();
+    await placeSearch.search(prefix);
   }
 
   function handleSelectSearchResult(result: PlaceSearchResult) {
@@ -332,6 +334,10 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     setPlaceLat(result.lat);
     setPlaceLng(result.lng);
     setPlaceCategory(result.category);
+  }
+
+  function coverImageFor(res: PlaceSearchResult): string {
+    return res.photoName === null ? res.coverImage : placePhotoProxyUrl(res.photoName);
   }
 
   return (
@@ -605,13 +611,13 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               {/* 2. Google Maps Search Area (Moved below Place Name) */}
               <div className="input-group" style={{ marginBottom: "16px", padding: "12px", backgroundColor: "var(--bg)", borderRadius: "14px", border: "1px solid var(--border)" }}>
                 <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", marginBottom: "6px", display: "block" }}>구글맵 장소 연동 (선택사항)</label>
-                <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
+                <div style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "stretch" }}>
                   <input
                     type="text"
                     placeholder="예: 야끼니꾸, 신사, 온천 등 검색..."
                     value={placeSearch.query}
                     onChange={(e) => placeSearch.setQuery(e.target.value)}
-                    style={{ flex: 1, padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--surface)", fontSize: "13px" }}
+                    style={{ flex: 1, padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--surface)", fontSize: "13px", height: "40px", boxSizing: "border-box", margin: 0 }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
@@ -623,7 +629,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     type="button"
                     onClick={handleSearchPlace}
                     className="btn-primary"
-                    style={{ padding: "0 16px", borderRadius: "10px", height: "40px", fontSize: "13px" }}
+                    style={{ padding: "0 16px", borderRadius: "10px", height: "40px", fontSize: "13px", boxSizing: "border-box", border: "1px solid transparent", margin: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                     disabled={placeSearch.isSearching}
                   >
                     {placeSearch.isSearching ? (
@@ -665,7 +671,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                         }}
                         className="search-item-hover"
                       >
-                        <img src={res.coverImage} alt={res.name} style={{ width: "32px", height: "32px", objectFit: "cover", borderRadius: "6px" }} />
+                        <img src={coverImageFor(res)} alt={res.name} style={{ width: "32px", height: "32px", objectFit: "cover", borderRadius: "6px" }} />
                         <div style={{ overflow: "hidden" }}>
                           <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--fg)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{res.name}</div>
                           <div style={{ fontSize: "10px", color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{res.address}</div>
@@ -688,7 +694,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     alignItems: "center"
                   }}>
                     <div style={{ display: "flex", gap: "10px", alignItems: "center", overflow: "hidden" }}>
-                      <img src={selectedSearchResult.coverImage} alt={selectedSearchResult.name} style={{ width: "36px", height: "36px", objectFit: "cover", borderRadius: "6px" }} />
+                      <img src={coverImageFor(selectedSearchResult)} alt={selectedSearchResult.name} style={{ width: "36px", height: "36px", objectFit: "cover", borderRadius: "6px" }} />
                       <div style={{ overflow: "hidden" }}>
                         <div style={{ fontSize: "11px", fontWeight: 800, color: "var(--fg)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{selectedSearchResult.name}</div>
                         <div style={{ fontSize: "9px", color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{selectedSearchResult.address}</div>
