@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { parseEqualExpenseFormData, parseInviteFormData, parsePlaceFormData, parseScheduleFormData, parseTripFormData } from "@/lib/formData";
+import { placeCategories } from "@/lib/constants";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeAvatarPath } from "@/lib/supabase/avatar";
 import { splitEqualInBase } from "@/lib/settlement";
@@ -166,6 +167,7 @@ export async function createScheduleAction(formData: FormData): Promise<void> {
   const placeLatStr = formData.get("placeLat") as string | null;
   const placeLngStr = formData.get("placeLng") as string | null;
   const placeCategory = formData.get("placeCategory") as string | null;
+  const parsedPlaceCategory = placeCategories.find((category) => category === placeCategory) ?? "etc";
 
   if (placeLatStr && placeLngStr && placeLatStr.trim().length > 0 && placeLngStr.trim().length > 0) {
     const lat = Number(placeLatStr);
@@ -179,7 +181,7 @@ export async function createScheduleAction(formData: FormData): Promise<void> {
         address: placeAddress || null,
         lat,
         lng,
-        category: (placeCategory as any) || "etc",
+        category: parsedPlaceCategory,
         created_by: userId
       })
       .select("id")

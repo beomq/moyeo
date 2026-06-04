@@ -11,58 +11,8 @@ import { TripNav } from "@/components/TripNav";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CustomDialog } from "@/components/CustomDialog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-
-type SearchResult = {
-  name: string;
-  address: string;
-  lat: number;
-  lng: number;
-  coverImage: string;
-  category: string;
-};
-
-const MOCK_SEARCH_RESULTS: SearchResult[] = [
-  {
-    name: "기리시마 치쿠산 야끼니꾸 🥩",
-    address: "Kagoshima, Kirishima-si, 123-45",
-    lat: 31.8012,
-    lng: 130.7231,
-    coverImage: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?q=80&w=800",
-    category: "restaurant"
-  },
-  {
-    name: "시로야마 공원 전망대 ⛰️",
-    address: "Kagoshima-si, Shiroyama-cho 22-1",
-    lat: 31.5965,
-    lng: 130.5518,
-    coverImage: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?q=80&w=800",
-    category: "landmark"
-  },
-  {
-    name: "패밀리마트 가고시마 츄오역점 🏪",
-    address: "Kagoshima-si, Chuo-cho 1-1",
-    lat: 31.5838,
-    lng: 130.5414,
-    coverImage: "https://images.unsplash.com/photo-1578916171728-46686eac8d58?q=80&w=800",
-    category: "shopping"
-  },
-  {
-    name: "이부스키 헬시랜드 온천 ♨️",
-    address: "Kagoshima, Ibusuki-si, Gyokuta 45-6",
-    lat: 31.2214,
-    lng: 130.6312,
-    coverImage: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?q=80&w=800",
-    category: "landmark"
-  },
-  {
-    name: "도쿄 아사쿠사 센소지 신사 ⛩️",
-    address: "Tokyo, Taito-ku, Asakusa 2-3-1",
-    lat: 35.7148,
-    lng: 139.7967,
-    coverImage: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=800",
-    category: "landmark"
-  }
-];
+import type { PlaceSearchResult } from "@/lib/placeSearch";
+import { usePlaceSearch } from "@/lib/usePlaceSearch";
 
 type ScheduleClientProps = {
   readonly trip: Trip;
@@ -130,11 +80,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   const [formTitle, setFormTitle] = useState("");
   
   // Search Place States
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [selectedSearchResult, setSelectedSearchResult] = useState<SearchResult | null>(null);
-  const [searchingPlace, setSearchingPlace] = useState(false);
+  const placeSearch = usePlaceSearch();
+  const [selectedSearchResult, setSelectedSearchResult] = useState<PlaceSearchResult | null>(null);
 
   const [placeAddress, setPlaceAddress] = useState("");
   const [placeLat, setPlaceLat] = useState<number | "">("");
@@ -169,15 +116,12 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       setAmpm("");
       setHourSelect("");
       setMinuteSelect("");
-      setSearchQuery("");
-      setSearchResults([]);
-      setHasSearched(false);
+      placeSearch.reset();
       setSelectedSearchResult(null);
       setPlaceAddress("");
       setPlaceLat("");
       setPlaceLng("");
       setPlaceCategory("etc");
-      setSearchingPlace(false);
     }
   }, [isModalOpen]);
 
@@ -375,85 +319,13 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     setDraggedIndex(null);
   };
 
-  async function handleSearchPlace(e: React.FormEvent) {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
-
-    setSearchingPlace(true);
-    setHasSearched(true);
-
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-          searchQuery
-        )}&limit=5&addressdetails=1`
-      );
-      if (!res.ok) throw new Error("Search request failed");
-      const data = await res.json();
-
-      if (data && Array.isArray(data) && data.length > 0) {
-        const mappedResults: SearchResult[] = data.map((item: any) => {
-          let category = "etc";
-          if (item.class === "amenity" && (item.type === "restaurant" || item.type === "cafe" || item.type === "fast_food")) {
-            category = item.type === "cafe" ? "cafe" : "restaurant";
-          } else if (item.class === "tourism" && (item.type === "hotel" || item.type === "motel" || item.type === "hostel" || item.type === "guest_house")) {
-            category = "accommodation";
-          } else if (item.class === "tourism" || item.class === "historic") {
-            category = "landmark";
-          } else if (item.class === "shop") {
-            category = "shopping";
-          } else if (item.class === "highway" || item.class === "railway" || item.type === "aeroway" || item.type === "airport") {
-            category = item.type === "airport" ? "airport" : "transport";
-          }
-
-          const fallbackCoverImages: Record<string, string> = {
-            airport: "https://images.unsplash.com/photo-1542438408-abb260104ef3?q=80&w=400",
-            accommodation: "https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=400",
-            restaurant: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400",
-            cafe: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?q=80&w=400",
-            landmark: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?q=80&w=400",
-            shopping: "https://images.unsplash.com/photo-1578916171728-46686eac8d58?q=80&w=400",
-            transport: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=400",
-            etc: "https://images.unsplash.com/photo-1506012787146-f92b2d7d6d96?q=80&w=400"
-          };
-          const coverImage = (fallbackCoverImages[category] || fallbackCoverImages["etc"]) as string;
-
-          const displayNameParts = item.display_name.split(",");
-          const name = displayNameParts[0]?.trim() || searchQuery;
-          const address = displayNameParts.slice(1).map((p: string) => p.trim()).join(", ");
-
-          return {
-            name,
-            address: address || item.display_name,
-            lat: Number(item.lat),
-            lng: Number(item.lon),
-            coverImage,
-            category
-          };
-        });
-        setSearchResults(mappedResults);
-      } else {
-        const filtered = MOCK_SEARCH_RESULTS.filter(
-          (res) =>
-            res.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            res.address.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-        setSearchResults(filtered.length > 0 ? filtered : MOCK_SEARCH_RESULTS.slice(0, 3));
-      }
-    } catch (err) {
-      console.error("OSM Nominatim API 호출 오류, MOCK fallback 실행:", err);
-      const filtered = MOCK_SEARCH_RESULTS.filter(
-        (res) =>
-          res.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          res.address.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-      setSearchResults(filtered.length > 0 ? filtered : MOCK_SEARCH_RESULTS.slice(0, 3));
-    } finally {
-      setSearchingPlace(false);
-    }
+  async function handleSearchPlace(event: React.FormEvent) {
+    event.preventDefault();
+    setSelectedSearchResult(null);
+    await placeSearch.search();
   }
 
-  function handleSelectSearchResult(result: SearchResult) {
+  function handleSelectSearchResult(result: PlaceSearchResult) {
     setSelectedSearchResult(result);
     setFormTitle(result.name);
     setPlaceAddress(result.address);
@@ -737,8 +609,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   <input
                     type="text"
                     placeholder="예: 야끼니꾸, 신사, 온천 등 검색..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    value={placeSearch.query}
+                    onChange={(e) => placeSearch.setQuery(e.target.value)}
                     style={{ flex: 1, padding: "10px", borderRadius: "10px", border: "1px solid var(--border)", backgroundColor: "var(--surface)", fontSize: "13px" }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -752,9 +624,9 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     onClick={handleSearchPlace}
                     className="btn-primary"
                     style={{ padding: "0 16px", borderRadius: "10px", height: "40px", fontSize: "13px" }}
-                    disabled={searchingPlace}
+                    disabled={placeSearch.isSearching}
                   >
-                    {searchingPlace ? (
+                    {placeSearch.isSearching ? (
                       <i className="fa-solid fa-spinner fa-spin"></i>
                     ) : (
                       "검색"
@@ -762,8 +634,12 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   </button>
                 </div>
 
+                {placeSearch.errorMessage === null ? null : (
+                  <div style={{ fontSize: "10px", color: "var(--danger)", padding: "4px 2px" }}>{placeSearch.errorMessage}</div>
+                )}
+
                 {/* 검색 결과 후보 리스트 */}
-                {!selectedSearchResult && hasSearched && (
+                {!selectedSearchResult && placeSearch.hasSearched && (
                   <div style={{
                     marginTop: "10px",
                     border: "1px solid var(--border)",
@@ -773,10 +649,10 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     backgroundColor: "var(--surface)",
                     padding: "6px"
                   }}>
-                    <div style={{ fontSize: "10px", color: "var(--muted)", padding: "4px 8px" }}>검색 결과 후보 ({searchResults.length})</div>
-                    {searchResults.map((res, index) => (
+                    <div style={{ fontSize: "10px", color: "var(--muted)", padding: "4px 8px" }}>검색 결과 후보 ({placeSearch.results.length})</div>
+                    {placeSearch.results.map((res, index) => (
                       <div
-                        key={index}
+                        key={`${res.name}-${res.lat}-${res.lng}`}
                         onClick={() => handleSelectSearchResult(res)}
                         style={{
                           padding: "8px",
@@ -785,7 +661,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                           display: "flex",
                           gap: "8px",
                           alignItems: "center",
-                          borderBottom: index < searchResults.length - 1 ? "1px solid var(--border)" : "none"
+                          borderBottom: index < placeSearch.results.length - 1 ? "1px solid var(--border)" : "none"
                         }}
                         className="search-item-hover"
                       >
