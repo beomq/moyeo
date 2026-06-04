@@ -233,7 +233,7 @@ export async function getTripWorkspace(
     requireData(supabase.from("expenses").select("*, expense_participants(*)").eq("trip_id", tripId).order("expense_date")),
     photoQuery
   ]);
-  const trip = tripRow as TripRow;
+  const trip = tripRow as unknown as TripRow;
 
   const avatarUrls = members.map((m) => m.profiles?.avatar_url).filter((url): url is string => !!url);
 
