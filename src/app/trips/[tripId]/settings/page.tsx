@@ -1,19 +1,18 @@
-import { notFound } from "next/navigation";
+"use client";
+
+import { useParams, notFound } from "next/navigation";
+import { useTripWorkspace } from "@/lib/useTripWorkspace";
 import { createInviteAction } from "@/app/actions";
 import { TripHeader } from "@/components/TripHeader";
-import { getTripWorkspace } from "@/data/tripRepository";
 import { roleLabels } from "@/lib/constants";
 
-type SettingsPageProps = {
-  readonly params: Promise<{ readonly tripId: string }>;
-};
+export default function SettingsPage() {
+  const { tripId } = useParams<{ tripId: string }>();
+  const { data: workspace } = useTripWorkspace(tripId);
 
-export default async function SettingsPage({ params }: SettingsPageProps) {
-  const { tripId } = await params;
-  const workspace = await getTripWorkspace(tripId, { includePhotos: false });
-  if (workspace === null) {
-    notFound();
-  }
+  if (workspace === undefined) return null;
+  if (workspace === null) notFound();
+
   const { trip, members } = workspace;
 
   return (

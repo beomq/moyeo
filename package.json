@@ -15,6 +15,7 @@
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
     "@tailwindcss/postcss": "latest",
+    "@tanstack/react-query": "^5.101.0",
     "date-fns": "^4.4.0",
     "exifr": "latest",
     "heic2any": "latest",

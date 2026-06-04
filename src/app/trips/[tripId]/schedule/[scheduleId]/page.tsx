@@ -1,25 +1,20 @@
-import { notFound } from "next/navigation";
-import { getTripWorkspace } from "@/data/tripRepository";
+"use client";
+
+import { useParams, notFound } from "next/navigation";
+import { useTripWorkspace } from "@/lib/useTripWorkspace";
 import { ScheduleDetailClient } from "./ScheduleDetailClient";
 
-type ScheduleDetailPageProps = {
-  readonly params: Promise<{ readonly tripId: string; readonly scheduleId: string }>;
-};
+export default function ScheduleDetailPage() {
+  const { tripId, scheduleId } = useParams<{ tripId: string; scheduleId: string }>();
+  const { data: workspace } = useTripWorkspace(tripId);
 
-export default async function ScheduleDetailPage({ params }: ScheduleDetailPageProps) {
-  const { tripId, scheduleId } = await params;
-  const workspace = await getTripWorkspace(tripId);
-
-  if (workspace === null) {
-    notFound();
-  }
+  if (workspace === undefined) return null;
+  if (workspace === null) notFound();
 
   const { trip, places, schedules, expenses, members, photos } = workspace;
 
   const schedule = schedules.find((s) => s.id === scheduleId);
-  if (!schedule) {
-    notFound();
-  }
+  if (!schedule) notFound();
 
   return (
     <ScheduleDetailClient

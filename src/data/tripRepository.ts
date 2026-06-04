@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeAvatarPath, signAvatarUrlMap } from "@/lib/supabase/avatar";
 import type { Expense, Photo, Place, ScheduleItem, Trip, TripMember } from "@/lib/types";
@@ -211,10 +212,10 @@ async function requireData<T>(promise: PromiseLike<{ readonly data: T | null; re
   return data;
 }
 
-export async function getTripWorkspace(
+export const getTripWorkspace = cache(async (
   tripId: string,
   options: { includePhotos?: boolean } = {}
-): Promise<TripWorkspace | null> {
+): Promise<TripWorkspace | null> => {
   const { includePhotos = true } = options;
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
@@ -291,7 +292,7 @@ export async function getTripWorkspace(
     expenses: expenses.map(mapExpense),
     photos: includePhotos ? photoRows.map((photo) => mapPhoto(photo, photoSignedUrls)) : []
   };
-}
+});
 
 export async function listTrips(): Promise<readonly Trip[]> {
   const supabase = await createSupabaseServerClient();

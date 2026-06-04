@@ -1,26 +1,25 @@
-import { notFound } from "next/navigation";
-import { getTripWorkspace } from "@/data/tripRepository";
+"use client";
+
+import { useParams, notFound } from "next/navigation";
+import { useTripWorkspace } from "@/lib/useTripWorkspace";
 import { parseReceiptOcrText } from "@/lib/ocr";
 import { buildReceiptExpenseDraft } from "@/lib/receiptExpenseDraft";
 import { ExpensesClient } from "./ExpensesClient";
 
-type ExpensesPageProps = {
-  readonly params: Promise<{ readonly tripId: string }>;
-};
+export default function ExpensesPage() {
+  const { tripId } = useParams<{ tripId: string }>();
+  const { data: workspace } = useTripWorkspace(tripId);
 
-export default async function ExpensesPage({ params }: ExpensesPageProps) {
-  const { tripId } = await params;
-  const workspace = await getTripWorkspace(tripId, { includePhotos: false });
-  if (workspace === null) {
-    notFound();
-  }
+  if (workspace === undefined) return null;
+  if (workspace === null) notFound();
+
   const { trip, expenses, members, schedules } = workspace;
 
   const ocrDraft = buildReceiptExpenseDraft({
     candidates: parseReceiptOcrText("츠타 라멘\n2026年4月11日\n小計 9,100\n合計 ¥9,600"),
     fallbackDate: trip.startDate,
     currency: "JPY",
-    fxRate: 9.1
+    fxRate: 9.1,
   });
 
   return (
@@ -35,9 +34,8 @@ export default async function ExpensesPage({ params }: ExpensesPageProps) {
         currency: ocrDraft.currency,
         fxRate: ocrDraft.fxRate,
         expenseDate: ocrDraft.expenseDate,
-        memo: ocrDraft.memo ?? ""
+        memo: ocrDraft.memo ?? "",
       }}
     />
   );
 }
-

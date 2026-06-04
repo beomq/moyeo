@@ -1,19 +1,18 @@
-import { notFound } from "next/navigation";
+"use client";
+
+import { useParams, notFound } from "next/navigation";
+import { useTripWorkspace } from "@/lib/useTripWorkspace";
 import { LeafletMap } from "@/components/LeafletMap";
 import { RoutePanel } from "@/components/RoutePanel";
 import { TripHeader } from "@/components/TripHeader";
-import { getTripWorkspace } from "@/data/tripRepository";
 
-type MapPageProps = {
-  readonly params: Promise<{ readonly tripId: string }>;
-};
+export default function MapPage() {
+  const { tripId } = useParams<{ tripId: string }>();
+  const { data: workspace } = useTripWorkspace(tripId);
 
-export default async function MapPage({ params }: MapPageProps) {
-  const { tripId } = await params;
-  const workspace = await getTripWorkspace(tripId, { includePhotos: false });
-  if (workspace === null) {
-    notFound();
-  }
+  if (workspace === undefined) return null;
+  if (workspace === null) notFound();
+
   const { trip, places, schedules } = workspace;
 
   return (
