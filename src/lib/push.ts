@@ -73,10 +73,10 @@ export async function subscribeUserToPush(): Promise<boolean> {
       return true;
     }
 
-    let vapidPublicKey = process.env['NEXT_PUBLIC_VAPID_PUBLIC_KEY'];
+    const vapidPublicKey = process.env['NEXT_PUBLIC_VAPID_PUBLIC_KEY'];
     if (!vapidPublicKey) {
-      // Fallback VAPID public key for instant client subscription
-      vapidPublicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2MMsBDee9_0964Y6DA8v5SJMX5XLQx0WX6WAGL-wc5Y8027I1QrNn77e3WbMC2GH-Z1mY9KCsnM473YliKDvBg";
+      console.error("NEXT_PUBLIC_VAPID_PUBLIC_KEY가 설정되지 않아 푸시 구독을 진행할 수 없습니다.");
+      return false;
     }
 
     const convertedKey = urlBase64ToUint8Array(vapidPublicKey);
