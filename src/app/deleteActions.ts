@@ -165,6 +165,7 @@ export async function deleteTripAction(formData: FormData): Promise<void> {
 
   revalidatePath("/trips");
   revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/", "layout");
   redirect("/trips");
 }
 
@@ -275,5 +276,6 @@ export async function leaveTripAction(formData: FormData): Promise<void> {
 
   revalidatePath("/trips");
   revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/", "layout");
   redirect("/trips");
 }
