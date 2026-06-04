@@ -20,7 +20,7 @@ function coercePlaceCategory(value: string): PlaceCategory {
 
 export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps) {
   const prefix = trip.title.replace(/\s*여행\s*$/, "").trim();
-  const placeSearch = usePlaceSearch({ prefix });
+  const placeSearch = usePlaceSearch();
   const [selectedPlace, setSelectedPlace] = useState<PlaceSearchResult | null>(null);
   const [customMemo, setCustomMemo] = useState("");
   const [category, setCategory] = useState<PlaceCategory>("etc");
@@ -28,7 +28,7 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
   async function handleSearch(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setSelectedPlace(null);
-    await placeSearch.search();
+    await placeSearch.search(prefix);
   }
 
   function handleSelectPlace(place: PlaceSearchResult): void {
@@ -86,15 +86,15 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
           </button>
         </div>
 
-        <form onSubmit={handleSearch} style={{ display: "flex", gap: "8px", marginBottom: "20px", alignItems: "center" }}>
+        <form onSubmit={handleSearch} style={{ display: "flex", gap: "8px", marginBottom: "20px", alignItems: "stretch" }}>
           <input
             type="text"
             placeholder="구글 지도 장소명 또는 주소 검색..."
             value={placeSearch.query}
             onChange={(event) => placeSearch.setQuery(event.target.value)}
-            style={{ flex: 1, padding: "12px", height: "46px", borderRadius: "12px", border: "1px solid var(--border)", backgroundColor: "var(--surface)", color: "var(--fg)" }}
+            style={{ flex: 1, padding: "12px", height: "46px", borderRadius: "12px", border: "1px solid var(--border)", backgroundColor: "var(--surface)", color: "var(--fg)", boxSizing: "border-box", margin: 0 }}
           />
-          <button type="submit" className="btn-primary" style={{ height: "46px", padding: "0 20px", borderRadius: "12px" }} disabled={placeSearch.isSearching}>
+          <button type="submit" className="btn-primary" style={{ height: "46px", padding: "0 20px", borderRadius: "12px", boxSizing: "border-box", border: "1px solid transparent", margin: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }} disabled={placeSearch.isSearching}>
             {placeSearch.isSearching ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-magnifying-glass"></i>}
           </button>
         </form>

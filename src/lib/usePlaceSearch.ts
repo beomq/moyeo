@@ -16,22 +16,18 @@ type UsePlaceSearchResult = {
   readonly hasSearched: boolean;
   readonly isSearching: boolean;
   readonly errorMessage: string | null;
-  readonly search: () => Promise<void>;
+  readonly search: (prefix?: string) => Promise<void>;
   readonly reset: () => void;
 };
 
-export type UsePlaceSearchOptions = {
-  readonly prefix?: string;
-};
-
-export function usePlaceSearch(options?: UsePlaceSearchOptions): UsePlaceSearchResult {
+export function usePlaceSearch(): UsePlaceSearchResult {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<readonly PlaceSearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  async function search(): Promise<void> {
+  async function search(prefix?: string): Promise<void> {
     const trimmedQuery = query.trim();
     if (trimmedQuery.length === 0) {
       return;
@@ -41,9 +37,9 @@ export function usePlaceSearch(options?: UsePlaceSearchOptions): UsePlaceSearchR
     setHasSearched(true);
     setErrorMessage(null);
 
-    const prefix = options?.prefix?.trim();
-    const searchQuery = prefix && !trimmedQuery.startsWith(prefix)
-      ? `${prefix} ${trimmedQuery}`
+    const trimmedPrefix = prefix?.trim();
+    const searchQuery = trimmedPrefix && !trimmedQuery.startsWith(trimmedPrefix)
+      ? `${trimmedPrefix} ${trimmedQuery}`
       : trimmedQuery;
 
     try {

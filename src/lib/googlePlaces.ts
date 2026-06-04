@@ -126,7 +126,7 @@ export async function searchGooglePlaces(input: SearchGooglePlacesInput): Promis
 }
 
 // 사진 리소스 이름은 반드시 구글 Places 경로(places/ID/photos/REF)여야 한다(SSRF 방지).
-const googlePhotoNamePattern = /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/;
+const googlePhotoNamePattern = /^places\/[A-Za-z0-9_-]+\/photos\/[^\/]+$/;
 
 export function isValidGooglePhotoName(name: string): boolean {
   return googlePhotoNamePattern.test(name);
