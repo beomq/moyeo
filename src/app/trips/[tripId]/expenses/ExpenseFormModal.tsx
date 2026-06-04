@@ -148,7 +148,10 @@ export function ExpenseFormModal({
     try {
       await createEqualExpenseAction(formData);
       onClose();
-    } catch (err) {
+    } catch (err: any) {
+      if (err.message === "NEXT_REDIRECT" || err.digest?.startsWith("NEXT_REDIRECT")) {
+        return;
+      }
       console.error("경비 등록 실패:", err);
       alert("경비 등록 도중 오류가 발생했습니다.");
     } finally {
