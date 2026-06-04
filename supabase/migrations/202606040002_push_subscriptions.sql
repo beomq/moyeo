@@ -20,3 +20,7 @@ CREATE POLICY "Users can view their own push subscriptions" ON public.push_subsc
 
 CREATE POLICY "Users can delete their own push subscriptions" ON public.push_subscriptions
     FOR DELETE USING (auth.uid() = user_id);
+
+-- upsert(onConflict)가 내부적으로 UPDATE를 실행하므로 UPDATE 정책 필요
+CREATE POLICY "Users can update their own push subscriptions" ON public.push_subscriptions
+    FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);

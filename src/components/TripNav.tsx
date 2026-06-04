@@ -48,6 +48,7 @@ export function TripNav({ tripId }: TripNavProps) {
           <Link
             key={item.href}
             href={item.href}
+            replace
             className={`nav-item ${isActive ? "active" : ""}`}
           >
             <i className={item.icon}></i>
