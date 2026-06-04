@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 export function InAppBrowserBarrier() {
   const [showBarrier, setShowBarrier] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isIos, setIsIos] = useState(false);
 
   useEffect(() => {
     const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera;
@@ -12,17 +13,11 @@ export function InAppBrowserBarrier() {
     const isMobile = /iPhone|iPad|iPod|Android/i.test(userAgent);
 
     if (isKakaoTalk && isMobile) {
-      const isIos = /iPhone|iPad|iPod/i.test(userAgent);
-
-      if (isIos) {
-        // iOS는 외부 스키마 실행 시 오류가 날 수 있으므로 가이드 오버레이 활성화
-        setShowBarrier(true);
-      } else {
-        // Android는 크롬 브라우저를 인텐트로 직접 띄움
-        const currentUrl = window.location.href;
-        const rawUrl = currentUrl.replace(/^https?:\/\//, "");
-        window.location.href = `intent://${rawUrl}#Intent;scheme=https;package=com.android.chrome;end`;
-      }
+      const iosDevice = /iPhone|iPad|iPod/i.test(userAgent);
+      setIsIos(iosDevice);
+      // Android/iOS 모두 강제 자동 리다이렉트 시 기기 환경에 따라 에러(load fail)가 발생할 수 있으므로
+      // 수동 안내 오버레이(배리어)를 띄워 우회하도록 통일
+      setShowBarrier(true);
     }
   }, []);
 
@@ -73,24 +68,24 @@ export function InAppBrowserBarrier() {
         flexDirection: "column",
         alignItems: "center"
       }}>
-        {/* Safari Compass Icon with pulsing glow */}
+        {/* Dynamic Icon based on OS */}
         <div style={{
           width: "80px",
           height: "80px",
           borderRadius: "40px",
-          background: "linear-gradient(135deg, #00c6ff, #0072ff)",
+          background: isIos ? "linear-gradient(135deg, #00c6ff, #0072ff)" : "linear-gradient(135deg, #f5f7fa, #c3cfe2)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          boxShadow: "0 0 30px rgba(0, 114, 255, 0.5)",
+          boxShadow: isIos ? "0 0 30px rgba(0, 114, 255, 0.4)" : "0 0 30px rgba(255, 255, 255, 0.2)",
           marginBottom: "28px",
           position: "relative"
         }}>
-          <i className="fa-solid fa-compass" style={{ fontSize: "40px", color: "#ffffff" }}></i>
+          <i className={isIos ? "fa-solid fa-compass" : "fa-solid fa-globe"} style={{ fontSize: "40px", color: isIos ? "#ffffff" : "#1f2937" }}></i>
         </div>
 
         <h2 style={{ fontSize: "22px", fontWeight: 800, marginBottom: "12px", color: "#ffffff" }}>
-          Safari 브라우저로 이동
+          {isIos ? "Safari 브라우저로 이동" : "기본 브라우저로 이동"}
         </h2>
         
         <p style={{
@@ -115,7 +110,7 @@ export function InAppBrowserBarrier() {
           boxSizing: "border-box"
         }}>
           <h3 style={{ fontSize: "14px", fontWeight: 700, color: "#fedc56", marginBottom: "14px", display: "flex", alignItems: "center", gap: "6px" }}>
-            <i className="fa-solid fa-circle-info"></i> Safari로 여는 방법
+            <i className="fa-solid fa-circle-info"></i> 외부 브라우저로 여는 방법
           </h3>
           
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -133,7 +128,9 @@ export function InAppBrowserBarrier() {
                 flexShrink: 0
               }}>1</div>
               <p style={{ fontSize: "13px", lineHeight: "1.4", margin: 0, color: "rgba(255, 255, 255, 0.9)" }}>
-                우측 하단의 삼점 버튼 <strong>(...)</strong> 또는 공유 버튼을 클릭합니다.
+                {isIos 
+                  ? "우측 하단의 삼점 버튼 (...) 또는 공유 버튼을 클릭합니다." 
+                  : "우측 상단의 더보기(세로 점 3개 ⋮) 버튼을 클릭합니다."}
               </p>
             </div>
             
@@ -150,8 +147,15 @@ export function InAppBrowserBarrier() {
                 fontWeight: 700,
                 flexShrink: 0
               }}>2</div>
-              <p style={{ fontSize: "13px", lineHeight: "1.4", margin: 0, color: "rgba(255, 255, 255, 0.9)" }}>
-                <strong>&apos;다른 브라우저로 열기&apos;</strong> 또는 <strong>&apos;Safari로 열기&apos;</strong>를 선택합니다.
+              <p style={{ fontSize: "13px", lineHeight: "1.4", margin: 0, color: "rgba(255, 255, 255, 0.9)", wordBreak: "keep-all" }}>
+                {isIos ? (
+                  <strong>&apos;다른 브라우저로 열기&apos;</strong>
+                ) : (
+                  <>
+                    <strong>&apos;다른 브라우저로 열기&apos;</strong> 또는 <strong>&apos;브라우저로 열기&apos;</strong>
+                  </>
+                )}
+                를 선택하여 브라우저로 접속합니다.
               </p>
             </div>
           </div>
@@ -183,7 +187,7 @@ export function InAppBrowserBarrier() {
 
         {copied && (
           <p style={{ fontSize: "12px", color: "#10b981", marginTop: "8px", margin: 0 }}>
-            복사된 주소를 Safari에 붙여넣어 접속할 수도 있습니다.
+            복사된 주소를 외부 브라우저(Safari, Chrome 등)에 직접 붙여넣어 접속할 수도 있습니다.
           </p>
         )}
       </div>
