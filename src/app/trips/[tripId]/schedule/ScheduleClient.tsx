@@ -463,13 +463,6 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     {item.title}
                   </div>
 
-                  {/* Row 3: 장소명 (연결된 장소가 있을 때) */}
-                  {linkedPlace && (
-                    <div style={{ fontSize: "11px", color: "var(--accent)", marginBottom: "3px", fontWeight: 600 }}>
-                      <i className="fa-solid fa-location-dot" style={{ marginRight: "4px", fontSize: "10px" }}></i>{linkedPlace.name}
-                    </div>
-                  )}
-
                   {/* Row 4: 메모 (고정 높이) */}
                   <div style={{ fontSize: "11px", color: "var(--muted)", height: "16px", overflow: "hidden", marginBottom: "6px", lineHeight: "16px" }}>
                     {meta.memo}
@@ -517,10 +510,10 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                               onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
                             });
                           }}
-                          style={{ color: "var(--muted)", padding: "4px 8px", fontSize: "16px", letterSpacing: "2px" }}
+                          style={{ color: "var(--danger)", opacity: 0.7, padding: "4px 6px", fontSize: "13px" }}
                           title="일정 삭제"
                         >
-                          ···
+                          <i className="fa-regular fa-trash-can"></i>
                         </button>
                       </form>
                     )}
