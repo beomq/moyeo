@@ -447,41 +447,48 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   onDragEnd={handleDragEnd}
                 >
                   {/* Row 1: 시간 + 카테고리 */}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                    <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent)", fontFamily: "var(--font-mono)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                    <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--accent)", fontFamily: "var(--font-mono)" }}>
                       {timeRange ? timeRange : <span style={{ color: "var(--muted)", fontWeight: 400 }}><i className="fa-regular fa-clock" style={{ marginRight: "4px" }}></i>시간 미지정</span>}
                     </span>
                     {categoryLabel && (
-                      <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--muted)", background: "var(--bg)", padding: "2px 8px", borderRadius: "6px", border: "1px solid var(--border)" }}>
+                      <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--muted)", background: "var(--bg)", padding: "2px 7px", borderRadius: "6px", border: "1px solid var(--border)" }}>
                         {categoryLabel}
                       </span>
                     )}
                   </div>
 
                   {/* Row 2: 제목 */}
-                  <div style={{ fontSize: "15px", fontWeight: 800, color: "var(--fg)", lineHeight: "1.3", marginBottom: "4px" }}>
+                  <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", lineHeight: "1.3", marginBottom: "3px" }}>
                     {item.title}
                   </div>
 
-                  {/* Row 3: 메모 (고정 높이) */}
-                  <div style={{ fontSize: "12px", color: "var(--muted)", height: "18px", overflow: "hidden", marginBottom: "8px", lineHeight: "18px" }}>
+                  {/* Row 3: 장소명 (연결된 장소가 있을 때) */}
+                  {linkedPlace && (
+                    <div style={{ fontSize: "11px", color: "var(--accent)", marginBottom: "3px", fontWeight: 600 }}>
+                      <i className="fa-solid fa-location-dot" style={{ marginRight: "4px", fontSize: "10px" }}></i>{linkedPlace.name}
+                    </div>
+                  )}
+
+                  {/* Row 4: 메모 (고정 높이) */}
+                  <div style={{ fontSize: "11px", color: "var(--muted)", height: "16px", overflow: "hidden", marginBottom: "6px", lineHeight: "16px" }}>
                     {meta.memo}
                   </div>
 
-                  {/* Row 4: 링크 뱃지 (고정 높이) */}
-                  <div style={{ height: "22px", display: "flex", gap: "6px", alignItems: "center", marginBottom: "8px" }}>
+                  {/* Row 5: 링크 뱃지 (고정 높이) */}
+                  <div style={{ height: "20px", display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px" }}>
                     {meta.links.map((link, lidx) => (
-                      <span key={lidx} style={{ fontSize: "10px", padding: "2px 8px", background: "var(--accent-subtle)", color: "var(--accent)", borderRadius: "6px", fontWeight: 700 }}>
+                      <span key={lidx} style={{ fontSize: "10px", padding: "2px 7px", background: "var(--accent-subtle)", color: "var(--accent)", borderRadius: "6px", fontWeight: 700 }}>
                         <i className={link.type === "youtube" ? "fa-brands fa-youtube" : "fa-solid fa-blog"} style={{ marginRight: "4px" }}></i>
                         {link.type === "youtube" ? "유튜브" : "블로그"}
                       </span>
                     ))}
                   </div>
 
-                  {/* Row 5: 경비 + 삭제 */}
+                  {/* Row 6: 경비 + 삭제 */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "13px", fontWeight: 700, color: scheduleExpenses.length > 0 ? "var(--fg)" : "var(--muted)" }}>
-                      {scheduleExpenses.length > 0 ? expenseString : "—"}
+                    <span style={{ fontSize: "12px", fontWeight: 700, color: scheduleExpenses.length > 0 ? "var(--fg)" : "var(--muted)" }}>
+                      {scheduleExpenses.length > 0 ? expenseString : `0${trip.baseCurrency === "JPY" ? "엔" : trip.baseCurrency === "USD" ? "$" : "원"}`}
                     </span>
                     {canEditOrDelete && (
                       <form
