@@ -461,6 +461,10 @@ export function ScheduleDetailClient({
 
   async function handleConfirmWishlist(event: React.FormEvent) {
     event.preventDefault();
+    if (!isCreator) {
+      alert("작성자만 일정을 확정할 수 있습니다.");
+      return;
+    }
     setIsConfirmingWishlist(true);
     try {
       const formData = new FormData();
@@ -948,7 +952,7 @@ export function ScheduleDetailClient({
           {localSchedule.title}
         </h1>
 
-        {isWishlist && (
+        {isWishlist && isCreator && (
           <button
             onClick={() => { setIsConfirmWishlistOpen(true); setConfirmWishlistDate(trip.startDate); setConfirmWishlistTime(""); }}
             className="btn-primary"
