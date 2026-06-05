@@ -72,8 +72,10 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
   // Drag and Drop States
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [dragPosition, setDragPosition] = useState<{ x: number; y: number } | null>(null);
-  const touchStartOffset = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [dragY, setDragY] = useState<number>(0);
+  const dragCardLeft = useRef<number>(0);
+  const dragCardWidth = useRef<number>(0);
+  const touchStartOffsetY = useRef<number>(0);
   const dragStartDate = useRef<string | null>(null);
 
   // (바텀시트 제거됨 — 카드 클릭 시 바로 상세 페이지로 이동)
@@ -261,19 +263,14 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
     const rect = e.currentTarget.closest('[data-edit-sched-id]')?.getBoundingClientRect();
     if (rect) {
-      touchStartOffset.current = {
-        x: touch.clientX - rect.left,
-        y: touch.clientY - rect.top
-      };
-      setDragPosition({
-        x: rect.left,
-        y: rect.top
-      });
+      // 터치 시작 위치와 카드의 상단 위치의 오프셋 계산
+      touchStartOffsetY.current = touch.clientY - rect.top;
+      dragCardLeft.current = rect.left;
+      dragCardWidth.current = rect.width;
+      setDragY(rect.top);
     } else {
-      setDragPosition({
-        x: touch.clientX,
-        y: touch.clientY
-      });
+      touchStartOffsetY.current = 0;
+      setDragY(touch.clientY);
     }
 
     if (navigator.vibrate) navigator.vibrate(10);
@@ -327,11 +324,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     const touch = e.touches[0];
     if (!touch) return;
 
-    // 플로팅 카드 위치 업데이트
-    setDragPosition({
-      x: touch.clientX - touchStartOffset.current.x,
-      y: touch.clientY - touchStartOffset.current.y
-    });
+    // Y축 좌표만 업데이트 (X축은 dragCardLeft에 고정)
+    setDragY(touch.clientY - touchStartOffsetY.current);
 
     // 스크롤 방지
     e.preventDefault();
@@ -361,8 +355,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   async function handleHandleTouchEnd() {
     if (!editDragId) return;
     setEditDragId(null);
-    setDragPosition(null);
     dragStartDate.current = null;
+    touchStartOffsetY.current = 0;
 
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
@@ -600,13 +594,12 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                           margin: "0 16px 8px",
                           padding: "12px 14px",
                           background: "var(--surface)",
-                          border: isDragging ? "1px solid var(--accent)" : "1px solid var(--border)",
+                          border: "1px solid var(--border)",
                           borderRadius: "14px",
                           display: "flex",
                           alignItems: "center",
                           gap: "10px",
-                          opacity: isDragging ? 0.4 : 1,
-                          transform: isDragging ? "scale(1.02)" : "scale(1)",
+                          visibility: isDragging ? "hidden" : "visible",
                           transition: "transform 0.1s, opacity 0.1s, border-color 0.1s",
                           position: "relative"
                         }}
@@ -1177,34 +1170,49 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
 
 
-      {isEditMode && editDragId && dragPosition && (() => {
+      {isEditMode && editDragId && (() => {
         const draggingItem = localSchedules.find(s => s.id === editDragId);
         if (!draggingItem) return null;
         const timeRange = formatTimeRange(draggingItem.startAt);
+        const canEditOrDelete = isOwner || (currentUserId === draggingItem.createdBy);
+
         return (
           <div
             style={{
               position: "fixed",
-              left: dragPosition.x,
-              top: dragPosition.y,
-              width: "calc(100vw - 32px)",
-              maxWidth: "358px",
+              left: dragCardLeft.current,
+              top: dragY,
+              width: dragCardWidth.current,
               padding: "12px 14px",
               background: "var(--surface)",
               border: "2px solid var(--accent)",
               borderRadius: "14px",
-              boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
-              opacity: 0.9,
+              boxShadow: "0 12px 30px rgba(0,0,0,0.18)",
               zIndex: 9999,
               pointerEvents: "none",
               display: "flex",
               alignItems: "center",
-              gap: "10px"
+              gap: "10px",
+              boxSizing: "border-box"
             }}
           >
-            <div style={{ color: "var(--muted)", fontSize: "16px" }}>
-              <i className="fa-solid fa-grip-vertical"></i>
-            </div>
+            {/* 1. Drag Handle (Left) */}
+            {canEditOrDelete && (
+              <div
+                style={{
+                  padding: "4px 8px",
+                  color: "var(--muted)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "16px"
+                }}
+              >
+                <i className="fa-solid fa-grip-vertical"></i>
+              </div>
+            )}
+
+            {/* 2. Schedule Info */}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--accent)", marginBottom: "2px", fontFamily: "var(--font-mono)" }}>
                 {timeRange || "시간 미지정"}
@@ -1213,6 +1221,27 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                 {draggingItem.title}
               </div>
             </div>
+
+            {/* 3. Action Buttons (Right) */}
+            {canEditOrDelete && (
+              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                {/* 날짜 이동 버튼 모조 */}
+                <button
+                  type="button"
+                  style={{ color: "var(--accent)", opacity: 0.8, padding: "6px", fontSize: "14px", border: "none", background: "transparent" }}
+                >
+                  <i className="fa-regular fa-calendar-days"></i>
+                </button>
+
+                {/* 삭제 버튼 모조 */}
+                <button
+                  type="button"
+                  style={{ color: "var(--danger)", opacity: 0.7, padding: "6px", fontSize: "14px", border: "none", background: "transparent" }}
+                >
+                  <i className="fa-regular fa-trash-can"></i>
+                </button>
+              </div>
+            )}
           </div>
         );
       })()}
