@@ -25,6 +25,7 @@ type ExpenseFormModalProps = {
   readonly onClose: () => void;
   readonly schedules: readonly ScheduleItem[];
   readonly treasurerId: string;
+  readonly currentUserId?: string;
 };
 
 const PAYMENT_TYPES = ["individual-card", "individual-cash", "shared-card", "shared-cash"] as const;
@@ -87,15 +88,16 @@ function parseCommasToNumber(value: string): number {
   return clean ? Number(clean) : 0;
 }
 
-export function ExpenseFormModal({ 
-  trip, 
-  members, 
-  ocrDraft, 
-  modalTab, 
-  onModalTabChange, 
+export function ExpenseFormModal({
+  trip,
+  members,
+  ocrDraft,
+  modalTab,
+  onModalTabChange,
   onClose,
   schedules,
-  treasurerId
+  treasurerId,
+  currentUserId
 }: ExpenseFormModalProps) {
   const router = useRouter();
   // Real-time exchange rate state
@@ -159,8 +161,10 @@ export function ExpenseFormModal({
     }
   }
 
-  // Authentication & Treasurer filtering
-  const currentUser = members[0] || { id: "u-owner", name: "여행자" };
+  // Authentication & Treasurer filtering — currentUserId prop 우선 사용, 없으면 members[0] fallback
+  const currentUser = (currentUserId ? members.find(m => m.id === currentUserId) : null)
+    ?? members[0]
+    ?? { id: "u-owner", name: "여행자" };
   const hasTreasurer = treasurerId !== "";
   const isUserTreasurer = !hasTreasurer || treasurerId === currentUser.id;
 

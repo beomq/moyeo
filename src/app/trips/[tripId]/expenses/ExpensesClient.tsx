@@ -989,6 +989,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
           onClose={() => setIsModalOpen(false)}
           schedules={schedules}
           treasurerId={treasurerId}
+          currentUserId={currentUser.id}
         />
       ) : null}
 
