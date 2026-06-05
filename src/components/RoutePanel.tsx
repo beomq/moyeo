@@ -7,7 +7,7 @@ type RoutePanelProps = {
 };
 
 function routeStopsFromSchedule(schedules: readonly ScheduleItem[], places: readonly Place[]): readonly RouteStop[] {
-  return schedules.flatMap((item) => {
+  return schedules.filter((item) => item.status === "confirmed").flatMap((item) => {
     const place = places.find((candidate) => candidate.id === item.placeId);
     if (place === undefined) {
       return [];

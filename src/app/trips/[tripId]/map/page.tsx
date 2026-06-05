@@ -14,13 +14,14 @@ export default function MapPage() {
   if (workspace === null) notFound();
 
   const { trip, places, schedules } = workspace;
+  const confirmedPlaces = places.filter((place) => !place.isWishlist);
 
   return (
     <section className="page-shell">
       <TripHeader trip={trip} />
       <div className="map-layout">
-        <LeafletMap places={places} />
-        <RoutePanel places={places} schedules={schedules} />
+        <LeafletMap places={confirmedPlaces} />
+        <RoutePanel places={confirmedPlaces} schedules={schedules} />
       </div>
     </section>
   );

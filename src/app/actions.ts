@@ -2,12 +2,24 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { parseEqualExpenseFormData, parseInviteFormData, parsePlaceFormData, parseScheduleFormData, parseTripFormData } from "@/lib/formData";
+import {
+  parseEqualExpenseFormData,
+  parseInviteFormData,
+  parsePlaceFormData,
+  parseScheduleFormData,
+  parseTripFormData,
+  parseWishlistScheduleConfirmFormData,
+  parseWishlistScheduleTargetFormData,
+  parseWishlistScheduleVoteFormData
+} from "@/lib/formData";
 import { placeCategories } from "@/lib/constants";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeAvatarPath } from "@/lib/supabase/avatar";
 import { splitEqualInBase } from "@/lib/settlement";
 import { triggerPushNotification } from "@/lib/pushTrigger";
+import { buildLocalDateTimeWithOffset } from "@/lib/scheduleDateTime";
+import { createWishlistScheduleDescription, nextConfirmedSortOrderForDate, normalizeScheduleStatus } from "@/lib/scheduleWishlist";
+import type { ScheduleItem } from "@/lib/types";
 
 class ServerActionError extends Error {
   constructor(readonly code: string, readonly detail: string) {
@@ -65,21 +77,58 @@ export async function createPlaceAction(formData: FormData): Promise<void> {
   }
   const userId = await currentUserIdOrRedirect(targetRedirect);
   const isWishlist = formData.get("isWishlist") === "true";
-  const { error } = await supabase.from("places").insert({
-    trip_id: input.tripId,
-    name: input.name,
-    address: input.address ?? null,
-    lat: input.lat,
-    lng: input.lng,
-    category: input.category,
-    memo: input.memo ?? null,
-    review: input.review ?? null,
-    is_wishlist: isWishlist,
-    created_by: userId
-  });
+  const { data: newPlace, error } = await supabase
+    .from("places")
+    .insert({
+      trip_id: input.tripId,
+      name: input.name,
+      address: input.address ?? null,
+      lat: input.lat,
+      lng: input.lng,
+      category: input.category,
+      memo: input.memo ?? null,
+      review: input.review ?? null,
+      is_wishlist: isWishlist,
+      created_by: userId
+    })
+    .select("id")
+    .single();
   if (error !== null) {
     throw new ServerActionError("create_place_failed", error.message);
   }
+  if (newPlace === null) {
+    throw new ServerActionError("create_place_failed", "missing place id");
+  }
+
+  if (isWishlist) {
+    const { data: tripRow, error: tripError } = await supabase
+      .from("trips")
+      .select("start_date")
+      .eq("id", input.tripId)
+      .single();
+
+    if (tripError !== null || tripRow === null) {
+      throw new ServerActionError("create_place_failed", tripError?.message ?? "missing trip");
+    }
+
+    const placeholderStartAt = buildLocalDateTimeWithOffset({ date: tripRow.start_date });
+    const { error: scheduleError } = await supabase.from("schedules").insert({
+      trip_id: input.tripId,
+      place_id: newPlace.id,
+      title: input.name,
+      description: createWishlistScheduleDescription(input.memo),
+      start_at: placeholderStartAt,
+      end_at: placeholderStartAt,
+      sort_order: 9999,
+      status: "wishlist",
+      created_by: userId
+    });
+
+    if (scheduleError !== null) {
+      throw new ServerActionError("create_wishlist_schedule_failed", scheduleError.message);
+    }
+  }
+
   revalidatePath(targetRedirect);
   redirect(targetRedirect);
 }
@@ -620,116 +669,140 @@ export async function updateTripAction(formData: FormData): Promise<void> {
   revalidatePath(`/trips/${tripId}`);
 }
 
-export async function voteOnWishlistAction(formData: FormData): Promise<void> {
-  const placeId = formData.get("placeId") as string;
-  const tripId = formData.get("tripId") as string;
-  const vote = formData.get("vote") === "true";
-
-  const supabase = await createSupabaseServerClient();
-  if (supabase === null) throw new Error("Supabase 환경 변수 없음");
-
-  const { data: authData } = await supabase.auth.getUser();
-  const userId = authData?.user?.id;
-  if (!userId) throw new Error("로그인 필요");
-
-  await (supabase as any).from("place_votes").upsert(
-    { trip_id: tripId, place_id: placeId, user_id: userId, vote },
-    { onConflict: "place_id,user_id" }
-  );
-
-  revalidatePath(`/trips/${tripId}/places`);
-}
-
-export async function addWishlistPlaceAction(formData: FormData): Promise<void> {
-  const tripId = formData.get("tripId") as string;
-  const name = formData.get("name") as string;
-  const address = (formData.get("address") as string) ?? "";
-  const lat = parseFloat(formData.get("lat") as string) || 0;
-  const lng = parseFloat(formData.get("lng") as string) || 0;
-  const category = (formData.get("category") as string) ?? "etc";
-  const memo = (formData.get("memo") as string) ?? "";
+export async function voteOnWishlistScheduleAction(formData: FormData): Promise<void> {
+  const input = parseWishlistScheduleVoteFormData(formData);
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) throw new Error("Supabase 없음");
 
-  const { data: authData } = await supabase.auth.getUser();
-  const userId = authData?.user?.id;
-  if (!userId) throw new Error("로그인 필요");
+  const userId = await currentUserIdOrRedirect(`/trips/${input.tripId}/places`);
 
-  await supabase.from("places").insert({
-    trip_id: tripId,
-    name,
-    address,
-    lat,
-    lng,
-    category,
-    memo,
-    is_wishlist: true,
-    created_by: userId
-  } as any);
+  const { data: wishlistSchedule, error: scheduleError } = await supabase
+    .from("schedules")
+    .select("id")
+    .eq("id", input.scheduleId)
+    .eq("trip_id", input.tripId)
+    .eq("status", "wishlist")
+    .maybeSingle();
+  if (scheduleError !== null) {
+    throw new ServerActionError("vote_wishlist_schedule_failed", scheduleError.message);
+  }
+  if (wishlistSchedule === null) {
+    throw new ServerActionError("vote_wishlist_schedule_failed", "wishlist schedule not found");
+  }
 
-  revalidatePath(`/trips/${tripId}/places`);
+  const { error } = await supabase.from("schedule_votes").upsert(
+    { trip_id: input.tripId, schedule_id: input.scheduleId, user_id: userId, vote: input.vote },
+    { onConflict: "schedule_id,user_id" }
+  );
+  if (error !== null) {
+    throw new ServerActionError("vote_wishlist_schedule_failed", error.message);
+  }
+  revalidatePath(`/trips/${input.tripId}/places`);
+  revalidatePath(`/trips/${input.tripId}/schedule/${input.scheduleId}`);
 }
 
 export async function removeWishlistPlaceAction(formData: FormData): Promise<void> {
-  const placeId = formData.get("placeId") as string;
-  const tripId = formData.get("tripId") as string;
+  const input = parseWishlistScheduleTargetFormData(formData);
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) throw new Error("Supabase 없음");
 
-  await supabase.from("places").delete().eq("id", placeId);
-  revalidatePath(`/trips/${tripId}/places`);
+  await currentUserIdOrRedirect(`/trips/${input.tripId}/places`);
+
+  const { data: schedule, error: scheduleError } = await supabase
+    .from("schedules")
+    .select("place_id")
+    .eq("id", input.scheduleId)
+    .eq("trip_id", input.tripId)
+    .eq("status", "wishlist")
+    .maybeSingle();
+  if (scheduleError !== null) {
+    throw new ServerActionError("remove_wishlist_schedule_failed", scheduleError.message);
+  }
+
+  const { error } = await supabase
+    .from("schedules")
+    .delete()
+    .eq("id", input.scheduleId)
+    .eq("trip_id", input.tripId)
+    .eq("status", "wishlist");
+  if (error !== null) {
+    throw new ServerActionError("remove_wishlist_schedule_failed", error.message);
+  }
+
+  if (schedule?.place_id) {
+    await supabase
+      .from("places")
+      .delete()
+      .eq("id", schedule.place_id)
+      .eq("trip_id", input.tripId)
+      .eq("is_wishlist", true);
+  }
+
+  revalidatePath(`/trips/${input.tripId}/places`);
+  revalidatePath(`/trips/${input.tripId}/schedule/${input.scheduleId}`);
 }
 
 export async function addWishlistToScheduleAction(formData: FormData): Promise<void> {
-  const placeId = formData.get("placeId") as string;
-  const tripId = formData.get("tripId") as string;
-  const placeName = formData.get("placeName") as string;
-  const dateStr = formData.get("date") as string; // YYYY-MM-DD
-  const timeStr = formData.get("time") as string | null; // HH:MM or ""
+  const input = parseWishlistScheduleConfirmFormData(formData);
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) throw new Error("Supabase 없음");
 
-  const { data: authData } = await supabase.auth.getUser();
-  const userId = authData?.user?.id;
-  if (!userId) throw new Error("로그인 필요");
+  await currentUserIdOrRedirect(`/trips/${input.tripId}/places`);
 
-  // 해당 날짜의 최대 sort_order 조회
-  const { data: existing } = await supabase
+  const startAt = buildLocalDateTimeWithOffset({
+    date: input.date,
+    ...(input.time === undefined ? {} : { time: input.time })
+  });
+  const { data: scheduleRows, error: scheduleRowsError } = await supabase
     .from("schedules")
-    .select("sort_order")
-    .eq("trip_id", tripId)
-    .order("sort_order", { ascending: false })
-    .limit(1);
-  const maxOrder = existing?.[0]?.sort_order ?? 0;
+    .select("*")
+    .eq("trip_id", input.tripId);
 
-  // 시작시간 계산
-  const offsetMinutes = -new Date().getTimezoneOffset();
-  const sign = offsetMinutes >= 0 ? "+" : "-";
-  const absOffset = Math.abs(offsetMinutes);
-  const offsetStr = `${sign}${String(Math.floor(absOffset / 60)).padStart(2, "0")}:${String(absOffset % 60).padStart(2, "0")}`;
-  const time = timeStr && timeStr.trim() ? timeStr.trim() : "00:00";
-  const startAt = `${dateStr}T${time}:00${offsetStr}`;
+  if (scheduleRowsError !== null || scheduleRows === null) {
+    throw new ServerActionError("confirm_wishlist_schedule_failed", scheduleRowsError?.message ?? "missing schedules");
+  }
 
-  // 일정 생성
-  await supabase.from("schedules").insert({
-    trip_id: tripId,
-    place_id: placeId,
-    title: placeName,
-    description: JSON.stringify({ memo: "", links: [] }),
-    start_at: startAt,
-    end_at: startAt,
-    sort_order: maxOrder + 1,
-    created_by: userId
-  } as any);
+  const schedulesForSort = scheduleRows.map((row): ScheduleItem => ({
+    id: row.id,
+    tripId: row.trip_id,
+    ...(row.place_id === null ? {} : { placeId: row.place_id }),
+    title: row.title,
+    description: row.description ?? "",
+    startAt: row.start_at,
+    endAt: row.end_at ?? row.start_at,
+    sortOrder: row.sort_order,
+    createdBy: row.created_by,
+    status: normalizeScheduleStatus(row.status)
+  }));
+  const sortOrder = nextConfirmedSortOrderForDate(schedulesForSort, input.date);
 
-  // wishlist 해제 (is_wishlist = false)
-  await supabase.from("places").update({ is_wishlist: false } as any).eq("id", placeId);
+  const { data: updatedSchedule, error } = await supabase
+    .from("schedules")
+    .update({ status: "confirmed", start_at: startAt, end_at: startAt, sort_order: sortOrder })
+    .eq("id", input.scheduleId)
+    .eq("trip_id", input.tripId)
+    .eq("status", "wishlist")
+    .select("place_id")
+    .single();
 
-  revalidatePath(`/trips/${tripId}/places`);
-  revalidatePath(`/trips/${tripId}/schedule`);
+  if (error !== null) {
+    throw new ServerActionError("confirm_wishlist_schedule_failed", error.message);
+  }
+
+  if (updatedSchedule.place_id) {
+    await supabase
+      .from("places")
+      .update({ is_wishlist: false })
+      .eq("id", updatedSchedule.place_id)
+      .eq("trip_id", input.tripId);
+  }
+
+  revalidatePath(`/trips/${input.tripId}/places`);
+  revalidatePath(`/trips/${input.tripId}/schedule`);
+  revalidatePath(`/trips/${input.tripId}/schedule/${input.scheduleId}`);
 }
 
 export async function updateProfileAction(formData: FormData): Promise<void> {

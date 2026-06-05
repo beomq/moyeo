@@ -801,7 +801,7 @@ export function TripDashboardClient({
             const isBeforeTrip = todayStr < trip.startDate;
 
             const todaySchedules = schedules.filter((item) => {
-              if (!item.startAt) return false;
+              if (item.status !== "confirmed" || !item.startAt) return false;
               return item.startAt.startsWith(todayStr);
             });
 

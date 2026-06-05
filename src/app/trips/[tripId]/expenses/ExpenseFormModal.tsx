@@ -174,7 +174,7 @@ export function ExpenseFormModal({
       setSelectedExpenseDateOptionId(getTripExpenseDateOptionId(trip.startDate));
       setIsDateReadOnly(false);
     } else {
-      const sch = schedules.find((s) => s.id === scheduleId);
+      const sch = schedules.find((s) => s.id === scheduleId && s.status === "confirmed");
       if (sch) {
         setTitleText(sch.title);
         if (sch.startAt) {
@@ -340,7 +340,7 @@ export function ExpenseFormModal({
                 onChange={handleScheduleChange}
                 options={[
                   { value: "", label: "일정에 없는 지출 (공동 경비)" },
-                  ...schedules.map((s) => ({
+                  ...schedules.filter((s) => s.status === "confirmed").map((s) => ({
                     value: s.id,
                     label: `${s.title} (${s.startAt ? (s.startAt.split("T")[0]?.slice(5) ?? "날짜 없음") : "날짜 없음"})`
                   }))

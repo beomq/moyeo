@@ -97,6 +97,34 @@ export type ScheduleRow = {
   readonly created_by: string;
   readonly created_at: string;
   readonly updated_at: string;
+  readonly status: "confirmed" | "wishlist";
+};
+
+export type PlaceVoteRow = {
+  readonly id: string;
+  readonly trip_id: string;
+  readonly place_id: string;
+  readonly user_id: string;
+  readonly vote: boolean;
+  readonly created_at: string;
+};
+
+export type ScheduleVoteRow = {
+  readonly id: string;
+  readonly trip_id: string;
+  readonly schedule_id: string;
+  readonly user_id: string;
+  readonly vote: boolean;
+  readonly created_at: string;
+};
+
+export type PlaceRatingRow = {
+  readonly id: string;
+  readonly place_id: string;
+  readonly user_id: string;
+  readonly rating: number;
+  readonly created_at: string;
+  readonly profiles?: { readonly name: string | null; readonly email: string } | null;
 };
 
 export type ExpenseRow = {
@@ -166,6 +194,9 @@ export type Database = {
       trip_invites: Table<TripInviteRow>;
       places: Table<PlaceRow>;
       schedules: Table<ScheduleRow>;
+      place_votes: Table<PlaceVoteRow>;
+      schedule_votes: Table<ScheduleVoteRow>;
+      place_ratings: Table<PlaceRatingRow>;
       expenses: Table<ExpenseRow>;
       expense_participants: Table<ExpenseParticipantRow>;
       photos: Table<PhotoRow>;

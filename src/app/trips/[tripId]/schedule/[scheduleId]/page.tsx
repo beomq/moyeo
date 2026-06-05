@@ -11,7 +11,7 @@ export default function ScheduleDetailPage() {
   if (workspace === undefined) return null;
   if (workspace === null) notFound();
 
-  const { trip, places, schedules, expenses, members, photos } = workspace;
+  const { trip, places, schedules, expenses, members, photos, scheduleVotes } = workspace;
 
   const schedule = schedules.find((s) => s.id === scheduleId);
   if (!schedule) notFound();
@@ -25,6 +25,7 @@ export default function ScheduleDetailPage() {
       members={members}
       allSchedules={schedules}
       photos={photos}
+      scheduleVotes={scheduleVotes}
     />
   );
 }

@@ -1,8 +1,9 @@
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeAvatarPath, signAvatarUrlMap } from "@/lib/supabase/avatar";
-import type { Expense, Photo, Place, PlaceVote, ScheduleItem, Trip, TripMember } from "@/lib/types";
-import type { Database, ExpenseRow, PhotoRow, PlaceRow, ScheduleRow, TripMemberRow, TripRow } from "@/lib/supabase/database";
+import { normalizeScheduleStatus } from "@/lib/scheduleWishlist";
+import type { Expense, Photo, Place, ScheduleItem, ScheduleVote, Trip, TripMember } from "@/lib/types";
+import type { Database, ExpenseRow, PhotoRow, PlaceRow, ScheduleRow, ScheduleVoteRow, TripMemberRow, TripRow } from "@/lib/supabase/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type TripWorkspace = {
@@ -13,7 +14,7 @@ export type TripWorkspace = {
   readonly schedules: readonly ScheduleItem[];
   readonly expenses: readonly Expense[];
   readonly photos: readonly Photo[];
-  readonly wishlistVotes: readonly PlaceVote[];
+  readonly scheduleVotes: readonly ScheduleVote[];
 };
 
 export class TripRepositoryError extends Error {
@@ -90,7 +91,7 @@ function mapPlace(row: PlaceRow, signedUrls?: ReadonlyMap<string, string>): Plac
     category: row.category,
     memo: memo,
     review: row.review ?? "",
-    isWishlist: (row as any).is_wishlist ?? false
+    isWishlist: row.is_wishlist
   };
 }
 
@@ -104,7 +105,19 @@ function mapSchedule(row: ScheduleRow): ScheduleItem {
     startAt: row.start_at,
     endAt: row.end_at ?? row.start_at,
     sortOrder: row.sort_order,
-    createdBy: row.created_by
+    createdBy: row.created_by,
+    status: normalizeScheduleStatus(row.status)
+  };
+}
+
+function mapScheduleVote(row: ScheduleVoteRow): ScheduleVote {
+  return {
+    id: row.id,
+    tripId: row.trip_id,
+    scheduleId: row.schedule_id,
+    userId: row.user_id,
+    vote: row.vote,
+    createdAt: row.created_at
   };
 }
 
@@ -144,9 +157,17 @@ function mapExpense(row: ExpenseRow): Expense {
     payerType,
     payMethod,
     isDeposit,
-    settlementStatus: (row.settlement_status as any) || "unsplit",
-    usageType: (row.usage_type as any) || "shared"
+    settlementStatus: normalizeSettlementStatus(row.settlement_status),
+    usageType: normalizeExpenseUsageType(row.usage_type)
   };
+}
+
+function normalizeSettlementStatus(value: string | null | undefined): NonNullable<Expense["settlementStatus"]> {
+  return value === "unsettled" || value === "settled" ? value : "unsplit";
+}
+
+function normalizeExpenseUsageType(value: string | null | undefined): NonNullable<Expense["usageType"]> {
+  return value === "individual" ? "individual" : "shared";
 }
 
 type TripSupabaseClient = SupabaseClient<Database>;
@@ -226,18 +247,17 @@ export const getTripWorkspace = cache(async (
 
   const photoQuery = includePhotos
     ? requireData(supabase.from("photos").select("*").eq("trip_id", tripId).order("taken_at"))
-    : Promise.resolve([] as any[]);
+    : Promise.resolve<readonly PhotoRow[]>([]);
 
-  const [tripRow, members, places, schedules, expenses, photoRows, votesRows] = await Promise.all([
-    requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle()),
+  const [trip, members, places, schedules, expenses, photoRows, scheduleVotesRows] = await Promise.all([
+    requireData<TripRow>(supabase.from("trips").select("*").eq("id", tripId).maybeSingle()),
     requireData(supabase.from("trip_members").select("*, profiles(name, email, avatar_url)").eq("trip_id", tripId).eq("status", "accepted")),
     requireData(supabase.from("places").select("*").eq("trip_id", tripId).order("created_at")),
     requireData(supabase.from("schedules").select("*").eq("trip_id", tripId).order("sort_order")),
     requireData(supabase.from("expenses").select("*, expense_participants(*)").eq("trip_id", tripId).order("expense_date")),
     photoQuery,
-    supabase.from("place_votes").select("*").eq("trip_id", tripId).then(r => r.data ?? [])
+    requireData(supabase.from("schedule_votes").select("*").eq("trip_id", tripId))
   ]);
-  const trip = tripRow as unknown as TripRow;
 
   const avatarUrls = members.map((m) => m.profiles?.avatar_url).filter((url): url is string => !!url);
 
@@ -294,14 +314,7 @@ export const getTripWorkspace = cache(async (
     schedules: schedules.map(mapSchedule),
     expenses: expenses.map(mapExpense),
     photos: includePhotos ? photoRows.map((photo) => mapPhoto(photo, photoSignedUrls)) : [],
-    wishlistVotes: (votesRows as any[]).map(v => ({
-      id: v.id,
-      tripId: v.trip_id,
-      placeId: v.place_id,
-      userId: v.user_id,
-      vote: v.vote,
-      createdAt: v.created_at
-    }))
+    scheduleVotes: scheduleVotesRows.map(mapScheduleVote)
   };
 });
 

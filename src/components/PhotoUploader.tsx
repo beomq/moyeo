@@ -178,7 +178,7 @@ export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps)
             onChange={setPlaceId}
             options={[
               { value: "", label: "장소 없음" },
-              ...places.map((p) => ({ value: p.id, label: p.name }))
+              ...places.filter((p) => !p.isWishlist).map((p) => ({ value: p.id, label: p.name }))
             ]}
           />
         </div>
@@ -193,7 +193,7 @@ export function PhotoUploader({ tripId, places, schedules }: PhotoUploaderProps)
             onChange={setScheduleId}
             options={[
               { value: "", label: "일정 없음" },
-              ...schedules.map((s) => ({ value: s.id, label: s.title }))
+              ...schedules.filter((s) => s.status === "confirmed").map((s) => ({ value: s.id, label: s.title }))
             ]}
           />
         </div>

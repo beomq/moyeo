@@ -3,13 +3,14 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createEqualExpenseAction, updatePlaceAction, updateScheduleAction } from "@/app/actions";
-import type { Trip, Place, ScheduleItem, Expense, TripMember, Photo } from "@/lib/types";
+import { addWishlistToScheduleAction, createEqualExpenseAction, updatePlaceAction, updateScheduleAction, voteOnWishlistScheduleAction } from "@/app/actions";
+import type { Trip, Place, ScheduleItem, Expense, TripMember, Photo, ScheduleVote } from "@/lib/types";
 import { CustomDialog } from "@/components/CustomDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { preparePhotoUpload } from "@/lib/photoPipeline";
 import { buildLocalDateTimeWithOffset, isTimeUnspecifiedDateTime, localDateStringFromDateTime } from "@/lib/scheduleDateTime";
+import { summarizeScheduleVotes } from "@/lib/scheduleWishlist";
 
 function formatNumberWithCommas(value: string | number): string {
   const numStr = String(value).replace(/[^0-9]/g, "");
@@ -30,6 +31,7 @@ type ScheduleDetailClientProps = {
   readonly members: readonly TripMember[];
   readonly allSchedules: readonly ScheduleItem[];
   readonly photos: readonly Photo[];
+  readonly scheduleVotes: readonly ScheduleVote[];
 };
 
 type LinkItem = {
@@ -62,7 +64,8 @@ export function ScheduleDetailClient({
   expenses,
   members,
   allSchedules,
-  photos
+  photos,
+  scheduleVotes
 }: ScheduleDetailClientProps) {
   const router = useRouter();
   
@@ -98,6 +101,10 @@ export function ScheduleDetailClient({
   const [myRating, setMyRating] = useState<number>(0);
   const [loadingRatings, setLoadingRatings] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isConfirmWishlistOpen, setIsConfirmWishlistOpen] = useState(false);
+  const [confirmWishlistDate, setConfirmWishlistDate] = useState(trip.startDate);
+  const [confirmWishlistTime, setConfirmWishlistTime] = useState("");
+  const [isConfirmingWishlist, setIsConfirmingWishlist] = useState(false);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -113,6 +120,8 @@ export function ScheduleDetailClient({
   const isOwner = currentUserId ? members.some((m) => m.id === currentUserId && m.role === "owner") : false;
   const isCreator = currentUserId === localSchedule.createdBy;
   const canEditOrDelete = isOwner || isCreator;
+  const isWishlist = localSchedule.status === "wishlist";
+  const wishlistVoteSummary = summarizeScheduleVotes(scheduleVotes, localSchedule.id, currentUserId);
 
   // Parse Schedule description metadata
   function parseDescriptionMeta(description: string): ScheduleMeta {
@@ -217,6 +226,7 @@ export function ScheduleDetailClient({
   const [rates, setRates] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     async function fetchRates() {
+      if (isWishlist) return;
       try {
         const res = await fetch(`https://open.er-api.com/v6/latest/${trip.baseCurrency}`);
         if (res.ok) {
@@ -230,7 +240,7 @@ export function ScheduleDetailClient({
       }
     }
     fetchRates();
-  }, [trip.baseCurrency]);
+  }, [isWishlist, trip.baseCurrency]);
 
   // Treasurer check
   let treasurerId = "";
@@ -344,6 +354,7 @@ export function ScheduleDetailClient({
   useEffect(() => {
     async function loadRatings() {
       if (!associatedPlace) return;
+      if (isWishlist) return;
       const supabase = createSupabaseBrowserClient();
       if (!supabase) return;
       
@@ -383,9 +394,10 @@ export function ScheduleDetailClient({
       }
     }
     loadRatings();
-  }, [associatedPlace]);
+  }, [associatedPlace, isWishlist]);
 
   async function handleRate(stars: number) {
+    if (isWishlist) return;
     if (!associatedPlace) return;
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
@@ -438,6 +450,38 @@ export function ScheduleDetailClient({
     }
   }
 
+  async function handleWishlistVote(vote: boolean) {
+    const formData = new FormData();
+    formData.append("scheduleId", localSchedule.id);
+    formData.append("tripId", trip.id);
+    formData.append("vote", String(vote));
+    await voteOnWishlistScheduleAction(formData);
+    router.refresh();
+  }
+
+  async function handleConfirmWishlist(event: React.FormEvent) {
+    event.preventDefault();
+    setIsConfirmingWishlist(true);
+    try {
+      const formData = new FormData();
+      formData.append("scheduleId", localSchedule.id);
+      formData.append("tripId", trip.id);
+      formData.append("date", confirmWishlistDate);
+      formData.append("time", confirmWishlistTime);
+      await addWishlistToScheduleAction(formData);
+      setLocalSchedule((previous) => ({
+        ...previous,
+        status: "confirmed",
+        startAt: buildLocalDateTimeWithOffset({ date: confirmWishlistDate, time: confirmWishlistTime }),
+        endAt: buildLocalDateTimeWithOffset({ date: confirmWishlistDate, time: confirmWishlistTime })
+      }));
+      setIsConfirmWishlistOpen(false);
+      router.refresh();
+    } finally {
+      setIsConfirmingWishlist(false);
+    }
+  }
+
 
 
   const creatorName = members.find((m) => m.id === schedule.createdBy)?.name || "여행자";
@@ -468,6 +512,23 @@ export function ScheduleDetailClient({
   }
 
   const { dateStr, timeStr } = formatScheduleDateTime();
+  const confirmWishlistDates = (() => {
+    const dates: string[] = [];
+    const start = new Date(trip.startDate);
+    const end = new Date(trip.endDate);
+    const current = new Date(start);
+    while (current <= end) {
+      dates.push(current.toISOString().split("T")[0] ?? trip.startDate);
+      current.setDate(current.getDate() + 1);
+    }
+    return dates;
+  })();
+
+  function confirmWishlistDateLabel(date: string): string {
+    const parsed = new Date(`${date}T00:00:00`);
+    const weekday = ["일", "월", "화", "수", "목", "금", "토"][parsed.getDay()] ?? "";
+    return `${parsed.getMonth() + 1}/${parsed.getDate()} (${weekday})`;
+  }
 
   // Calculation for settlement status metrics
   const totalExpenseAmount = localExpenses.reduce((sum, e) => sum + e.totalAmount, 0);
@@ -756,7 +817,7 @@ export function ScheduleDetailClient({
     <div style={{ paddingBottom: "120px" }}>
       {/* 1. Place style Hero background (Visual Round Frame Integration) */}
       <div className="place-hero" style={{ position: "relative", height: "260px" }}>
-        <Link href={`/trips/${trip.id}/schedule`} className="back-btn" style={{
+        <Link href={isWishlist ? `/trips/${trip.id}/places` : `/trips/${trip.id}/schedule`} className="back-btn" style={{
           position: "absolute",
           top: "20px",
           left: "20px",
@@ -875,7 +936,7 @@ export function ScheduleDetailClient({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
           <div className="place-category" style={{ display: "inline-flex", alignItems: "center", gap: "6px", margin: 0 }}>
             <i className="fa-solid fa-clock" style={{ fontSize: "11px" }}></i>
-            {timeStr ? `${dateStr} • ${timeStr}` : dateStr}
+            {isWishlist ? "미확정 장소" : (timeStr ? `${dateStr} • ${timeStr}` : dateStr)}
           </div>
           <span style={{ fontSize: "12px", color: "var(--muted)", fontWeight: 700 }}>
             👤 작성자: {creatorName}
@@ -886,6 +947,16 @@ export function ScheduleDetailClient({
         <h1 className="place-title" style={{ fontSize: "22px", fontWeight: 900, marginBottom: "8px", color: "var(--fg)" }}>
           {localSchedule.title}
         </h1>
+
+        {isWishlist && (
+          <button
+            onClick={() => { setIsConfirmWishlistOpen(true); setConfirmWishlistDate(trip.startDate); setConfirmWishlistTime(""); }}
+            className="btn-primary"
+            style={{ width: "100%", marginBottom: "16px", padding: "12px", borderRadius: "12px", fontSize: "14px", fontWeight: 800 }}
+          >
+            <i className="fa-solid fa-calendar-check" style={{ marginRight: "6px" }}></i>일정으로 확정
+          </button>
+        )}
 
         {associatedPlace && (
           <div style={{ marginBottom: "20px" }}>
@@ -965,8 +1036,52 @@ export function ScheduleDetailClient({
           </div>
         </div>
 
-        {/* 3.8 Place Ratings Section (Newly Added) */}
-        {associatedPlace && (
+        {isWishlist && (
+          <div className="card" style={{ padding: "20px", marginBottom: "28px", backgroundColor: "var(--surface)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>동행자 투표</h3>
+              <span style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 700 }}>
+                참여 {wishlistVoteSummary.votes.length}명
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: "8px", marginBottom: "16px" }}>
+              <button
+                onClick={() => handleWishlistVote(true)}
+                style={{ flex: 1, padding: "12px", borderRadius: "12px", fontSize: "13px", fontWeight: 800, border: "none", background: wishlistVoteSummary.myVote === true ? "var(--accent)" : "var(--bg)", color: wishlistVoteSummary.myVote === true ? "white" : "var(--fg)", cursor: "pointer" }}
+              >
+                <i className="fa-solid fa-thumbs-up" style={{ marginRight: "6px" }}></i>{wishlistVoteSummary.up}
+              </button>
+              <button
+                onClick={() => handleWishlistVote(false)}
+                style={{ flex: 1, padding: "12px", borderRadius: "12px", fontSize: "13px", fontWeight: 800, border: "none", background: wishlistVoteSummary.myVote === false ? "var(--danger)" : "var(--bg)", color: wishlistVoteSummary.myVote === false ? "white" : "var(--fg)", cursor: "pointer" }}
+              >
+                <i className="fa-solid fa-thumbs-down" style={{ marginRight: "6px" }}></i>{wishlistVoteSummary.down}
+              </button>
+            </div>
+            {wishlistVoteSummary.votes.length > 0 ? (
+              <div style={{ display: "grid", gap: "10px" }}>
+                {wishlistVoteSummary.votes.map((vote) => {
+                  const member = members.find((candidate) => candidate.id === vote.userId);
+                  return (
+                    <div key={vote.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px" }}>
+                      <span style={{ fontWeight: 700, color: "var(--fg)" }}>{member?.name ?? "동행자"}</span>
+                      <span style={{ color: vote.vote ? "var(--accent)" : "var(--danger)", fontWeight: 800 }}>
+                        <i className={vote.vote ? "fa-solid fa-thumbs-up" : "fa-solid fa-thumbs-down"} style={{ marginRight: "5px" }}></i>
+                        {vote.vote ? "가고싶음" : "보류"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ fontSize: "12px", color: "var(--muted)", textAlign: "center", padding: "10px" }}>
+                아직 투표한 동행자가 없습니다.
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isWishlist && associatedPlace && (
           <div className="card" style={{ padding: "20px", marginBottom: "28px", backgroundColor: "var(--surface)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
               <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>동행자 평가 피드백</h3>
@@ -1130,7 +1245,7 @@ export function ScheduleDetailClient({
         </div>
 
 
-        {/* 6. Expenses Section */}
+        {!isWishlist && (
         <div style={{ marginBottom: "28px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
@@ -1312,8 +1427,9 @@ export function ScheduleDetailClient({
             </div>
           )}
         </div>
+        )}
 
-        {/* 7. Photos Section (Newly added as requested!) */}
+        {!isWishlist && (
         <div style={{ marginBottom: "28px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
@@ -1434,6 +1550,7 @@ export function ScheduleDetailClient({
             </div>
           )}
         </div>
+        )}
 
       </div>
 
@@ -1599,6 +1716,66 @@ export function ScheduleDetailClient({
         onConfirm={dialog.onConfirm}
         onCancel={dialog.onCancel}
       />
+
+      {isConfirmWishlistOpen && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(4px)",
+          zIndex: 9000,
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "center"
+        }} onClick={() => setIsConfirmWishlistOpen(false)}>
+          <div
+            style={{
+              backgroundColor: "var(--surface)",
+              width: "100%",
+              borderTopLeftRadius: "24px",
+              borderTopRightRadius: "24px",
+              padding: "24px 20px 0",
+              boxShadow: "0 -20px 40px rgba(0,0,0,0.15)",
+              border: "1px solid var(--border)"
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 style={{ fontSize: "16px", fontWeight: 900, marginBottom: "4px", color: "var(--fg)" }}>
+              일정으로 확정
+            </h3>
+            <p style={{ fontSize: "13px", color: "var(--muted)", marginBottom: "16px" }}>{localSchedule.title}</p>
+            <form onSubmit={handleConfirmWishlist}>
+              <div style={{ marginBottom: "12px" }}>
+                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>날짜</label>
+                <select
+                  value={confirmWishlistDate}
+                  onChange={(event) => setConfirmWishlistDate(event.target.value)}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--border)", fontSize: "14px", background: "var(--bg)", color: "var(--fg)" }}
+                >
+                  {confirmWishlistDates.map((date) => (
+                    <option key={date} value={date}>{confirmWishlistDateLabel(date)}</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ marginBottom: "16px" }}>
+                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>시간 (선택)</label>
+                <input
+                  type="time"
+                  value={confirmWishlistTime}
+                  onChange={(event) => setConfirmWishlistTime(event.target.value)}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--border)", fontSize: "14px", background: "var(--bg)", color: "var(--fg)" }}
+                />
+              </div>
+              <div style={{ display: "flex", gap: "8px", paddingBottom: "env(safe-area-inset-bottom, 24px)", marginBottom: "16px" }}>
+                <button type="button" onClick={() => setIsConfirmWishlistOpen(false)} className="btn-secondary" style={{ flex: 1, padding: "12px" }}>취소</button>
+                <button type="submit" disabled={isConfirmingWishlist} className="btn-primary" style={{ flex: 2, padding: "12px" }}>
+                  {isConfirmingWishlist ? "확정 중..." : "일정 확정"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Centered Lightbox Modal that fits image size with NO download button */}
       {selectedPhoto && (

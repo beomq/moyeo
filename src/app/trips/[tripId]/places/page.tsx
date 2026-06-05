@@ -13,16 +13,18 @@ export default async function PlacesPage({ params }: PlacesPageProps) {
   const workspace = await getTripWorkspace(tripId, { includePhotos: false });
   if (workspace === null) notFound();
 
-  const { trip, places, members, wishlistVotes } = workspace;
-  const wishlistPlaces = places.filter(p => p.isWishlist);
+  const { trip, schedules, places, members, scheduleVotes } = workspace;
+  const wishlistSchedules = schedules
+    .filter((schedule) => schedule.status === "wishlist")
+    .sort((left, right) => left.sortOrder - right.sortOrder);
 
   return (
     <WishlistClient
       trip={trip}
-      places={wishlistPlaces}
-      allPlaces={places}
+      wishlistSchedules={wishlistSchedules}
+      places={places}
       members={members}
-      initialVotes={wishlistVotes}
+      scheduleVotes={scheduleVotes}
     />
   );
 }

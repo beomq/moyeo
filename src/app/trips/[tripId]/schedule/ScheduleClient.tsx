@@ -7,6 +7,7 @@ import { createScheduleAction, quickUpdateScheduleAction } from "@/app/actions";
 import { deleteScheduleAction } from "@/app/deleteActions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember } from "@/lib/types";
 import { buildLocalDateTimeWithOffset, isTimeUnspecifiedDateTime, localDateStringFromDateTime } from "@/lib/scheduleDateTime";
+import { nextConfirmedSortOrderForDate, timelineSchedulesForDate } from "@/lib/scheduleWishlist";
 import { TripNav } from "@/components/TripNav";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CustomDialog } from "@/components/CustomDialog";
@@ -211,11 +212,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     };
   }
 
-  // Filter schedules matching the selected date
-  const filteredSchedules = localSchedules.filter((item) => {
-    const itemDate = item.startAt ? localDateStringFromDateTime(item.startAt, selectedDateStr) : "";
-    return itemDate === selectedDateStr;
-  });
+  const filteredSchedules = timelineSchedulesForDate(localSchedules, selectedDateStr);
+  const nextScheduleSortOrder = nextConfirmedSortOrderForDate(localSchedules, selectedDateStr);
   
   // Sort schedules strictly by sortOrder as requested (so swapping orders works properly)
   const sortedSchedules = [...filteredSchedules].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -351,12 +349,12 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     }
 
     const targetDateSchedules = localSchedules.filter(
-      (s) => localDateStringFromDateTime(s.startAt ?? "", targetDateStr) === targetDateStr && s.id !== item.id
+      (s) => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", targetDateStr) === targetDateStr && s.id !== item.id
     );
     const newSortOrder =
       targetDateSchedules.length > 0
         ? Math.max(...targetDateSchedules.map((s) => s.sortOrder)) + 1
-        : item.sortOrder;
+        : 1;
 
     const updatedSchedules = localSchedules.map((s) =>
       s.id === item.id ? { ...s, startAt: newStartAt, endAt: newEndAt, sortOrder: newSortOrder } : s
@@ -404,7 +402,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
     // 대상 날짜의 기존 일정 (dragItem 제외), 정렬
     const targetDaySchedules = localSchedules
-      .filter(s => localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
+      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
       .sort((a, b) => a.sortOrder - b.sortOrder);
 
     const overIdx = targetDaySchedules.findIndex(s => s.id === overId);
@@ -421,7 +419,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     const updatedFromMap = new Map<string, ScheduleItem>();
     if (fromDayStr !== toDayStr) {
       localSchedules
-        .filter(s => localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
+        .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .forEach((s, i) => updatedFromMap.set(s.id, { ...s, sortOrder: i + 1 }));
     }
@@ -650,7 +648,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
             const dow = getDayOfWeek(date);
             const dayNum = dates.findIndex(d => formatDate(d) === dateStr) + 1;
             const daySchedules = localSchedules
-              .filter(s => localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === dateStr)
+              .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === dateStr)
               .sort((a, b) => a.sortOrder - b.sortOrder);
             return (
               <div key={dateStr}>
@@ -1023,7 +1021,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               <input type="hidden" name="placeLng" value={placeLng} />
               <input type="hidden" name="placeCategory" value={placeCategory} />
               <input type="hidden" name="placeMemo" value={selectedSearchResult ? `[coverImage: ${coverImageFor(selectedSearchResult)}]` : ""} />
-              <input name="sortOrder" type="hidden" value={localSchedules.length + 1} />
+              <input name="sortOrder" type="hidden" value={nextScheduleSortOrder} />
 
               {/* 1. Place Name Input (Editable, Moved to Top) */}
               <div className="input-group" style={{ marginBottom: "16px" }}>

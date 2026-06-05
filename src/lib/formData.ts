@@ -58,12 +58,37 @@ const equalExpenseFormSchema = z.object({
   memo: optionalTextSchema
 });
 
+const wishlistScheduleVoteFormSchema = z.object({
+  tripId: z.string().min(1),
+  scheduleId: z.string().min(1),
+  vote: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+const wishlistScheduleTargetFormSchema = z.object({
+  tripId: z.string().min(1),
+  scheduleId: z.string().min(1)
+});
+
+const wishlistScheduleConfirmFormSchema = z.object({
+  tripId: z.string().min(1),
+  scheduleId: z.string().min(1),
+  date: dateSchema,
+  time: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/u)
+    .optional()
+});
+
 export type TripFormInput = z.infer<typeof tripFormSchema>;
 export type PlaceFormInput = z.infer<typeof placeFormSchema>;
 export type ScheduleFormInput = z.infer<typeof scheduleFormSchema>;
 export type DeleteEntityFormInput = z.infer<typeof deleteEntityFormSchema>;
 export type InviteFormInput = z.infer<typeof inviteFormSchema>;
 export type EqualExpenseFormInput = z.infer<typeof equalExpenseFormSchema>;
+export type WishlistScheduleVoteFormInput = z.infer<typeof wishlistScheduleVoteFormSchema>;
+export type WishlistScheduleTargetFormInput = z.infer<typeof wishlistScheduleTargetFormSchema>;
+export type WishlistScheduleConfirmFormInput = z.infer<typeof wishlistScheduleConfirmFormSchema>;
 
 function optionalString(formData: FormData, key: string): string | undefined {
   const value = formData.get(key);
@@ -140,5 +165,29 @@ export function parseEqualExpenseFormData(formData: FormData): EqualExpenseFormI
     expenseDate: requiredString(formData, "expenseDate"),
     participantIds: formData.getAll("participantIds").filter((value): value is string => typeof value === "string"),
     memo: optionalString(formData, "memo")
+  });
+}
+
+export function parseWishlistScheduleVoteFormData(formData: FormData): WishlistScheduleVoteFormInput {
+  return wishlistScheduleVoteFormSchema.parse({
+    tripId: requiredString(formData, "tripId"),
+    scheduleId: requiredString(formData, "scheduleId"),
+    vote: requiredString(formData, "vote")
+  });
+}
+
+export function parseWishlistScheduleTargetFormData(formData: FormData): WishlistScheduleTargetFormInput {
+  return wishlistScheduleTargetFormSchema.parse({
+    tripId: requiredString(formData, "tripId"),
+    scheduleId: requiredString(formData, "scheduleId")
+  });
+}
+
+export function parseWishlistScheduleConfirmFormData(formData: FormData): WishlistScheduleConfirmFormInput {
+  return wishlistScheduleConfirmFormSchema.parse({
+    tripId: requiredString(formData, "tripId"),
+    scheduleId: requiredString(formData, "scheduleId"),
+    date: requiredString(formData, "date"),
+    time: optionalString(formData, "time")
   });
 }

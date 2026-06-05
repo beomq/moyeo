@@ -1,5 +1,7 @@
 import type { PlaceCategory, TripRole } from "./constants";
 
+export type ScheduleStatus = "confirmed" | "wishlist";
+
 export type Trip = {
   readonly id: string;
   readonly title: string;
@@ -42,6 +44,16 @@ export type ScheduleItem = {
   readonly endAt?: string | null;
   readonly sortOrder: number;
   readonly createdBy: string;
+  readonly status: ScheduleStatus;
+};
+
+export type ScheduleVote = {
+  readonly id: string;
+  readonly tripId: string;
+  readonly scheduleId: string;
+  readonly userId: string;
+  readonly vote: boolean;
+  readonly createdAt: string;
 };
 
 export type ExpenseParticipant = {
@@ -89,13 +101,4 @@ export type RouteStop = {
   readonly label: string;
   readonly lat: number;
   readonly lng: number;
-};
-
-export type PlaceVote = {
-  readonly id: string;
-  readonly tripId: string;
-  readonly placeId: string;
-  readonly userId: string;
-  readonly vote: boolean;
-  readonly createdAt: string;
 };

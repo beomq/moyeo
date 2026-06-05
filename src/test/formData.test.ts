@@ -1,5 +1,15 @@
 import { describe, expect, it } from "bun:test";
-import { parseDeleteEntityFormData, parseEqualExpenseFormData, parseInviteFormData, parsePlaceFormData, parseScheduleFormData, parseTripFormData } from "@/lib/formData";
+import {
+  parseDeleteEntityFormData,
+  parseEqualExpenseFormData,
+  parseInviteFormData,
+  parsePlaceFormData,
+  parseScheduleFormData,
+  parseTripFormData,
+  parseWishlistScheduleConfirmFormData,
+  parseWishlistScheduleTargetFormData,
+  parseWishlistScheduleVoteFormData
+} from "@/lib/formData";
 
 function form(entries: readonly (readonly [string, string])[]): FormData {
   const formData = new FormData();
@@ -113,5 +123,50 @@ describe("form data parsers", () => {
     // Then
     expect(result.currency).toBe("JPY");
     expect(result.participantIds).toEqual(["u-owner", "u-editor"]);
+  });
+
+  it("parses wishlist schedule vote form into a boolean vote", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["scheduleId", "schedule-1"],
+      ["vote", "false"]
+    ]);
+
+    // When
+    const result = parseWishlistScheduleVoteFormData(data);
+
+    // Then
+    expect(result).toEqual({ tripId: "tokyo-2026", scheduleId: "schedule-1", vote: false });
+  });
+
+  it("parses wishlist schedule confirmation with optional empty time", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["scheduleId", "schedule-1"],
+      ["date", "2026-04-11"],
+      ["time", ""]
+    ]);
+
+    // When
+    const result = parseWishlistScheduleConfirmFormData(data);
+
+    // Then
+    expect(result).toEqual({ tripId: "tokyo-2026", scheduleId: "schedule-1", date: "2026-04-11" });
+  });
+
+  it("parses wishlist schedule target form for delete-style actions", () => {
+    // Given
+    const data = form([
+      ["tripId", "tokyo-2026"],
+      ["scheduleId", "schedule-1"]
+    ]);
+
+    // When
+    const result = parseWishlistScheduleTargetFormData(data);
+
+    // Then
+    expect(result).toEqual({ tripId: "tokyo-2026", scheduleId: "schedule-1" });
   });
 });
