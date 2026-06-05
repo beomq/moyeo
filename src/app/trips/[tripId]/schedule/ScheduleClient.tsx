@@ -62,6 +62,13 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
   const [moveDateMenuIdx, setMoveDateMenuIdx] = useState<number | null>(null);
 
+  // 편집 모드 States
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editDragId, setEditDragId] = useState<string | null>(null);
+  const [editOverId, setEditOverId] = useState<string | null>(null);
+  const editLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editTouchStartPos = useRef<{ x: number; y: number } | null>(null);
+
   // Drag and Drop States
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -139,6 +146,16 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       setPlaceCategory("etc");
     }
   }, [isModalOpen]);
+
+  // 편집 모드 중 wiggle 애니메이션 CSS 주입
+  useEffect(() => {
+    if (!isEditMode) return;
+    const style = document.createElement("style");
+    style.id = "edit-mode-wiggle";
+    style.textContent = "@keyframes wiggle { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }";
+    document.head.appendChild(style);
+    return () => { document.getElementById("edit-mode-wiggle")?.remove(); };
+  }, [isEditMode]);
 
   // Helper to open alert dialog
   function showAlertDialog(title: string, message: string, onConfirm: () => void = () => {}) {
@@ -338,6 +355,126 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     router.refresh();
   }
 
+  async function commitEditMove(dragId: string, overId: string) {
+    const dragItem = localSchedules.find(s => s.id === dragId);
+    const overItem = localSchedules.find(s => s.id === overId);
+    if (!dragItem || !overItem) return;
+
+    const fromDayStr = localDateStringFromDateTime(dragItem.startAt ?? "", trip.startDate);
+    const toDayStr = localDateStringFromDateTime(overItem.startAt ?? "", trip.startDate);
+
+    let newStartAt = dragItem.startAt ?? "";
+    let newEndAt = dragItem.endAt ?? "";
+
+    if (fromDayStr !== toDayStr) {
+      const isTimeUnspecified = isTimeUnspecifiedDateTime(dragItem.startAt ?? "");
+      if (isTimeUnspecified || !dragItem.startAt) {
+        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr });
+        newEndAt = newStartAt;
+      } else {
+        const sd = new Date(dragItem.startAt);
+        const timeStr = `${String(sd.getHours()).padStart(2, "0")}:${String(sd.getMinutes()).padStart(2, "0")}`;
+        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: timeStr });
+        const ed = new Date(dragItem.endAt ?? dragItem.startAt);
+        const endTimeStr = `${String(ed.getHours()).padStart(2, "0")}:${String(ed.getMinutes()).padStart(2, "0")}`;
+        newEndAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: endTimeStr });
+      }
+    }
+
+    // 대상 날짜의 기존 일정 (dragItem 제외), 정렬
+    const targetDaySchedules = localSchedules
+      .filter(s => localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const overIdx = targetDaySchedules.findIndex(s => s.id === overId);
+    const insertIdx = overIdx >= 0 ? overIdx : targetDaySchedules.length;
+
+    const newTargetOrder = [
+      ...targetDaySchedules.slice(0, insertIdx),
+      { ...dragItem, startAt: newStartAt, endAt: newEndAt },
+      ...targetDaySchedules.slice(insertIdx)
+    ];
+    const updatedTargetMap = new Map(newTargetOrder.map((s, i) => [s.id, { ...s, sortOrder: i + 1 }]));
+
+    // 출발 날짜 재정렬 (날짜 변경된 경우)
+    const updatedFromMap = new Map<string, ScheduleItem>();
+    if (fromDayStr !== toDayStr) {
+      localSchedules
+        .filter(s => localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .forEach((s, i) => updatedFromMap.set(s.id, { ...s, sortOrder: i + 1 }));
+    }
+
+    const newLocalSchedules = localSchedules.map(s => {
+      if (updatedTargetMap.has(s.id)) return updatedTargetMap.get(s.id)!;
+      if (updatedFromMap.has(s.id)) return updatedFromMap.get(s.id)!;
+      return s;
+    });
+    setLocalSchedules(newLocalSchedules);
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      const changedIds = new Set([...updatedTargetMap.keys(), ...updatedFromMap.keys()]);
+      await Promise.all(Array.from(changedIds).map(id => {
+        const s = newLocalSchedules.find(x => x.id === id);
+        if (!s) return Promise.resolve();
+        return supabase.from("schedules")
+          .update({ start_at: s.startAt as string, end_at: (s.endAt ?? s.startAt) as string, sort_order: s.sortOrder })
+          .eq("id", id);
+      }));
+    }
+  }
+
+  function handleEditCardTouchStart(e: React.TouchEvent, schedId: string) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    editTouchStartPos.current = { x: touch.clientX, y: touch.clientY };
+    if (editLongPressTimer.current) clearTimeout(editLongPressTimer.current);
+    editLongPressTimer.current = setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(30);
+      setEditDragId(schedId);
+    }, 200);
+  }
+
+  function handleEditCardTouchMove(e: React.TouchEvent) {
+    const touch = e.touches[0];
+    if (!touch) return;
+
+    if (!editDragId) {
+      const start = editTouchStartPos.current;
+      if (start && (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)) {
+        if (editLongPressTimer.current) {
+          clearTimeout(editLongPressTimer.current);
+          editLongPressTimer.current = null;
+        }
+      }
+      return;
+    }
+
+    e.preventDefault();
+
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const card = el?.closest('[data-edit-sched-id]');
+    if (card) {
+      const overId = card.getAttribute('data-edit-sched-id');
+      if (overId && overId !== editDragId) setEditOverId(overId);
+    }
+  }
+
+  async function handleEditCardTouchEnd() {
+    if (editLongPressTimer.current) {
+      clearTimeout(editLongPressTimer.current);
+      editLongPressTimer.current = null;
+    }
+    editTouchStartPos.current = null;
+
+    if (editDragId && editOverId && editDragId !== editOverId) {
+      await commitEditMove(editDragId, editOverId);
+    }
+    setEditDragId(null);
+    setEditOverId(null);
+  }
+
   // Drag & Drop handlers
   const handleDragStart = (e: React.DragEvent, index: number) => {
     const currentItem = sortedSchedules[index];
@@ -384,8 +521,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     longPressTimerRef.current = setTimeout(() => {
       if (navigator.vibrate) navigator.vibrate(60);
-      setTouchDragIndex(idx);
-      setTouchOverIndex(idx);
+      setIsEditMode(true);
     }, 500);
   }
 
@@ -452,27 +588,103 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   return (
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
-        <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>전체 일정</h2>
+        {isEditMode ? (
+          <>
+            <span style={{ fontSize: "16px", fontWeight: 800 }}>일정 편집</span>
+            <button
+              onClick={() => { setIsEditMode(false); setEditDragId(null); setEditOverId(null); }}
+              style={{ fontSize: "13px", fontWeight: 800, color: "var(--accent)", padding: "6px 16px", background: "var(--accent-subtle)", borderRadius: "10px", border: "none", cursor: "pointer" }}
+            >완료</button>
+          </>
+        ) : (
+          <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>전체 일정</h2>
+        )}
       </header>
       {/* Date selector tabs */}
-      <div className="date-selector" style={{ marginTop: "8px" }}>
-        {dates.map((date) => {
-          const dateStr = formatDate(date);
-          const isActive = dateStr === selectedDateStr;
-          return (
-            <button
-              key={dateStr}
-              onClick={() => setSelectedDateStr(dateStr)}
-              className={`date-btn ${isActive ? "active" : ""}`}
-            >
-              <div className="day">{getDayOfWeek(date)}</div>
-              <div className="date">{`${date.getMonth() + 1}/${date.getDate()}`}</div>
-            </button>
-          );
-        })}
-      </div>
+      {!isEditMode && (
+        <div className="date-selector" style={{ marginTop: "8px" }}>
+          {dates.map((date) => {
+            const dateStr = formatDate(date);
+            const isActive = dateStr === selectedDateStr;
+            return (
+              <button
+                key={dateStr}
+                onClick={() => setSelectedDateStr(dateStr)}
+                className={`date-btn ${isActive ? "active" : ""}`}
+              >
+                <div className="day">{getDayOfWeek(date)}</div>
+                <div className="date">{`${date.getMonth() + 1}/${date.getDate()}`}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Timeline view */}
+      {isEditMode ? (
+        /* 편집 모드: 모든 날짜 그룹 */
+        <div style={{ padding: "8px 0" }}>
+          {dates.map(date => {
+            const dateStr = formatDate(date);
+            const dow = getDayOfWeek(date);
+            const dayNum = dates.findIndex(d => formatDate(d) === dateStr) + 1;
+            const daySchedules = localSchedules
+              .filter(s => localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === dateStr)
+              .sort((a, b) => a.sortOrder - b.sortOrder);
+            return (
+              <div key={dateStr}>
+                <div style={{ padding: "10px 20px 4px", fontSize: "11px", fontWeight: 800, color: "var(--muted)", letterSpacing: "0.05em" }}>
+                  {`${date.getMonth()+1}/${date.getDate()} (${dow}) · ${dayNum}일차`}
+                </div>
+                {daySchedules.length === 0 ? (
+                  <div style={{ margin: "0 16px 8px", padding: "10px", borderRadius: "12px", border: "1px dashed var(--border)", textAlign: "center", color: "var(--border)", fontSize: "11px" }}>—</div>
+                ) : (
+                  daySchedules.map(item => {
+                    const isDragging = editDragId === item.id;
+                    const isOver = editOverId === item.id && !isDragging;
+                    const timeRange = formatTimeRange(item.startAt);
+                    return (
+                      <div
+                        key={item.id}
+                        data-edit-sched-id={item.id}
+                        onTouchStart={(e) => handleEditCardTouchStart(e, item.id)}
+                        onTouchMove={handleEditCardTouchMove}
+                        onTouchEnd={handleEditCardTouchEnd}
+                        style={{
+                          margin: "0 16px 8px",
+                          padding: "12px 14px",
+                          background: "var(--surface)",
+                          border: isOver ? "2px solid var(--accent)" : "1px solid var(--border)",
+                          borderRadius: "14px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "10px",
+                          opacity: isDragging ? 0.25 : 1,
+                          animation: isDragging ? "none" : "wiggle 0.4s ease-in-out infinite alternate",
+                          cursor: "grab",
+                          userSelect: "none",
+                          transform: isOver ? "scale(1.02)" : "scale(1)",
+                          transition: "transform 0.1s, opacity 0.1s, border-color 0.1s"
+                        }}
+                      >
+                        <i className="fa-solid fa-grip-lines" style={{ color: "var(--muted)", fontSize: "16px", flexShrink: 0 }}></i>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--accent)", marginBottom: "2px", fontFamily: "var(--font-mono)" }}>
+                            {timeRange || "시간 미지정"}
+                          </div>
+                          <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {item.title}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
       <div className="timeline">
         {sortedSchedules.length === 0 ? (
           <div className="card" style={{ 
@@ -706,16 +918,19 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
           })
         )}
       </div>
+      )}
 
       {/* Floating Add Button */}
-      <button
-        onClick={() => setIsModalOpen(true)}
-        className="btn-fab"
-        style={{ bottom: "100px", right: "24px" }}
-        aria-label="일정 추가"
-      >
-        <i className="fa-solid fa-plus"></i>
-      </button>
+      {!isEditMode && (
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="btn-fab"
+          style={{ bottom: "100px", right: "24px" }}
+          aria-label="일정 추가"
+        >
+          <i className="fa-solid fa-plus"></i>
+        </button>
+      )}
 
       {/* RENEWED BEAUTIFUL ADD SCHEDULE MODAL */}
       {isModalOpen && (
