@@ -434,13 +434,27 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
         </p>
         
         {totalToSend > 0 ? (
-          <h3 style={{ fontSize: "24px", marginBottom: "16px" }}>
-            보낼 금액: {currencySymbol(trip.baseCurrency)} {totalToSend.toLocaleString()}
-          </h3>
+          <div style={{ marginBottom: "16px" }}>
+            <h3 style={{ fontSize: "24px", margin: 0 }}>
+              보낼 금액: {currencySymbol(trip.baseCurrency)} {totalToSend.toLocaleString()}
+            </h3>
+            {trip.baseCurrency !== "KRW" && rates?.["KRW"] && (
+              <p style={{ fontSize: "13px", opacity: 0.8, margin: "4px 0 0" }}>
+                ≈ ₩{Math.round(totalToSend * (rates["KRW"] ?? 1)).toLocaleString()}
+              </p>
+            )}
+          </div>
         ) : totalToReceive > 0 ? (
-          <h3 style={{ fontSize: "24px", marginBottom: "16px" }}>
-            받을 금액: {currencySymbol(trip.baseCurrency)} {totalToReceive.toLocaleString()}
-          </h3>
+          <div style={{ marginBottom: "16px" }}>
+            <h3 style={{ fontSize: "24px", margin: 0 }}>
+              받을 금액: {currencySymbol(trip.baseCurrency)} {totalToReceive.toLocaleString()}
+            </h3>
+            {trip.baseCurrency !== "KRW" && rates?.["KRW"] && (
+              <p style={{ fontSize: "13px", opacity: 0.8, margin: "4px 0 0" }}>
+                ≈ ₩{Math.round(totalToReceive * (rates["KRW"] ?? 1)).toLocaleString()}
+              </p>
+            )}
+          </div>
         ) : (
           <h3 style={{ fontSize: "24px", marginBottom: "16px" }}>
             정산할 금액이 없습니다.
@@ -451,7 +465,12 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
           {myTransfersToSend.map((t) => (
             <div key={`${t.fromUserId}-${t.toUserId}`} className="settlement-item">
               <span className="text-sm">To. {memberName(t.toUserId)}</span>
-              <span className="font-bold">{currencySymbol(trip.baseCurrency)} {Math.round(t.amount).toLocaleString()}</span>
+              <div style={{ textAlign: "right" }}>
+                <span className="font-bold">{currencySymbol(trip.baseCurrency)} {Math.round(t.amount).toLocaleString()}</span>
+                {trip.baseCurrency !== "KRW" && rates?.["KRW"] && (
+                  <div style={{ fontSize: "10px", opacity: 0.8 }}>≈ ₩{Math.round(t.amount * (rates["KRW"] ?? 1)).toLocaleString()}</div>
+                )}
+              </div>
             </div>
           ))}
           {myTransfersToReceive.map((t) => {
@@ -840,6 +859,11 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                           {exp.currency !== trip.baseCurrency && (
                             <div style={{ fontSize: "10px", color: isLiveFx ? "var(--accent)" : "var(--muted)" }}>
                               ≈ {currencySymbol(trip.baseCurrency)} {exp.amountBase.toLocaleString()} {isLiveFx && "[실시간]"}
+                            </div>
+                          )}
+                          {trip.baseCurrency !== "KRW" && rates?.["KRW"] && (
+                            <div style={{ fontSize: "10px", color: "var(--muted)" }}>
+                              ≈ ₩{Math.round(exp.amountBase * (rates["KRW"] ?? 1)).toLocaleString()}
                             </div>
                           )}
                         </div>
