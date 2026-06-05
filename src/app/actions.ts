@@ -156,6 +156,27 @@ export async function updatePlaceAction(formData: FormData): Promise<void> {
   }
 }
 
+export async function quickUpdateScheduleAction(formData: FormData): Promise<void> {
+  const id = formData.get("id") as string;
+  const tripId = formData.get("tripId") as string;
+  const title = formData.get("title") as string;
+  const startAt = formData.get("startAt") as string | null;
+  const endAt = formData.get("endAt") as string | null;
+  const memo = (formData.get("memo") as string) ?? "";
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+
+  const description = JSON.stringify({ memo, links: [] });
+
+  if (startAt) {
+    await supabase.from("schedules").update({ title, description, start_at: startAt, end_at: endAt ?? startAt }).eq("id", id);
+  } else {
+    await supabase.from("schedules").update({ title, description }).eq("id", id);
+  }
+  revalidatePath(`/trips/${tripId}/schedule`);
+}
+
 export async function createScheduleAction(formData: FormData): Promise<void> {
   const input = parseScheduleFormData(formData);
   const supabase = await createSupabaseServerClient();
