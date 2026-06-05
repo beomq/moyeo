@@ -12,13 +12,14 @@ type AddPlaceModalProps = {
   readonly trip: Trip;
   readonly onClose: () => void;
   readonly redirectTo?: string;
+  readonly isWishlist?: boolean;
 };
 
 function coercePlaceCategory(value: string): PlaceCategory {
   return placeCategories.find((category) => category === value) ?? "etc";
 }
 
-export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps) {
+export function AddPlaceModal({ trip, onClose, redirectTo, isWishlist }: AddPlaceModalProps) {
   const prefix = trip.title.replace(/\s*여행\s*$/, "").trim();
   const placeSearch = usePlaceSearch();
   const [selectedPlace, setSelectedPlace] = useState<PlaceSearchResult | null>(null);
@@ -168,6 +169,7 @@ export function AddPlaceModal({ trip, onClose, redirectTo }: AddPlaceModalProps)
             <form className="stacked-form" action={createPlaceAction} onSubmit={onClose}>
               <input name="tripId" type="hidden" value={trip.id} />
               {redirectTo === undefined ? null : <input name="redirectTo" type="hidden" value={redirectTo} />}
+              {isWishlist && <input name="isWishlist" type="hidden" value="true" />}
               <input name="name" type="hidden" value={selectedPlace.name} />
               <input name="address" type="hidden" value={selectedPlace.address} />
               <input name="lat" type="hidden" value={selectedPlace.lat} />

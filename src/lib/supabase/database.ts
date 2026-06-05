@@ -79,6 +79,7 @@ export type PlaceRow = {
   readonly category: "airport" | "accommodation" | "restaurant" | "cafe" | "landmark" | "shopping" | "transport" | "etc";
   readonly memo: string | null;
   readonly review: string | null;
+  readonly is_wishlist: boolean;
   readonly created_by: string;
   readonly created_at: string;
   readonly updated_at: string;

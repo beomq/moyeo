@@ -64,6 +64,7 @@ export async function createPlaceAction(formData: FormData): Promise<void> {
     throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
   }
   const userId = await currentUserIdOrRedirect(targetRedirect);
+  const isWishlist = formData.get("isWishlist") === "true";
   const { error } = await supabase.from("places").insert({
     trip_id: input.tripId,
     name: input.name,
@@ -73,6 +74,7 @@ export async function createPlaceAction(formData: FormData): Promise<void> {
     category: input.category,
     memo: input.memo ?? null,
     review: input.review ?? null,
+    is_wishlist: isWishlist,
     created_by: userId
   });
   if (error !== null) {
