@@ -1085,7 +1085,7 @@ export async function deletePushSubscriptionAction(endpoint: string): Promise<vo
   }
 }
 
-export async function sendSettlementReminderAction(formData: FormData): Promise<void> {
+export async function sendSettlementReminderAction(formData: FormData): Promise<{ ok: boolean; detail?: string; reason?: string }> {
   const tripId = formData.get("tripId") as string;
   const toUserId = formData.get("toUserId") as string;
   const fromUserId = formData.get("fromUserId") as string;
@@ -1094,12 +1094,12 @@ export async function sendSettlementReminderAction(formData: FormData): Promise<
 
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
-    throw new Error("Supabase 환경 변수가 정의되지 않았습니다.");
+    return { ok: false, reason: "supabase_missing" };
   }
   const userId = await currentUserIdOrRedirect(`/trips/${tripId}/expenses`);
 
   if (userId !== toUserId) {
-    throw new Error("권한이 없습니다.");
+    return { ok: false, reason: "unauthorized" };
   }
 
   const { data: senderProfile } = await supabase
@@ -1110,10 +1110,17 @@ export async function sendSettlementReminderAction(formData: FormData): Promise<
 
   const senderName = senderProfile?.name || "결제자";
 
-  await triggerPushNotification({
+  const result = await triggerPushNotification({
     userIds: [fromUserId],
     title: "여행 경비 정산 요청 💸",
     body: `${senderName}님이 정산 금액 ${Math.round(amount).toLocaleString()}원 송금을 요청했습니다.`,
     url: `/trips/${tripId}/expenses`
   });
+
+  if (!result.ok) {
+    return { ok: false, reason: result.reason };
+  }
+
+  return { ok: true, detail: `${result.sent}/${result.total} subscriptions notified` };
 }
+

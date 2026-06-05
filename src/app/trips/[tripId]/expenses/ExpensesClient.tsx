@@ -49,13 +49,29 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       fd.append("fromUserId", debtorId);    // 채무자 (돈 보낼 사람)
       fd.append("amount", String(amount));
 
-      await sendSettlementReminderAction(fd);
-      alert(`${memberName(debtorId)}님에게 정산 요청 알림을 보냈습니다!`);
+      const result = await sendSettlementReminderAction(fd);
+
+      if (result.ok) {
+        alert(`${memberName(debtorId)}님에게 정산 요청 알림을 보냈습니다! (${result.detail ?? ""})`);
+      } else {
+        const reasonMsg: Record<string, string> = {
+          admin_client_missing: "서버에 SUPABASE_SERVICE_ROLE_KEY 환경 변수가 없습니다. Vercel 설정을 확인해 주세요.",
+          no_target_users: "알림 대상 유저 ID가 없습니다.",
+          no_subscription: "상대방이 알림을 구독하지 않았습니다. 상대방이 마이페이지에서 알림을 켜야 합니다.",
+          unauthorized: "권한이 없습니다.",
+          supabase_missing: "Supabase 연결 오류가 발생했습니다.",
+        };
+        const reason = result.reason ?? "";
+        const msg = reasonMsg[reason] ?? `알림 전송 실패: ${reason}`;
+        alert(`⚠️ ${msg}`);
+        console.error("정산 알림 실패:", result);
+      }
     } catch (err: any) {
-      console.error("정산 알림 발송 실패:", err);
+      console.error("정산 알림 발송 예외:", err);
       alert("알림을 발송하는 도중 오류가 발생했습니다.");
     }
   }
+
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
