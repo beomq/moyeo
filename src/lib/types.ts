@@ -29,6 +29,7 @@ export type Place = {
   readonly category: PlaceCategory;
   readonly memo: string;
   readonly review: string;
+  readonly isWishlist: boolean;
 };
 
 export type ScheduleItem = {
@@ -88,4 +89,13 @@ export type RouteStop = {
   readonly label: string;
   readonly lat: number;
   readonly lng: number;
+};
+
+export type PlaceVote = {
+  readonly id: string;
+  readonly tripId: string;
+  readonly placeId: string;
+  readonly userId: string;
+  readonly vote: boolean;
+  readonly createdAt: string;
 };

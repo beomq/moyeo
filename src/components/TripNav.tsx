@@ -24,6 +24,12 @@ export function TripNav({ tripId }: TripNavProps) {
       exact: false
     },
     {
+      href: `/trips/${tripId}/places`,
+      label: "장소",
+      icon: "fa-solid fa-map-pin",
+      exact: false
+    },
+    {
       href: `/trips/${tripId}/expenses`,
       label: "경비",
       icon: "fa-solid fa-receipt",

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeAvatarPath, signAvatarUrlMap } from "@/lib/supabase/avatar";
-import type { Expense, Photo, Place, ScheduleItem, Trip, TripMember } from "@/lib/types";
+import type { Expense, Photo, Place, PlaceVote, ScheduleItem, Trip, TripMember } from "@/lib/types";
 import type { Database, ExpenseRow, PhotoRow, PlaceRow, ScheduleRow, TripMemberRow, TripRow } from "@/lib/supabase/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -13,6 +13,7 @@ export type TripWorkspace = {
   readonly schedules: readonly ScheduleItem[];
   readonly expenses: readonly Expense[];
   readonly photos: readonly Photo[];
+  readonly wishlistVotes: readonly PlaceVote[];
 };
 
 export class TripRepositoryError extends Error {
@@ -88,7 +89,8 @@ function mapPlace(row: PlaceRow, signedUrls?: ReadonlyMap<string, string>): Plac
     lng: row.lng,
     category: row.category,
     memo: memo,
-    review: row.review ?? ""
+    review: row.review ?? "",
+    isWishlist: (row as any).is_wishlist ?? false
   };
 }
 
@@ -226,13 +228,14 @@ export const getTripWorkspace = cache(async (
     ? requireData(supabase.from("photos").select("*").eq("trip_id", tripId).order("taken_at"))
     : Promise.resolve([] as any[]);
 
-  const [tripRow, members, places, schedules, expenses, photoRows] = await Promise.all([
+  const [tripRow, members, places, schedules, expenses, photoRows, votesRows] = await Promise.all([
     requireData(supabase.from("trips").select("*").eq("id", tripId).maybeSingle()),
     requireData(supabase.from("trip_members").select("*, profiles(name, email, avatar_url)").eq("trip_id", tripId).eq("status", "accepted")),
     requireData(supabase.from("places").select("*").eq("trip_id", tripId).order("created_at")),
     requireData(supabase.from("schedules").select("*").eq("trip_id", tripId).order("sort_order")),
     requireData(supabase.from("expenses").select("*, expense_participants(*)").eq("trip_id", tripId).order("expense_date")),
-    photoQuery
+    photoQuery,
+    supabase.from("place_votes").select("*").eq("trip_id", tripId).then(r => r.data ?? [])
   ]);
   const trip = tripRow as unknown as TripRow;
 
@@ -290,7 +293,15 @@ export const getTripWorkspace = cache(async (
     places: places.map((p) => mapPlace(p, assetSignedUrls)),
     schedules: schedules.map(mapSchedule),
     expenses: expenses.map(mapExpense),
-    photos: includePhotos ? photoRows.map((photo) => mapPhoto(photo, photoSignedUrls)) : []
+    photos: includePhotos ? photoRows.map((photo) => mapPhoto(photo, photoSignedUrls)) : [],
+    wishlistVotes: (votesRows as any[]).map(v => ({
+      id: v.id,
+      tripId: v.trip_id,
+      placeId: v.place_id,
+      userId: v.user_id,
+      vote: v.vote,
+      createdAt: v.created_at
+    }))
   };
 });
 

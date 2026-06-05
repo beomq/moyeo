@@ -597,6 +597,57 @@ export async function updateTripAction(formData: FormData): Promise<void> {
   revalidatePath(`/trips/${tripId}`);
 }
 
+export async function voteOnWishlistAction(formData: FormData): Promise<void> {
+  const placeId = formData.get("placeId") as string;
+  const tripId = formData.get("tripId") as string;
+  const vote = formData.get("vote") === "true";
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 환경 변수 없음");
+
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error("로그인 필요");
+
+  await (supabase as any).from("place_votes").upsert(
+    { trip_id: tripId, place_id: placeId, user_id: userId, vote },
+    { onConflict: "place_id,user_id" }
+  );
+
+  revalidatePath(`/trips/${tripId}/places`);
+}
+
+export async function addWishlistPlaceAction(formData: FormData): Promise<void> {
+  const tripId = formData.get("tripId") as string;
+  const name = formData.get("name") as string;
+  const address = (formData.get("address") as string) ?? "";
+  const lat = parseFloat(formData.get("lat") as string) || 0;
+  const lng = parseFloat(formData.get("lng") as string) || 0;
+  const category = (formData.get("category") as string) ?? "etc";
+  const memo = (formData.get("memo") as string) ?? "";
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error("로그인 필요");
+
+  await supabase.from("places").insert({
+    trip_id: tripId,
+    name,
+    address,
+    lat,
+    lng,
+    category,
+    memo,
+    is_wishlist: true,
+    created_by: userId
+  } as any);
+
+  revalidatePath(`/trips/${tripId}/places`);
+}
+
 export async function updateProfileAction(formData: FormData): Promise<void> {
   const nameValue = formData.get("name");
   const name = typeof nameValue === "string" ? nameValue.trim().slice(0, 2) : "";
