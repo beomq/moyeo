@@ -74,6 +74,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [dragPosition, setDragPosition] = useState<{ x: number; y: number } | null>(null);
   const touchStartOffset = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragStartDate = useRef<string | null>(null);
 
   // (바텀시트 제거됨 — 카드 클릭 시 바로 상세 페이지로 이동)
 
@@ -254,6 +255,10 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     if (!touch) return;
     setEditDragId(item.id);
 
+    // 드래그를 시작한 시점의 날짜 저장
+    const dateStr = localDateStringFromDateTime(item.startAt ?? "", trip.startDate);
+    dragStartDate.current = dateStr;
+
     const rect = e.currentTarget.closest('[data-edit-sched-id]')?.getBoundingClientRect();
     if (rect) {
       touchStartOffset.current = {
@@ -275,6 +280,9 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   }
 
   function performSwap(dragId: string, overId: string, targetDateStr: string) {
+    // 드래그 시작 날짜와 오버 대상 날짜가 다르면 스왑 차단 (오직 동일 날짜 내부 스왑만 허용)
+    if (dragStartDate.current !== targetDateStr) return;
+
     const dragItem = localSchedules.find(s => s.id === dragId);
     const overItem = localSchedules.find(s => s.id === overId);
     if (!dragItem || !overItem) return;
@@ -282,23 +290,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     const fromDayStr = localDateStringFromDateTime(dragItem.startAt ?? "", trip.startDate);
     const toDayStr = targetDateStr;
 
-    let newStartAt = dragItem.startAt ?? "";
-    let newEndAt = dragItem.endAt ?? "";
-
-    if (fromDayStr !== toDayStr) {
-      const isTimeUnspecified = isTimeUnspecifiedDateTime(dragItem.startAt ?? "");
-      if (isTimeUnspecified || !dragItem.startAt) {
-        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr });
-        newEndAt = newStartAt;
-      } else {
-        const sd = new Date(dragItem.startAt);
-        const timeStr = `${String(sd.getHours()).padStart(2, "0")}:${String(sd.getMinutes()).padStart(2, "0")}`;
-        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: timeStr });
-        const ed = new Date(dragItem.endAt ?? dragItem.startAt);
-        const endTimeStr = `${String(ed.getHours()).padStart(2, "0")}:${String(ed.getMinutes()).padStart(2, "0")}`;
-        newEndAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: endTimeStr });
-      }
-    }
+    // 만에 하나 두 일정의 실질 날짜가 달라도 스왑 차단
+    if (fromDayStr !== toDayStr) return;
 
     const targetDaySchedules = localSchedules
       .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
@@ -309,88 +302,20 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
     const newTargetOrder = [
       ...targetDaySchedules.slice(0, insertIdx),
-      { ...dragItem, startAt: newStartAt, endAt: newEndAt },
+      { ...dragItem },
       ...targetDaySchedules.slice(insertIdx)
     ];
 
     const updatedTargetMap = new Map(newTargetOrder.map((s, i) => [s.id, { ...s, sortOrder: i + 1 }]));
 
-    const updatedFromMap = new Map<string, ScheduleItem>();
-    if (fromDayStr !== toDayStr) {
-      localSchedules
-        .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .forEach((s, i) => updatedFromMap.set(s.id, { ...s, sortOrder: i + 1 }));
-    }
-
     const newLocalSchedules = localSchedules.map(s => {
       if (s.id === dragId) {
         return {
           ...s,
-          startAt: newStartAt,
-          endAt: newEndAt,
           sortOrder: updatedTargetMap.get(dragId)?.sortOrder ?? s.sortOrder
         };
       }
       if (updatedTargetMap.has(s.id)) return updatedTargetMap.get(s.id)!;
-      if (updatedFromMap.has(s.id)) return updatedFromMap.get(s.id)!;
-      return s;
-    });
-
-    setLocalSchedules(newLocalSchedules);
-  }
-
-  function performMoveToEmptyZone(dragId: string, toDayStr: string) {
-    const dragItem = localSchedules.find(s => s.id === dragId);
-    if (!dragItem) return;
-
-    const fromDayStr = localDateStringFromDateTime(dragItem.startAt ?? "", trip.startDate);
-    if (fromDayStr === toDayStr) return;
-
-    let newStartAt = dragItem.startAt ?? "";
-    let newEndAt = dragItem.endAt ?? "";
-
-    const isTimeUnspecified = isTimeUnspecifiedDateTime(dragItem.startAt ?? "");
-    if (isTimeUnspecified || !dragItem.startAt) {
-      newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr });
-      newEndAt = newStartAt;
-    } else {
-      const sd = new Date(dragItem.startAt);
-      const timeStr = `${String(sd.getHours()).padStart(2, "0")}:${String(sd.getMinutes()).padStart(2, "0")}`;
-      newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: timeStr });
-      const ed = new Date(dragItem.endAt ?? dragItem.startAt);
-      const endTimeStr = `${String(ed.getHours()).padStart(2, "0")}:${String(ed.getMinutes()).padStart(2, "0")}`;
-      newEndAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: endTimeStr });
-    }
-
-    const targetDaySchedules = localSchedules
-      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-
-    const newTargetOrder = [
-      ...targetDaySchedules,
-      { ...dragItem, startAt: newStartAt, endAt: newEndAt }
-    ];
-
-    const updatedTargetMap = new Map(newTargetOrder.map((s, i) => [s.id, { ...s, sortOrder: i + 1 }]));
-
-    const updatedFromMap = new Map<string, ScheduleItem>();
-    localSchedules
-      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .forEach((s, i) => updatedFromMap.set(s.id, { ...s, sortOrder: i + 1 }));
-
-    const newLocalSchedules = localSchedules.map(s => {
-      if (s.id === dragId) {
-        return {
-          ...s,
-          startAt: newStartAt,
-          endAt: newEndAt,
-          sortOrder: updatedTargetMap.get(dragId)?.sortOrder ?? s.sortOrder
-        };
-      }
-      if (updatedTargetMap.has(s.id)) return updatedTargetMap.get(s.id)!;
-      if (updatedFromMap.has(s.id)) return updatedFromMap.get(s.id)!;
       return s;
     });
 
@@ -422,23 +347,13 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
     const el = document.elementFromPoint(touch.clientX, touch.clientY);
 
-    // 1. 카드를 만났을 때
+    // 동일 날짜 안의 카드들하고만 스왑 감지
     const card = el?.closest('[data-edit-sched-id]');
     if (card) {
       const overId = card.getAttribute('data-edit-sched-id');
       const targetDateStr = card.getAttribute('data-edit-date');
       if (overId && targetDateStr && overId !== editDragId) {
         performSwap(editDragId, overId, targetDateStr);
-      }
-      return;
-    }
-
-    // 2. 카드가 아닌 날짜 영역(Drop Zone)을 만났을 때
-    const zone = el?.closest('[data-edit-date-zone]');
-    if (zone) {
-      const targetDateStr = zone.getAttribute('data-edit-date-zone');
-      if (targetDateStr) {
-        performMoveToEmptyZone(editDragId, targetDateStr);
       }
     }
   }
@@ -447,6 +362,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     if (!editDragId) return;
     setEditDragId(null);
     setDragPosition(null);
+    dragStartDate.current = null;
 
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
