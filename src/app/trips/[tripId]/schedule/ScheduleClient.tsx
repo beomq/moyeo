@@ -158,6 +158,22 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     return () => { document.getElementById("edit-mode-wiggle")?.remove(); };
   }, [isEditMode]);
 
+  // 드래그 중일 때 body 스크롤 막기
+  useEffect(() => {
+    if (!editDragId) return;
+    document.body.style.overflow = "hidden";
+    document.body.style.userSelect = "none";
+    const preventDefault = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    document.addEventListener("touchmove", preventDefault, { passive: false });
+    return () => {
+      document.body.style.overflow = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("touchmove", preventDefault);
+    };
+  }, [editDragId]);
+
 
 
   // Helper to open alert dialog
@@ -693,7 +709,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                               alignItems: "center",
                               justifyContent: "center",
                               fontSize: "16px",
-                              userSelect: "none"
+                              userSelect: "none",
+                              touchAction: "none"
                             }}
                           >
                             <i className="fa-solid fa-grip-vertical"></i>
