@@ -493,7 +493,25 @@ export function TripDashboardClient({
           <Link href="/trips" style={{ color: "var(--muted)", fontSize: "14px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}>
             <i className="fa-solid fa-chevron-left"></i> 나의 여행들
           </Link>
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <Link
+              href={`/trips/${trip.id}/settings`}
+              style={{
+                fontSize: "13px",
+                border: "1px solid var(--border)",
+                padding: "5px 12px",
+                borderRadius: "8px",
+                backgroundColor: "var(--surface)",
+                color: "var(--fg)",
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                fontWeight: 700
+              }}
+            >
+              <i className="fa-solid fa-gear"></i> 설정
+            </Link>
             {isOwner ? (
               <button
                 onClick={() => setIsEditModalOpen(true)}
