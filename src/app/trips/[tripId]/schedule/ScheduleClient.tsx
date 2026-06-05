@@ -60,6 +60,8 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     derivedStartTime = `${String(hh).padStart(2, "0")}:${minuteSelect.padStart(2, "0")}`;
   }
 
+  const [moveDateMenuIdx, setMoveDateMenuIdx] = useState<number | null>(null);
+
   // Drag and Drop States
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -113,6 +115,14 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   useEffect(() => {
     setLocalSchedules([...schedules]);
   }, [schedules]);
+
+  // 날짜 이동 드롭다운 바깥 클릭 시 닫기
+  useEffect(() => {
+    if (moveDateMenuIdx === null) return;
+    function handleClickOutside() { setMoveDateMenuIdx(null); }
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, [moveDateMenuIdx]);
 
   // Clean form values on modal open
   useEffect(() => {
@@ -279,6 +289,52 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       await supabase.from("schedules").update({ sort_order: targetItem.sortOrder }).eq("id", currentItem.id);
       await supabase.from("schedules").update({ sort_order: tempOrder }).eq("id", targetItem.id);
     }
+    router.refresh();
+  }
+
+  async function handleMoveToDate(fromIdx: number, targetDateStr: string) {
+    const item = sortedSchedules[fromIdx];
+    if (!item) return;
+
+    const isTimeUnspecified = isTimeUnspecifiedDateTime(item.startAt ?? "");
+    let newStartAt: string;
+    let newEndAt: string;
+
+    if (isTimeUnspecified || !item.startAt) {
+      newStartAt = buildLocalDateTimeWithOffset({ date: targetDateStr });
+      newEndAt = newStartAt;
+    } else {
+      const startDate = new Date(item.startAt);
+      const timeStr = `${String(startDate.getHours()).padStart(2, "0")}:${String(startDate.getMinutes()).padStart(2, "0")}`;
+      newStartAt = buildLocalDateTimeWithOffset({ date: targetDateStr, time: timeStr });
+      const endDate = new Date(item.endAt ?? item.startAt);
+      const endTimeStr = `${String(endDate.getHours()).padStart(2, "0")}:${String(endDate.getMinutes()).padStart(2, "0")}`;
+      newEndAt = buildLocalDateTimeWithOffset({ date: targetDateStr, time: endTimeStr });
+    }
+
+    const targetDateSchedules = localSchedules.filter(
+      (s) => localDateStringFromDateTime(s.startAt ?? "", targetDateStr) === targetDateStr && s.id !== item.id
+    );
+    const newSortOrder =
+      targetDateSchedules.length > 0
+        ? Math.max(...targetDateSchedules.map((s) => s.sortOrder)) + 1
+        : item.sortOrder;
+
+    const updatedSchedules = localSchedules.map((s) =>
+      s.id === item.id ? { ...s, startAt: newStartAt, endAt: newEndAt, sortOrder: newSortOrder } : s
+    );
+    setLocalSchedules(updatedSchedules);
+    setMoveDateMenuIdx(null);
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await supabase
+        .from("schedules")
+        .update({ start_at: newStartAt, end_at: newEndAt, sort_order: newSortOrder })
+        .eq("id", item.id);
+    }
+
+    setSelectedDateStr(targetDateStr);
     router.refresh();
   }
 
@@ -537,44 +593,111 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     ))}
                   </div>
 
-                  {/* Row 6: 경비 + 삭제 */}
+                  {/* Row 6: 경비 + 날짜이동 + 삭제 */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ fontSize: "12px", fontWeight: 700, color: scheduleExpenses.length > 0 ? "var(--fg)" : "var(--muted)" }}>
                       {scheduleExpenses.length > 0 ? expenseString : `0${trip.baseCurrency === "JPY" ? "엔" : trip.baseCurrency === "USD" ? "$" : "원"}`}
                     </span>
                     {canEditOrDelete && (
-                      <form
-                        action={deleteScheduleAction}
-                        id={`delete-schedule-form-${item.id}`}
-                        onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                      >
-                        <input name="tripId" type="hidden" value={trip.id} />
-                        <input name="id" type="hidden" value={item.id} />
+                      <div style={{ display: "flex", alignItems: "center", gap: "4px", position: "relative" }}>
+                        {/* 날짜 이동 버튼 */}
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setDialog({
-                              isOpen: true,
-                              type: "confirm",
-                              title: "일정 삭제",
-                              message: `"${item.title}" 일정을 삭제하시겠습니까?`,
-                              onConfirm: () => {
-                                setDialog((prev) => ({ ...prev, isOpen: false }));
-                                const targetForm = document.getElementById(`delete-schedule-form-${item.id}`) as HTMLFormElement;
-                                if (targetForm) targetForm.submit();
-                              },
-                              onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
-                            });
-                          }}
-                          style={{ color: "var(--danger)", opacity: 0.7, padding: "4px 6px", fontSize: "13px" }}
-                          title="일정 삭제"
+                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMoveDateMenuIdx(moveDateMenuIdx === idx ? null : idx); }}
+                          style={{ color: "var(--accent)", opacity: 0.8, padding: "4px 6px", fontSize: "13px" }}
+                          title="다른 날짜로 이동"
                         >
-                          <i className="fa-regular fa-trash-can"></i>
+                          <i className="fa-regular fa-calendar-days"></i>
                         </button>
-                      </form>
+
+                        {/* 날짜 드롭다운 */}
+                        {moveDateMenuIdx === idx && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              bottom: "28px",
+                              right: "0",
+                              background: "var(--surface)",
+                              border: "1px solid var(--border)",
+                              borderRadius: "12px",
+                              boxShadow: "var(--shadow-md)",
+                              zIndex: 50,
+                              padding: "6px",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "2px",
+                              minWidth: "120px"
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {dates
+                              .filter((d) => formatDate(d) !== selectedDateStr)
+                              .map((d) => {
+                                const dateStr = formatDate(d);
+                                const month = d.getMonth() + 1;
+                                const day = d.getDate();
+                                const dow = ["일","월","화","수","목","금","토"][d.getDay()] ?? "";
+                                return (
+                                  <button
+                                    key={dateStr}
+                                    type="button"
+                                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleMoveToDate(idx, dateStr); }}
+                                    style={{
+                                      padding: "8px 12px",
+                                      borderRadius: "8px",
+                                      fontSize: "12px",
+                                      fontWeight: 700,
+                                      color: "var(--fg)",
+                                      background: "transparent",
+                                      border: "none",
+                                      cursor: "pointer",
+                                      textAlign: "left",
+                                      whiteSpace: "nowrap"
+                                    }}
+                                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "var(--accent-subtle)"; }}
+                                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                                  >
+                                    {month}/{day} ({dow})
+                                  </button>
+                                );
+                              })}
+                          </div>
+                        )}
+
+                        {/* 삭제 버튼 */}
+                        <form
+                          action={deleteScheduleAction}
+                          id={`delete-schedule-form-${item.id}`}
+                          onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                        >
+                          <input name="tripId" type="hidden" value={trip.id} />
+                          <input name="id" type="hidden" value={item.id} />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setDialog({
+                                isOpen: true,
+                                type: "confirm",
+                                title: "일정 삭제",
+                                message: `"${item.title}" 일정을 삭제하시겠습니까?`,
+                                onConfirm: () => {
+                                  setDialog((prev) => ({ ...prev, isOpen: false }));
+                                  const targetForm = document.getElementById(`delete-schedule-form-${item.id}`) as HTMLFormElement;
+                                  if (targetForm) targetForm.submit();
+                                },
+                                onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
+                              });
+                            }}
+                            style={{ color: "var(--danger)", opacity: 0.7, padding: "4px 6px", fontSize: "13px" }}
+                            title="일정 삭제"
+                          >
+                            <i className="fa-regular fa-trash-can"></i>
+                          </button>
+                        </form>
+                      </div>
                     )}
                   </div>
                 </Link>
