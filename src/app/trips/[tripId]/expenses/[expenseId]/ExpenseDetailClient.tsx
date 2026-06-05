@@ -27,10 +27,6 @@ type ItemInput = {
 
 export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailClientProps) {
 
-  // Determine if current user is the payer (only payer/creator can configure split details)
-  const currentUser = members[0] || { id: "u-owner", name: "여행자" };
-  const isPayer = expense.paidBy === currentUser.id;
-
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [rates, setRates] = useState<Record<string, number> | null>(null);
 
@@ -63,6 +59,14 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
   }, []);
 
   const isUserTreasurer = currentUserId ? members.some((m) => m.id === currentUserId && m.role === "owner") : false;
+
+  const currentUser = (currentUserId ? members.find(m => m.id === currentUserId) : null)
+    ?? members[0]
+    ?? { id: "u-owner", name: "여행자" };
+  // currentUserId 로드 전엔 true(낙관적) — 로드 후 실제 결제자 여부로 확정
+  const isPayer = currentUserId !== null
+    ? expense.paidBy === currentUserId
+    : true;
 
   // Split Type State
   const [splitType, setSplitType] = useState<"equal" | "item">(
