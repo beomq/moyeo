@@ -195,10 +195,12 @@ export function ExpenseFormModal({
     if (rates && rates[currency]) {
       calculatedFxRate = 1 / rates[currency];
     } else {
-      // Fallbacks if API fails
-      if (currency === "JPY") calculatedFxRate = 9.1;
-      else if (currency === "USD") calculatedFxRate = 1350;
-      else if (currency === "EUR") calculatedFxRate = 1450;
+      // Fallbacks if API fails (baseCurrency 기준으로 반대 환율 적용)
+      const base = trip.baseCurrency;
+      if (currency === "JPY") calculatedFxRate = base === "KRW" ? 9.1 : base === "USD" ? 0.0066 : 0.107;
+      else if (currency === "KRW") calculatedFxRate = base === "JPY" ? 0.107 : base === "USD" ? 0.00072 : 1;
+      else if (currency === "USD") calculatedFxRate = base === "KRW" ? 1350 : base === "JPY" ? 151 : 1;
+      else if (currency === "EUR") calculatedFxRate = base === "KRW" ? 1450 : base === "JPY" ? 162 : 1;
     }
   }
 

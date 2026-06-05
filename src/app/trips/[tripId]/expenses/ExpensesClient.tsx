@@ -939,7 +939,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       <button
         onClick={() => setIsModalOpen(true)}
         className="btn-fab"
-        style={{ bottom: "100px", right: "24px", fontSize: "20px", fontWeight: "bold" }}
+        style={{ bottom: "100px", right: "24px" }}
         aria-label="경비 추가"
       >
         +

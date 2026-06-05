@@ -270,9 +270,10 @@ export function ScheduleDetailClient({
     } else if (rates && rates[expCurrency]) {
       setExpFxRate((1 / rates[expCurrency]).toFixed(6));
     } else {
-      if (expCurrency === "JPY") setExpFxRate("9.1");
-      else if (expCurrency === "USD") setExpFxRate("1350");
-      else if (expCurrency === "EUR") setExpFxRate("1450");
+      if (expCurrency === "JPY") setExpFxRate(trip.baseCurrency === "KRW" ? "9.1" : "0.107");
+      else if (expCurrency === "KRW") setExpFxRate(trip.baseCurrency === "JPY" ? "0.107" : "1");
+      else if (expCurrency === "USD") setExpFxRate(trip.baseCurrency === "KRW" ? "1350" : "151");
+      else if (expCurrency === "EUR") setExpFxRate(trip.baseCurrency === "KRW" ? "1450" : "162");
       else setExpFxRate("1");
     }
   }, [expCurrency, rates, trip.baseCurrency]);
@@ -439,9 +440,7 @@ export function ScheduleDetailClient({
 
 
 
-  // Compute creator name from member ordering when the persisted creator is unavailable.
-  const scheduleIndex = allSchedules.findIndex((s) => s.id === schedule.id);
-  const creatorName = members[scheduleIndex >= 0 ? (scheduleIndex % members.length) : 0]?.name || "여행자";
+  const creatorName = members.find((m) => m.id === schedule.createdBy)?.name || "여행자";
 
   // Format Date and Time
   function formatScheduleDateTime() {
@@ -1254,7 +1253,11 @@ export function ScheduleDetailClient({
 
               {expCurrency !== trip.baseCurrency && (
                 <div style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "16px", padding: "8px 12px", backgroundColor: "var(--bg)", borderRadius: "8px" }}>
-                  ℹ️ 실시간 환율 적용: 1 {expCurrency} ≈ {Number(expFxRate).toLocaleString()}{trip.baseCurrency === "KRW" ? "원" : ` ${trip.baseCurrency}`}
+                  {rates ? (
+                    <>ℹ️ 실시간 환율: 1 {expCurrency} ≈ {Number(expFxRate).toLocaleString()}{trip.baseCurrency === "KRW" ? "원" : ` ${trip.baseCurrency}`}</>
+                  ) : (
+                    <>⏳ 환율 로딩 중… (임시 적용: 1 {expCurrency} ≈ {Number(expFxRate).toLocaleString()}{trip.baseCurrency === "KRW" ? "원" : ` ${trip.baseCurrency}`})</>
+                  )}
                 </div>
               )}
 
