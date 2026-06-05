@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { WORKSPACE_QUERY_KEY } from "@/lib/useTripWorkspace";
 import { createScheduleAction, quickUpdateScheduleAction } from "@/app/actions";
 import { deleteScheduleAction } from "@/app/deleteActions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember } from "@/lib/types";
@@ -37,6 +39,7 @@ type ScheduleMeta = {
 
 export function ScheduleClient({ trip, places, schedules, expenses, members }: ScheduleClientProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const dates = getDatesInRange(trip.startDate, trip.endDate);
   const [selectedDateStr, setSelectedDateStr] = useState<string>(
     dates[0] ? formatDate(dates[0]) : trip.startDate
@@ -65,18 +68,9 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
   // 편집 모드 States
   const [isEditMode, setIsEditMode] = useState(false);
-  const [editDragId, setEditDragId] = useState<string | null>(null);
-  const [editOverId, setEditOverId] = useState<string | null>(null);
-  const editLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const editTouchStartPos = useRef<{ x: number; y: number } | null>(null);
 
   // Drag and Drop States
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [touchDragIndex, setTouchDragIndex] = useState<number | null>(null);
-  const [touchOverIndex, setTouchOverIndex] = useState<number | null>(null);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
   // (바텀시트 제거됨 — 카드 클릭 시 바로 상세 페이지로 이동)
 
@@ -161,17 +155,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     return () => { document.getElementById("edit-mode-wiggle")?.remove(); };
   }, [isEditMode]);
 
-  // 편집 모드 드래그 중 스크롤 방지 (non-passive touchmove)
-  const editDragIdRef = useRef<string | null>(null);
-  useEffect(() => { editDragIdRef.current = editDragId; }, [editDragId]);
-  useEffect(() => {
-    if (!isEditMode) return;
-    function preventScroll(e: TouchEvent) {
-      if (editDragIdRef.current !== null) e.preventDefault();
-    }
-    document.addEventListener("touchmove", preventScroll, { passive: false });
-    return () => document.removeEventListener("touchmove", preventScroll);
-  }, [isEditMode]);
+
 
   // Helper to open alert dialog
   function showAlertDialog(title: string, message: string, onConfirm: () => void = () => {}) {
@@ -246,12 +230,19 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   }
 
   // Swapping sortOrders on ▲ / ▼ buttons click
-  async function handleSwapOrder(index: number, direction: "up" | "down") {
-    const targetIdx = direction === "up" ? index - 1 : index + 1;
-    if (targetIdx < 0 || targetIdx >= sortedSchedules.length) return;
+  async function handleSwapOrder(itemId: string, direction: "up" | "down", targetDateStr: string) {
+    const daySchedules = localSchedules
+      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === targetDateStr)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
 
-    const currentItem = sortedSchedules[index];
-    const targetItem = sortedSchedules[targetIdx];
+    const index = daySchedules.findIndex((s) => s.id === itemId);
+    if (index === -1) return;
+
+    const targetIdx = direction === "up" ? index - 1 : index + 1;
+    if (targetIdx < 0 || targetIdx >= daySchedules.length) return;
+
+    const currentItem = daySchedules[index];
+    const targetItem = daySchedules[targetIdx];
     if (!currentItem || !targetItem) return;
 
     const isCreator = currentUserId === currentItem.createdBy;
@@ -262,77 +253,55 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     }
 
     const tempOrder = currentItem.sortOrder;
-    const updatedSchedules = localSchedules.map((s) => {
-      if (s.id === currentItem.id) {
-        return { ...s, sortOrder: targetItem.sortOrder };
-      }
-      if (s.id === targetItem.id) {
-        return { ...s, sortOrder: tempOrder };
-      }
-      return s;
-    });
-
-    setLocalSchedules(updatedSchedules);
-
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { error: err1 } = await supabase
-        .from("schedules")
-        .update({ sort_order: targetItem.sortOrder })
-        .eq("id", currentItem.id);
-      const { error: err2 } = await supabase
-        .from("schedules")
-        .update({ sort_order: tempOrder })
-        .eq("id", targetItem.id);
-      if (err1 || err2) {
-        console.error("DB 순서 변경 실패", err1 || err2);
-      }
-    }
-
-    router.refresh();
-  }
-
-  // Shared swap logic (used by both drag-drop and touch drag)
-  async function swapScheduleOrder(fromIdx: number, toIdx: number) {
-    if (fromIdx === toIdx) return;
-    const fromItem = sortedSchedules[fromIdx];
-    const toItem = sortedSchedules[toIdx];
-    if (!fromItem || !toItem) return;
-
-    const isCreator = currentUserId === fromItem.createdBy;
-    if (!isOwner && !isCreator) return;
-
-    // sortOrder가 동일한 경우 충돌 방지: 전체 순서 재배분
     let updatedSchedules: ScheduleItem[];
-    if (fromItem.sortOrder === toItem.sortOrder) {
-      const reordered = [...sortedSchedules];
-      const [moved] = reordered.splice(fromIdx, 1);
+
+    // sortOrder가 서로 같거나 꼬여있는 경우 충돌 방지: 인덱스 기반으로 재배분
+    if (currentItem.sortOrder === targetItem.sortOrder) {
+      const reordered = [...daySchedules];
+      const [moved] = reordered.splice(index, 1);
       if (!moved) return;
-      reordered.splice(toIdx, 0, moved);
+      reordered.splice(targetIdx, 0, moved);
       updatedSchedules = localSchedules.map((s) => {
-        const idx = reordered.findIndex((r) => r.id === s.id);
-        return idx >= 0 ? { ...s, sortOrder: idx + 1 } : s;
+        if (s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === targetDateStr) {
+          const idx = reordered.findIndex((r) => r.id === s.id);
+          return idx >= 0 ? { ...s, sortOrder: idx + 1 } : s;
+        }
+        return s;
       });
     } else {
-      const tempOrder = fromItem.sortOrder;
       updatedSchedules = localSchedules.map((s) => {
-        if (s.id === fromItem.id) return { ...s, sortOrder: toItem.sortOrder };
-        if (s.id === toItem.id) return { ...s, sortOrder: tempOrder };
+        if (s.id === currentItem.id) {
+          return { ...s, sortOrder: targetItem.sortOrder };
+        }
+        if (s.id === targetItem.id) {
+          return { ...s, sortOrder: tempOrder };
+        }
         return s;
       });
     }
+
     setLocalSchedules(updatedSchedules);
 
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
-      await Promise.all(
-        [fromItem.id, toItem.id].map((id) => {
-          const s = updatedSchedules.find((x) => x.id === id);
-          if (!s) return Promise.resolve();
-          return supabase.from("schedules").update({ sort_order: s.sortOrder }).eq("id", id);
-        })
-      );
+      const targetOrder1 = updatedSchedules.find(x => x.id === currentItem.id)?.sortOrder ?? targetItem.sortOrder;
+      const targetOrder2 = updatedSchedules.find(x => x.id === targetItem.id)?.sortOrder ?? tempOrder;
+
+      const p1 = supabase
+        .from("schedules")
+        .update({ sort_order: targetOrder1 })
+        .eq("id", currentItem.id);
+      const p2 = supabase
+        .from("schedules")
+        .update({ sort_order: targetOrder2 })
+        .eq("id", targetItem.id);
+      const [r1, r2] = await Promise.all([p1, p2]);
+      if (r1.error || r2.error) {
+        console.error("DB 순서 변경 실패", r1.error || r2.error);
+      }
     }
+
+    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
     router.refresh();
   }
 
@@ -378,217 +347,9 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
         .eq("id", item.id);
     }
 
+    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
     setSelectedDateStr(targetDateStr);
     router.refresh();
-  }
-
-  async function commitEditMove(dragId: string, overId: string) {
-    const dragItem = localSchedules.find(s => s.id === dragId);
-    const overItem = localSchedules.find(s => s.id === overId);
-    if (!dragItem || !overItem) return;
-
-    const fromDayStr = localDateStringFromDateTime(dragItem.startAt ?? "", trip.startDate);
-    const toDayStr = localDateStringFromDateTime(overItem.startAt ?? "", trip.startDate);
-
-    let newStartAt = dragItem.startAt ?? "";
-    let newEndAt = dragItem.endAt ?? "";
-
-    if (fromDayStr !== toDayStr) {
-      const isTimeUnspecified = isTimeUnspecifiedDateTime(dragItem.startAt ?? "");
-      if (isTimeUnspecified || !dragItem.startAt) {
-        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr });
-        newEndAt = newStartAt;
-      } else {
-        const sd = new Date(dragItem.startAt);
-        const timeStr = `${String(sd.getHours()).padStart(2, "0")}:${String(sd.getMinutes()).padStart(2, "0")}`;
-        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: timeStr });
-        const ed = new Date(dragItem.endAt ?? dragItem.startAt);
-        const endTimeStr = `${String(ed.getHours()).padStart(2, "0")}:${String(ed.getMinutes()).padStart(2, "0")}`;
-        newEndAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: endTimeStr });
-      }
-    }
-
-    // 대상 날짜의 기존 일정 (dragItem 제외), 정렬
-    const targetDaySchedules = localSchedules
-      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-
-    const overIdx = targetDaySchedules.findIndex(s => s.id === overId);
-    const insertIdx = overIdx >= 0 ? overIdx : targetDaySchedules.length;
-
-    const newTargetOrder = [
-      ...targetDaySchedules.slice(0, insertIdx),
-      { ...dragItem, startAt: newStartAt, endAt: newEndAt },
-      ...targetDaySchedules.slice(insertIdx)
-    ];
-    const updatedTargetMap = new Map(newTargetOrder.map((s, i) => [s.id, { ...s, sortOrder: i + 1 }]));
-
-    // 출발 날짜 재정렬 (날짜 변경된 경우)
-    const updatedFromMap = new Map<string, ScheduleItem>();
-    if (fromDayStr !== toDayStr) {
-      localSchedules
-        .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .forEach((s, i) => updatedFromMap.set(s.id, { ...s, sortOrder: i + 1 }));
-    }
-
-    const newLocalSchedules = localSchedules.map(s => {
-      if (updatedTargetMap.has(s.id)) return updatedTargetMap.get(s.id)!;
-      if (updatedFromMap.has(s.id)) return updatedFromMap.get(s.id)!;
-      return s;
-    });
-    setLocalSchedules(newLocalSchedules);
-
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const changedIds = new Set([...updatedTargetMap.keys(), ...updatedFromMap.keys()]);
-      await Promise.all(Array.from(changedIds).map(id => {
-        const s = newLocalSchedules.find(x => x.id === id);
-        if (!s) return Promise.resolve();
-        return supabase.from("schedules")
-          .update({ start_at: s.startAt as string, end_at: (s.endAt ?? s.startAt) as string, sort_order: s.sortOrder })
-          .eq("id", id);
-      }));
-    }
-  }
-
-  function handleEditCardTouchStart(e: React.TouchEvent, schedId: string) {
-    const touch = e.touches[0];
-    if (!touch) return;
-    editTouchStartPos.current = { x: touch.clientX, y: touch.clientY };
-    if (editLongPressTimer.current) clearTimeout(editLongPressTimer.current);
-    editLongPressTimer.current = setTimeout(() => {
-      if (navigator.vibrate) navigator.vibrate(30);
-      setEditDragId(schedId);
-    }, 200);
-  }
-
-  function handleEditCardTouchMove(e: React.TouchEvent) {
-    const touch = e.touches[0];
-    if (!touch) return;
-
-    if (!editDragId) {
-      const start = editTouchStartPos.current;
-      if (start && (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)) {
-        if (editLongPressTimer.current) {
-          clearTimeout(editLongPressTimer.current);
-          editLongPressTimer.current = null;
-        }
-      }
-      return;
-    }
-
-    e.preventDefault();
-
-    const el = document.elementFromPoint(touch.clientX, touch.clientY);
-    const card = el?.closest('[data-edit-sched-id]');
-    if (card) {
-      const overId = card.getAttribute('data-edit-sched-id');
-      if (overId && overId !== editDragId) setEditOverId(overId);
-    }
-  }
-
-  async function handleEditCardTouchEnd() {
-    if (editLongPressTimer.current) {
-      clearTimeout(editLongPressTimer.current);
-      editLongPressTimer.current = null;
-    }
-    editTouchStartPos.current = null;
-
-    if (editDragId && editOverId && editDragId !== editOverId) {
-      await commitEditMove(editDragId, editOverId);
-    }
-    setEditDragId(null);
-    setEditOverId(null);
-  }
-
-  // Drag & Drop handlers
-  const handleDragStart = (e: React.DragEvent, index: number) => {
-    const currentItem = sortedSchedules[index];
-    const isCreator = currentUserId === currentItem?.createdBy;
-    const canEditOrDelete = isOwner || isCreator;
-    if (!canEditOrDelete) {
-      e.preventDefault();
-      return;
-    }
-    setDraggedIndex(index);
-    e.dataTransfer.effectAllowed = "move";
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-  };
-
-  const handleDrop = async (e: React.DragEvent, targetIndex: number) => {
-    e.preventDefault();
-    if (draggedIndex === null || draggedIndex === targetIndex) return;
-    const currentItem = sortedSchedules[draggedIndex];
-    if (!currentItem) return;
-    const isCreator = currentUserId === currentItem.createdBy;
-    if (!isOwner && !isCreator) return;
-    await swapScheduleOrder(draggedIndex, targetIndex);
-    setDraggedIndex(null);
-  };
-
-  const handleDragEnd = () => {
-    setDraggedIndex(null);
-  };
-
-  // Touch long-press drag handlers
-  function handleTouchStart(e: React.TouchEvent, idx: number) {
-    const item = sortedSchedules[idx];
-    if (!item) return;
-    const isCreator = currentUserId === item.createdBy;
-    if (!isOwner && !isCreator) return;
-
-    const touch = e.touches[0];
-    if (!touch) return;
-    touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
-
-    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
-    longPressTimerRef.current = setTimeout(() => {
-      if (navigator.vibrate) navigator.vibrate(60);
-      setIsEditMode(true);
-    }, 500);
-  }
-
-  function handleTouchMove(e: React.TouchEvent) {
-    const touch = e.touches[0];
-    if (!touch) return;
-
-    if (touchDragIndex === null) {
-      const start = touchStartPosRef.current;
-      if (start && (Math.abs(touch.clientX - start.x) > 8 || Math.abs(touch.clientY - start.y) > 8)) {
-        if (longPressTimerRef.current) {
-          clearTimeout(longPressTimerRef.current);
-          longPressTimerRef.current = null;
-        }
-      }
-      return;
-    }
-
-    e.preventDefault();
-
-    const el = document.elementFromPoint(touch.clientX, touch.clientY);
-    const card = el?.closest('[data-schedule-idx]');
-    if (card) {
-      const overIdx = parseInt(card.getAttribute('data-schedule-idx') ?? '-1', 10);
-      if (overIdx >= 0) setTouchOverIndex(overIdx);
-    }
-  }
-
-  async function handleTouchEnd() {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-    touchStartPosRef.current = null;
-
-    if (touchDragIndex !== null && touchOverIndex !== null && touchDragIndex !== touchOverIndex) {
-      await swapScheduleOrder(touchDragIndex, touchOverIndex);
-    }
-    setTouchDragIndex(null);
-    setTouchOverIndex(null);
   }
 
   const prefix = trip.title.replace(/\s*여행\s*$/, "").trim();
@@ -617,14 +378,20 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
         {isEditMode ? (
           <>
-            <span style={{ fontSize: "16px", fontWeight: 800 }}>일정 편집</span>
+            <span style={{ fontSize: "16px", fontWeight: 800 }}>일정 순서 변경</span>
             <button
-              onClick={() => { setIsEditMode(false); setEditDragId(null); setEditOverId(null); }}
+              onClick={() => setIsEditMode(false)}
               style={{ fontSize: "13px", fontWeight: 800, color: "var(--accent)", padding: "6px 16px", background: "var(--accent-subtle)", borderRadius: "10px", border: "none", cursor: "pointer" }}
             >완료</button>
           </>
         ) : (
-          <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>전체 일정</h2>
+          <>
+            <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>전체 일정</h2>
+            <button
+              onClick={() => setIsEditMode(true)}
+              style={{ fontSize: "13px", fontWeight: 800, color: "var(--accent)", padding: "6px 16px", background: "var(--accent-subtle)", borderRadius: "10px", border: "none", cursor: "pointer" }}
+            >일정 변경하기</button>
+          </>
         )}
       </header>
       {/* Date selector tabs */}
@@ -667,34 +434,23 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   <div style={{ margin: "0 16px 8px", padding: "10px", borderRadius: "12px", border: "1px dashed var(--border)", textAlign: "center", color: "var(--border)", fontSize: "11px" }}>—</div>
                 ) : (
                   daySchedules.map(item => {
-                    const isDragging = editDragId === item.id;
-                    const isOver = editOverId === item.id && !isDragging;
                     const timeRange = formatTimeRange(item.startAt);
+                    const isFirst = item.id === daySchedules[0]?.id;
+                    const isLast = item.id === daySchedules[daySchedules.length - 1]?.id;
                     return (
                       <div
                         key={item.id}
-                        data-edit-sched-id={item.id}
-                        onTouchStart={(e) => handleEditCardTouchStart(e, item.id)}
-                        onTouchMove={handleEditCardTouchMove}
-                        onTouchEnd={handleEditCardTouchEnd}
                         style={{
                           margin: "0 16px 8px",
                           padding: "12px 14px",
                           background: "var(--surface)",
-                          border: isOver ? "2px solid var(--accent)" : "1px solid var(--border)",
+                          border: "1px solid var(--border)",
                           borderRadius: "14px",
                           display: "flex",
                           alignItems: "center",
-                          gap: "10px",
-                          opacity: isDragging ? 0.25 : 1,
-                          animation: isDragging ? "none" : "wiggle 0.4s ease-in-out infinite alternate",
-                          cursor: "grab",
-                          userSelect: "none",
-                          transform: isOver ? "scale(1.02)" : "scale(1)",
-                          transition: "transform 0.1s, opacity 0.1s, border-color 0.1s"
+                          gap: "10px"
                         }}
                       >
-                        <i className="fa-solid fa-grip-lines" style={{ color: "var(--muted)", fontSize: "16px", flexShrink: 0 }}></i>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--accent)", marginBottom: "2px", fontFamily: "var(--font-mono)" }}>
                             {timeRange || "시간 미지정"}
@@ -702,6 +458,49 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                           <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {item.title}
                           </div>
+                        </div>
+                        {/* Order adjustment buttons */}
+                        <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => handleSwapOrder(item.id, "up", dateStr)}
+                            disabled={isFirst}
+                            style={{
+                              width: "32px",
+                              height: "32px",
+                              borderRadius: "8px",
+                              background: "var(--bg)",
+                              border: "1px solid var(--border)",
+                              color: "var(--fg)",
+                              cursor: isFirst ? "not-allowed" : "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              opacity: isFirst ? 0.3 : 1
+                            }}
+                          >
+                            <i className="fa-solid fa-chevron-up"></i>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSwapOrder(item.id, "down", dateStr)}
+                            disabled={isLast}
+                            style={{
+                              width: "32px",
+                              height: "32px",
+                              borderRadius: "8px",
+                              background: "var(--bg)",
+                              border: "1px solid var(--border)",
+                              color: "var(--fg)",
+                              cursor: isLast ? "not-allowed" : "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              opacity: isLast ? 0.3 : 1
+                            }}
+                          >
+                            <i className="fa-solid fa-chevron-down"></i>
+                          </button>
                         </div>
                       </div>
                     );
@@ -751,7 +550,6 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
             const isCreator = currentUserId === item.createdBy;
             const canEditOrDelete = isOwner || isCreator;
-            const isDraggingThis = draggedIndex === idx;
 
             // Sum up expenses for this schedule item
             const scheduleExpenses = expenses.filter((e) => e.scheduleId === item.id && !e.isDeposit);
@@ -777,29 +575,15 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                 <div className="time-node" style={{ fontSize: "11px", fontWeight: 800, color: "var(--accent)" }}>{idx + 1}</div>
                 <div
                   className="event-card"
-                  data-schedule-idx={idx}
                   style={{
                     display: "block",
                     textDecoration: "none",
                     color: "inherit",
-                    opacity: (isDraggingThis || touchDragIndex === idx) ? 0.4 : 1,
-                    cursor: canEditOrDelete ? "grab" : "pointer",
                     borderLeft: "none",
                     position: "relative",
-                    outline: touchOverIndex === idx && touchDragIndex !== idx ? "2px solid var(--accent)" : "none",
-                    borderRadius: touchOverIndex === idx && touchDragIndex !== idx ? "16px" : undefined,
-                    transition: "opacity 0.15s, outline 0.1s"
+                    cursor: "pointer"
                   }}
-                  draggable={canEditOrDelete}
-                  onDragStart={(e) => handleDragStart(e, idx)}
-                  onDragOver={handleDragOver}
-                  onDrop={(e) => handleDrop(e, idx)}
-                  onDragEnd={handleDragEnd}
-                  onTouchStart={(e) => handleTouchStart(e, idx)}
-                  onTouchMove={handleTouchMove}
-                  onTouchEnd={handleTouchEnd}
                   onClick={() => {
-                    if (touchDragIndex !== null) return;
                     router.push(`/trips/${trip.id}/schedule/${item.id}`);
                   }}
                 >
@@ -907,38 +691,33 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                         )}
 
                         {/* 삭제 버튼 */}
-                        <form
-                          action={deleteScheduleAction}
-                          id={`delete-schedule-form-${item.id}`}
-                          onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDialog({
+                              isOpen: true,
+                              type: "confirm",
+                              title: "일정 삭제",
+                              message: `"${item.title}" 일정을 삭제하시겠습니까?`,
+                              onConfirm: async () => {
+                                setDialog((prev) => ({ ...prev, isOpen: false }));
+                                const formData = new FormData();
+                                formData.append("tripId", trip.id);
+                                formData.append("id", item.id);
+                                await deleteScheduleAction(formData);
+                                queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+                                router.refresh();
+                              },
+                              onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
+                            });
+                          }}
+                          style={{ color: "var(--danger)", opacity: 0.7, padding: "4px 6px", fontSize: "13px", border: "none", background: "transparent", cursor: "pointer" }}
+                          title="일정 삭제"
                         >
-                          <input name="tripId" type="hidden" value={trip.id} />
-                          <input name="id" type="hidden" value={item.id} />
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setDialog({
-                                isOpen: true,
-                                type: "confirm",
-                                title: "일정 삭제",
-                                message: `"${item.title}" 일정을 삭제하시겠습니까?`,
-                                onConfirm: () => {
-                                  setDialog((prev) => ({ ...prev, isOpen: false }));
-                                  const targetForm = document.getElementById(`delete-schedule-form-${item.id}`) as HTMLFormElement;
-                                  if (targetForm) targetForm.submit();
-                                },
-                                onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
-                              });
-                            }}
-                            style={{ color: "var(--danger)", opacity: 0.7, padding: "4px 6px", fontSize: "13px" }}
-                            title="일정 삭제"
-                          >
-                            <i className="fa-regular fa-trash-can"></i>
-                          </button>
-                        </form>
+                          <i className="fa-regular fa-trash-can"></i>
+                        </button>
                       </div>
                     )}
                   </div>
@@ -1001,8 +780,11 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
             <form
               className="stacked-form"
-              action={createScheduleAction}
-              onSubmit={() => setIsModalOpen(false)}
+              action={async (formData) => {
+                await createScheduleAction(formData);
+                queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+                setIsModalOpen(false);
+              }}
             >
               <input name="tripId" type="hidden" value={trip.id} />
               
