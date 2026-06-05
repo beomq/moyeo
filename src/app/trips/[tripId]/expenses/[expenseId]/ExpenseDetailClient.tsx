@@ -48,7 +48,7 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
   useEffect(() => {
     async function fetchExchangeRates() {
       try {
-        const res = await fetch("https://open.er-api.com/v6/latest/KRW");
+        const res = await fetch(`https://open.er-api.com/v6/latest/${trip.baseCurrency}`);
         if (res.ok) {
           const data = await res.json();
           if (data && data.rates) {
@@ -71,7 +71,14 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
 
   const [payerType, setPayerType] = useState<"individual" | "shared">(expense.payerType || "individual");
   const [usageType, setUsageType] = useState<"shared" | "individual">(expense.usageType || "shared");
-  const [noteText, setNoteText] = useState(expense.memo || "");
+  const [noteText, setNoteText] = useState(() => {
+    const m = expense.memo || "";
+    try {
+      const p = JSON.parse(m);
+      if (p && typeof p === "object" && "note" in p) return String(p.note || "");
+    } catch {}
+    return m;
+  });
 
   const packedMemo = JSON.stringify({
     note: noteText,
@@ -88,7 +95,7 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
       currentFxRate = 1 / rate;
     }
   }
-  const currentAmountBase = expense.currency === "KRW"
+  const currentAmountBase = expense.currency === trip.baseCurrency
     ? expense.totalAmount
     : Math.round(expense.totalAmount * currentFxRate);
 
