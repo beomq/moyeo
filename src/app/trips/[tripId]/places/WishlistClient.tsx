@@ -106,9 +106,6 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
         <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>가고싶은 장소</h2>
-        <button type="button" onClick={() => setIsAddOpen(true)} style={{ fontSize: "13px", fontWeight: 800, color: "var(--accent)", padding: "6px 14px", background: "var(--accent-subtle)", borderRadius: "10px", border: "none", cursor: "pointer" }}>
-          + 추가
-        </button>
       </header>
 
       {wishlistSchedules.length === 0 ? (
@@ -237,6 +234,16 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
           </div>
         </div>
       )}
+
+      {/* Floating Add Button */}
+      <button
+        onClick={() => setIsAddOpen(true)}
+        className="btn-fab"
+        style={{ bottom: "100px", right: "24px" }}
+        aria-label="장소 추가"
+      >
+        <i className="fa-solid fa-plus"></i>
+      </button>
 
       <TripNav tripId={trip.id} />
     </div>

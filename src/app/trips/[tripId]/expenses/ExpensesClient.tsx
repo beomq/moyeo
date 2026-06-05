@@ -942,7 +942,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
         style={{ bottom: "100px", right: "24px" }}
         aria-label="경비 추가"
       >
-        +
+        <i className="fa-solid fa-plus"></i>
       </button>
 
       {/* Add Expense Slide-up Modal */}
