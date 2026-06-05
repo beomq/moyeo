@@ -40,6 +40,16 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
     members[0] || { id: "u-owner", name: "여행자", role: "viewer", status: "accepted", uploadCount: 0 }
   );
   const [isUserLoaded, setIsUserLoaded] = useState(false);
+  const [reminderDialog, setReminderDialog] = useState<{
+    isOpen: boolean;
+    type: "success" | "error";
+    title: string;
+    message: string;
+  }>({ isOpen: false, type: "success", title: "", message: "" });
+
+  function closeReminderDialog() {
+    setReminderDialog(prev => ({ ...prev, isOpen: false }));
+  }
 
   async function handleSendReminder(debtorId: string, amount: number) {
     try {
@@ -52,23 +62,40 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       const result = await sendSettlementReminderAction(fd);
 
       if (result.ok) {
-        alert(`${memberName(debtorId)}님에게 정산 요청 알림을 보냈습니다! (${result.detail ?? ""})`);
+        setReminderDialog({
+          isOpen: true,
+          type: "success",
+          title: "알림 전송 완료 🔔",
+          message: `${memberName(debtorId)}님에게\n정산 요청 알림을 보냈습니다!`,
+        });
       } else {
         const reasonMsg: Record<string, string> = {
-          admin_client_missing: "서버에 SUPABASE_SERVICE_ROLE_KEY 환경 변수가 없습니다. Vercel 설정을 확인해 주세요.",
-          no_target_users: "알림 대상 유저 ID가 없습니다.",
-          no_subscription: "상대방이 알림을 구독하지 않았습니다. 상대방이 마이페이지에서 알림을 켜야 합니다.",
-          unauthorized: "권한이 없습니다.",
-          supabase_missing: "Supabase 연결 오류가 발생했습니다.",
+          admin_client_missing: "서버 환경 변수가 누락되어 알림을 보낼 수 없습니다.",
+          no_target_users: "알림 대상 유저 정보가 없습니다.",
+          no_subscription: `${memberName(debtorId)}님이 아직 알림을 켜지 않아\n전송할 수 없습니다.\n\n상대방이 마이페이지에서 알림을 활성화해야 합니다.`,
+          unauthorized: "알림을 보낼 권한이 없습니다.",
+          supabase_missing: "Supabase 연결에 실패했습니다.",
         };
         const reason = result.reason ?? "";
-        const msg = reasonMsg[reason] ?? `알림 전송 실패: ${reason}`;
-        alert(`⚠️ ${msg}`);
+        // edge_function_error: 구독 없음인 경우 no_subscription으로 매핑
+        const normalizedReason = reason.includes("No active push subscriptions") ? "no_subscription" : reason;
+        const msg = reasonMsg[normalizedReason] ?? `알림 전송에 실패했습니다.\n(${reason})`;
+        setReminderDialog({
+          isOpen: true,
+          type: "error",
+          title: "알림 전송 실패",
+          message: msg,
+        });
         console.error("정산 알림 실패:", result);
       }
     } catch (err: any) {
       console.error("정산 알림 발송 예외:", err);
-      alert("알림을 발송하는 도중 오류가 발생했습니다.");
+      setReminderDialog({
+        isOpen: true,
+        type: "error",
+        title: "오류 발생",
+        message: "알림을 발송하는 도중 오류가 발생했습니다.",
+      });
     }
   }
 
@@ -1121,6 +1148,16 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
         cancelLabel="취소"
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteDialog((prev) => ({ ...prev, isOpen: false }))}
+      />
+
+      {/* Custom Dialog for Settlement Reminder Result */}
+      <CustomDialog
+        isOpen={reminderDialog.isOpen}
+        type={reminderDialog.type}
+        title={reminderDialog.title}
+        message={reminderDialog.message}
+        confirmLabel="확인"
+        onConfirm={closeReminderDialog}
       />
     </div>
   );

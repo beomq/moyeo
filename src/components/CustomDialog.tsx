@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 type CustomDialogProps = {
   isOpen: boolean;
-  type: "alert" | "confirm";
+  type: "alert" | "confirm" | "success" | "error";
   title: string;
   message: string;
   confirmLabel?: string;
@@ -71,18 +71,31 @@ export function CustomDialog({
         `}} />
 
         <div style={{
-          width: "48px",
-          height: "48px",
+          width: "52px",
+          height: "52px",
           borderRadius: "16px",
-          backgroundColor: type === "confirm" ? "var(--accent-subtle)" : "var(--secondary-subtle)",
-          color: type === "confirm" ? "var(--accent)" : "var(--secondary)",
+          backgroundColor:
+            type === "success" ? "rgba(74, 222, 128, 0.15)" :
+            type === "error" ? "rgba(239, 68, 68, 0.12)" :
+            type === "confirm" ? "var(--accent-subtle)" :
+            "var(--secondary-subtle)",
+          color:
+            type === "success" ? "#22c55e" :
+            type === "error" ? "#ef4444" :
+            type === "confirm" ? "var(--accent)" :
+            "var(--secondary)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: "20px",
+          fontSize: "22px",
           margin: "0 auto 16px"
         }}>
-          <i className={type === "confirm" ? "fa-solid fa-circle-question" : "fa-solid fa-circle-check"}></i>
+          <i className={
+            type === "success" ? "fa-solid fa-bell" :
+            type === "error" ? "fa-solid fa-circle-exclamation" :
+            type === "confirm" ? "fa-solid fa-circle-question" :
+            "fa-solid fa-circle-check"
+          }></i>
         </div>
 
         <h3 style={{ fontSize: "16px", fontWeight: 800, marginBottom: "8px", color: "var(--fg)" }}>
@@ -117,13 +130,19 @@ export function CustomDialog({
               flex: 1,
               padding: "12px",
               borderRadius: "12px",
-              backgroundColor: type === "confirm" ? "var(--accent)" : "var(--secondary)",
+              backgroundColor:
+                type === "success" ? "#22c55e" :
+                type === "error" ? "#ef4444" :
+                type === "confirm" ? "var(--accent)" :
+                "var(--secondary)",
               color: "#fff",
               fontSize: "14px",
               fontWeight: 700,
-              boxShadow: type === "confirm" 
-                ? "0 4px 12px rgba(44, 107, 247, 0.15)" 
-                : "0 4px 12px rgba(74, 222, 128, 0.15)"
+              boxShadow:
+                type === "success" ? "0 4px 12px rgba(34,197,94,0.25)" :
+                type === "error" ? "0 4px 12px rgba(239,68,68,0.2)" :
+                type === "confirm" ? "0 4px 12px rgba(44, 107, 247, 0.15)" :
+                "0 4px 12px rgba(74, 222, 128, 0.15)"
             }}
           >
             {confirmLabel}
