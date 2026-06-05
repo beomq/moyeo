@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 export function InAppBrowserBarrier() {
   const [showBarrier, setShowBarrier] = useState(false);
@@ -12,11 +13,19 @@ export function InAppBrowserBarrier() {
     const isKakaoTalk = /KAKAOTALK/i.test(userAgent);
     const isMobile = /iPhone|iPad|iPod|Android/i.test(userAgent);
 
-    if (isKakaoTalk && isMobile) {
-      const iosDevice = /iPhone|iPad|iPod/i.test(userAgent);
-      setIsIos(iosDevice);
-      // Android/iOS 모두 강제 자동 리다이렉트 시 기기 환경에 따라 에러(load fail)가 발생할 수 있으므로
-      // 수동 안내 오버레이(배리어)를 띄워 우회하도록 통일
+    if (!isKakaoTalk || !isMobile) return;
+
+    const iosDevice = /iPhone|iPad|iPod/i.test(userAgent);
+    setIsIos(iosDevice);
+
+    // Kakao OAuth 완료 후 KakaoTalk 웹뷰로 돌아온 경우 세션이 이미 존재.
+    // 세션이 있으면 로그인된 상태이므로 배리어를 띄우지 않는다.
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (!data.session) setShowBarrier(true);
+      });
+    } else {
       setShowBarrier(true);
     }
   }, []);
