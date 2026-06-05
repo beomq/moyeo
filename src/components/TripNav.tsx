@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useTripWorkspace } from "@/lib/useTripWorkspace";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type TripNavProps = {
   readonly tripId: string;
@@ -9,6 +12,22 @@ type TripNavProps = {
 
 export function TripNav({ tripId }: TripNavProps) {
   const pathname = usePathname();
+  const { data: workspace } = useTripWorkspace(tripId);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getUser().then(({ data }) => {
+        if (data?.user) {
+          setCurrentUserId(data.user.id);
+        }
+      });
+    }
+  }, []);
+
+  const currentUserMember = workspace?.members.find((m) => m.id === currentUserId);
+  const isViewer = currentUserMember?.role === "viewer";
 
   const navItems = [
     {
@@ -43,9 +62,13 @@ export function TripNav({ tripId }: TripNavProps) {
     }
   ];
 
+  const filteredNavItems = isViewer
+    ? navItems.filter((item) => !item.href.endsWith("/expenses"))
+    : navItems;
+
   return (
     <nav className="bottom-nav">
-      {navItems.map((item) => {
+      {filteredNavItems.map((item) => {
         const isActive = item.exact
           ? pathname === item.href
           : pathname === item.href || pathname.startsWith(item.href + "/");

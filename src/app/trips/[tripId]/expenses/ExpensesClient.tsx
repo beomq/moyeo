@@ -390,6 +390,27 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
     (a, b) => new Date(b.expenseDate).getTime() - new Date(a.expenseDate).getTime()
   );
 
+  if (isViewer) {
+    return (
+      <div style={{ paddingBottom: "120px" }}>
+        <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
+          <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>정산 & 경비</h2>
+        </header>
+        <div style={{ padding: "80px 24px", textAlign: "center" }}>
+          <div style={{ width: "64px", height: "64px", borderRadius: "50%", background: "var(--accent-subtle)", color: "var(--accent)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px", fontSize: "24px" }}>
+            <i className="fa-solid fa-lock"></i>
+          </div>
+          <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--fg)", marginBottom: "8px" }}>접근 권한이 없습니다</h3>
+          <p style={{ fontSize: "13px", color: "var(--muted)", lineHeight: "1.6", margin: 0 }}>
+            경비 및 정산 내역은 민감한 금액 정보이므로<br />
+            메이트와 여행장만 조회할 수 있습니다.
+          </p>
+        </div>
+        <TripNav tripId={trip.id} />
+      </div>
+    );
+  }
+
   return (
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>

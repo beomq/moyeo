@@ -856,11 +856,13 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   </div>
 
                   {/* Row 6: 경비 */}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "12px", fontWeight: 700, color: scheduleExpenses.length > 0 ? "var(--fg)" : "var(--muted)" }}>
-                      {scheduleExpenses.length > 0 ? expenseString : `0${trip.baseCurrency === "JPY" ? "엔" : trip.baseCurrency === "USD" ? "$" : "원"}`}
-                    </span>
-                  </div>
+                  {!isViewer && !isLoadingUser && (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: "12px", fontWeight: 700, color: scheduleExpenses.length > 0 ? "var(--fg)" : "var(--muted)" }}>
+                        {scheduleExpenses.length > 0 ? expenseString : `0${trip.baseCurrency === "JPY" ? "엔" : trip.baseCurrency === "USD" ? "$" : "원"}`}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             );

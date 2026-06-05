@@ -760,44 +760,46 @@ export function TripDashboardClient({
         </div>
 
         {/* Budget Panel */}
-        <div className="budget-card" style={{ margin: "0 0 20px", padding: "20px", borderRadius: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
-          <div className="budget-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px", alignItems: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <div className="label font-bold" style={{ fontSize: "13px", color: "var(--fg)" }}>공금 예산 현황</div>
-              {isOwner && (
-                <button 
-                  onClick={() => setIsTreasurerModalOpen(true)} 
-                  style={{ fontSize: "11px", color: "var(--accent)", padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--accent-subtle)", fontWeight: "bold" }}
-                  title="총무 설정"
-                >
-                  <i className="fa-solid fa-user-gear"></i> 총무 설정
-                </button>
+        {!isViewer && (
+          <div className="budget-card" style={{ margin: "0 0 20px", padding: "20px", borderRadius: "20px", border: "1px solid var(--border)", boxShadow: "var(--shadow-sm)" }}>
+            <div className="budget-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px", alignItems: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div className="label font-bold" style={{ fontSize: "13px", color: "var(--fg)" }}>공금 예산 현황</div>
+                {isOwner && (
+                  <button 
+                    onClick={() => setIsTreasurerModalOpen(true)} 
+                    style={{ fontSize: "11px", color: "var(--accent)", padding: "2px 8px", borderRadius: "6px", backgroundColor: "var(--accent-subtle)", fontWeight: "bold" }}
+                    title="총무 설정"
+                  >
+                    <i className="fa-solid fa-user-gear"></i> 총무 설정
+                  </button>
+                )}
+              </div>
+              <div className="text-accent font-bold" style={{ fontSize: "13px" }}>
+                {budgetLimit > 0 ? `${usagePercentage}% 사용됨` : "회비 미입금"}
+              </div>
+            </div>
+            <div className="budget-progress" style={{ height: "8px", borderRadius: "4px", backgroundColor: "var(--border)", overflow: "hidden", marginBottom: "12px" }}>
+              <div className="budget-bar" style={{ width: `${budgetLimit > 0 ? usagePercentage : 0}%`, height: "100%", backgroundColor: "var(--accent)" }}></div>
+            </div>
+            <div className="flex justify-between items-center">
+              <div>
+                <span className="value font-bold" style={{ fontSize: "20px", color: "var(--fg)" }}>
+                  {currencySymbol(trip.baseCurrency)} {totalSharedExpense.toLocaleString()}
+                </span>
+                <span className="text-sm text-muted">
+                  {" "}
+                  / 걷은 공금: {currencySymbol(trip.baseCurrency)} {budgetLimit.toLocaleString()}
+                </span>
+              </div>
+              {budgetLimit > 0 && (
+                <div className="text-xs text-muted" style={{ fontWeight: 600 }}>
+                  잔액: <span style={{ color: "var(--secondary)", fontWeight: "bold" }}>{currencySymbol(trip.baseCurrency)} {(budgetLimit - totalSharedExpense).toLocaleString()}</span>
+                </div>
               )}
             </div>
-            <div className="text-accent font-bold" style={{ fontSize: "13px" }}>
-              {budgetLimit > 0 ? `${usagePercentage}% 사용됨` : "회비 미입금"}
-            </div>
           </div>
-          <div className="budget-progress" style={{ height: "8px", borderRadius: "4px", backgroundColor: "var(--border)", overflow: "hidden", marginBottom: "12px" }}>
-            <div className="budget-bar" style={{ width: `${budgetLimit > 0 ? usagePercentage : 0}%`, height: "100%", backgroundColor: "var(--accent)" }}></div>
-          </div>
-          <div className="flex justify-between items-center">
-            <div>
-              <span className="value font-bold" style={{ fontSize: "20px", color: "var(--fg)" }}>
-                {currencySymbol(trip.baseCurrency)} {totalSharedExpense.toLocaleString()}
-              </span>
-              <span className="text-sm text-muted">
-                {" "}
-                / 걷은 공금: {currencySymbol(trip.baseCurrency)} {budgetLimit.toLocaleString()}
-              </span>
-            </div>
-            {budgetLimit > 0 && (
-              <div className="text-xs text-muted" style={{ fontWeight: 600 }}>
-                잔액: <span style={{ color: "var(--secondary)", fontWeight: "bold" }}>{currencySymbol(trip.baseCurrency)} {(budgetLimit - totalSharedExpense).toLocaleString()}</span>
-              </div>
-            )}
-          </div>
-        </div>
+        )}
 
         {/* Today Itinerary Quick Preview Board */}
         <div style={{
