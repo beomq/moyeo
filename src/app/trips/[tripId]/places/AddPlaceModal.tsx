@@ -53,12 +53,13 @@ export function AddPlaceModal({ trip, onClose, redirectTo, isWishlist }: AddPlac
       style={{
         position: "fixed",
         inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.4)",
-        backdropFilter: "blur(6px)",
+        backgroundColor: "rgba(0, 0, 0, 0.5)",
+        backdropFilter: "blur(8px)",
         zIndex: 2000,
         display: "flex",
-        alignItems: "flex-end",
-        justifyContent: "center"
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "16px"
       }}
       onClick={onClose}
     >
@@ -67,13 +68,12 @@ export function AddPlaceModal({ trip, onClose, redirectTo, isWishlist }: AddPlac
         style={{
           background: "var(--bg)",
           width: "100%",
-          borderTopLeftRadius: "28px",
-          borderTopRightRadius: "28px",
+          borderRadius: "28px",
           padding: "24px",
-          boxShadow: "0 -10px 40px rgba(0,0,0,0.15)",
-          maxHeight: "85vh",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
+          maxHeight: "90vh",
           overflowY: "auto",
-          paddingBottom: "40px"
+          paddingBottom: "32px"
         }}
         onClick={(event) => event.stopPropagation()}
       >
@@ -107,7 +107,7 @@ export function AddPlaceModal({ trip, onClose, redirectTo, isWishlist }: AddPlac
         {!selectedPlace && placeSearch.hasSearched && (
           <div style={{ marginBottom: "20px" }}>
             <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", marginBottom: "8px" }}>구글맵 검색 결과 후보 ({placeSearch.results.length})</div>
-            <div style={{ display: "grid", gap: "10px", maxHeight: "220px", overflowY: "auto", paddingRight: "4px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {placeSearch.results.map((result) => (
                 <div
                   key={`${result.name}-${result.lat}-${result.lng}`}
@@ -127,9 +127,9 @@ export function AddPlaceModal({ trip, onClose, redirectTo, isWishlist }: AddPlac
                   }}
                 >
                   <img src={coverImageFor(result)} alt={result.name} style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "10px", flexShrink: 0 }} />
-                  <div style={{ overflow: "hidden" }}>
-                    <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--fg)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{result.name}</h4>
-                    <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{result.address}</p>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: 0 }}>{result.name}</h4>
+                    <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: "2px 0 0" }}>{result.address}</p>
                   </div>
                 </div>
               ))}

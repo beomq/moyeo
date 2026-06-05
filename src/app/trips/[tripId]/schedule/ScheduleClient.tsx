@@ -78,13 +78,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
-  // 바텀 시트 States
-  const [sheetSchedule, setSheetSchedule] = useState<ScheduleItem | null>(null);
-  const [sheetTitle, setSheetTitle] = useState("");
-  const [sheetMemo, setSheetMemo] = useState("");
-  const [sheetTime, setSheetTime] = useState("");
-  const [sheetHasTime, setSheetHasTime] = useState(false);
-  const [sheetSaving, setSheetSaving] = useState(false);
+  // (바텀시트 제거됨 — 카드 클릭 시 바로 상세 페이지로 이동)
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -296,34 +290,48 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     }
 
     router.refresh();
-    showAlertDialog(
-      "순서 변경 완료", 
-      `순서가 정상적으로 변경되었습니다.`
-    );
   }
 
   // Shared swap logic (used by both drag-drop and touch drag)
   async function swapScheduleOrder(fromIdx: number, toIdx: number) {
     if (fromIdx === toIdx) return;
-    const currentItem = sortedSchedules[fromIdx];
-    const targetItem = sortedSchedules[toIdx];
-    if (!currentItem || !targetItem) return;
+    const fromItem = sortedSchedules[fromIdx];
+    const toItem = sortedSchedules[toIdx];
+    if (!fromItem || !toItem) return;
 
-    const isCreator = currentUserId === currentItem.createdBy;
+    const isCreator = currentUserId === fromItem.createdBy;
     if (!isOwner && !isCreator) return;
 
-    const tempOrder = currentItem.sortOrder;
-    const updatedSchedules = localSchedules.map((s) => {
-      if (s.id === currentItem.id) return { ...s, sortOrder: targetItem.sortOrder };
-      if (s.id === targetItem.id) return { ...s, sortOrder: tempOrder };
-      return s;
-    });
+    // sortOrder가 동일한 경우 충돌 방지: 전체 순서 재배분
+    let updatedSchedules: ScheduleItem[];
+    if (fromItem.sortOrder === toItem.sortOrder) {
+      const reordered = [...sortedSchedules];
+      const [moved] = reordered.splice(fromIdx, 1);
+      if (!moved) return;
+      reordered.splice(toIdx, 0, moved);
+      updatedSchedules = localSchedules.map((s) => {
+        const idx = reordered.findIndex((r) => r.id === s.id);
+        return idx >= 0 ? { ...s, sortOrder: idx + 1 } : s;
+      });
+    } else {
+      const tempOrder = fromItem.sortOrder;
+      updatedSchedules = localSchedules.map((s) => {
+        if (s.id === fromItem.id) return { ...s, sortOrder: toItem.sortOrder };
+        if (s.id === toItem.id) return { ...s, sortOrder: tempOrder };
+        return s;
+      });
+    }
     setLocalSchedules(updatedSchedules);
 
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
-      await supabase.from("schedules").update({ sort_order: targetItem.sortOrder }).eq("id", currentItem.id);
-      await supabase.from("schedules").update({ sort_order: tempOrder }).eq("id", targetItem.id);
+      await Promise.all(
+        [fromItem.id, toItem.id].map((id) => {
+          const s = updatedSchedules.find((x) => x.id === id);
+          if (!s) return Promise.resolve();
+          return supabase.from("schedules").update({ sort_order: s.sortOrder }).eq("id", id);
+        })
+      );
     }
     router.refresh();
   }
@@ -544,7 +552,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     }, 500);
   }
 
-  function handleTouchMove(e: React.TouchEvent, idx: number) {
+  function handleTouchMove(e: React.TouchEvent) {
     const touch = e.touches[0];
     if (!touch) return;
 
@@ -788,21 +796,11 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   onDrop={(e) => handleDrop(e, idx)}
                   onDragEnd={handleDragEnd}
                   onTouchStart={(e) => handleTouchStart(e, idx)}
-                  onTouchMove={(e) => handleTouchMove(e, idx)}
+                  onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
                   onClick={() => {
                     if (touchDragIndex !== null) return;
-                    const meta = parseDescriptionMeta(item.description);
-                    const isTimeUnspecified = isTimeUnspecifiedDateTime(item.startAt ?? "");
-                    const startDate = item.startAt ? new Date(item.startAt) : null;
-                    const timeStr = (!isTimeUnspecified && startDate)
-                      ? `${String(startDate.getHours()).padStart(2, "0")}:${String(startDate.getMinutes()).padStart(2, "0")}`
-                      : "";
-                    setSheetSchedule(item);
-                    setSheetTitle(item.title);
-                    setSheetMemo(meta.memo);
-                    setSheetTime(timeStr);
-                    setSheetHasTime(!isTimeUnspecified && !!timeStr);
+                    router.push(`/trips/${trip.id}/schedule/${item.id}`);
                   }}
                 >
                   {/* Row 1: 시간 + 카테고리 */}
@@ -1253,119 +1251,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
         onCancel={dialog.onCancel}
       />
 
-      {/* 일정 빠른 편집 바텀 시트 */}
-      {sheetSchedule && (
-        <div
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 200, display: "flex", alignItems: "flex-end" }}
-          onClick={() => setSheetSchedule(null)}
-        >
-          <div
-            style={{ width: "100%", background: "var(--surface)", borderRadius: "24px 24px 0 0", padding: "20px 20px 0", maxHeight: "85vh", overflowY: "auto" }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* 핸들 */}
-            <div style={{ width: "40px", height: "4px", background: "var(--border)", borderRadius: "2px", margin: "0 auto 16px" }} />
 
-            {/* 헤더 */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ fontSize: "16px", fontWeight: 800, margin: 0 }}>일정 편집</h3>
-              <Link
-                href={`/trips/${trip.id}/schedule/${sheetSchedule.id}`}
-                style={{ fontSize: "12px", fontWeight: 700, color: "var(--accent)" }}
-                onClick={() => setSheetSchedule(null)}
-              >
-                전체 보기 →
-              </Link>
-            </div>
-
-            <form
-              action={async (fd: FormData) => {
-                setSheetSaving(true);
-                if (sheetHasTime && sheetTime) {
-                  const dateStr = localDateStringFromDateTime(sheetSchedule.startAt ?? trip.startDate, trip.startDate);
-                  const newStartAt = buildLocalDateTimeWithOffset({ date: dateStr, time: sheetTime });
-                  fd.append("startAt", newStartAt);
-                  fd.append("endAt", newStartAt);
-                } else if (!sheetHasTime && sheetSchedule.startAt) {
-                  const dateStr = localDateStringFromDateTime(sheetSchedule.startAt, trip.startDate);
-                  const newStartAt = buildLocalDateTimeWithOffset({ date: dateStr, time: "00:00" });
-                  fd.append("startAt", newStartAt);
-                  fd.append("endAt", newStartAt);
-                }
-                await quickUpdateScheduleAction(fd);
-                setSheetSchedule(null);
-                setSheetSaving(false);
-                router.refresh();
-              }}
-            >
-              <input type="hidden" name="id" value={sheetSchedule.id} />
-              <input type="hidden" name="tripId" value={trip.id} />
-
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>제목</label>
-                <input
-                  name="title"
-                  value={sheetTitle}
-                  onChange={e => setSheetTitle(e.target.value)}
-                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--border)", fontSize: "14px", fontWeight: 700, background: "var(--bg)", color: "var(--fg)", boxSizing: "border-box" }}
-                />
-              </div>
-
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>시간</label>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", cursor: "pointer" }}>
-                    <input
-                      type="checkbox"
-                      checked={sheetHasTime}
-                      onChange={e => setSheetHasTime(e.target.checked)}
-                    />
-                    시간 지정
-                  </label>
-                  {sheetHasTime && (
-                    <input
-                      type="time"
-                      value={sheetTime}
-                      onChange={e => setSheetTime(e.target.value)}
-                      style={{ flex: 1, padding: "8px 12px", borderRadius: "10px", border: "1px solid var(--border)", fontSize: "13px", background: "var(--bg)", color: "var(--fg)" }}
-                    />
-                  )}
-                </div>
-              </div>
-
-              <div style={{ marginBottom: "16px" }}>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--muted)", display: "block", marginBottom: "4px" }}>메모</label>
-                <textarea
-                  name="memo"
-                  value={sheetMemo}
-                  onChange={e => setSheetMemo(e.target.value)}
-                  rows={2}
-                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--border)", fontSize: "13px", background: "var(--bg)", color: "var(--fg)", resize: "none", boxSizing: "border-box" }}
-                />
-              </div>
-
-              <div style={{ display: "flex", gap: "8px", paddingBottom: "env(safe-area-inset-bottom, 24px)", marginBottom: "16px" }}>
-                <button
-                  type="button"
-                  onClick={() => setSheetSchedule(null)}
-                  className="btn-secondary"
-                  style={{ flex: 1, padding: "12px" }}
-                >
-                  취소
-                </button>
-                <button
-                  type="submit"
-                  disabled={sheetSaving}
-                  className="btn-primary"
-                  style={{ flex: 2, padding: "12px" }}
-                >
-                  {sheetSaving ? "저장 중..." : "저장"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       <TripNav tripId={trip.id} />
     </div>
