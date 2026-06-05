@@ -86,7 +86,6 @@ export default function SettingsPage() {
               >
                 <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                   <span style={{ fontSize: "14px", fontWeight: 800 }}>{member.name}</span>
-                  <small style={{ fontSize: "11px", color: "var(--muted)" }}>업로드 사진: {member.uploadCount}장</small>
                 </div>
                 
                 {isOwner && member.id !== currentUserId && member.role !== "owner" ? (
