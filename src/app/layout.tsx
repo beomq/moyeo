@@ -8,7 +8,29 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "모여행 - moyeo",
   description: "여행별 일정, 장소, 경비, 사진을 초대 멤버와 함께 관리하는 PWA",
-  manifest: "/manifest.webmanifest"
+  manifest: "/manifest.webmanifest",
+  openGraph: {
+    title: "모여행 - moyeo",
+    description: "우리 여행, moyeo에 모아두자 — 함께 떠나는 여행 기록",
+    url: "https://moyeo.vercel.app",
+    siteName: "moyeo",
+    images: [
+      {
+        url: "/banner.png",
+        width: 1200,
+        height: 630,
+        alt: "moyeo — 우리 여행, 함께 모아두자"
+      }
+    ],
+    locale: "ko_KR",
+    type: "website"
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "모여행 - moyeo",
+    description: "우리 여행, moyeo에 모아두자 — 함께 떠나는 여행 기록",
+    images: ["/banner.png"]
+  }
 };
 
 export const viewport: Viewport = {
