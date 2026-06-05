@@ -1,15 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type AuthStatus =
   | { readonly kind: "idle" }
   | { readonly kind: "missing-env" }
+  | { readonly kind: "pending-kakao" }
   | { readonly kind: "error"; readonly message: string };
 
 export function AuthPanel() {
+  const router = useRouter();
   const [status, setStatus] = useState<AuthStatus>({ kind: "idle" });
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // 카카오 인증 대기 중 세션 폴링 (deep link 복귀 실패 케이스 대응)
+  useEffect(() => {
+    if (status.kind !== "pending-kakao") {
+      if (pollRef.current) clearInterval(pollRef.current);
+      return;
+    }
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    pollRef.current = setInterval(async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        clearInterval(pollRef.current!);
+        const next = new URLSearchParams(window.location.search).get("next") ?? "/trips";
+        router.replace(next);
+      }
+    }, 2000);
+
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [status.kind, router]);
 
   async function signInWithOAuth(provider: "google" | "kakao"): Promise<void> {
     const supabase = createSupabaseBrowserClient();
@@ -33,6 +58,10 @@ export function AuthPanel() {
     });
     if (error !== null) {
       setStatus({ kind: "error", message: error.message });
+    } else if (provider === "kakao") {
+      // Kakao는 2차 인증 후 deep link 복귀가 실패하는 경우가 있어
+      // 폴링으로 세션 감지해서 자동 이동
+      setStatus({ kind: "pending-kakao" });
     }
   }
 
@@ -65,6 +94,28 @@ export function AuthPanel() {
         </svg>
         카카오톡으로 시작하기
       </button>
+
+      {/* 카카오 2차 인증 대기 안내 */}
+      {status.kind === "pending-kakao" && (
+        <div style={{ padding: "14px", background: "#FFFDE7", borderRadius: "12px", border: "1px solid #FEE500", fontSize: "13px", color: "#5A4000", lineHeight: "1.6", textAlign: "center" }}>
+          <div style={{ fontWeight: 800, marginBottom: "4px" }}>📱 카카오톡에서 인증을 완료해 주세요</div>
+          <div style={{ color: "#7A5C00", fontSize: "12px" }}>인증 완료 후 자동으로 이동됩니다.<br/>화면이 이동하지 않으면 아래 버튼을 눌러주세요.</div>
+          <button
+            onClick={async () => {
+              const supabase = createSupabaseBrowserClient();
+              if (!supabase) return;
+              const { data } = await supabase.auth.getSession();
+              if (data.session) {
+                const next = new URLSearchParams(window.location.search).get("next") ?? "/trips";
+                router.replace(next);
+              }
+            }}
+            style={{ marginTop: "10px", padding: "8px 20px", borderRadius: "10px", border: "none", background: "#FEE500", color: "#191919", fontWeight: 800, fontSize: "13px", cursor: "pointer" }}
+          >
+            인증 완료 후 이동하기
+          </button>
+        </div>
+      )}
 
       {/* 2. Google 로그인 버튼 */}
       <button 
