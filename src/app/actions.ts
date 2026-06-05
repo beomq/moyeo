@@ -648,6 +648,67 @@ export async function addWishlistPlaceAction(formData: FormData): Promise<void> 
   revalidatePath(`/trips/${tripId}/places`);
 }
 
+export async function removeWishlistPlaceAction(formData: FormData): Promise<void> {
+  const placeId = formData.get("placeId") as string;
+  const tripId = formData.get("tripId") as string;
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+
+  await supabase.from("places").delete().eq("id", placeId);
+  revalidatePath(`/trips/${tripId}/places`);
+}
+
+export async function addWishlistToScheduleAction(formData: FormData): Promise<void> {
+  const placeId = formData.get("placeId") as string;
+  const tripId = formData.get("tripId") as string;
+  const placeName = formData.get("placeName") as string;
+  const dateStr = formData.get("date") as string; // YYYY-MM-DD
+  const timeStr = formData.get("time") as string | null; // HH:MM or ""
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error("로그인 필요");
+
+  // 해당 날짜의 최대 sort_order 조회
+  const { data: existing } = await supabase
+    .from("schedules")
+    .select("sort_order")
+    .eq("trip_id", tripId)
+    .order("sort_order", { ascending: false })
+    .limit(1);
+  const maxOrder = existing?.[0]?.sort_order ?? 0;
+
+  // 시작시간 계산
+  const offsetMinutes = -new Date().getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const absOffset = Math.abs(offsetMinutes);
+  const offsetStr = `${sign}${String(Math.floor(absOffset / 60)).padStart(2, "0")}:${String(absOffset % 60).padStart(2, "0")}`;
+  const time = timeStr && timeStr.trim() ? timeStr.trim() : "00:00";
+  const startAt = `${dateStr}T${time}:00${offsetStr}`;
+
+  // 일정 생성
+  await supabase.from("schedules").insert({
+    trip_id: tripId,
+    place_id: placeId,
+    title: placeName,
+    description: JSON.stringify({ memo: "", links: [] }),
+    start_at: startAt,
+    end_at: startAt,
+    sort_order: maxOrder + 1,
+    created_by: userId
+  } as any);
+
+  // wishlist 해제 (is_wishlist = false)
+  await supabase.from("places").update({ is_wishlist: false } as any).eq("id", placeId);
+
+  revalidatePath(`/trips/${tripId}/places`);
+  revalidatePath(`/trips/${tripId}/schedule`);
+}
+
 export async function updateProfileAction(formData: FormData): Promise<void> {
   const nameValue = formData.get("name");
   const name = typeof nameValue === "string" ? nameValue.trim().slice(0, 2) : "";
