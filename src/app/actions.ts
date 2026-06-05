@@ -369,7 +369,7 @@ export async function createInviteAction(formData: FormData): Promise<void> {
   const { error } = await supabase.from("trip_invites").insert({
     trip_id: input.tripId,
     email: input.email ?? null,
-    role: "viewer",
+    role: "editor",
     expires_at: expiresAt,
     max_uses: input.maxUses,
     used_count: 0,
