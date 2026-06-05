@@ -70,33 +70,6 @@ export function CustomDialog({
           }
         `}} />
 
-        <div style={{
-          width: "52px",
-          height: "52px",
-          borderRadius: "16px",
-          backgroundColor:
-            type === "success" ? "rgba(74, 222, 128, 0.15)" :
-            type === "error" ? "rgba(239, 68, 68, 0.12)" :
-            type === "confirm" ? "var(--accent-subtle)" :
-            "var(--secondary-subtle)",
-          color:
-            type === "success" ? "#22c55e" :
-            type === "error" ? "#ef4444" :
-            type === "confirm" ? "var(--accent)" :
-            "var(--secondary)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: "22px",
-          margin: "0 auto 16px"
-        }}>
-          <i className={
-            type === "success" ? "fa-solid fa-bell" :
-            type === "error" ? "fa-solid fa-circle-exclamation" :
-            type === "confirm" ? "fa-solid fa-circle-question" :
-            "fa-solid fa-circle-check"
-          }></i>
-        </div>
 
         <h3 style={{ fontSize: "16px", fontWeight: 800, marginBottom: "8px", color: "var(--fg)" }}>
           {title}
