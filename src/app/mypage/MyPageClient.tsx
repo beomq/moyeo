@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { updateProfileAction } from "@/app/actions";
+import { withdrawUserAction } from "@/app/deleteActions";
 import { CustomDialog } from "@/components/CustomDialog";
 import { getPushSubscriptionState, subscribeUserToPush, unsubscribeUserFromPush } from "@/lib/push";
 
@@ -42,7 +43,21 @@ export function MyPageClient({
   const [profileMessage, setProfileMessage] = useState("");
   const [isProfileSaving, setIsProfileSaving] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [isWithdrawConfirmOpen, setIsWithdrawConfirmOpen] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  async function handleWithdraw() {
+    setIsWithdrawConfirmOpen(false);
+    setIsWithdrawing(true);
+    try {
+      await withdrawUserAction();
+    } catch (err: any) {
+      console.error("탈퇴 실패:", err);
+      alert("탈퇴 처리에 실패했습니다. 다시 시도해 주세요.");
+      setIsWithdrawing(false);
+    }
+  }
 
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushSupported, setPushSupported] = useState(true);
@@ -409,6 +424,27 @@ export function MyPageClient({
           >
             메인 목록으로 돌아가기
           </Link>
+          
+          <button
+            type="button"
+            onClick={() => setIsWithdrawConfirmOpen(true)}
+            disabled={isWithdrawing}
+            style={{
+              marginTop: "20px",
+              fontSize: "12px",
+              color: "var(--muted)",
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              textDecoration: "underline",
+              textAlign: "center",
+              width: "100%",
+              fontWeight: "bold",
+              opacity: isWithdrawing ? 0.6 : 1
+            }}
+          >
+            {isWithdrawing ? "탈퇴 처리 중..." : "회원 탈퇴"}
+          </button>
         </div>
 
       </div>
@@ -423,6 +459,18 @@ export function MyPageClient({
         cancelLabel="취소"
         onConfirm={handleLogout}
         onCancel={() => setIsLogoutConfirmOpen(false)}
+      />
+
+      {/* Withdrawal CustomDialog */}
+      <CustomDialog
+        isOpen={isWithdrawConfirmOpen}
+        type="confirm"
+        title="회원 탈퇴"
+        message="정말 탈퇴하시겠습니까? 탈퇴 시 참여 중인 모든 여행 및 내가 등록한 데이터(일정, 경비, 사진 등)가 삭제되고 계정이 영구 삭제되며 복구할 수 없습니다."
+        confirmLabel="탈퇴하기"
+        cancelLabel="취소"
+        onConfirm={handleWithdraw}
+        onCancel={() => setIsWithdrawConfirmOpen(false)}
       />
     </div>
   );

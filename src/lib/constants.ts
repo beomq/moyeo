@@ -27,9 +27,9 @@ export const travelModes = ["walking", "transit", "driving"] as const;
 export type TravelMode = (typeof travelModes)[number];
 
 export const roleLabels = {
-  owner: "Owner",
-  editor: "Editor",
-  viewer: "Viewer"
+  owner: "여행장",
+  editor: "메이트",
+  viewer: "게스트"
 } as const;
 
 export type TripRole = keyof typeof roleLabels;

@@ -92,6 +92,9 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   }, []);
 
   const isOwner = currentUserId ? members.some((m) => m.id === currentUserId && m.role === "owner") : false;
+  const currentUserMember = members.find((m) => m.id === currentUserId);
+  const isViewer = currentUserId !== null && currentUserMember?.role === "viewer";
+  const isLoadingUser = currentUserId === null;
 
   // Form States for creating schedule (Simplified UX)
   const [formTitle, setFormTitle] = useState("");
@@ -533,10 +536,12 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
         ) : (
           <>
             <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>전체 일정</h2>
-            <button
-              onClick={() => setIsEditMode(true)}
-              style={{ fontSize: "13px", fontWeight: 800, color: "var(--accent)", padding: "6px 16px", background: "var(--accent-subtle)", borderRadius: "10px", border: "none", cursor: "pointer" }}
-            >일정 변경하기</button>
+            {!isViewer && !isLoadingUser && (
+              <button
+                onClick={() => setIsEditMode(true)}
+                style={{ fontSize: "13px", fontWeight: 800, color: "var(--accent)", padding: "6px 16px", background: "var(--accent-subtle)", borderRadius: "10px", border: "none", cursor: "pointer" }}
+              >일정 변경하기</button>
+            )}
           </>
         )}
       </header>
@@ -582,7 +587,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                   daySchedules.map((item) => {
                     const timeRange = formatTimeRange(item.startAt);
                     const isDragging = editDragId === item.id;
-                    const canEditOrDelete = isOwner || (currentUserId === item.createdBy);
+                    const canEditOrDelete = (isOwner || (currentUserId === item.createdBy)) && !isViewer;
                     const globalIdx = localSchedules.findIndex(s => s.id === item.id);
 
                     return (
@@ -780,7 +785,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
             const meta = parseDescriptionMeta(item.description);
 
             const isCreator = currentUserId === item.createdBy;
-            const canEditOrDelete = isOwner || isCreator;
+            const canEditOrDelete = (isOwner || isCreator) && !isViewer;
 
             // Sum up expenses for this schedule item
             const scheduleExpenses = expenses.filter((e) => e.scheduleId === item.id && !e.isDeposit);
@@ -865,7 +870,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       )}
 
       {/* Floating Add Button */}
-      {!isEditMode && (
+      {!isEditMode && !isViewer && !isLoadingUser && (
         <button
           onClick={() => setIsModalOpen(true)}
           className="btn-fab"

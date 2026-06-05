@@ -36,6 +36,10 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
     });
   }, []);
 
+  const currentUserMember = members.find((m) => m.id === currentUserId);
+  const isViewer = currentUserId !== null && currentUserMember?.role === "viewer";
+  const isLoadingUser = currentUserId === null;
+
   async function handleDelete(scheduleId: string): Promise<void> {
     if (!confirm("이 장소를 삭제하시겠습니까?")) {
       return;
@@ -88,33 +92,35 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
                   }}
                 >
                   {/* Delete Button (Absolute Position) */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      handleDelete(schedule.id);
-                    }}
-                    aria-label="가고싶은 장소 삭제"
-                    style={{
-                      position: "absolute",
-                      top: "14px",
-                      right: "12px",
-                      width: "28px",
-                      height: "28px",
-                      borderRadius: "6px",
-                      color: "var(--danger)",
-                      background: "var(--bg)",
-                      border: "1px solid var(--border)",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      zIndex: 10
-                    }}
-                  >
-                    <i className="fa-regular fa-trash-can" style={{ fontSize: "12px" }}></i>
-                  </button>
+                  {!isViewer && !isLoadingUser && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleDelete(schedule.id);
+                      }}
+                      aria-label="가고싶은 장소 삭제"
+                      style={{
+                        position: "absolute",
+                        top: "14px",
+                        right: "12px",
+                        width: "28px",
+                        height: "28px",
+                        borderRadius: "6px",
+                        color: "var(--danger)",
+                        background: "var(--bg)",
+                        border: "1px solid var(--border)",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        zIndex: 10
+                      }}
+                    >
+                      <i className="fa-regular fa-trash-can" style={{ fontSize: "12px" }}></i>
+                    </button>
+                  )}
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                     <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--accent)", fontFamily: "var(--font-mono)" }}>
@@ -160,14 +166,16 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
       ) : null}
 
       {/* Floating Add Button */}
-      <button
-        onClick={() => setIsAddOpen(true)}
-        className="btn-fab"
-        style={{ bottom: "100px", right: "24px" }}
-        aria-label="장소 추가"
-      >
-        <i className="fa-solid fa-plus"></i>
-      </button>
+      {!isViewer && !isLoadingUser && (
+        <button
+          onClick={() => setIsAddOpen(true)}
+          className="btn-fab"
+          style={{ bottom: "100px", right: "24px" }}
+          aria-label="장소 추가"
+        >
+          <i className="fa-solid fa-plus"></i>
+        </button>
+      )}
 
       <TripNav tripId={trip.id} />
     </div>

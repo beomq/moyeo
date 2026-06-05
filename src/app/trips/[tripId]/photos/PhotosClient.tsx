@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import Link from "next/link";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { deletePhotoAction } from "@/app/deleteActions";
 import type { Trip, Photo, Place, ScheduleItem, TripMember } from "@/lib/types";
 import { canDownloadOriginal, groupPhotosByDate } from "@/lib/photos";
 import { TripNav } from "@/components/TripNav";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type PhotosClientProps = {
   readonly trip: Trip;
@@ -23,6 +24,23 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
   const [isDownloading, setIsDownloading] = useState(false);
   const [checkedPhotoIds, setCheckedPhotoIds] = useState<Set<string>>(new Set());
   const now = new Date();
+
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getUser().then(({ data }) => {
+        if (data?.user) {
+          setCurrentUserId(data.user.id);
+        }
+      });
+    }
+  }, []);
+
+  const currentUserMember = members.find((m) => m.id === currentUserId);
+  const isViewer = currentUserId !== null && currentUserMember?.role === "viewer";
+  const isLoadingUser = currentUserId === null;
 
   function toggleCheckPhoto(photoId: string) {
     setCheckedPhotoIds((prev) => {
@@ -97,32 +115,34 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
         />
         
         {/* Checkbox Overlay for multi-download selection */}
-        <div 
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleCheckPhoto(photo.id);
-          }}
-          style={{
-            position: "absolute",
-            top: "6px",
-            left: "6px",
-            width: "22px",
-            height: "22px",
-            borderRadius: "50%",
-            backgroundColor: isChecked ? "var(--accent)" : "rgba(255, 255, 255, 0.4)",
-            border: isChecked ? "none" : "1.5px solid rgba(255, 255, 255, 0.8)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "white",
-            cursor: "pointer",
-            zIndex: 10,
-            boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-            transition: "all 0.2s ease"
-          }}
-        >
-          {isChecked && <i className="fa-solid fa-check" style={{ fontSize: "11px" }}></i>}
-        </div>
+        {!isViewer && !isLoadingUser && (
+          <div 
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleCheckPhoto(photo.id);
+            }}
+            style={{
+              position: "absolute",
+              top: "6px",
+              left: "6px",
+              width: "22px",
+              height: "22px",
+              borderRadius: "50%",
+              backgroundColor: isChecked ? "var(--accent)" : "rgba(255, 255, 255, 0.4)",
+              border: isChecked ? "none" : "1.5px solid rgba(255, 255, 255, 0.8)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "white",
+              cursor: "pointer",
+              zIndex: 10,
+              boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
+              transition: "all 0.2s ease"
+            }}
+          >
+            {isChecked && <i className="fa-solid fa-check" style={{ fontSize: "11px" }}></i>}
+          </div>
+        )}
 
         {hasOriginal && (
           <span className="tier-badge" style={{ position: "absolute", bottom: "4px", left: "4px", right: "auto", fontSize: "8px", padding: "2px 4px" }}>
@@ -136,35 +156,37 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
         </span>
 
         {/* Floating Delete Icon */}
-        <form
-          action={deletePhotoAction}
-          onSubmit={(event: FormEvent<HTMLFormElement>) => {
-            if (!confirm("이 사진을 정말 삭제하시겠습니까?")) {
-              event.preventDefault();
-            }
-          }}
-          style={{ position: "absolute", top: "4px", right: "4px" }}
-        >
-          <input name="tripId" type="hidden" value={trip.id} />
-          <input name="id" type="hidden" value={photo.id} />
-          <button
-            type="submit"
-            style={{
-              background: "rgba(0, 0, 0, 0.5)",
-              border: "none",
-              borderRadius: "50%",
-              width: "24px",
-              height: "24px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "white",
-              cursor: "pointer"
+        {!isViewer && !isLoadingUser && (
+          <form
+            action={deletePhotoAction}
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              if (!confirm("이 사진을 정말 삭제하시겠습니까?")) {
+                event.preventDefault();
+              }
             }}
+            style={{ position: "absolute", top: "4px", right: "4px" }}
           >
-            <i className="fa-regular fa-trash-can" style={{ fontSize: "11px" }}></i>
-          </button>
-        </form>
+            <input name="tripId" type="hidden" value={trip.id} />
+            <input name="id" type="hidden" value={photo.id} />
+            <button
+              type="submit"
+              style={{
+                background: "rgba(0, 0, 0, 0.5)",
+                border: "none",
+                borderRadius: "50%",
+                width: "24px",
+                height: "24px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "white",
+                cursor: "pointer"
+              }}
+            >
+              <i className="fa-regular fa-trash-can" style={{ fontSize: "11px" }}></i>
+            </button>
+          </form>
+        )}
       </div>
     );
   }
@@ -173,32 +195,34 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
     <div style={{ paddingBottom: "120px" }}>
       <header className="page-header glass" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px" }}>
         <h2 style={{ fontSize: "18px", fontWeight: 800, margin: 0 }}>사진 목록</h2>
-        <button
-          onClick={async () => {
-            const targets = checkedPhotoIds.size > 0 
-              ? photos.filter(p => checkedPhotoIds.has(p.id)) 
-              : photos;
-            
-            if (targets.length === 0) return;
-            
-            const confirmMsg = checkedPhotoIds.size > 0 
-              ? `선택한 ${targets.length}장의 사진 다운로드를 시작합니다.` 
-              : `전체 ${targets.length}장의 사진 다운로드를 시작합니다.`;
-            
-            alert(confirmMsg);
-            
-            // Sequential download
-            for (const photo of targets) {
-              const url = photo.originalUrl || photo.compressedUrl;
-              await handleDownload(url, photo.id);
-            }
-          }}
-          className="text-accent font-bold"
-          style={{ fontSize: "14px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
-        >
-          <i className="fa-solid fa-download"></i> 
-          {checkedPhotoIds.size > 0 ? `선택 다운로드 (${checkedPhotoIds.size})` : "전체 다운로드"}
-        </button>
+        {!isViewer && !isLoadingUser && (
+          <button
+            onClick={async () => {
+              const targets = checkedPhotoIds.size > 0 
+                ? photos.filter(p => checkedPhotoIds.has(p.id)) 
+                : photos;
+              
+              if (targets.length === 0) return;
+              
+              const confirmMsg = checkedPhotoIds.size > 0 
+                ? `선택한 ${targets.length}장의 사진 다운로드를 시작합니다.` 
+                : `전체 ${targets.length}장의 사진 다운로드를 시작합니다.`;
+              
+              alert(confirmMsg);
+              
+              // Sequential download
+              for (const photo of targets) {
+                const url = photo.originalUrl || photo.compressedUrl;
+                await handleDownload(url, photo.id);
+              }
+            }}
+            className="text-accent font-bold"
+            style={{ fontSize: "14px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}
+          >
+            <i className="fa-solid fa-download"></i> 
+            {checkedPhotoIds.size > 0 ? `선택 다운로드 (${checkedPhotoIds.size})` : "전체 다운로드"}
+          </button>
+        )}
       </header>
 
       {/* View switcher tabs (Removed emojis/icons as requested) */}
@@ -341,14 +365,16 @@ export function PhotosClient({ trip, photos, places, schedules, members }: Photo
       </div>
 
       {/* Floating Add Photo Button */}
-      <button
-        onClick={() => setIsModalOpen(true)}
-        className="btn-fab"
-        style={{ bottom: "100px", right: "24px" }}
-        aria-label="사진 추가"
-      >
-        <i className="fa-solid fa-camera"></i>
-      </button>
+      {!isViewer && !isLoadingUser && (
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="btn-fab"
+          style={{ bottom: "100px", right: "24px" }}
+          aria-label="사진 추가"
+        >
+          <i className="fa-solid fa-camera"></i>
+        </button>
+      )}
 
       {/* Add Photo Slide-up Modal */}
       {isModalOpen && (

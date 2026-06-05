@@ -129,11 +129,12 @@ export function TripDashboardClient({
   }, []);
 
   const hasSupabase = typeof window !== "undefined" && !!readPublicSupabaseEnv();
-  const isOwner = (!mounted || currentUserId === null)
-    ? true // 하이드레이션 이전 또는 userId 로딩 중에는 owner로 가정 (깜빡임 방지)
-    : hasSupabase
-      ? (members.find((m) => m.id === currentUserId)?.role === "owner")
-      : false;
+  const currentUserRole = (!mounted || currentUserId === null)
+    ? "owner"
+    : (members.find((m) => m.id === currentUserId)?.role ?? "viewer");
+
+  const isOwner = currentUserRole === "owner";
+  const isViewer = currentUserRole === "viewer";
 
   // Weather & Exchange states
   const [weather, setWeather] = useState<{ temp: number; code: number } | null>(null);
@@ -186,6 +187,8 @@ export function TripDashboardClient({
   const deleteTripFormRef = useRef<HTMLFormElement>(null);
   const leaveTripFormRef = useRef<HTMLFormElement>(null);
   const [editTitle, setEditTitle] = useState(trip.title);
+  const [isInviteRoleModalOpen, setIsInviteRoleModalOpen] = useState(false);
+  const [inviteRole, setInviteRole] = useState<"editor" | "viewer">("editor");
 
   const [editDateRange, setEditDateRange] = useState<[Date | null, Date | null]>([
     new Date(trip.startDate),
@@ -381,7 +384,7 @@ export function TripDashboardClient({
   }
 
   // Hybrid Invitation Link Share / Copy Handler
-  async function handleInviteShare() {
+  async function handleInviteShare(role: "editor" | "viewer") {
     const supabase = createSupabaseBrowserClient();
     if (supabase === null || currentUserId === null) {
       showAlertDialog("초대 링크 생성 실패", "로그인 또는 Supabase 설정을 확인해 주세요.");
@@ -394,7 +397,7 @@ export function TripDashboardClient({
         .from("trip_invites")
         .insert({
           trip_id: trip.id,
-          role: "editor",
+          role: role,
           created_by: currentUserId
         })
         .select("token")
@@ -686,24 +689,32 @@ export function TripDashboardClient({
             <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--fg)" }}>
               여행 멤버 ({members.length}명)
             </span>
-            <button
-              onClick={handleInviteShare}
-              style={{
-                fontSize: "11px",
-                color: "var(--accent)",
-                padding: "4px 10px",
-                borderRadius: "6px",
-                backgroundColor: "var(--accent-subtle)",
-                fontWeight: "bold",
-                border: "none",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "4px"
-              }}
-            >
-              <i className="fa-solid fa-user-plus"></i> 멤버 초대
-            </button>
+            {!isViewer && (
+              <button
+                onClick={() => {
+                  if (isOwner) {
+                    setIsInviteRoleModalOpen(true);
+                  } else {
+                    handleInviteShare("viewer");
+                  }
+                }}
+                style={{
+                  fontSize: "11px",
+                  color: "var(--accent)",
+                  padding: "4px 10px",
+                  borderRadius: "6px",
+                  backgroundColor: "var(--accent-subtle)",
+                  fontWeight: "bold",
+                  border: "none",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px"
+                }}
+              >
+                <i className="fa-solid fa-user-plus"></i> 멤버 초대
+              </button>
+            )}
           </div>
           <div style={{ display: "flex", gap: "12px", overflowX: "auto", paddingBottom: "4px" }}>
             {members.map((member) => (
@@ -741,7 +752,7 @@ export function TripDashboardClient({
                   {member.name}
                 </span>
                 <span style={{ fontSize: "9px", color: "var(--muted)" }}>
-                  {member.role === "owner" ? "방장" : member.role === "editor" ? "편집자" : "뷰어"}
+                  {member.role === "owner" ? "여행장" : member.role === "editor" ? "메이트" : "게스트"}
                 </span>
               </div>
             ))}
@@ -1319,6 +1330,140 @@ export function TripDashboardClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Invite Role Modal Sheet */}
+      {isInviteRoleModalOpen && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backdropFilter: "blur(4px)",
+          zIndex: 9000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "20px"
+        }} onClick={() => setIsInviteRoleModalOpen(false)}>
+          <div 
+            style={{
+              backgroundColor: "var(--surface)",
+              width: "100%",
+              maxWidth: "400px",
+              borderRadius: "28px",
+              padding: "28px 24px",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
+              border: "1px solid var(--border)",
+              position: "relative"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close */}
+            <button
+              onClick={() => setIsInviteRoleModalOpen(false)}
+              style={{
+                position: "absolute",
+                top: "20px",
+                right: "20px",
+                border: "none",
+                background: "none",
+                fontSize: "18px",
+                color: "var(--muted)",
+                cursor: "pointer"
+              }}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
+            <h3 style={{ fontSize: "17px", fontWeight: 900, marginBottom: "12px", color: "var(--fg)", display: "flex", alignItems: "center", gap: "8px" }}>
+              <i className="fa-solid fa-user-plus" style={{ color: "var(--accent)" }}></i> 여행 메이트 초대
+            </h3>
+            
+            <p style={{ fontSize: "12px", color: "var(--muted)", marginBottom: "20px", lineHeight: "1.4" }}>
+              초대할 링크의 권한을 선택해 주세요.
+            </p>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "24px" }}>
+              {/* 메이트 카드 */}
+              <div 
+                onClick={() => setInviteRole("editor")}
+                style={{
+                  border: `2px solid ${inviteRole === "editor" ? "var(--accent)" : "var(--border)"}`,
+                  backgroundColor: inviteRole === "editor" ? "var(--accent-subtle)" : "var(--surface)",
+                  borderRadius: "16px",
+                  padding: "16px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease"
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <span style={{ fontSize: "14px", fontWeight: "bold", color: inviteRole === "editor" ? "var(--accent)" : "var(--fg)" }}>
+                    메이트 (편집 권한)
+                  </span>
+                  <input 
+                    type="radio" 
+                    checked={inviteRole === "editor"} 
+                    onChange={() => setInviteRole("editor")}
+                    style={{ cursor: "pointer" }}
+                  />
+                </div>
+                <p style={{ margin: 0, fontSize: "11px", color: "var(--muted)", lineHeight: "1.4" }}>
+                  일정, 장소, 경비, 사진 추가 및 삭제 등 모든 편집 권한을 가집니다.
+                </p>
+              </div>
+
+              {/* 구경 메이트 카드 */}
+              <div 
+                onClick={() => setInviteRole("viewer")}
+                style={{
+                  border: `2px solid ${inviteRole === "viewer" ? "var(--accent)" : "var(--border)"}`,
+                  backgroundColor: inviteRole === "viewer" ? "var(--accent-subtle)" : "var(--surface)",
+                  borderRadius: "16px",
+                  padding: "16px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease"
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <span style={{ fontSize: "14px", fontWeight: "bold", color: inviteRole === "viewer" ? "var(--accent)" : "var(--fg)" }}>
+                    게스트 (조회 권한)
+                  </span>
+                  <input 
+                    type="radio" 
+                    checked={inviteRole === "viewer"} 
+                    onChange={() => setInviteRole("viewer")}
+                    style={{ cursor: "pointer" }}
+                  />
+                </div>
+                <p style={{ margin: 0, fontSize: "11px", color: "var(--muted)", lineHeight: "1.4" }}>
+                  일정을 조회하고 사진을 볼 수 있으나, 추가/삭제 및 다운로드는 제한됩니다.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button 
+                type="button" 
+                className="btn-secondary" 
+                onClick={() => setIsInviteRoleModalOpen(false)}
+                style={{ flex: 1, padding: "12px", borderRadius: "12px", fontSize: "13px" }}
+              >
+                취소
+              </button>
+              <button 
+                type="button" 
+                className="btn-primary" 
+                onClick={async () => {
+                  setIsInviteRoleModalOpen(false);
+                  await handleInviteShare(inviteRole);
+                }}
+                style={{ flex: 2, padding: "12px", borderRadius: "12px", fontSize: "13px", fontWeight: "bold" }}
+              >
+                초대 링크 복사
+              </button>
+            </div>
           </div>
         </div>
       )}

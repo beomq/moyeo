@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseDeleteEntityFormData } from "@/lib/formData";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, createSupabaseAdminClient } from "@/lib/supabase/server";
 import type { PhotoRow } from "@/lib/supabase/database";
 
 class DeleteActionError extends Error {
@@ -278,4 +278,116 @@ export async function leaveTripAction(formData: FormData): Promise<void> {
   revalidatePath(`/trips/${tripId}`);
   revalidatePath("/", "layout");
   redirect("/trips");
+}
+
+export async function withdrawUserAction(): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) {
+    redirect("/login");
+  }
+
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError !== null || authData.user === null) {
+    redirect("/login");
+  }
+  const userId = authData.user.id;
+
+  // 1. 사용자가 참여 중인 모든 멤버십 목록 획득
+  const { data: memberships, error: memberError } = await supabase
+    .from("trip_members")
+    .select("trip_id, role")
+    .eq("user_id", userId);
+
+  if (memberError !== null) {
+    throw new DeleteActionError("withdraw_failed", memberError.message);
+  }
+
+  if (memberships && memberships.length > 0) {
+    for (const member of memberships) {
+      const tripId = member.trip_id;
+
+      if (member.role === "owner") {
+        // 1-1. 여행장인 경우: 여행 통째로 삭제
+        // 사진 파일 스토리지 정리
+        const { data: photos } = await supabase
+          .from("photos")
+          .select("thumbnail_url, compressed_url, original_url")
+          .eq("trip_id", tripId);
+
+        const storagePaths = [...new Set((photos ?? []).flatMap(photoStoragePaths))];
+        if (storagePaths.length > 0) {
+          await supabase.storage.from("trip-assets").remove(storagePaths);
+        }
+
+        // 여행 삭제
+        const { error: tripDelErr } = await supabase.from("trips").delete().eq("id", tripId);
+        if (tripDelErr !== null) {
+          throw new DeleteActionError("withdraw_trip_del_failed", tripDelErr.message);
+        }
+      } else {
+        // 1-2. 메이트/게스트인 경우: 내 데이터만 정리 후 자동 탈퇴 (leave)
+        // 사진 파일 및 데이터 삭제
+        const { data: photos } = await supabase
+          .from("photos")
+          .select("id, thumbnail_url, compressed_url, original_url")
+          .eq("trip_id", tripId)
+          .eq("uploaded_by", userId);
+
+        if (photos && photos.length > 0) {
+          const storagePaths = [...new Set(photos.flatMap(photoStoragePaths))];
+          if (storagePaths.length > 0) {
+            await supabase.storage.from("trip-assets").remove(storagePaths);
+          }
+          const photoIds = photos.map(p => p.id);
+          await supabase.from("photos").delete().in("id", photoIds);
+        }
+
+        // 경비 삭제
+        await supabase
+          .from("expenses")
+          .delete()
+          .eq("trip_id", tripId)
+          .or(`created_by.eq.${userId},paid_by.eq.${userId}`);
+
+        // 일정 삭제
+        await supabase
+          .from("schedules")
+          .delete()
+          .eq("trip_id", tripId)
+          .eq("created_by", userId);
+
+        // 장소 삭제
+        await supabase
+          .from("places")
+          .delete()
+          .eq("trip_id", tripId)
+          .eq("created_by", userId);
+
+        // 멤버십 탈퇴
+        await supabase
+          .from("trip_members")
+          .delete()
+          .eq("trip_id", tripId)
+          .eq("user_id", userId);
+      }
+    }
+  }
+
+  // 2. 어드민 클라이언트를 통한 계정(auth.users) 최종 삭제
+  const adminClient = await createSupabaseAdminClient();
+  if (adminClient === null) {
+    throw new DeleteActionError("withdraw_failed", "Admin client creation failed");
+  }
+
+  const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
+  if (deleteError !== null) {
+    throw new DeleteActionError("withdraw_failed", deleteError.message);
+  }
+
+  // 3. 로그아웃 세션 클리어 및 리다이렉트
+  await supabase.auth.signOut();
+
+  revalidatePath("/trips");
+  revalidatePath("/", "layout");
+  redirect("/login");
 }

@@ -39,6 +39,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
   const [currentUser, setCurrentUser] = useState<TripMember>(
     members[0] || { id: "u-owner", name: "여행자", role: "viewer", status: "accepted", uploadCount: 0 }
   );
+  const [isUserLoaded, setIsUserLoaded] = useState(false);
 
   async function handleSendReminder(debtorId: string, amount: number) {
     try {
@@ -66,7 +67,10 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
             setCurrentUser(match);
           }
         }
+        setIsUserLoaded(true);
       });
+    } else {
+      setIsUserLoaded(true);
     }
   }, [members]);
 
@@ -136,6 +140,8 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       if (parsed.treasurerId) treasurerId = parsed.treasurerId;
     }
   } catch {}
+
+  const isViewer = isUserLoaded && currentUser.role === "viewer";
 
   // 기본적으로 방장(owner)이 총무
   if (!treasurerId) {
@@ -486,7 +492,7 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
               <h3 style={{ fontSize: "14px", fontWeight: 800, margin: 0, display: "flex", alignItems: "center", gap: "6px" }}>
                 공금(회비) 납부 요청 현황
               </h3>
-              {currentUser.id === treasurerId && (
+              {currentUser.id === treasurerId && !isViewer && (
                 <button
                   onClick={() => setIsRequestModalOpen(true)}
                   style={{
@@ -818,23 +824,25 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                         </div>
 
                         {/* Trash icon for action replaced with text */}
-                        <button 
-                          onClick={() => triggerDelete(exp.id, exp.title)}
-                          style={{ 
-                            color: "var(--danger)", 
-                            opacity: 0.7, 
-                            padding: "8px", 
-                            backgroundColor: "transparent",
-                            border: "none",
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center"
-                          }} 
-                          title="경비 삭제"
-                        >
-                          <i className="fa-regular fa-trash-can" style={{ fontSize: "16px" }}></i>
-                        </button>
+                        {!isViewer && (
+                          <button 
+                            onClick={() => triggerDelete(exp.id, exp.title)}
+                            style={{ 
+                              color: "var(--danger)", 
+                              opacity: 0.7, 
+                              padding: "8px", 
+                              backgroundColor: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center"
+                            }} 
+                            title="경비 삭제"
+                          >
+                            <i className="fa-regular fa-trash-can" style={{ fontSize: "16px" }}></i>
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -909,23 +917,25 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                       </div>
 
                       {/* Trash icon for action replaced with text */}
-                      <button 
-                        onClick={() => triggerDelete(exp.id, exp.title)}
-                        style={{ 
-                          color: "var(--danger)", 
-                          opacity: 0.7, 
-                          padding: "8px", 
-                          backgroundColor: "transparent",
-                          border: "none",
-                          cursor: "pointer",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center"
-                        }} 
-                        title="경비 삭제"
-                      >
-                        <i className="fa-regular fa-trash-can" style={{ fontSize: "16px" }}></i>
-                      </button>
+                      {!isViewer && (
+                        <button 
+                          onClick={() => triggerDelete(exp.id, exp.title)}
+                          style={{ 
+                            color: "var(--danger)", 
+                            opacity: 0.7, 
+                            padding: "8px", 
+                            backgroundColor: "transparent",
+                            border: "none",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center"
+                          }} 
+                          title="경비 삭제"
+                        >
+                          <i className="fa-regular fa-trash-can" style={{ fontSize: "16px" }}></i>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -936,14 +946,16 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
       </div>
 
       {/* Floating Add Expense Button */}
-      <button
-        onClick={() => setIsModalOpen(true)}
-        className="btn-fab"
-        style={{ bottom: "100px", right: "24px" }}
-        aria-label="경비 추가"
-      >
-        <i className="fa-solid fa-plus"></i>
-      </button>
+      {!isViewer && (
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="btn-fab"
+          style={{ bottom: "100px", right: "24px" }}
+          aria-label="경비 추가"
+        >
+          <i className="fa-solid fa-plus"></i>
+        </button>
+      )}
 
       {/* Add Expense Slide-up Modal */}
       {isModalOpen ? (
