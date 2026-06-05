@@ -68,9 +68,12 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
 
   // 편집 모드 States
   const [isEditMode, setIsEditMode] = useState(false);
+  const [editDragId, setEditDragId] = useState<string | null>(null);
 
   // Drag and Drop States
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [dragPosition, setDragPosition] = useState<{ x: number; y: number } | null>(null);
+  const touchStartOffset = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // (바텀시트 제거됨 — 카드 클릭 시 바로 상세 페이지로 이동)
 
@@ -227,6 +230,223 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       return "";
     }
     return start.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  // Touch Drag Handlers for Puzzle Drag & Drop
+  function handleHandleTouchStart(e: React.TouchEvent, item: ScheduleItem) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    setEditDragId(item.id);
+
+    const rect = e.currentTarget.closest('[data-edit-sched-id]')?.getBoundingClientRect();
+    if (rect) {
+      touchStartOffset.current = {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top
+      };
+      setDragPosition({
+        x: rect.left,
+        y: rect.top
+      });
+    } else {
+      setDragPosition({
+        x: touch.clientX,
+        y: touch.clientY
+      });
+    }
+
+    if (navigator.vibrate) navigator.vibrate(10);
+  }
+
+  function performSwap(dragId: string, overId: string, targetDateStr: string) {
+    const dragItem = localSchedules.find(s => s.id === dragId);
+    const overItem = localSchedules.find(s => s.id === overId);
+    if (!dragItem || !overItem) return;
+
+    const fromDayStr = localDateStringFromDateTime(dragItem.startAt ?? "", trip.startDate);
+    const toDayStr = targetDateStr;
+
+    let newStartAt = dragItem.startAt ?? "";
+    let newEndAt = dragItem.endAt ?? "";
+
+    if (fromDayStr !== toDayStr) {
+      const isTimeUnspecified = isTimeUnspecifiedDateTime(dragItem.startAt ?? "");
+      if (isTimeUnspecified || !dragItem.startAt) {
+        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr });
+        newEndAt = newStartAt;
+      } else {
+        const sd = new Date(dragItem.startAt);
+        const timeStr = `${String(sd.getHours()).padStart(2, "0")}:${String(sd.getMinutes()).padStart(2, "0")}`;
+        newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: timeStr });
+        const ed = new Date(dragItem.endAt ?? dragItem.startAt);
+        const endTimeStr = `${String(ed.getHours()).padStart(2, "0")}:${String(ed.getMinutes()).padStart(2, "0")}`;
+        newEndAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: endTimeStr });
+      }
+    }
+
+    const targetDaySchedules = localSchedules
+      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const overIdx = targetDaySchedules.findIndex(s => s.id === overId);
+    const insertIdx = overIdx >= 0 ? overIdx : targetDaySchedules.length;
+
+    const newTargetOrder = [
+      ...targetDaySchedules.slice(0, insertIdx),
+      { ...dragItem, startAt: newStartAt, endAt: newEndAt },
+      ...targetDaySchedules.slice(insertIdx)
+    ];
+
+    const updatedTargetMap = new Map(newTargetOrder.map((s, i) => [s.id, { ...s, sortOrder: i + 1 }]));
+
+    const updatedFromMap = new Map<string, ScheduleItem>();
+    if (fromDayStr !== toDayStr) {
+      localSchedules
+        .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .forEach((s, i) => updatedFromMap.set(s.id, { ...s, sortOrder: i + 1 }));
+    }
+
+    const newLocalSchedules = localSchedules.map(s => {
+      if (s.id === dragId) {
+        return {
+          ...s,
+          startAt: newStartAt,
+          endAt: newEndAt,
+          sortOrder: updatedTargetMap.get(dragId)?.sortOrder ?? s.sortOrder
+        };
+      }
+      if (updatedTargetMap.has(s.id)) return updatedTargetMap.get(s.id)!;
+      if (updatedFromMap.has(s.id)) return updatedFromMap.get(s.id)!;
+      return s;
+    });
+
+    setLocalSchedules(newLocalSchedules);
+  }
+
+  function performMoveToEmptyZone(dragId: string, toDayStr: string) {
+    const dragItem = localSchedules.find(s => s.id === dragId);
+    if (!dragItem) return;
+
+    const fromDayStr = localDateStringFromDateTime(dragItem.startAt ?? "", trip.startDate);
+    if (fromDayStr === toDayStr) return;
+
+    let newStartAt = dragItem.startAt ?? "";
+    let newEndAt = dragItem.endAt ?? "";
+
+    const isTimeUnspecified = isTimeUnspecifiedDateTime(dragItem.startAt ?? "");
+    if (isTimeUnspecified || !dragItem.startAt) {
+      newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr });
+      newEndAt = newStartAt;
+    } else {
+      const sd = new Date(dragItem.startAt);
+      const timeStr = `${String(sd.getHours()).padStart(2, "0")}:${String(sd.getMinutes()).padStart(2, "0")}`;
+      newStartAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: timeStr });
+      const ed = new Date(dragItem.endAt ?? dragItem.startAt);
+      const endTimeStr = `${String(ed.getHours()).padStart(2, "0")}:${String(ed.getMinutes()).padStart(2, "0")}`;
+      newEndAt = buildLocalDateTimeWithOffset({ date: toDayStr, time: endTimeStr });
+    }
+
+    const targetDaySchedules = localSchedules
+      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === toDayStr && s.id !== dragId)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const newTargetOrder = [
+      ...targetDaySchedules,
+      { ...dragItem, startAt: newStartAt, endAt: newEndAt }
+    ];
+
+    const updatedTargetMap = new Map(newTargetOrder.map((s, i) => [s.id, { ...s, sortOrder: i + 1 }]));
+
+    const updatedFromMap = new Map<string, ScheduleItem>();
+    localSchedules
+      .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === fromDayStr && s.id !== dragId)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .forEach((s, i) => updatedFromMap.set(s.id, { ...s, sortOrder: i + 1 }));
+
+    const newLocalSchedules = localSchedules.map(s => {
+      if (s.id === dragId) {
+        return {
+          ...s,
+          startAt: newStartAt,
+          endAt: newEndAt,
+          sortOrder: updatedTargetMap.get(dragId)?.sortOrder ?? s.sortOrder
+        };
+      }
+      if (updatedTargetMap.has(s.id)) return updatedTargetMap.get(s.id)!;
+      if (updatedFromMap.has(s.id)) return updatedFromMap.get(s.id)!;
+      return s;
+    });
+
+    setLocalSchedules(newLocalSchedules);
+  }
+
+  function handleHandleTouchMove(e: React.TouchEvent) {
+    if (!editDragId) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+
+    // 플로팅 카드 위치 업데이트
+    setDragPosition({
+      x: touch.clientX - touchStartOffset.current.x,
+      y: touch.clientY - touchStartOffset.current.y
+    });
+
+    // 스크롤 방지
+    e.preventDefault();
+
+    // Auto-scroll window when dragging near boundaries
+    const threshold = 100;
+    const speed = 10;
+    if (touch.clientY < threshold) {
+      window.scrollBy({ top: -speed, behavior: "instant" });
+    } else if (touch.clientY > window.innerHeight - threshold) {
+      window.scrollBy({ top: speed, behavior: "instant" });
+    }
+
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+
+    // 1. 카드를 만났을 때
+    const card = el?.closest('[data-edit-sched-id]');
+    if (card) {
+      const overId = card.getAttribute('data-edit-sched-id');
+      const targetDateStr = card.getAttribute('data-edit-date');
+      if (overId && targetDateStr && overId !== editDragId) {
+        performSwap(editDragId, overId, targetDateStr);
+      }
+      return;
+    }
+
+    // 2. 카드가 아닌 날짜 영역(Drop Zone)을 만났을 때
+    const zone = el?.closest('[data-edit-date-zone]');
+    if (zone) {
+      const targetDateStr = zone.getAttribute('data-edit-date-zone');
+      if (targetDateStr) {
+        performMoveToEmptyZone(editDragId, targetDateStr);
+      }
+    }
+  }
+
+  async function handleHandleTouchEnd() {
+    if (!editDragId) return;
+    setEditDragId(null);
+    setDragPosition(null);
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await Promise.all(localSchedules.map(s => {
+        return supabase.from("schedules")
+          .update({
+            start_at: s.startAt as string,
+            end_at: (s.endAt ?? s.startAt) as string,
+            sort_order: s.sortOrder
+          })
+          .eq("id", s.id);
+      }));
+    }
+
+    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+    router.refresh();
   }
 
   // Swapping sortOrders on ▲ / ▼ buttons click
@@ -426,31 +646,61 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               .filter(s => s.status === "confirmed" && localDateStringFromDateTime(s.startAt ?? "", trip.startDate) === dateStr)
               .sort((a, b) => a.sortOrder - b.sortOrder);
             return (
-              <div key={dateStr}>
+              <div key={dateStr} data-edit-date-zone={dateStr} style={{ minHeight: "60px", paddingBottom: "10px" }}>
                 <div style={{ padding: "10px 20px 4px", fontSize: "11px", fontWeight: 800, color: "var(--muted)", letterSpacing: "0.05em" }}>
                   {`${date.getMonth()+1}/${date.getDate()} (${dow}) · ${dayNum}일차`}
                 </div>
                 {daySchedules.length === 0 ? (
                   <div style={{ margin: "0 16px 8px", padding: "10px", borderRadius: "12px", border: "1px dashed var(--border)", textAlign: "center", color: "var(--border)", fontSize: "11px" }}>—</div>
                 ) : (
-                  daySchedules.map(item => {
+                  daySchedules.map((item) => {
                     const timeRange = formatTimeRange(item.startAt);
-                    const isFirst = item.id === daySchedules[0]?.id;
-                    const isLast = item.id === daySchedules[daySchedules.length - 1]?.id;
+                    const isDragging = editDragId === item.id;
+                    const canEditOrDelete = isOwner || (currentUserId === item.createdBy);
+                    const globalIdx = localSchedules.findIndex(s => s.id === item.id);
+
                     return (
                       <div
                         key={item.id}
+                        data-edit-sched-id={item.id}
+                        data-edit-date={dateStr}
                         style={{
                           margin: "0 16px 8px",
                           padding: "12px 14px",
                           background: "var(--surface)",
-                          border: "1px solid var(--border)",
+                          border: isDragging ? "1px solid var(--accent)" : "1px solid var(--border)",
                           borderRadius: "14px",
                           display: "flex",
                           alignItems: "center",
-                          gap: "10px"
+                          gap: "10px",
+                          opacity: isDragging ? 0.4 : 1,
+                          transform: isDragging ? "scale(1.02)" : "scale(1)",
+                          transition: "transform 0.1s, opacity 0.1s, border-color 0.1s",
+                          position: "relative"
                         }}
                       >
+                        {/* 1. Drag Handle (Left) */}
+                        {canEditOrDelete && (
+                          <div
+                            onTouchStart={(e) => handleHandleTouchStart(e, item)}
+                            onTouchMove={handleHandleTouchMove}
+                            onTouchEnd={handleHandleTouchEnd}
+                            style={{
+                              cursor: "grab",
+                              padding: "4px 8px",
+                              color: "var(--muted)",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: "16px",
+                              userSelect: "none"
+                            }}
+                          >
+                            <i className="fa-solid fa-grip-vertical"></i>
+                          </div>
+                        )}
+
+                        {/* 2. Schedule Info */}
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--accent)", marginBottom: "2px", fontFamily: "var(--font-mono)" }}>
                             {timeRange || "시간 미지정"}
@@ -459,49 +709,104 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                             {item.title}
                           </div>
                         </div>
-                        {/* Order adjustment buttons */}
-                        <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            onClick={() => handleSwapOrder(item.id, "up", dateStr)}
-                            disabled={isFirst}
-                            style={{
-                              width: "32px",
-                              height: "32px",
-                              borderRadius: "8px",
-                              background: "var(--bg)",
-                              border: "1px solid var(--border)",
-                              color: "var(--fg)",
-                              cursor: isFirst ? "not-allowed" : "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              opacity: isFirst ? 0.3 : 1
-                            }}
-                          >
-                            <i className="fa-solid fa-chevron-up"></i>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSwapOrder(item.id, "down", dateStr)}
-                            disabled={isLast}
-                            style={{
-                              width: "32px",
-                              height: "32px",
-                              borderRadius: "8px",
-                              background: "var(--bg)",
-                              border: "1px solid var(--border)",
-                              color: "var(--fg)",
-                              cursor: isLast ? "not-allowed" : "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              opacity: isLast ? 0.3 : 1
-                            }}
-                          >
-                            <i className="fa-solid fa-chevron-down"></i>
-                          </button>
-                        </div>
+
+                        {/* 3. Action Buttons (Right) */}
+                        {canEditOrDelete && (
+                          <div style={{ display: "flex", alignItems: "center", gap: "4px", position: "relative" }}>
+                            {/* 날짜 이동 버튼 */}
+                            <button
+                              type="button"
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMoveDateMenuIdx(moveDateMenuIdx === globalIdx ? null : globalIdx); }}
+                              style={{ color: "var(--accent)", opacity: 0.8, padding: "6px", fontSize: "14px", border: "none", background: "transparent", cursor: "pointer" }}
+                              title="다른 날짜로 이동"
+                            >
+                              <i className="fa-regular fa-calendar-days"></i>
+                            </button>
+
+                            {/* 날짜 드롭다운 */}
+                            {moveDateMenuIdx === globalIdx && (
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  bottom: "28px",
+                                  right: "0",
+                                  background: "var(--surface)",
+                                  border: "1px solid var(--border)",
+                                  borderRadius: "12px",
+                                  boxShadow: "var(--shadow-md)",
+                                  zIndex: 50,
+                                  padding: "6px",
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: "2px",
+                                  minWidth: "120px"
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {dates
+                                  .filter((d) => formatDate(d) !== dateStr)
+                                  .map((d) => {
+                                    const targetDate = formatDate(d);
+                                    const month = d.getMonth() + 1;
+                                    const day = d.getDate();
+                                    const dow = ["일","월","화","수","목","금","토"][d.getDay()] ?? "";
+                                    return (
+                                      <button
+                                        key={targetDate}
+                                        type="button"
+                                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleMoveToDate(globalIdx, targetDate); }}
+                                        style={{
+                                          padding: "8px 12px",
+                                          borderRadius: "8px",
+                                          fontSize: "12px",
+                                          fontWeight: 700,
+                                          color: "var(--fg)",
+                                          background: "transparent",
+                                          border: "none",
+                                          cursor: "pointer",
+                                          textAlign: "left",
+                                          whiteSpace: "nowrap"
+                                        }}
+                                        onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "var(--accent-subtle)"; }}
+                                        onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                                      >
+                                        {month}/{day} ({dow})
+                                      </button>
+                                    );
+                                  })}
+                              </div>
+                            )}
+
+                            {/* 삭제 버튼 */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setDialog({
+                                  isOpen: true,
+                                  type: "confirm",
+                                  title: "일정 삭제",
+                                  message: `"${item.title}" 일정을 삭제하시겠습니까?`,
+                                  onConfirm: async () => {
+                                    setDialog((prev) => ({ ...prev, isOpen: false }));
+                                    const formData = new FormData();
+                                    formData.append("tripId", trip.id);
+                                    formData.append("id", item.id);
+                                    await deleteScheduleAction(formData);
+                                    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+                                    router.refresh();
+                                  },
+                                  onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
+                                });
+                              }}
+                              style={{ color: "var(--danger)", opacity: 0.7, padding: "6px", fontSize: "14px", border: "none", background: "transparent", cursor: "pointer" }}
+                              title="일정 삭제"
+                            >
+                              <i className="fa-regular fa-trash-can"></i>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })
@@ -619,107 +924,11 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                     ))}
                   </div>
 
-                  {/* Row 6: 경비 + 날짜이동 + 삭제 */}
+                  {/* Row 6: 경비 */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ fontSize: "12px", fontWeight: 700, color: scheduleExpenses.length > 0 ? "var(--fg)" : "var(--muted)" }}>
                       {scheduleExpenses.length > 0 ? expenseString : `0${trip.baseCurrency === "JPY" ? "엔" : trip.baseCurrency === "USD" ? "$" : "원"}`}
                     </span>
-                    {canEditOrDelete && (
-                      <div style={{ display: "flex", alignItems: "center", gap: "4px", position: "relative" }}>
-                        {/* 날짜 이동 버튼 */}
-                        <button
-                          type="button"
-                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMoveDateMenuIdx(moveDateMenuIdx === idx ? null : idx); }}
-                          style={{ color: "var(--accent)", opacity: 0.8, padding: "4px 6px", fontSize: "13px" }}
-                          title="다른 날짜로 이동"
-                        >
-                          <i className="fa-regular fa-calendar-days"></i>
-                        </button>
-
-                        {/* 날짜 드롭다운 */}
-                        {moveDateMenuIdx === idx && (
-                          <div
-                            style={{
-                              position: "absolute",
-                              bottom: "28px",
-                              right: "0",
-                              background: "var(--surface)",
-                              border: "1px solid var(--border)",
-                              borderRadius: "12px",
-                              boxShadow: "var(--shadow-md)",
-                              zIndex: 50,
-                              padding: "6px",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "2px",
-                              minWidth: "120px"
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {dates
-                              .filter((d) => formatDate(d) !== selectedDateStr)
-                              .map((d) => {
-                                const dateStr = formatDate(d);
-                                const month = d.getMonth() + 1;
-                                const day = d.getDate();
-                                const dow = ["일","월","화","수","목","금","토"][d.getDay()] ?? "";
-                                return (
-                                  <button
-                                    key={dateStr}
-                                    type="button"
-                                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleMoveToDate(idx, dateStr); }}
-                                    style={{
-                                      padding: "8px 12px",
-                                      borderRadius: "8px",
-                                      fontSize: "12px",
-                                      fontWeight: 700,
-                                      color: "var(--fg)",
-                                      background: "transparent",
-                                      border: "none",
-                                      cursor: "pointer",
-                                      textAlign: "left",
-                                      whiteSpace: "nowrap"
-                                    }}
-                                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "var(--accent-subtle)"; }}
-                                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
-                                  >
-                                    {month}/{day} ({dow})
-                                  </button>
-                                );
-                              })}
-                          </div>
-                        )}
-
-                        {/* 삭제 버튼 */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setDialog({
-                              isOpen: true,
-                              type: "confirm",
-                              title: "일정 삭제",
-                              message: `"${item.title}" 일정을 삭제하시겠습니까?`,
-                              onConfirm: async () => {
-                                setDialog((prev) => ({ ...prev, isOpen: false }));
-                                const formData = new FormData();
-                                formData.append("tripId", trip.id);
-                                formData.append("id", item.id);
-                                await deleteScheduleAction(formData);
-                                queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
-                                router.refresh();
-                              },
-                              onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
-                            });
-                          }}
-                          style={{ color: "var(--danger)", opacity: 0.7, padding: "4px 6px", fontSize: "13px", border: "none", background: "transparent", cursor: "pointer" }}
-                          title="일정 삭제"
-                        >
-                          <i className="fa-regular fa-trash-can"></i>
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
@@ -1034,6 +1243,46 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       />
 
 
+
+      {isEditMode && editDragId && dragPosition && (() => {
+        const draggingItem = localSchedules.find(s => s.id === editDragId);
+        if (!draggingItem) return null;
+        const timeRange = formatTimeRange(draggingItem.startAt);
+        return (
+          <div
+            style={{
+              position: "fixed",
+              left: dragPosition.x,
+              top: dragPosition.y,
+              width: "calc(100vw - 32px)",
+              maxWidth: "358px",
+              padding: "12px 14px",
+              background: "var(--surface)",
+              border: "2px solid var(--accent)",
+              borderRadius: "14px",
+              boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
+              opacity: 0.9,
+              zIndex: 9999,
+              pointerEvents: "none",
+              display: "flex",
+              alignItems: "center",
+              gap: "10px"
+            }}
+          >
+            <div style={{ color: "var(--muted)", fontSize: "16px" }}>
+              <i className="fa-solid fa-grip-vertical"></i>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--accent)", marginBottom: "2px", fontFamily: "var(--font-mono)" }}>
+                {timeRange || "시간 미지정"}
+              </div>
+              <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {draggingItem.title}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <TripNav tripId={trip.id} />
     </div>
