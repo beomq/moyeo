@@ -147,14 +147,27 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     }
   }, [isModalOpen]);
 
-  // 편집 모드 중 wiggle 애니메이션 CSS 주입
+  // 편집 모드 진입 시: 스크롤 최상단 + wiggle CSS 주입
   useEffect(() => {
     if (!isEditMode) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
     const style = document.createElement("style");
     style.id = "edit-mode-wiggle";
-    style.textContent = "@keyframes wiggle { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }";
+    style.textContent = "@keyframes wiggle { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } } @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }";
     document.head.appendChild(style);
     return () => { document.getElementById("edit-mode-wiggle")?.remove(); };
+  }, [isEditMode]);
+
+  // 편집 모드 드래그 중 스크롤 방지 (non-passive touchmove)
+  const editDragIdRef = useRef<string | null>(null);
+  useEffect(() => { editDragIdRef.current = editDragId; }, [editDragId]);
+  useEffect(() => {
+    if (!isEditMode) return;
+    function preventScroll(e: TouchEvent) {
+      if (editDragIdRef.current !== null) e.preventDefault();
+    }
+    document.addEventListener("touchmove", preventScroll, { passive: false });
+    return () => document.removeEventListener("touchmove", preventScroll);
   }, [isEditMode]);
 
   // Helper to open alert dialog
@@ -623,7 +636,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       {/* Timeline view */}
       {isEditMode ? (
         /* 편집 모드: 모든 날짜 그룹 */
-        <div style={{ padding: "8px 0" }}>
+        <div style={{ padding: "8px 0", animation: "fadeIn 0.15s ease-out" }}>
           {dates.map(date => {
             const dateStr = formatDate(date);
             const dow = getDayOfWeek(date);
