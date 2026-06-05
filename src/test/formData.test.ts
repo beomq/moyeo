@@ -101,7 +101,7 @@ describe("form data parsers", () => {
     const result = parseInviteFormData(data);
 
     // Then
-    expect(result).toEqual({ tripId: "tokyo-2026", email: "friend@example.com", expiresInDays: 7, maxUses: 10 });
+    expect(result).toEqual({ tripId: "tokyo-2026", email: "friend@example.com", expiresInDays: 7, maxUses: 10, role: "editor" });
   });
 
   it("parses equal expense with multiple participants and currency normalization", () => {

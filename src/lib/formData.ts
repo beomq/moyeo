@@ -44,7 +44,8 @@ const inviteFormSchema = z.object({
   tripId: z.string().min(1),
   email: z.string().email().optional(),
   expiresInDays: z.coerce.number().int().min(1).max(30),
-  maxUses: z.coerce.number().int().min(1).max(100)
+  maxUses: z.coerce.number().int().min(1).max(100),
+  role: z.enum(["editor", "viewer"]).default("editor")
 });
 
 const equalExpenseFormSchema = z.object({
@@ -151,7 +152,8 @@ export function parseInviteFormData(formData: FormData): InviteFormInput {
     tripId: requiredString(formData, "tripId"),
     email: optionalString(formData, "email"),
     expiresInDays: requiredString(formData, "expiresInDays"),
-    maxUses: requiredString(formData, "maxUses")
+    maxUses: requiredString(formData, "maxUses"),
+    role: formData.get("role") as string || "editor"
   });
 }
 
