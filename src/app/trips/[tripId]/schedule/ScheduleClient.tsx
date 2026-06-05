@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createScheduleAction } from "@/app/actions";
@@ -63,6 +63,10 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   // Drag and Drop States
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [touchDragIndex, setTouchDragIndex] = useState<number | null>(null);
+  const [touchOverIndex, setTouchOverIndex] = useState<number | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -252,6 +256,32 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
     );
   }
 
+  // Shared swap logic (used by both drag-drop and touch drag)
+  async function swapScheduleOrder(fromIdx: number, toIdx: number) {
+    if (fromIdx === toIdx) return;
+    const currentItem = sortedSchedules[fromIdx];
+    const targetItem = sortedSchedules[toIdx];
+    if (!currentItem || !targetItem) return;
+
+    const isCreator = currentUserId === currentItem.createdBy;
+    if (!isOwner && !isCreator) return;
+
+    const tempOrder = currentItem.sortOrder;
+    const updatedSchedules = localSchedules.map((s) => {
+      if (s.id === currentItem.id) return { ...s, sortOrder: targetItem.sortOrder };
+      if (s.id === targetItem.id) return { ...s, sortOrder: tempOrder };
+      return s;
+    });
+    setLocalSchedules(updatedSchedules);
+
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.from("schedules").update({ sort_order: targetItem.sortOrder }).eq("id", currentItem.id);
+      await supabase.from("schedules").update({ sort_order: tempOrder }).eq("id", targetItem.id);
+    }
+    router.refresh();
+  }
+
   // Drag & Drop handlers
   const handleDragStart = (e: React.DragEvent, index: number) => {
     const currentItem = sortedSchedules[index];
@@ -272,53 +302,75 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
   const handleDrop = async (e: React.DragEvent, targetIndex: number) => {
     e.preventDefault();
     if (draggedIndex === null || draggedIndex === targetIndex) return;
-
     const currentItem = sortedSchedules[draggedIndex];
-    const targetItem = sortedSchedules[targetIndex];
-    if (!currentItem || !targetItem) return;
-
+    if (!currentItem) return;
     const isCreator = currentUserId === currentItem.createdBy;
-    const canEditOrDelete = isOwner || isCreator;
-    if (!canEditOrDelete) {
-      return;
-    }
-
-    const tempOrder = currentItem.sortOrder;
-
-    const updatedSchedules = localSchedules.map((s) => {
-      if (s.id === currentItem.id) {
-        return { ...s, sortOrder: targetItem.sortOrder };
-      }
-      if (s.id === targetItem.id) {
-        return { ...s, sortOrder: tempOrder };
-      }
-      return s;
-    });
-
-    setLocalSchedules(updatedSchedules);
+    if (!isOwner && !isCreator) return;
+    await swapScheduleOrder(draggedIndex, targetIndex);
     setDraggedIndex(null);
-
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { error: err1 } = await supabase
-        .from("schedules")
-        .update({ sort_order: targetItem.sortOrder })
-        .eq("id", currentItem.id);
-      const { error: err2 } = await supabase
-        .from("schedules")
-        .update({ sort_order: tempOrder })
-        .eq("id", targetItem.id);
-      if (err1 || err2) {
-        console.error("DB 순서 변경 실패", err1 || err2);
-      }
-    }
-
-    router.refresh();
   };
 
   const handleDragEnd = () => {
     setDraggedIndex(null);
   };
+
+  // Touch long-press drag handlers
+  function handleTouchStart(e: React.TouchEvent, idx: number) {
+    const item = sortedSchedules[idx];
+    if (!item) return;
+    const isCreator = currentUserId === item.createdBy;
+    if (!isOwner && !isCreator) return;
+
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(60);
+      setTouchDragIndex(idx);
+      setTouchOverIndex(idx);
+    }, 500);
+  }
+
+  function handleTouchMove(e: React.TouchEvent, idx: number) {
+    const touch = e.touches[0];
+    if (!touch) return;
+
+    if (touchDragIndex === null) {
+      const start = touchStartPosRef.current;
+      if (start && (Math.abs(touch.clientX - start.x) > 8 || Math.abs(touch.clientY - start.y) > 8)) {
+        if (longPressTimerRef.current) {
+          clearTimeout(longPressTimerRef.current);
+          longPressTimerRef.current = null;
+        }
+      }
+      return;
+    }
+
+    e.preventDefault();
+
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const card = el?.closest('[data-schedule-idx]');
+    if (card) {
+      const overIdx = parseInt(card.getAttribute('data-schedule-idx') ?? '-1', 10);
+      if (overIdx >= 0) setTouchOverIndex(overIdx);
+    }
+  }
+
+  async function handleTouchEnd() {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    touchStartPosRef.current = null;
+
+    if (touchDragIndex !== null && touchOverIndex !== null && touchDragIndex !== touchOverIndex) {
+      await swapScheduleOrder(touchDragIndex, touchOverIndex);
+    }
+    setTouchDragIndex(null);
+    setTouchOverIndex(null);
+  }
 
   const prefix = trip.title.replace(/\s*여행\s*$/, "").trim();
 
@@ -431,20 +483,27 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                 <Link
                   href={`/trips/${trip.id}/schedule/${item.id}`}
                   className="event-card"
+                  data-schedule-idx={idx}
                   style={{
                     display: "block",
                     textDecoration: "none",
                     color: "inherit",
-                    opacity: isDraggingThis ? 0.4 : 1,
+                    opacity: (isDraggingThis || touchDragIndex === idx) ? 0.4 : 1,
                     cursor: canEditOrDelete ? "grab" : "pointer",
                     borderLeft: "none",
-                    position: "relative"
+                    position: "relative",
+                    outline: touchOverIndex === idx && touchDragIndex !== idx ? "2px solid var(--accent)" : "none",
+                    borderRadius: touchOverIndex === idx && touchDragIndex !== idx ? "16px" : undefined,
+                    transition: "opacity 0.15s, outline 0.1s"
                   }}
                   draggable={canEditOrDelete}
                   onDragStart={(e) => handleDragStart(e, idx)}
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, idx)}
                   onDragEnd={handleDragEnd}
+                  onTouchStart={(e) => handleTouchStart(e, idx)}
+                  onTouchMove={(e) => handleTouchMove(e, idx)}
+                  onTouchEnd={handleTouchEnd}
                 >
                   {/* Row 1: 시간 + 카테고리 */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
