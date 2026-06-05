@@ -280,108 +280,124 @@ export async function leaveTripAction(formData: FormData): Promise<void> {
   redirect("/trips");
 }
 
-export async function withdrawUserAction(): Promise<void> {
-  const supabase = await createSupabaseServerClient();
-  if (supabase === null) {
-    redirect("/login");
-  }
+export async function withdrawUserAction(): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (supabase === null) {
+      return { success: false, error: "Supabase server client creation failed" };
+    }
 
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError !== null || authData.user === null) {
-    redirect("/login");
-  }
-  const userId = authData.user.id;
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError !== null || authData.user === null) {
+      return { success: false, error: authError?.message ?? "User session not found" };
+    }
+    const userId = authData.user.id;
 
-  // 1. 사용자가 방장(owner)인 여행 목록 획득하여 통째로 삭제
-  const { data: ownerMemberships, error: ownerError } = await supabase
-    .from("trip_members")
-    .select("trip_id")
-    .eq("user_id", userId)
-    .eq("role", "owner");
+    // 1. 사용자가 방장(owner)인 여행 목록 획득하여 통째로 삭제
+    const { data: ownerMemberships, error: ownerError } = await supabase
+      .from("trip_members")
+      .select("trip_id")
+      .eq("user_id", userId)
+      .eq("role", "owner");
 
-  if (ownerError !== null) {
-    throw new DeleteActionError("withdraw_failed", ownerError.message);
-  }
+    if (ownerError !== null) {
+      return { success: false, error: `Failed to query owner memberships: ${ownerError.message}` };
+    }
 
-  if (ownerMemberships && ownerMemberships.length > 0) {
-    for (const member of ownerMemberships) {
-      const tripId = member.trip_id;
+    if (ownerMemberships && ownerMemberships.length > 0) {
+      for (const member of ownerMemberships) {
+        const tripId = member.trip_id;
 
-      // 사진 파일 스토리지 정리
-      const { data: photos } = await supabase
-        .from("photos")
-        .select("thumbnail_url, compressed_url, original_url")
-        .eq("trip_id", tripId);
+        // 사진 파일 스토리지 정리
+        const { data: photos } = await supabase
+          .from("photos")
+          .select("thumbnail_url, compressed_url, original_url")
+          .eq("trip_id", tripId);
 
-      const storagePaths = [...new Set((photos ?? []).flatMap(photoStoragePaths))];
+        const storagePaths = [...new Set((photos ?? []).flatMap(photoStoragePaths))];
+        if (storagePaths.length > 0) {
+          await supabase.storage.from("trip-assets").remove(storagePaths);
+        }
+
+        // 여행 삭제
+        const { error: tripDelErr } = await supabase.from("trips").delete().eq("id", tripId);
+        if (tripDelErr !== null) {
+          return { success: false, error: `Failed to delete owned trip: ${tripDelErr.message}` };
+        }
+      }
+    }
+
+    // 2. 사용자가 올렸던 모든 사진(전체 여행 대상) 조회 및 스토리지 파일 정리 후 사진 테이블 삭제
+    const { data: myPhotos, error: photoQueryError } = await supabase
+      .from("photos")
+      .select("id, thumbnail_url, compressed_url, original_url")
+      .eq("uploaded_by", userId);
+
+    if (photoQueryError === null && myPhotos && myPhotos.length > 0) {
+      const storagePaths = [...new Set(myPhotos.flatMap(photoStoragePaths))];
       if (storagePaths.length > 0) {
         await supabase.storage.from("trip-assets").remove(storagePaths);
       }
-
-      // 여행 삭제 (trips 삭제 시 CASCADE 설정에 의해 대부분의 하위 데이터는 자동 삭제됨)
-      const { error: tripDelErr } = await supabase.from("trips").delete().eq("id", tripId);
-      if (tripDelErr !== null) {
-        throw new DeleteActionError("withdraw_trip_del_failed", tripDelErr.message);
+      const photoIds = myPhotos.map(p => p.id);
+      const { error: photoDelErr } = await supabase.from("photos").delete().in("id", photoIds);
+      if (photoDelErr !== null) {
+        return { success: false, error: `Failed to delete photos: ${photoDelErr.message}` };
       }
     }
-  }
 
-  // 2. 사용자가 올렸던 모든 사진(전체 여행 대상) 조회 및 스토리지 파일 정리 후 사진 테이블 삭제
-  const { data: myPhotos, error: photoQueryError } = await supabase
-    .from("photos")
-    .select("id, thumbnail_url, compressed_url, original_url")
-    .eq("uploaded_by", userId);
+    // 3. 외래키 제약조건 우회를 위한 해당 유저의 참조 레코드 전체 일괄 삭제
+    
+    // 3-1. 경비 개별 아이템 멤버십 정보 삭제
+    const { error: eimErr } = await supabase.from("expense_item_members").delete().eq("user_id", userId);
+    if (eimErr !== null) return { success: false, error: `expense_item_members delete error: ${eimErr.message}` };
 
-  if (photoQueryError === null && myPhotos && myPhotos.length > 0) {
-    const storagePaths = [...new Set(myPhotos.flatMap(photoStoragePaths))];
-    if (storagePaths.length > 0) {
-      await supabase.storage.from("trip-assets").remove(storagePaths);
+    // 3-2. 경비 참여자 목록에서 본인 삭제
+    const { error: epErr } = await supabase.from("expense_participants").delete().eq("user_id", userId);
+    if (epErr !== null) return { success: false, error: `expense_participants delete error: ${epErr.message}` };
+
+    // 3-3. 본인이 작성한 영수증 삭제
+    const { error: recErr } = await supabase.from("receipts").delete().eq("created_by", userId);
+    if (recErr !== null) return { success: false, error: `receipts delete error: ${recErr.message}` };
+
+    // 3-4. 본인이 남긴 장소 링크 정보 삭제
+    const { error: plErr } = await supabase.from("place_links").delete().eq("created_by", userId);
+    if (plErr !== null) return { success: false, error: `place_links delete error: ${plErr.message}` };
+
+    // 3-5. 본인이 생성했거나 본인이 결제한 경비 삭제
+    const { error: expErr } = await supabase.from("expenses").delete().or(`created_by.eq.${userId},paid_by.eq.${userId}`);
+    if (expErr !== null) return { success: false, error: `expenses delete error: ${expErr.message}` };
+
+    // 3-6. 본인이 생성한 일정 삭제
+    const { error: schErr } = await supabase.from("schedules").delete().eq("created_by", userId);
+    if (schErr !== null) return { success: false, error: `schedules delete error: ${schErr.message}` };
+
+    // 3-7. 본인이 생성한 장소 삭제
+    const { error: plcErr } = await supabase.from("places").delete().eq("created_by", userId);
+    if (plcErr !== null) return { success: false, error: `places delete error: ${plcErr.message}` };
+
+    // 3-8. 본인의 여행 멤버십 정보 전체 삭제
+    const { error: memErr } = await supabase.from("trip_members").delete().eq("user_id", userId);
+    if (memErr !== null) return { success: false, error: `trip_members delete error: ${memErr.message}` };
+
+    // 4. 어드민 클라이언트를 통한 계정(auth.users) 최종 삭제
+    const adminClient = await createSupabaseAdminClient();
+    if (adminClient === null) {
+      return { success: false, error: "Admin client creation failed. SUPABASE_SERVICE_ROLE_KEY may be missing in Server Environment." };
     }
-    const photoIds = myPhotos.map(p => p.id);
-    await supabase.from("photos").delete().in("id", photoIds);
+
+    const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
+    if (deleteError !== null) {
+      return { success: false, error: `Auth delete user failed: ${deleteError.message}` };
+    }
+
+    // 5. 로그아웃 세션 클리어 및 캐시 갱신
+    await supabase.auth.signOut();
+    revalidatePath("/trips");
+    revalidatePath("/", "layout");
+
+    return { success: true };
+  } catch (err: any) {
+    console.error("Critical error during user withdrawal:", err);
+    return { success: false, error: err.message ?? "Unexpected critical error occurred" };
   }
-
-  // 3. 외래키 제약조건(ON DELETE CASCADE 미설정 테이블) 우회를 위한 해당 유저의 참조 레코드 전체 일괄 삭제
-  
-  // 3-1. 경비 개별 아이템 멤버십 정보 삭제
-  await supabase.from("expense_item_members").delete().eq("user_id", userId);
-
-  // 3-2. 경비 참여자 목록에서 본인 삭제
-  await supabase.from("expense_participants").delete().eq("user_id", userId);
-
-  // 3-3. 본인이 작성한 영수증 삭제
-  await supabase.from("receipts").delete().eq("created_by", userId);
-
-  // 3-4. 본인이 남긴 장소 링크 정보 삭제
-  await supabase.from("place_links").delete().eq("created_by", userId);
-
-  // 3-5. 본인이 생성했거나 본인이 결제한 경비 삭제
-  await supabase.from("expenses").delete().or(`created_by.eq.${userId},paid_by.eq.${userId}`);
-
-  // 3-6. 본인이 생성한 일정 삭제
-  await supabase.from("schedules").delete().eq("created_by", userId);
-
-  // 3-7. 본인이 생성한 장소 삭제
-  await supabase.from("places").delete().eq("created_by", userId);
-
-  // 3-8. 본인의 여행 멤버십 정보 전체 삭제
-  await supabase.from("trip_members").delete().eq("user_id", userId);
-
-  // 4. 어드민 클라이언트를 통한 계정(auth.users) 최종 삭제
-  const adminClient = await createSupabaseAdminClient();
-  if (adminClient === null) {
-    throw new DeleteActionError("withdraw_failed", "Admin client creation failed");
-  }
-
-  const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
-  if (deleteError !== null) {
-    throw new DeleteActionError("withdraw_failed", deleteError.message);
-  }
-
-  // 5. 로그아웃 세션 클리어 및 리다이렉트
-  await supabase.auth.signOut();
-
-  revalidatePath("/trips");
-  revalidatePath("/", "layout");
-  redirect("/login");
 }

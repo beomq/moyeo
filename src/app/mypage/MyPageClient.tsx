@@ -51,10 +51,17 @@ export function MyPageClient({
     setIsWithdrawConfirmOpen(false);
     setIsWithdrawing(true);
     try {
-      await withdrawUserAction();
+      const res = await withdrawUserAction();
+      if (res.success) {
+        window.location.href = "/login";
+      } else {
+        console.error("탈퇴 실패:", res.error);
+        alert(`탈퇴 처리에 실패했습니다:\n${res.error || "알 수 없는 오류"}`);
+        setIsWithdrawing(false);
+      }
     } catch (err: any) {
-      console.error("탈퇴 실패:", err);
-      alert("탈퇴 처리에 실패했습니다. 다시 시도해 주세요.");
+      console.error("탈퇴 예외 발생:", err);
+      alert(`탈퇴 처리 중 오류가 발생했습니다:\n${err.message || "네트워크 오류"}`);
       setIsWithdrawing(false);
     }
   }
