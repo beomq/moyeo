@@ -35,8 +35,20 @@ export async function triggerPushNotification(input: PushTriggerInput): Promise<
     });
 
     if (error !== null) {
-      console.error("Edge Function 'send-push' error:", error);
-      return { ok: false, reason: `edge_function_error: ${String(error)}` };
+      // FunctionsHttpError 인 경우 실제 응답 본문에서 에러 메시지 추출 시도
+      let errorDetail = String(error);
+      try {
+        if (typeof (error as any).context?.json === "function") {
+          const body = await (error as any).context.json();
+          errorDetail = body?.error ?? body?.message ?? JSON.stringify(body);
+        } else if ((error as any).message) {
+          errorDetail = (error as any).message;
+        }
+      } catch {
+        // 파싱 실패 시 원래 에러 문자열 사용
+      }
+      console.error("Edge Function 'send-push' error:", errorDetail);
+      return { ok: false, reason: `edge_function_error: ${errorDetail}` };
     }
 
     // data가 { sent, total } 구조로 반환됨
