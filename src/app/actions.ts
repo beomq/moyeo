@@ -614,7 +614,10 @@ export async function acceptInviteAction(formData: FormData): Promise<void> {
           userIds: otherMemberIds,
           title: "새로운 멤버 합류 🎉",
           body: `${userName}님이 여행 동행자로 합류하셨습니다!`,
-          url: `/trips/${tripId}`
+          url: `/trips/${tripId}`,
+          type: "member_join",
+          dedupeKey: `member_join:${tripId}:${userId}`,
+          tripId
         });
       }
     }
@@ -982,7 +985,10 @@ export async function createDepositRequestAction(formData: FormData): Promise<vo
       userIds: [targetUserId],
       title: "공금 회비 납부 요청 💰",
       body: `${senderName}님이 회비 ${amount.toLocaleString()}원 납부를 요청했습니다: "${note || '공금 회비 요청'}"`,
-      url: `/trips/${tripId}/expenses`
+      url: `/trips/${tripId}/expenses`,
+      type: "deposit_request",
+      dedupeKey: `deposit_request:${tripId}:${targetUserId}`,
+      tripId
     });
   } catch (pushErr) {
     console.error("회비 납부 요청 알림 발송 중 오류:", pushErr);
@@ -1195,7 +1201,10 @@ export async function sendSettlementReminderAction(formData: FormData): Promise<
     userIds: [fromUserId],
     title: "여행 경비 정산 요청 💸",
     body: `${senderName}님이 정산 금액 ${Math.round(amount).toLocaleString()}원 송금을 요청했습니다.`,
-    url: `/trips/${tripId}/expenses`
+    url: `/trips/${tripId}/expenses`,
+    type: "settlement",
+    dedupeKey: `settlement:${tripId}:${toUserId}`,
+    tripId
   });
 
   if (!result.ok) {

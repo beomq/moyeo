@@ -200,6 +200,19 @@ export type ShoppingItemRow = {
   readonly updated_at: string;
 };
 
+export type NotificationRow = {
+  readonly id: string;
+  readonly trip_id: string | null;
+  readonly user_id: string;
+  readonly type: string;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string | null;
+  readonly dedupe_key: string;
+  readonly is_read: boolean;
+  readonly created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -218,6 +231,7 @@ export type Database = {
       receipts: Table<ReceiptRow>;
       push_subscriptions: Table<PushSubscriptionRow>;
       shopping_items: Table<ShoppingItemRow>;
+      notifications: Table<NotificationRow>;
     };
     Views: Record<string, never>;
     Functions: {

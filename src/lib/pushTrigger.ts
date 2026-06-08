@@ -5,6 +5,9 @@ type PushTriggerInput = {
   readonly title: string;
   readonly body: string;
   readonly url: string;
+  readonly type?: string;
+  readonly dedupeKey?: string;
+  readonly tripId?: string;
 };
 
 type PushTriggerResult =
@@ -22,6 +25,27 @@ export async function triggerPushNotification(input: PushTriggerInput): Promise<
   const uniqueUserIds = Array.from(new Set(input.userIds.filter((id): id is string => typeof id === "string" && id !== "")));
   if (uniqueUserIds.length === 0) {
     return { ok: false, reason: "no_target_users" };
+  }
+
+  // 인앱 알림 내역 저장 (dedupeKey 있을 때만 — 같은 키는 최근으로 대체)
+  if (input.dedupeKey) {
+    try {
+      const nowIso = new Date().toISOString();
+      const rows = uniqueUserIds.map((uid) => ({
+        trip_id: input.tripId ?? null,
+        user_id: uid,
+        type: input.type ?? "general",
+        title: input.title,
+        body: input.body,
+        url: input.url,
+        dedupe_key: input.dedupeKey!,
+        is_read: false,
+        created_at: nowIso
+      }));
+      await adminClient.from("notifications").upsert(rows, { onConflict: "user_id,dedupe_key" });
+    } catch (notifErr) {
+      console.error("알림 내역 저장 실패:", notifErr);
+    }
   }
 
   try {

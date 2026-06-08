@@ -116,3 +116,14 @@ export type ShoppingItem = {
   readonly createdBy: string;
   readonly createdAt: string;
 };
+
+export type AppNotification = {
+  readonly id: string;
+  readonly tripId: string | null;
+  readonly type: string;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string | null;
+  readonly isRead: boolean;
+  readonly createdAt: string;
+};
