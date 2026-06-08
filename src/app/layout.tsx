@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { InAppBrowserBarrier } from "@/components/InAppBrowserBarrier";
-import { SplashScreen } from "@/components/SplashScreen";
 import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
 import { QueryProvider } from "@/providers/QueryProvider";
 import "./globals.css";
@@ -54,8 +53,29 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
       </head>
       <body>
+        {/* PWA 스플래시 — standalone 모드에서 첫 HTML 페인트부터 즉시 표시 (검은 화면 방지) */}
+        <div id="moyeo-splash" aria-hidden="true">
+          <img src="/moyeo_logo.png" alt="" width={96} height={96} />
+          <div className="moyeo-splash-text">모여행</div>
+        </div>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){
+              var s = document.getElementById('moyeo-splash');
+              if (!s) return;
+              var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+              if (!standalone) { s.parentNode && s.parentNode.removeChild(s); return; }
+              if (window.navigator.standalone === true) { s.style.display = 'flex'; }
+              try {
+                if (sessionStorage.getItem('moyeo-splash-shown') === '1') { s.parentNode && s.parentNode.removeChild(s); return; }
+                sessionStorage.setItem('moyeo-splash-shown', '1');
+              } catch(e) {}
+              setTimeout(function(){ s.classList.add('moyeo-splash-hide'); }, 1100);
+              setTimeout(function(){ s.parentNode && s.parentNode.removeChild(s); }, 1600);
+            })();`
+          }}
+        />
         <div className="mobile-frame">
-          <SplashScreen />
           <NotificationPermissionPrompt />
           <InAppBrowserBarrier />
           <ServiceWorkerRegistrar />
