@@ -158,10 +158,10 @@ export function InAppBrowserBarrier() {
               }}>2</div>
               <p style={{ fontSize: "13px", lineHeight: "1.4", margin: 0, color: "rgba(255, 255, 255, 0.9)", wordBreak: "keep-all" }}>
                 {isIos ? (
-                  <strong>&apos;다른 브라우저로 열기&apos;</strong>
+                  <strong>'다른 브라우저로 열기'</strong>
                 ) : (
                   <>
-                    <strong>&apos;다른 브라우저로 열기&apos;</strong> 또는 <strong>&apos;브라우저로 열기&apos;</strong>
+                    <strong>'다른 브라우저로 열기'</strong> 또는 <strong>'브라우저로 열기'</strong>
                   </>
                 )}
                 를 선택하여 브라우저로 접속합니다.
