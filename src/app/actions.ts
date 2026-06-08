@@ -1085,6 +1085,87 @@ export async function deletePushSubscriptionAction(endpoint: string): Promise<vo
   }
 }
 
+export async function addShoppingItemAction(formData: FormData): Promise<void> {
+  const tripId = formData.get("tripId") as string;
+  const name = (formData.get("name") as string)?.trim();
+  const category = (formData.get("category") as string) || "etc";
+  const targetPriceRaw = formData.get("targetPrice") as string | null;
+  const currency = (formData.get("currency") as string) || "JPY";
+  const memo = (formData.get("memo") as string) || "";
+
+  if (!tripId || !name) throw new Error("필수 항목 누락");
+
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error("로그인 필요");
+
+  const targetPrice = targetPriceRaw && targetPriceRaw.trim() ? Number(targetPriceRaw.replace(/[^0-9.]/g, "")) : null;
+
+  await supabase.from("shopping_items").insert({
+    trip_id: tripId,
+    name,
+    category,
+    target_price: targetPrice,
+    currency,
+    memo,
+    is_purchased: false,
+    created_by: userId
+  });
+  revalidatePath(`/trips/${tripId}/places`);
+}
+
+export async function updateShoppingItemAction(formData: FormData): Promise<void> {
+  const id = formData.get("id") as string;
+  const tripId = formData.get("tripId") as string;
+  const name = (formData.get("name") as string)?.trim();
+  const category = (formData.get("category") as string) || "etc";
+  const targetPriceRaw = formData.get("targetPrice") as string | null;
+  const memo = (formData.get("memo") as string) || "";
+
+  if (!id || !tripId || !name) throw new Error("필수 항목 누락");
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+
+  const targetPrice = targetPriceRaw && targetPriceRaw.trim() ? Number(targetPriceRaw.replace(/[^0-9.]/g, "")) : null;
+
+  await supabase.from("shopping_items").update({
+    name, category, target_price: targetPrice, memo, updated_at: new Date().toISOString()
+  }).eq("id", id);
+  revalidatePath(`/trips/${tripId}/places`);
+}
+
+export async function toggleShoppingPurchasedAction(formData: FormData): Promise<void> {
+  const id = formData.get("id") as string;
+  const tripId = formData.get("tripId") as string;
+  const isPurchased = formData.get("isPurchased") === "true";
+  const actualPriceRaw = formData.get("actualPrice") as string | null;
+
+  if (!id || !tripId) throw new Error("필수 항목 누락");
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+
+  const actualPrice = actualPriceRaw && actualPriceRaw.trim() ? Number(actualPriceRaw.replace(/[^0-9.]/g, "")) : null;
+
+  await supabase.from("shopping_items").update({
+    is_purchased: isPurchased,
+    actual_price: isPurchased ? actualPrice : null,
+    updated_at: new Date().toISOString()
+  }).eq("id", id);
+  revalidatePath(`/trips/${tripId}/places`);
+}
+
+export async function deleteShoppingItemAction(formData: FormData): Promise<void> {
+  const id = formData.get("id") as string;
+  const tripId = formData.get("tripId") as string;
+  if (!id || !tripId) throw new Error("필수 항목 누락");
+  const supabase = await createSupabaseServerClient();
+  if (supabase === null) throw new Error("Supabase 없음");
+  await supabase.from("shopping_items").delete().eq("id", id);
+  revalidatePath(`/trips/${tripId}/places`);
+}
+
 export async function sendSettlementReminderAction(formData: FormData): Promise<{ ok: boolean; detail?: string; reason?: string }> {
   const tripId = formData.get("tripId") as string;
   const toUserId = formData.get("toUserId") as string;

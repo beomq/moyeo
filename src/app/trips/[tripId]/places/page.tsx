@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTripWorkspace } from "@/data/tripRepository";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { ShoppingItem } from "@/lib/types";
 import { WishlistClient } from "./WishlistClient";
 
 type PlacesPageProps = {
@@ -18,6 +20,32 @@ export default async function PlacesPage({ params }: PlacesPageProps) {
     .filter((schedule) => schedule.status === "wishlist")
     .sort((left, right) => left.sortOrder - right.sortOrder);
 
+  // 사고싶은 물건 (본인 것만 — RLS가 보장)
+  let shoppingItems: ShoppingItem[] = [];
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const { data } = await supabase
+      .from("shopping_items")
+      .select("*")
+      .eq("trip_id", tripId)
+      .order("created_at", { ascending: false });
+    if (data) {
+      shoppingItems = data.map((row) => ({
+        id: row.id,
+        tripId: row.trip_id,
+        name: row.name,
+        category: row.category,
+        targetPrice: row.target_price,
+        actualPrice: row.actual_price,
+        currency: row.currency,
+        memo: row.memo ?? "",
+        isPurchased: row.is_purchased,
+        createdBy: row.created_by,
+        createdAt: row.created_at
+      }));
+    }
+  }
+
   return (
     <WishlistClient
       trip={trip}
@@ -25,6 +53,7 @@ export default async function PlacesPage({ params }: PlacesPageProps) {
       places={places}
       members={members}
       scheduleVotes={scheduleVotes}
+      shoppingItems={shoppingItems}
     />
   );
 }

@@ -102,3 +102,17 @@ export type RouteStop = {
   readonly lat: number;
   readonly lng: number;
 };
+
+export type ShoppingItem = {
+  readonly id: string;
+  readonly tripId: string;
+  readonly name: string;
+  readonly category: string;
+  readonly targetPrice: number | null;
+  readonly actualPrice: number | null;
+  readonly currency: string;
+  readonly memo: string;
+  readonly isPurchased: boolean;
+  readonly createdBy: string;
+  readonly createdAt: string;
+};
