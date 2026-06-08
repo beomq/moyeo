@@ -1,4 +1,4 @@
-const cacheName = "trip-compass-view-v2";
+const cacheName = "trip-compass-view-v3";
 const shellRoutes = ["/", "/trips", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -22,6 +22,19 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
+
+  // 네비게이션(HTML 문서) 및 RSC(React Server Component) 요청은 SW가 절대 캐싱하면 안 된다.
+  // 같은 URL의 HTML 응답과 RSC 페이로드가 같은 캐시 키로 섞이면 클라이언트 네비게이션 시
+  // 라우터가 응답을 파싱하지 못해 'this page couldn't load'가 발생한다. 항상 네트워크 직통.
+  if (
+    event.request.mode === "navigate" ||
+    event.request.headers.get("RSC") === "1" ||
+    event.request.headers.get("Next-Router-Prefetch") === "1" ||
+    url.searchParams.has("_rsc")
+  ) {
+    return;
+  }
+
   // Next.js HMR, Turbopack, API routes, or browser extensions should bypass service worker cache
   if (
     url.pathname.startsWith("/_next") ||
