@@ -3,6 +3,7 @@ import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { InAppBrowserBarrier } from "@/components/InAppBrowserBarrier";
 import { SplashScreen } from "@/components/SplashScreen";
+import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
 import { QueryProvider } from "@/providers/QueryProvider";
 import "./globals.css";
 
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       <body>
         <div className="mobile-frame">
           <SplashScreen />
+          <NotificationPermissionPrompt />
           <InAppBrowserBarrier />
           <ServiceWorkerRegistrar />
           <PwaInstallPrompt />

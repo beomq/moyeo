@@ -532,21 +532,23 @@ export function ExpensesClient({ trip, expenses, members, schedules, ocrDraft }:
                   onClick={() => handleSendReminder(debtorId, amount)}
                   title="정산 요청 알림 보내기"
                   style={{
-                    background: "none",
                     border: "none",
-                    color: "var(--accent)",
+                    color: "white",
                     cursor: "pointer",
-                    padding: "4px 8px",
+                    padding: "9px 16px",
                     display: "flex",
                     alignItems: "center",
-                    gap: "4px",
-                    fontSize: "11px",
-                    fontWeight: "bold",
-                    backgroundColor: "rgba(254, 220, 86, 0.1)",
-                    borderRadius: "6px"
+                    gap: "6px",
+                    fontSize: "13px",
+                    fontWeight: 800,
+                    backgroundColor: "var(--accent)",
+                    borderRadius: "12px",
+                    boxShadow: "var(--shadow-sm)",
+                    whiteSpace: "nowrap",
+                    flexShrink: 0
                   }}
                 >
-                  <i className="fa-regular fa-bell"></i> 알림
+                  <i className="fa-regular fa-paper-plane"></i> 정산 요청
                 </button>
               </div>
             );
