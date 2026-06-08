@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { InAppBrowserBarrier } from "@/components/InAppBrowserBarrier";
+import { SplashScreen } from "@/components/SplashScreen";
 import { QueryProvider } from "@/providers/QueryProvider";
 import "./globals.css";
 
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       </head>
       <body>
         <div className="mobile-frame">
+          <SplashScreen />
           <InAppBrowserBarrier />
           <ServiceWorkerRegistrar />
           <PwaInstallPrompt />

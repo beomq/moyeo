@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { updateProfileAction } from "@/app/actions";
+import { NotificationBell } from "@/components/NotificationBell";
 import type { Trip, TripMember } from "@/lib/types";
 
 type TripWithMembers = Trip & {
@@ -118,27 +119,30 @@ export function TripsClient({ trips }: TripsClientProps) {
           <p className="text-sm text-muted">반가워요, 여행자님! 👋</p>
           <h1>나의 여행들</h1>
         </div>
-        <Link
-          href="/mypage"
-          prefetch={false}
-          style={{
-            width: "40px",
-            height: "40px",
-            borderRadius: "50%",
-            backgroundColor: "var(--accent-subtle)",
-            color: "var(--accent)",
-            border: "1px solid var(--border)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: "var(--shadow-sm)",
-            cursor: "pointer",
-            textDecoration: "none"
-          }}
-          aria-label="마이페이지 열기"
-        >
-          <i className="fa-solid fa-user" style={{ fontSize: "16px" }}></i>
-        </Link>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <NotificationBell />
+          <Link
+            href="/mypage"
+            prefetch={false}
+            style={{
+              width: "40px",
+              height: "40px",
+              borderRadius: "50%",
+              backgroundColor: "var(--accent-subtle)",
+              color: "var(--accent)",
+              border: "1px solid var(--border)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: "var(--shadow-sm)",
+              cursor: "pointer",
+              textDecoration: "none"
+            }}
+            aria-label="마이페이지 열기"
+          >
+            <i className="fa-solid fa-user" style={{ fontSize: "16px" }}></i>
+          </Link>
+        </div>
       </header>
 
       <div className="trips-list">
