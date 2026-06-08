@@ -3,6 +3,7 @@ import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { InAppBrowserBarrier } from "@/components/InAppBrowserBarrier";
 import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
+import { SplashController } from "@/components/SplashController";
 import { QueryProvider } from "@/providers/QueryProvider";
 import "./globals.css";
 
@@ -66,12 +67,13 @@ export default function RootLayout({ children }: RootLayoutProps) {
               var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
               if (!standalone) { s.parentNode && s.parentNode.removeChild(s); return; }
               if (window.navigator.standalone === true) { s.style.display = 'flex'; }
-              try {
-                if (sessionStorage.getItem('moyeo-splash-shown') === '1') { s.parentNode && s.parentNode.removeChild(s); return; }
-                sessionStorage.setItem('moyeo-splash-shown', '1');
-              } catch(e) {}
-              setTimeout(function(){ s.classList.add('moyeo-splash-hide'); }, 1100);
-              setTimeout(function(){ s.parentNode && s.parentNode.removeChild(s); }, 1600);
+              window.__moyeoSplashStart = Date.now();
+              // 안전장치: 마운트가 비정상적으로 지연돼도 6초 후 강제 제거
+              setTimeout(function(){
+                if (!s.parentNode) return;
+                s.classList.add('moyeo-splash-hide');
+                setTimeout(function(){ s.parentNode && s.parentNode.removeChild(s); }, 420);
+              }, 6000);
             })();`
           }}
         />
@@ -81,6 +83,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           <ServiceWorkerRegistrar />
           <PwaInstallPrompt />
           <QueryProvider>{children}</QueryProvider>
+          <SplashController />
         </div>
         <script
           dangerouslySetInnerHTML={{
