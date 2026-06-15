@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+
+enum ButtonType { primary, outlined, kakao, google }
+
+enum ButtonSize {
+  large(height: 52, fontSize: 16),
+  medium(height: 44, fontSize: 15),
+  small(height: 36, fontSize: 13);
+
+  final double height;
+  final double fontSize;
+
+  const ButtonSize({required this.height, required this.fontSize});
+}
+
+class CustomButton extends StatelessWidget {
+  static const Color _disabledBgLight = Color(0xFFE5E7EB);
+  static const Color _disabledFgLight = Color(0xFF9CA3AF);
+  static const Color _disabledBgDark = Color(0xFF1E1E24);
+  static const Color _disabledFgDark = Color(0xFF6B6B80);
+
+  final String text;
+  final VoidCallback onPressed;
+  final ButtonType type;
+  final IconData? icon;
+  final ButtonSize size;
+  final bool isLoading;
+  final bool enabled;
+
+  /// true면 가로 꽉 채움(폼 하단 CTA), false면 내용 크기.
+  final bool expand;
+
+  const CustomButton({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.icon,
+    this.size = ButtonSize.large,
+    this.isLoading = false,
+    this.enabled = true,
+    this.expand = true,
+  }) : type = ButtonType.primary;
+
+  const CustomButton.outlined({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.icon,
+    this.size = ButtonSize.large,
+    this.isLoading = false,
+    this.enabled = true,
+    this.expand = true,
+  }) : type = ButtonType.outlined;
+
+  const CustomButton.kakao({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.icon,
+    this.size = ButtonSize.large,
+    this.isLoading = false,
+    this.enabled = true,
+    this.expand = true,
+  }) : type = ButtonType.kakao;
+
+  const CustomButton.google({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.icon,
+    this.size = ButtonSize.large,
+    this.isLoading = false,
+    this.enabled = true,
+    this.expand = true,
+  }) : type = ButtonType.google;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    Color backgroundColor;
+    Color foregroundColor;
+    BorderSide? borderSide;
+    Widget? iconWidget;
+
+    switch (type) {
+      case ButtonType.primary:
+        backgroundColor = colors.primary;
+        foregroundColor = Colors.white;
+        if (icon != null) iconWidget = Icon(icon, size: 20);
+        break;
+      case ButtonType.outlined:
+        backgroundColor = Colors.transparent;
+        foregroundColor = colors.textPrimary;
+        borderSide = BorderSide(color: colors.border);
+        if (icon != null) {
+          iconWidget = Icon(icon, size: 20, color: colors.textPrimary);
+        }
+        break;
+      case ButtonType.kakao:
+        backgroundColor = AppColors.kakaoYellow;
+        foregroundColor = AppColors.kakaoText;
+        iconWidget =
+            const Icon(Icons.chat_bubble, size: 18, color: AppColors.kakaoText);
+        break;
+      case ButtonType.google:
+        backgroundColor = isDark ? colors.surface : Colors.white;
+        foregroundColor = colors.textPrimary;
+        borderSide = BorderSide(color: colors.border);
+        iconWidget = Icon(Icons.g_mobiledata, size: 24, color: colors.textPrimary);
+        break;
+    }
+
+    final disabledBg = isDark ? _disabledBgDark : _disabledBgLight;
+    final disabledFg = isDark ? _disabledFgDark : _disabledFgLight;
+    final effectiveOnPressed = (enabled && !isLoading) ? onPressed : null;
+
+    final Widget content = isLoading
+        ? SizedBox(
+            width: size.fontSize + 4,
+            height: size.fontSize + 4,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: enabled ? foregroundColor : disabledFg,
+            ),
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (iconWidget != null) ...[
+                iconWidget,
+                const SizedBox(width: 8),
+              ],
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: size.fontSize,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ],
+          );
+
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppDecorations.radiusMedium),
+    );
+    final padding = EdgeInsets.symmetric(horizontal: size.height >= 52 ? 24 : 16);
+
+    final Widget button;
+    if (type == ButtonType.outlined || type == ButtonType.google) {
+      button = OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor:
+              backgroundColor == Colors.transparent ? null : backgroundColor,
+          foregroundColor: foregroundColor,
+          disabledForegroundColor: disabledFg,
+          side: enabled ? borderSide : BorderSide(color: disabledBg),
+          padding: padding,
+          shape: shape,
+        ),
+        onPressed: effectiveOnPressed,
+        child: content,
+      );
+    } else {
+      button = ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
+          disabledBackgroundColor: disabledBg,
+          disabledForegroundColor: disabledFg,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          padding: padding,
+          shape: shape,
+        ),
+        onPressed: effectiveOnPressed,
+        child: content,
+      );
+    }
+
+    return SizedBox(
+      height: size.height,
+      width: expand ? double.infinity : null,
+      child: button,
+    );
+  }
+}
