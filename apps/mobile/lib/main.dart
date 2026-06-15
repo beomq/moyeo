@@ -11,6 +11,7 @@ import 'core/util/push_notification_helper.dart';
 
 import 'core/config.dart';
 import 'core/theme/app_theme.dart';
+import 'core/util/go_router_refresh_stream.dart';
 import 'core/di/injection_container.dart';
 import 'core/util/result.dart';
 import 'core/util/avatar_helper.dart';
@@ -68,6 +69,25 @@ void main() async {
 // GoRouter 라우터 설정
 final _router = GoRouter(
   initialLocation: '/',
+  // 세션 변화(딥링크 OAuth 콜백 포함) 시 redirect 재평가
+  refreshListenable: GoRouterRefreshStream(
+    Supabase.instance.client.auth.onAuthStateChange,
+  ),
+  // 인증 가드: 세션 없이는 보호 경로 진입 차단, 세션 생기면 로그인 화면에서 자동 진입
+  redirect: (context, state) {
+    final loggedIn = Supabase.instance.client.auth.currentSession != null;
+    final loc = state.matchedLocation;
+    final atLogin = loc == '/login';
+    final atSplash = loc == '/';
+
+    // 스플래시는 콜드스타트 세션 복원을 자체 처리하므로 통과
+    if (atSplash) return null;
+    // 미로그인 상태로 보호 경로 접근 → 로그인 페이지
+    if (!loggedIn && !atLogin) return '/login';
+    // 로그인 상태에서 로그인 페이지 → 여행 목록
+    if (loggedIn && atLogin) return '/trips';
+    return null;
+  },
   routes: [
     GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
