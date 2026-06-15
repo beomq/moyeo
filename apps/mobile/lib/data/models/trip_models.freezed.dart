@@ -3800,6 +3800,7 @@ mixin _$UserProfile {
   String? get name => throw _privateConstructorUsedError;
   String? get avatarUrl => throw _privateConstructorUsedError;
   String get createdAt => throw _privateConstructorUsedError;
+  String get baseCurrency => throw _privateConstructorUsedError;
 
   /// Serializes this UserProfile to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -3824,6 +3825,7 @@ abstract class $UserProfileCopyWith<$Res> {
     String? name,
     String? avatarUrl,
     String createdAt,
+    String baseCurrency,
   });
 }
 
@@ -3847,6 +3849,7 @@ class _$UserProfileCopyWithImpl<$Res, $Val extends UserProfile>
     Object? name = freezed,
     Object? avatarUrl = freezed,
     Object? createdAt = null,
+    Object? baseCurrency = null,
   }) {
     return _then(
       _value.copyWith(
@@ -3875,6 +3878,11 @@ class _$UserProfileCopyWithImpl<$Res, $Val extends UserProfile>
                     ? _value.createdAt
                     : createdAt // ignore: cast_nullable_to_non_nullable
                         as String,
+            baseCurrency:
+                null == baseCurrency
+                    ? _value.baseCurrency
+                    : baseCurrency // ignore: cast_nullable_to_non_nullable
+                        as String,
           )
           as $Val,
     );
@@ -3896,6 +3904,7 @@ abstract class _$$UserProfileImplCopyWith<$Res>
     String? name,
     String? avatarUrl,
     String createdAt,
+    String baseCurrency,
   });
 }
 
@@ -3918,6 +3927,7 @@ class __$$UserProfileImplCopyWithImpl<$Res>
     Object? name = freezed,
     Object? avatarUrl = freezed,
     Object? createdAt = null,
+    Object? baseCurrency = null,
   }) {
     return _then(
       _$UserProfileImpl(
@@ -3946,6 +3956,11 @@ class __$$UserProfileImplCopyWithImpl<$Res>
                 ? _value.createdAt
                 : createdAt // ignore: cast_nullable_to_non_nullable
                     as String,
+        baseCurrency:
+            null == baseCurrency
+                ? _value.baseCurrency
+                : baseCurrency // ignore: cast_nullable_to_non_nullable
+                    as String,
       ),
     );
   }
@@ -3960,6 +3975,7 @@ class _$UserProfileImpl implements _UserProfile {
     this.name,
     this.avatarUrl,
     required this.createdAt,
+    this.baseCurrency = 'KRW',
   });
 
   factory _$UserProfileImpl.fromJson(Map<String, dynamic> json) =>
@@ -3975,10 +3991,13 @@ class _$UserProfileImpl implements _UserProfile {
   final String? avatarUrl;
   @override
   final String createdAt;
+  @override
+  @JsonKey()
+  final String baseCurrency;
 
   @override
   String toString() {
-    return 'UserProfile(id: $id, email: $email, name: $name, avatarUrl: $avatarUrl, createdAt: $createdAt)';
+    return 'UserProfile(id: $id, email: $email, name: $name, avatarUrl: $avatarUrl, createdAt: $createdAt, baseCurrency: $baseCurrency)';
   }
 
   @override
@@ -3992,13 +4011,22 @@ class _$UserProfileImpl implements _UserProfile {
             (identical(other.avatarUrl, avatarUrl) ||
                 other.avatarUrl == avatarUrl) &&
             (identical(other.createdAt, createdAt) ||
-                other.createdAt == createdAt));
+                other.createdAt == createdAt) &&
+            (identical(other.baseCurrency, baseCurrency) ||
+                other.baseCurrency == baseCurrency));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, id, email, name, avatarUrl, createdAt);
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    email,
+    name,
+    avatarUrl,
+    createdAt,
+    baseCurrency,
+  );
 
   /// Create a copy of UserProfile
   /// with the given fields replaced by the non-null parameter values.
@@ -4021,6 +4049,7 @@ abstract class _UserProfile implements UserProfile {
     final String? name,
     final String? avatarUrl,
     required final String createdAt,
+    final String baseCurrency,
   }) = _$UserProfileImpl;
 
   factory _UserProfile.fromJson(Map<String, dynamic> json) =
@@ -4036,6 +4065,8 @@ abstract class _UserProfile implements UserProfile {
   String? get avatarUrl;
   @override
   String get createdAt;
+  @override
+  String get baseCurrency;
 
   /// Create a copy of UserProfile
   /// with the given fields replaced by the non-null parameter values.

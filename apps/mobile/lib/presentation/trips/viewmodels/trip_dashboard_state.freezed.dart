@@ -27,6 +27,10 @@ mixin _$TripDashboardState {
   int? get tomorrowWeatherCode => throw _privateConstructorUsedError;
   double? get exchangeRate =>
       throw _privateConstructorUsedError; // baseCurrency -> targetCurrency 환율
+  String get userBaseCurrency =>
+      throw _privateConstructorUsedError; // 사용자 기준 통화
+  Map<String, double>? get rates =>
+      throw _privateConstructorUsedError; // userBaseCurrency 1단위당 각 통화 (open.er-api latest/{base})
   String? get errorMessage => throw _privateConstructorUsedError;
 
   /// Create a copy of TripDashboardState
@@ -53,6 +57,8 @@ abstract class $TripDashboardStateCopyWith<$Res> {
     int? currentWeatherCode,
     int? tomorrowWeatherCode,
     double? exchangeRate,
+    String userBaseCurrency,
+    Map<String, double>? rates,
     String? errorMessage,
   });
 }
@@ -81,6 +87,8 @@ class _$TripDashboardStateCopyWithImpl<$Res, $Val extends TripDashboardState>
     Object? currentWeatherCode = freezed,
     Object? tomorrowWeatherCode = freezed,
     Object? exchangeRate = freezed,
+    Object? userBaseCurrency = null,
+    Object? rates = freezed,
     Object? errorMessage = freezed,
   }) {
     return _then(
@@ -130,6 +138,16 @@ class _$TripDashboardStateCopyWithImpl<$Res, $Val extends TripDashboardState>
                     ? _value.exchangeRate
                     : exchangeRate // ignore: cast_nullable_to_non_nullable
                         as double?,
+            userBaseCurrency:
+                null == userBaseCurrency
+                    ? _value.userBaseCurrency
+                    : userBaseCurrency // ignore: cast_nullable_to_non_nullable
+                        as String,
+            rates:
+                freezed == rates
+                    ? _value.rates
+                    : rates // ignore: cast_nullable_to_non_nullable
+                        as Map<String, double>?,
             errorMessage:
                 freezed == errorMessage
                     ? _value.errorMessage
@@ -160,6 +178,8 @@ abstract class _$$TripDashboardStateImplCopyWith<$Res>
     int? currentWeatherCode,
     int? tomorrowWeatherCode,
     double? exchangeRate,
+    String userBaseCurrency,
+    Map<String, double>? rates,
     String? errorMessage,
   });
 }
@@ -187,6 +207,8 @@ class __$$TripDashboardStateImplCopyWithImpl<$Res>
     Object? currentWeatherCode = freezed,
     Object? tomorrowWeatherCode = freezed,
     Object? exchangeRate = freezed,
+    Object? userBaseCurrency = null,
+    Object? rates = freezed,
     Object? errorMessage = freezed,
   }) {
     return _then(
@@ -236,6 +258,16 @@ class __$$TripDashboardStateImplCopyWithImpl<$Res>
                 ? _value.exchangeRate
                 : exchangeRate // ignore: cast_nullable_to_non_nullable
                     as double?,
+        userBaseCurrency:
+            null == userBaseCurrency
+                ? _value.userBaseCurrency
+                : userBaseCurrency // ignore: cast_nullable_to_non_nullable
+                    as String,
+        rates:
+            freezed == rates
+                ? _value._rates
+                : rates // ignore: cast_nullable_to_non_nullable
+                    as Map<String, double>?,
         errorMessage:
             freezed == errorMessage
                 ? _value.errorMessage
@@ -259,8 +291,10 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
     this.currentWeatherCode,
     this.tomorrowWeatherCode,
     this.exchangeRate,
+    this.userBaseCurrency = 'KRW',
+    final Map<String, double>? rates,
     this.errorMessage,
-  });
+  }) : _rates = rates;
 
   @override
   @JsonKey()
@@ -287,11 +321,27 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
   final double? exchangeRate;
   // baseCurrency -> targetCurrency 환율
   @override
+  @JsonKey()
+  final String userBaseCurrency;
+  // 사용자 기준 통화
+  final Map<String, double>? _rates;
+  // 사용자 기준 통화
+  @override
+  Map<String, double>? get rates {
+    final value = _rates;
+    if (value == null) return null;
+    if (_rates is EqualUnmodifiableMapView) return _rates;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(value);
+  }
+
+  // userBaseCurrency 1단위당 각 통화 (open.er-api latest/{base})
+  @override
   final String? errorMessage;
 
   @override
   String toString() {
-    return 'TripDashboardState(cityName: $cityName, countryName: $countryName, targetCurrency: $targetCurrency, weatherLoading: $weatherLoading, ratesLoading: $ratesLoading, currentTemp: $currentTemp, currentWeatherCode: $currentWeatherCode, tomorrowWeatherCode: $tomorrowWeatherCode, exchangeRate: $exchangeRate, errorMessage: $errorMessage)';
+    return 'TripDashboardState(cityName: $cityName, countryName: $countryName, targetCurrency: $targetCurrency, weatherLoading: $weatherLoading, ratesLoading: $ratesLoading, currentTemp: $currentTemp, currentWeatherCode: $currentWeatherCode, tomorrowWeatherCode: $tomorrowWeatherCode, exchangeRate: $exchangeRate, userBaseCurrency: $userBaseCurrency, rates: $rates, errorMessage: $errorMessage)';
   }
 
   @override
@@ -317,6 +367,9 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
                 other.tomorrowWeatherCode == tomorrowWeatherCode) &&
             (identical(other.exchangeRate, exchangeRate) ||
                 other.exchangeRate == exchangeRate) &&
+            (identical(other.userBaseCurrency, userBaseCurrency) ||
+                other.userBaseCurrency == userBaseCurrency) &&
+            const DeepCollectionEquality().equals(other._rates, _rates) &&
             (identical(other.errorMessage, errorMessage) ||
                 other.errorMessage == errorMessage));
   }
@@ -333,6 +386,8 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
     currentWeatherCode,
     tomorrowWeatherCode,
     exchangeRate,
+    userBaseCurrency,
+    const DeepCollectionEquality().hash(_rates),
     errorMessage,
   );
 
@@ -359,6 +414,8 @@ abstract class _TripDashboardState implements TripDashboardState {
     final int? currentWeatherCode,
     final int? tomorrowWeatherCode,
     final double? exchangeRate,
+    final String userBaseCurrency,
+    final Map<String, double>? rates,
     final String? errorMessage,
   }) = _$TripDashboardStateImpl;
 
@@ -380,6 +437,10 @@ abstract class _TripDashboardState implements TripDashboardState {
   int? get tomorrowWeatherCode;
   @override
   double? get exchangeRate; // baseCurrency -> targetCurrency 환율
+  @override
+  String get userBaseCurrency; // 사용자 기준 통화
+  @override
+  Map<String, double>? get rates; // userBaseCurrency 1단위당 각 통화 (open.er-api latest/{base})
   @override
   String? get errorMessage;
 

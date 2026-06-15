@@ -1,7 +1,11 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../data/repositories/trip_repository.dart';
 import 'trip_dashboard_state.dart';
 
 class TripDashboardViewModel extends FamilyNotifier<TripDashboardState, String> {
@@ -48,6 +52,17 @@ class TripDashboardViewModel extends FamilyNotifier<TripDashboardState, String> 
     _fetchExchangeRates(targetCurrency);
   }
 
+  /// 현재 로그인 사용자의 기준 통화. 조회 실패 시 KRW.
+  Future<String> _fetchUserBaseCurrency() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return 'KRW';
+    final result = await sl<TripRepository>().getProfile(userId);
+    if (result is Success<UserProfile, Exception>) {
+      return result.value.baseCurrency;
+    }
+    return 'KRW';
+  }
+
   // 날씨 API 호출
   Future<void> _fetchWeather(String city) async {
     final coords = _getCityCoords(city);
@@ -87,33 +102,42 @@ class TripDashboardViewModel extends FamilyNotifier<TripDashboardState, String> 
     }
   }
 
-  // 환율 API 호출
+  // 환율 API 호출. 사용자 기준 통화(userBase) 기준으로 rates 맵을 가져온다.
+  // rates[target] = 1 userBase 당 target. exchangeRate 는 기존 호환을 위해
+  // "1 userBase 당 target" 값을 유지한다.
   Future<void> _fetchExchangeRates(String target) async {
-    if (target == "KRW") {
+    final userBase = await _fetchUserBaseCurrency();
+    if (target == userBase) {
       state = state.copyWith(
+        userBaseCurrency: userBase,
         exchangeRate: 1.0,
+        rates: {userBase: 1.0},
         ratesLoading: false,
       );
       return;
     }
     try {
-      final url = 'https://open.er-api.com/v6/latest/KRW';
+      final url = 'https://open.er-api.com/v6/latest/$userBase';
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data != null && data['rates'] != null) {
-          final rates = data['rates'] as Map<String, dynamic>;
-          final rate = (rates[target] as num?)?.toDouble();
+          final ratesRaw = data['rates'] as Map<String, dynamic>;
+          final rates = ratesRaw.map(
+            (key, value) => MapEntry(key, (value as num).toDouble()),
+          );
           state = state.copyWith(
-            exchangeRate: rate,
+            userBaseCurrency: userBase,
+            exchangeRate: rates[target],
+            rates: rates,
             ratesLoading: false,
           );
           return;
         }
       }
-      state = state.copyWith(ratesLoading: false);
+      state = state.copyWith(userBaseCurrency: userBase, ratesLoading: false);
     } catch (_) {
-      state = state.copyWith(ratesLoading: false);
+      state = state.copyWith(userBaseCurrency: userBase, ratesLoading: false);
     }
   }
 

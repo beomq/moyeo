@@ -9,6 +9,7 @@ import '../../../../core/util/avatar_helper.dart';
 import '../../viewmodels/trip_dashboard_viewmodel.dart';
 import '../../viewmodels/trip_dashboard_state.dart';
 import '../../viewmodels/trip_workspace_viewmodel.dart';
+import '../../../../core/util/currency_util.dart';
 
 class TripDashboardTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -894,26 +895,18 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
       );
     }
 
-    final base = widget.workspace.trip.baseCurrency;
+    final userBase = state.userBaseCurrency;
     final target = state.targetCurrency;
-    final rate = state.exchangeRate;
 
-    double displayRate = 1.0;
-    bool isFallback = rate == null || rate == 0;
-    if (!isFallback) {
-      displayRate = target == "JPY" ? (1.0 / rate) * 100 : (1.0 / rate);
-    } else {
-      if (target == "JPY") {
-        displayRate = 963;
-      } else if (target == "USD") {
-        displayRate = 1350;
-      } else {
-        displayRate = 1000;
-      }
-    }
-
-    final unit = target == "JPY" ? "100 JPY" : "1 $target";
-    final String currencyTitle = target == "JPY" ? "원화 대비" : "실시간 환율";
+    // "1 외화 = N 기준통화" 형식. 소액 통화는 유틸이 100단위로 처리.
+    final rateText = CurrencyUtil.formatRate(
+      base: userBase,
+      target: target,
+      rates: state.rates,
+    );
+    final bool isFallback = rateText.isEmpty;
+    final String displayText = isFallback ? '환율 정보 없음' : rateText;
+    const String currencyTitle = "환율";
 
     return Container(
       height: 146,
@@ -972,7 +965,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
           ),
           const SizedBox(height: 12),
           Text(
-            '$unit ≈ ${displayRate.toStringAsFixed(0)}원',
+            displayText,
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w900,
@@ -981,9 +974,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
           ),
           const Spacer(),
           Text(
-            isFallback
-                ? '오프라인 기준 환율'
-                : '1 KRW = ${rate.toStringAsFixed(4)} $target',
+            isFallback ? '오프라인 기준 환율' : '$target → $userBase 기준',
             style: const TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,

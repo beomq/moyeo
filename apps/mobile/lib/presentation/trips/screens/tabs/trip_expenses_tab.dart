@@ -10,6 +10,7 @@ import '../../../../core/util/ocr_parser.dart';
 import '../../viewmodels/trip_workspace_viewmodel.dart';
 import '../../viewmodels/trip_dashboard_viewmodel.dart';
 import '../../../../core/util/avatar_helper.dart';
+import '../../../../core/util/currency_util.dart';
 import '../../../common_widgets/custom_dropdown.dart';
 
 class TripExpensesTab extends ConsumerStatefulWidget {
@@ -157,10 +158,11 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
         final parsed = jsonDecode(current);
         if (parsed is Map) {
           final memoVal = parsed['memo'] ?? parsed['note'];
-          if (memoVal != null) {
-            return memoVal.toString();
-          }
+          // memo/note 키가 없으면 표시할 메모가 없는 것 → 원본 JSON 노출 방지
+          return memoVal?.toString() ?? '';
         }
+        // JSON이지만 Map이 아님 → 표시할 메모 없음
+        return '';
       } catch (_) {
         final memoMatch = RegExp(r'"memo"\s*:\s*"(.*?)"').firstMatch(current);
         if (memoMatch != null && memoMatch.groupCount >= 1) {
@@ -170,6 +172,8 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
         if (noteMatch != null && noteMatch.groupCount >= 1) {
           return noteMatch.group(1) ?? '';
         }
+        // JSON처럼 보이나 memo를 못 찾음 → 원본 JSON 노출 대신 빈 문자열
+        return '';
       }
     }
     return current;
@@ -1770,8 +1774,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     final dashboardState = ref.watch(
       tripDashboardViewModelProvider(widget.workspace.trip.id),
     );
-    final double? krwExchangeRate =
-        dashboardState.exchangeRate; // 1 KRW 당 JPY (예: 0.105)
+    final userBaseCurrency = dashboardState.userBaseCurrency;
 
     final colors = AppColors.of(context);
     double myReceiveTotal = 0.0;
@@ -1800,23 +1803,17 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
           ),
     );
 
-    // 원화 환산 스트링 구성
+    // 사용자 기준 통화 환산 스트링 구성 (정산 순수지). 환율 없거나 기준통화와 동일하면 생략.
     String krwEquivalentStr = "";
-    if (baseCurrency == "KRW") {
-      krwEquivalentStr = "";
-    } else if (krwExchangeRate != null && krwExchangeRate > 0) {
-      final krwAmount = myNetBalance.abs() / krwExchangeRate;
+    if (baseCurrency != userBaseCurrency && dashboardState.rates != null) {
+      final convertedAmount = CurrencyUtil.convertToBase(
+        amount: myNetBalance.abs(),
+        fromCurrency: baseCurrency,
+        base: userBaseCurrency,
+        rates: dashboardState.rates,
+      );
       krwEquivalentStr =
-          "≈ ₩${krwAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}";
-    } else {
-      double fallbackRate = 1.0;
-      if (baseCurrency == "JPY")
-        fallbackRate = 9.5;
-      else if (baseCurrency == "USD")
-        fallbackRate = 1350.0;
-      final krwAmount = myNetBalance.abs() * fallbackRate;
-      krwEquivalentStr =
-          "≈ ₩${krwAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}";
+          "≈ ${CurrencyUtil.formatAmount(convertedAmount, userBaseCurrency)}";
     }
 
     return Scaffold(
@@ -1967,7 +1964,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                               Row(
                                 children: [
                                   Text(
-                                    '${_currencySymbol(baseCurrency)} ${t.amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}',
+                                    CurrencyUtil.formatAmount(t.amount, baseCurrency),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 13,
@@ -2262,7 +2259,10 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                                   Row(
                                     children: [
                                       Text(
-                                        '${_currencySymbol(expense.currency)} ${expense.totalAmount.toStringAsFixed(0)}',
+                                        CurrencyUtil.formatAmount(
+                                          expense.totalAmount,
+                                          expense.currency,
+                                        ),
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.bold,
@@ -2321,9 +2321,10 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                                       ],
                                     ),
                                   ),
-                                  if (expense.currency != baseCurrency)
+                                  if (expense.currency != userBaseCurrency &&
+                                      dashboardState.rates != null)
                                     Text(
-                                      '(${_currencySymbol(baseCurrency)} ${expense.amountBase.toStringAsFixed(0)})',
+                                      '(≈ ${CurrencyUtil.formatAmount(CurrencyUtil.convertToBase(amount: expense.totalAmount, fromCurrency: expense.currency, base: userBaseCurrency, rates: dashboardState.rates), userBaseCurrency)})',
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: colors.textSecondary,

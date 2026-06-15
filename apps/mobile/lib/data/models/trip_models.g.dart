@@ -310,6 +310,7 @@ _$UserProfileImpl _$$UserProfileImplFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
       createdAt: json['createdAt'] as String,
+      baseCurrency: json['baseCurrency'] as String? ?? 'KRW',
     );
 
 Map<String, dynamic> _$$UserProfileImplToJson(_$UserProfileImpl instance) =>
@@ -319,4 +320,5 @@ Map<String, dynamic> _$$UserProfileImplToJson(_$UserProfileImpl instance) =>
       'name': instance.name,
       'avatarUrl': instance.avatarUrl,
       'createdAt': instance.createdAt,
+      'baseCurrency': instance.baseCurrency,
     };

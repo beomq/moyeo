@@ -10,7 +10,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/constants.dart';
 import '../../viewmodels/trip_workspace_viewmodel.dart';
 import '../../viewmodels/shopping_list_viewmodel.dart';
+import '../../viewmodels/trip_dashboard_viewmodel.dart';
 import '../../widgets/schedule_ui_helpers.dart';
+import '../../../../core/util/currency_util.dart';
 import '../../../../core/util/result.dart';
 import '../../../common_widgets/custom_dropdown.dart';
 
@@ -1382,6 +1384,26 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
     final viewModel = ref.read(
       shoppingListViewModelProvider(widget.workspace.trip.id).notifier,
     );
+    final dashboardState = ref.watch(
+      tripDashboardViewModelProvider(widget.workspace.trip.id),
+    );
+    final userBase = dashboardState.userBaseCurrency;
+    final rates = dashboardState.rates;
+
+    // 가격 문자열 구성: 원금액 + (결제통화 != 기준통화 && 환율 있음) 시 기준통화 환산 병기.
+    String priceLabel(double price, String currency) {
+      final base = CurrencyUtil.formatAmount(price, currency);
+      if (currency != userBase && rates != null) {
+        final converted = CurrencyUtil.convertToBase(
+          amount: price,
+          fromCurrency: currency,
+          base: userBase,
+          rates: rates,
+        );
+        return '$base (≈ ${CurrencyUtil.formatAmount(converted, userBase)})';
+      }
+      return base;
+    }
 
     return Dismissible(
       key: Key(item.id),
@@ -1495,7 +1517,7 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
                 children: [
                   if (item.targetPrice != null)
                     Text(
-                      '예산: ${item.targetPrice!.toStringAsFixed(0)} ${item.currency}',
+                      '예산: ${priceLabel(item.targetPrice!, item.currency)}',
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textSecondary,
@@ -1519,7 +1541,7 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
                         ),
                         child: Text(
                           item.actualPrice != null
-                              ? '구매가: ${item.actualPrice!.toStringAsFixed(0)} ${item.currency}'
+                              ? '구매가: ${priceLabel(item.actualPrice!, item.currency)}'
                               : '가격 입력',
                           style: const TextStyle(
                             fontSize: 11,

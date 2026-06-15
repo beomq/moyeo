@@ -30,11 +30,13 @@ class ProfileViewModel extends Notifier<ProfileState> {
     required String userId,
     String? name,
     String? avatarUrl,
+    String? baseCurrency,
   }) async {
     final result = await _tripRepository.updateProfile(
       userId: userId,
       name: name,
       avatarUrl: avatarUrl,
+      baseCurrency: baseCurrency,
     );
 
     result.when(

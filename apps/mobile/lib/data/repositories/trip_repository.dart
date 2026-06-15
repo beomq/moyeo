@@ -731,11 +731,13 @@ class TripRepository {
     required String userId,
     String? name,
     String? avatarUrl,
+    String? baseCurrency,
   }) async {
     try {
       final updates = <String, dynamic>{};
       if (name != null) updates['name'] = name;
       if (avatarUrl != null) updates['avatar_url'] = avatarUrl;
+      if (baseCurrency != null) updates['base_currency'] = baseCurrency;
 
       if (updates.isEmpty) {
         return getProfile(userId);
@@ -797,6 +799,7 @@ class TripRepository {
       name: row['name'] as String?,
       avatarUrl: signedAvatarUrl ?? row['avatar_url'] as String?,
       createdAt: row['created_at'] as String,
+      baseCurrency: row['base_currency'] as String? ?? 'KRW',
     );
   }
 

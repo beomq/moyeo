@@ -188,6 +188,7 @@ abstract class UserProfile with _$UserProfile {
     String? name,
     String? avatarUrl,
     required String createdAt,
+    @Default('KRW') String baseCurrency,
   }) = _UserProfile;
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => _$UserProfileFromJson(json);

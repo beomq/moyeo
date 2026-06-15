@@ -6,6 +6,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/util/result.dart';
+import '../../../../core/util/currency_util.dart';
 
 class MyPageStats {
   final int totalTrips;
@@ -15,6 +16,9 @@ class MyPageStats {
   final bool isLoading;
   final String? errorMessage;
 
+  /// 통계 합산·표시에 사용하는 사용자 기준 통화.
+  final String baseCurrency;
+
   const MyPageStats({
     this.totalTrips = 0,
     this.totalSpending = 0,
@@ -22,6 +26,7 @@ class MyPageStats {
     this.companions = const [],
     this.isLoading = false,
     this.errorMessage,
+    this.baseCurrency = 'KRW',
   });
 
   MyPageStats copyWith({
@@ -31,6 +36,7 @@ class MyPageStats {
     List<CompanionInfo>? companions,
     bool? isLoading,
     String? errorMessage,
+    String? baseCurrency,
   }) {
     return MyPageStats(
       totalTrips: totalTrips ?? this.totalTrips,
@@ -39,6 +45,7 @@ class MyPageStats {
       companions: companions ?? this.companions,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage ?? this.errorMessage,
+      baseCurrency: baseCurrency ?? this.baseCurrency,
     );
   }
 }
@@ -67,15 +74,10 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
     return const MyPageStats(isLoading: true);
   }
 
-  static const Map<String, double> _fallbackFxToKrw = {
-    'JPY': 9.1,
-    'USD': 1350.0,
-    'EUR': 1450.0,
-  };
-
-  Future<Map<String, double>?> _fetchKrwRates() async {
+  /// 사용자 기준 통화(userBase) 기준 환율 맵을 가져온다. rates[target] = 1 userBase 당 target.
+  Future<Map<String, double>?> _fetchRates(String userBase) async {
     try {
-      final response = await http.get(Uri.parse('https://open.er-api.com/v6/latest/KRW'));
+      final response = await http.get(Uri.parse('https://open.er-api.com/v6/latest/$userBase'));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final ratesMap = data['rates'] as Map<String, dynamic>?;
@@ -87,19 +89,30 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
     return null;
   }
 
-  double _convertBaseToKrw(double amountBase, String baseCurrency, Map<String, double>? rates) {
-    if (baseCurrency == 'KRW') {
-      return amountBase;
+  /// 여행 기준 통화(tripBase) 금액을 사용자 기준 통화(userBase)로 환산. 환율 없으면 원금액.
+  double _convertToUserBase(
+    double amountTripBase,
+    String tripBaseCurrency,
+    String userBase,
+    Map<String, double>? rates,
+  ) {
+    return CurrencyUtil.convertToBase(
+      amount: amountTripBase,
+      fromCurrency: tripBaseCurrency,
+      base: userBase,
+      rates: rates,
+    );
+  }
+
+  /// 현재 로그인 사용자의 기준 통화. 조회 실패 시 KRW.
+  Future<String> _fetchUserBaseCurrency() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return 'KRW';
+    final result = await _tripRepository.getProfile(userId);
+    if (result is Success<UserProfile, Exception>) {
+      return result.value.baseCurrency;
     }
-    final liveRate = rates?[baseCurrency];
-    if (liveRate != null && liveRate > 0) {
-      return amountBase / liveRate;
-    }
-    final fallback = _fallbackFxToKrw[baseCurrency];
-    if (fallback != null) {
-      return amountBase * fallback;
-    }
-    return amountBase;
+    return 'KRW';
   }
 
   Future<void> loadStats() async {
@@ -110,12 +123,13 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
       
       if (tripsResult is Success<List<Trip>, Exception>) {
         final trips = tripsResult.value;
+        final userBase = await _fetchUserBaseCurrency();
         if (trips.isEmpty) {
-          state = const MyPageStats(isLoading: false);
+          state = MyPageStats(isLoading: false, baseCurrency: userBase);
           return;
         }
 
-        final rates = await _fetchKrwRates();
+        final rates = await _fetchRates(userBase);
 
         double totalSpending = 0;
         final Map<String, double> categorySpending = {
@@ -136,7 +150,7 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
             final baseCurrency = ws.trip.baseCurrency;
             
             for (final exp in ws.expenses) {
-              final amountKrw = _convertBaseToKrw(exp.amountBase, baseCurrency, rates);
+              final amountKrw = _convertToUserBase(exp.amountBase, baseCurrency, userBase, rates);
               totalSpending += amountKrw;
 
               final title = exp.title.toLowerCase();
@@ -210,6 +224,7 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
           categorySpending: categorySpending,
           companions: companionsList,
           isLoading: false,
+          baseCurrency: userBase,
         );
       } else if (tripsResult is Failure<List<Trip>, Exception>) {
         final error = tripsResult.exception;

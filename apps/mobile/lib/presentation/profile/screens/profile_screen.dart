@@ -11,6 +11,7 @@ import '../../trips/viewmodels/trip_list_viewmodel.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/result.dart';
 import '../../../core/util/avatar_helper.dart';
+import '../../../core/util/currency_util.dart';
 import '../../common_widgets/loading_indicator.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -185,18 +186,62 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  String _formatCurrency(double amount) {
-    final intVal = amount.toInt();
-    final s = intVal.toString();
-    final List<String> chars = s.split('');
-    String result = '';
-    for (int i = 0; i < chars.length; i++) {
-      if (i > 0 && (chars.length - i) % 3 == 0) {
-        result += ',';
-      }
-      result += chars[i];
-    }
-    return result;
+  void _showCurrencyPicker(String currentCurrency) {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+    const currencies = ['KRW', 'JPY', 'USD', 'EUR', 'CNY', 'TWD'];
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        final colors = AppColors.of(sheetContext);
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '기준 통화 선택',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              ...currencies.map(
+                (c) => ListTile(
+                  title: Text(
+                    c,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight:
+                          c == currentCurrency ? FontWeight.bold : FontWeight.w500,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  trailing: c == currentCurrency
+                      ? Icon(Icons.check_rounded, color: colors.primary, size: 20)
+                      : null,
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    if (c == currentCurrency) return;
+                    await ref
+                        .read(profileViewModelProvider.notifier)
+                        .updateProfile(userId: userId, baseCurrency: c);
+                    await ref.read(myPageStatsProvider.notifier).loadStats();
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -524,7 +569,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 ),
                               ),
                               Text(
-                                '₩ ${stats.isLoading ? "..." : _formatCurrency(stats.totalSpending)}',
+                                stats.isLoading
+                                    ? "..."
+                                    : CurrencyUtil.formatAmount(stats.totalSpending, stats.baseCurrency),
                                 style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
@@ -535,7 +582,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            '등록된 모든 여행 경비의 합산(원화 환산 기준)',
+                            '등록된 모든 여행 경비의 합산(기준 통화 환산)',
                             style: TextStyle(
                               fontSize: 10,
                               color: AppColors.textLight,
@@ -673,6 +720,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               },
                               activeColor: AppColors.of(context).primary,
                             ),
+                          ),
+                          Divider(height: 1, indent: 20, endIndent: 20, color: AppColors.of(context).border),
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                            title: Text(
+                              '기준 통화',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.of(context).textPrimary,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  profile.baseCurrency,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.of(context).primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: AppColors.of(context).textSecondary,
+                                  size: 16,
+                                ),
+                              ],
+                            ),
+                            onTap: () => _showCurrencyPicker(profile.baseCurrency),
                           ),
                           Divider(height: 1, indent: 20, endIndent: 20, color: AppColors.of(context).border),
                           ListTile(
@@ -878,7 +957,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   Text(
-                    '₩ ${_formatCurrency(amount)} ($percentage%)',
+                    '${CurrencyUtil.formatAmount(amount, stats.baseCurrency)} ($percentage%)',
                     style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],
