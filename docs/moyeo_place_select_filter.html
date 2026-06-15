@@ -1,0 +1,271 @@
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+.pw{display:flex;justify-content:center;padding:16px 0 8px;}
+.phone{width:360px;height:720px;background:#0D0D0F;border-radius:40px;border:6px solid #2A2A35;overflow:hidden;position:relative;display:flex;flex-direction:column;font-family:'Noto Sans KR',sans-serif;color:#E8E8F0;}
+.notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:110px;height:28px;background:#0D0D0F;border-radius:0 0 16px 16px;z-index:100;}
+.hero{position:relative;height:110px;flex-shrink:0;}
+.hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;}
+.hero-ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,13,15,.3) 0%,rgba(13,13,15,.88) 100%);}
+.hero-ct{position:absolute;bottom:0;left:0;right:0;padding:10px 16px;}
+.hero-ct h2{font-size:16px;font-weight:700;}
+.hero-ct .dates{font-size:10px;color:rgba(232,232,240,.6);margin-top:1px;}
+.back-btn{position:absolute;top:34px;left:14px;width:28px;height:28px;border-radius:50%;background:rgba(13,13,15,.55);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#E8E8F0;font-size:14px;z-index:10;}
+.top-tabs{display:flex;border-bottom:.5px solid #1A1A22;flex-shrink:0;}
+.ttab{flex:1;text-align:center;padding:9px 0;font-size:11px;font-weight:600;color:#4A4A62;border:none;background:none;border-bottom:2px solid transparent;cursor:pointer;font-family:'Noto Sans KR',sans-serif;}
+.ttab.active{color:#7B6EF6;border-bottom-color:#7B6EF6;}
+.toolbar{display:flex;align-items:center;gap:8px;padding:10px 16px 8px;flex-shrink:0;}
+.toolbar-title{font-size:15px;font-weight:700;flex:1;}
+
+.custom-select{position:relative;flex-shrink:0;}
+.sel-trigger{display:flex;align-items:center;gap:5px;padding:5px 10px 5px 12px;background:#161619;border:.5px solid #2A2A38;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;color:#E8E8F0;font-family:'Noto Sans KR',sans-serif;min-width:88px;}
+.sel-trigger i{font-size:13px;color:#6B6B80;margin-left:auto;}
+.sel-trigger.open{border-color:#7B6EF6;color:#A89EFF;}
+.sel-trigger.open i{color:#7B6EF6;}
+.sel-trigger .dot{width:6px;height:6px;border-radius:50%;background:#7B6EF6;flex-shrink:0;}
+
+.dropdown{position:absolute;top:calc(100% + 4px);right:0;background:#1A1A22;border:.5px solid #2A2A38;border-radius:10px;overflow:hidden;z-index:50;min-width:130px;box-shadow:0 4px 16px rgba(0,0,0,.5);}
+.dropdown.hidden{display:none;}
+.dd-item{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:12px;font-weight:500;color:#9090A8;cursor:pointer;font-family:'Noto Sans KR',sans-serif;}
+.dd-item:hover{background:#1E1E24;color:#E8E8F0;}
+.dd-item.selected{color:#E8E8F0;}
+.dd-item .check-icon{width:14px;height:14px;border-radius:4px;background:#7B6EF6;display:flex;align-items:center;justify-content:center;margin-left:auto;flex-shrink:0;}
+.dd-item .check-icon i{font-size:10px;color:#fff;}
+.dd-item .empty-check{width:14px;height:14px;border-radius:4px;border:.5px solid #2A2A38;margin-left:auto;flex-shrink:0;}
+.dd-item .count{font-size:10px;color:#6B6B80;margin-left:4px;}
+.dd-divider{height:.5px;background:#1E1E24;}
+
+.add-btn{width:30px;height:30px;border-radius:50%;background:#7B6EF6;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.add-btn i{font-size:17px;color:#fff;}
+
+.sa{flex:1;overflow-y:auto;padding:4px 16px 8px;scrollbar-width:none;}
+.sa::-webkit-scrollbar{display:none;}
+.slabel{font-size:10px;font-weight:600;letter-spacing:.8px;color:#6B6B80;margin:8px 0 6px;}
+
+.pcard{background:#161619;border:.5px solid #1E1E24;border-radius:12px;margin-bottom:8px;overflow:hidden;display:flex;align-items:stretch;cursor:pointer;}
+.pcard-thumb{width:68px;height:76px;background:#1E1E24;flex-shrink:0;background-size:cover;background-position:center;}
+.pcard-body{flex:1;padding:9px 11px;min-width:0;}
+.cat-b{display:inline-flex;align-items:center;gap:2px;font-size:9px;padding:1px 6px;border-radius:5px;background:#1E1E24;color:#9090A8;margin-bottom:3px;}
+.pcard-body .pname{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pcard-body .paddr{font-size:10px;color:#6B6B80;margin-top:1px;}
+.pvote{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 11px;flex-shrink:0;border-left:.5px solid #1E1E24;}
+.pvote .vn{font-size:12px;font-weight:700;color:#A89EFF;}
+.pvote i{font-size:16px;cursor:pointer;}
+.pvote i.on{color:#7B6EF6;}
+.pvote i.off{color:#4A4A62;}
+
+.wish-pcard{background:#161619;border:.5px solid rgba(123,110,246,.2);border-radius:12px;margin-bottom:8px;overflow:hidden;display:flex;align-items:stretch;cursor:pointer;}
+
+.shop-card{background:#161619;border:.5px solid #1E1E24;border-radius:12px;margin-bottom:8px;padding:11px 13px;}
+.shop-header{display:flex;align-items:center;gap:6px;margin-bottom:8px;}
+.shop-header i{font-size:14px;color:#A89EFF;}
+.shop-header span{font-size:12px;font-weight:600;}
+.shop-header .priv{font-size:10px;color:#6B6B80;margin-left:auto;}
+.shop-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:.5px solid #1A1A22;}
+.shop-item:last-child{border-bottom:none;}
+.chk{width:16px;height:16px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.chk.done{background:#7B6EF6;}
+.chk.done i{font-size:10px;color:#fff;}
+.chk.todo{border:.5px solid #2A2A38;}
+.si{flex:1;}
+.si .sn{font-size:12px;font-weight:500;}
+.si .sm{font-size:10px;color:#6B6B80;margin-top:1px;}
+.sp{font-size:12px;font-weight:600;color:#F0C060;}
+.sp.none{color:#4A4A62;}
+
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 0;gap:8px;}
+.empty-state i{font-size:28px;color:#2A2A38;}
+.empty-state span{font-size:12px;color:#4A4A62;}
+</style>
+
+<h2 class="sr-only">모여행 장소 탭 — select 드롭다운 필터 UX 모크업</h2>
+
+<div class="pw">
+<div class="phone">
+  <div class="notch"></div>
+  <div class="hero">
+    <div class="hero-bg" style="background-image:url('https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=700&q=70')"></div>
+    <div class="hero-ov"></div>
+    <div class="hero-ct"><h2>도쿄 · 오사카 5박 6일</h2><div class="dates">6.14 – 6.19 · 5명 · JPY 기준</div></div>
+    <button class="back-btn"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+  </div>
+  <div class="top-tabs">
+    <button class="ttab">홈</button>
+    <button class="ttab">일정</button>
+    <button class="ttab active">장소</button>
+    <button class="ttab">경비</button>
+    <button class="ttab">사진</button>
+  </div>
+
+  <div class="toolbar">
+    <span class="toolbar-title" id="toolbar-title">전체 장소</span>
+    <div class="custom-select" id="select-wrap">
+      <div class="sel-trigger" id="sel-trigger" onclick="toggleDropdown()">
+        <span class="dot"></span>
+        <span id="sel-label">전체</span>
+        <i class="ti ti-chevron-down" id="sel-icon"></i>
+      </div>
+      <div class="dropdown hidden" id="dropdown">
+        <div class="dd-item selected" onclick="selectFilter('all','전체','전체 장소')">
+          <span>전체</span><span class="count">10</span>
+          <div class="check-icon"><i class="ti ti-check"></i></div>
+        </div>
+        <div class="dd-divider"></div>
+        <div class="dd-item" onclick="selectFilter('confirmed','확정','확정 장소')">
+          <span>확정</span><span class="count">6</span>
+          <div class="empty-check"></div>
+        </div>
+        <div class="dd-item" onclick="selectFilter('wish','위시리스트','위시리스트')">
+          <span>위시리스트</span><span class="count">3</span>
+          <div class="empty-check"></div>
+        </div>
+        <div class="dd-divider"></div>
+        <div class="dd-item" onclick="selectFilter('shopping','쇼핑 리스트','내 쇼핑 리스트')">
+          <i class="ti ti-shopping-bag" style="font-size:13px;color:#A89EFF;" aria-hidden="true"></i>
+          <span>쇼핑 리스트</span>
+          <div class="empty-check"></div>
+        </div>
+      </div>
+    </div>
+    <button class="add-btn" aria-label="장소 추가"><i class="ti ti-plus" aria-hidden="true"></i></button>
+  </div>
+
+  <div class="sa" id="scroll-area">
+
+    <div id="view-all">
+      <div class="slabel">확정 · 6</div>
+      <div class="pcard">
+        <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1534430480872-3498386e7856?w=160&q=60')"></div>
+        <div class="pcard-body"><div class="cat-b"><i class="ti ti-tools-kitchen-2" style="font-size:9px;" aria-hidden="true"></i>식당</div><div class="pname">스키야바시 지로</div><div class="paddr">긴자 · 스시</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up on"></i><span class="vn">5</span></div>
+      </div>
+      <div class="pcard">
+        <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1513407030348-c983a97b98d8?w=160&q=60')"></div>
+        <div class="pcard-body"><div class="cat-b"><i class="ti ti-building" style="font-size:9px;" aria-hidden="true"></i>랜드마크</div><div class="pname">도쿄 스카이트리</div><div class="paddr">스미다구 · 전망대</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up on"></i><span class="vn">4</span></div>
+      </div>
+      <div class="pcard">
+        <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=160&q=60')"></div>
+        <div class="pcard-body"><div class="cat-b"><i class="ti ti-map-pin" style="font-size:9px;" aria-hidden="true"></i>관광지</div><div class="pname">아사쿠사 센소지</div><div class="paddr">타이토구 · 사원</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up on"></i><span class="vn">5</span></div>
+      </div>
+      <div class="slabel" style="margin-top:12px;">위시리스트 · 3</div>
+      <div class="wish-pcard">
+        <div class="pcard-thumb" style="background:#1A1A22;display:flex;align-items:center;justify-content:center;"><i class="ti ti-heart" style="font-size:20px;color:#4A4A62;" aria-hidden="true"></i></div>
+        <div class="pcard-body"><div class="cat-b">라멘</div><div class="pname">이치란 라멘 신주쿠점</div><div class="paddr">신주쿠 · 라멘</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up off"></i><span class="vn" style="color:#6B6B80;">2</span></div>
+      </div>
+      <div class="wish-pcard">
+        <div class="pcard-thumb" style="background:#1A1A22;display:flex;align-items:center;justify-content:center;"><i class="ti ti-heart" style="font-size:20px;color:#4A4A62;" aria-hidden="true"></i></div>
+        <div class="pcard-body"><div class="cat-b">카페</div><div class="pname">블루보틀 신주쿠</div><div class="paddr">신주쿠 · 커피</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up off"></i><span class="vn" style="color:#6B6B80;">3</span></div>
+      </div>
+    </div>
+
+    <div id="view-confirmed" style="display:none;">
+      <div class="slabel">확정 · 6</div>
+      <div class="pcard">
+        <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1534430480872-3498386e7856?w=160&q=60')"></div>
+        <div class="pcard-body"><div class="cat-b"><i class="ti ti-tools-kitchen-2" style="font-size:9px;" aria-hidden="true"></i>식당</div><div class="pname">스키야바시 지로</div><div class="paddr">긴자 · 스시</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up on"></i><span class="vn">5</span></div>
+      </div>
+      <div class="pcard">
+        <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1513407030348-c983a97b98d8?w=160&q=60')"></div>
+        <div class="pcard-body"><div class="cat-b"><i class="ti ti-building" style="font-size:9px;" aria-hidden="true"></i>랜드마크</div><div class="pname">도쿄 스카이트리</div><div class="paddr">스미다구 · 전망대</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up on"></i><span class="vn">4</span></div>
+      </div>
+      <div class="pcard">
+        <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=160&q=60')"></div>
+        <div class="pcard-body"><div class="cat-b"><i class="ti ti-map-pin" style="font-size:9px;" aria-hidden="true"></i>관광지</div><div class="pname">아사쿠사 센소지</div><div class="paddr">타이토구 · 사원</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up on"></i><span class="vn">5</span></div>
+      </div>
+    </div>
+
+    <div id="view-wish" style="display:none;">
+      <div class="slabel">위시리스트 · 3</div>
+      <div class="wish-pcard">
+        <div class="pcard-thumb" style="background:#1A1A22;display:flex;align-items:center;justify-content:center;"><i class="ti ti-heart" style="font-size:20px;color:#4A4A62;" aria-hidden="true"></i></div>
+        <div class="pcard-body"><div class="cat-b">라멘</div><div class="pname">이치란 라멘 신주쿠점</div><div class="paddr">신주쿠 · 라멘</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up off"></i><span class="vn" style="color:#6B6B80;">2</span></div>
+      </div>
+      <div class="wish-pcard">
+        <div class="pcard-thumb" style="background:#1A1A22;display:flex;align-items:center;justify-content:center;"><i class="ti ti-heart" style="font-size:20px;color:#4A4A62;" aria-hidden="true"></i></div>
+        <div class="pcard-body"><div class="cat-b">카페</div><div class="pname">블루보틀 신주쿠</div><div class="paddr">신주쿠 · 커피</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up off"></i><span class="vn" style="color:#6B6B80;">3</span></div>
+      </div>
+      <div class="wish-pcard">
+        <div class="pcard-thumb" style="background:#1A1A22;display:flex;align-items:center;justify-content:center;"><i class="ti ti-heart" style="font-size:20px;color:#4A4A62;" aria-hidden="true"></i></div>
+        <div class="pcard-body"><div class="cat-b">쇼핑</div><div class="pname">빌리지 뱅가드</div><div class="paddr">시부야 · 잡화</div></div>
+        <div class="pvote"><i class="ti ti-thumb-up off"></i><span class="vn" style="color:#6B6B80;">1</span></div>
+      </div>
+    </div>
+
+    <div id="view-shopping" style="display:none;">
+      <div class="shop-card">
+        <div class="shop-header">
+          <i class="ti ti-shopping-bag" aria-hidden="true"></i>
+          <span>내 쇼핑 리스트</span>
+          <span class="priv"><i class="ti ti-lock" style="font-size:10px;" aria-hidden="true"></i> 나만 보임</span>
+        </div>
+        <div class="shop-item">
+          <div class="chk done"><i class="ti ti-check"></i></div>
+          <div class="si"><div class="sn">닌텐도 스위치 게임</div><div class="sm">전자제품 · 목표 ¥7,000</div></div>
+          <span class="sp">¥ 6,800</span>
+        </div>
+        <div class="shop-item">
+          <div class="chk todo"></div>
+          <div class="si"><div class="sn">포켓몬 굿즈</div><div class="sm">기념품 · 목표 ¥3,000</div></div>
+          <span class="sp none">미구매</span>
+        </div>
+        <div class="shop-item">
+          <div class="chk todo"></div>
+          <div class="si"><div class="sn">이니스프리 화장품</div><div class="sm">뷰티</div></div>
+          <span class="sp none">미구매</span>
+        </div>
+        <div class="shop-item">
+          <div class="chk todo"></div>
+          <div class="si"><div class="sn">포켓 와이파이 반납</div><div class="sm">기타</div></div>
+          <span class="sp none">미완료</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+let open=false;
+const views={all:'view-all',confirmed:'view-confirmed',wish:'view-wish',shopping:'view-shopping'};
+function toggleDropdown(){
+  open=!open;
+  document.getElementById('dropdown').classList.toggle('hidden',!open);
+  document.getElementById('sel-trigger').classList.toggle('open',open);
+  document.getElementById('sel-icon').className=open?'ti ti-chevron-up':'ti ti-chevron-down';
+}
+function selectFilter(key,label,title){
+  Object.values(views).forEach(v=>{ document.getElementById(v).style.display='none'; });
+  document.getElementById(views[key]).style.display='block';
+  document.getElementById('sel-label').textContent=label;
+  document.getElementById('toolbar-title').textContent=title;
+  document.querySelectorAll('.dd-item').forEach(el=>{
+    el.classList.remove('selected');
+    const chk=el.querySelector('.check-icon');
+    const emp=el.querySelector('.empty-check');
+    if(chk) el.innerHTML=el.innerHTML.replace(/<div class="check-icon">.*?<\/div>/,'<div class="empty-check"></div>');
+  });
+  open=false;
+  document.getElementById('dropdown').classList.add('hidden');
+  document.getElementById('sel-trigger').classList.remove('open');
+  document.getElementById('sel-icon').className='ti ti-chevron-down';
+}
+document.addEventListener('click',function(e){
+  if(!document.getElementById('select-wrap').contains(e.target)){
+    open=false;
+    document.getElementById('dropdown').classList.add('hidden');
+    document.getElementById('sel-trigger').classList.remove('open');
+    document.getElementById('sel-icon').className='ti ti-chevron-down';
+  }
+});
+</script>

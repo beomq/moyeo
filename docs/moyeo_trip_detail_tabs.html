@@ -1,0 +1,361 @@
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+.pw{display:flex;justify-content:center;padding:16px 0 8px;}
+.phone{width:360px;height:720px;background:#0D0D0F;border-radius:40px;border:6px solid #2A2A35;overflow:hidden;position:relative;display:flex;flex-direction:column;font-family:'Noto Sans KR',sans-serif;color:#E8E8F0;}
+.notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:110px;height:28px;background:#0D0D0F;border-radius:0 0 16px 16px;z-index:100;}
+
+/* HERO */
+.hero{position:relative;height:160px;flex-shrink:0;}
+.hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;}
+.hero-ov{position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,13,15,.3) 0%,rgba(13,13,15,.88) 100%);}
+.hero-ct{position:absolute;bottom:0;left:0;right:0;padding:12px 16px;}
+.hero-ct h2{font-size:18px;font-weight:700;letter-spacing:-.5px;}
+.hero-ct .dates{font-size:11px;color:rgba(232,232,240,.6);margin-top:2px;}
+.back-btn{position:absolute;top:34px;left:14px;width:30px;height:30px;border-radius:50%;background:rgba(13,13,15,.55);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#E8E8F0;font-size:15px;z-index:10;}
+
+/* INNER TAB BAR */
+.itabs{display:flex;border-bottom:.5px solid #1A1A22;flex-shrink:0;background:#0D0D0F;}
+.itab{flex:1;text-align:center;padding:9px 0;font-size:11px;font-weight:600;color:#4A4A62;border:none;background:none;border-bottom:2px solid transparent;cursor:pointer;font-family:'Noto Sans KR',sans-serif;}
+.itab.active{color:#7B6EF6;border-bottom-color:#7B6EF6;}
+
+/* SCROLL */
+.sa{flex:1;overflow-y:auto;padding:0 14px 8px;scrollbar-width:none;}
+.sa::-webkit-scrollbar{display:none;}
+
+/* COMMON */
+.slabel{font-size:10px;font-weight:600;letter-spacing:1.1px;color:#6B6B80;text-transform:uppercase;margin:12px 0 8px;}
+.card{background:#161619;border:.5px solid #1E1E24;border-radius:12px;padding:12px 14px;margin-bottom:8px;}
+
+/* TAB PANELS */
+.tp{display:none;flex-direction:column;flex:1;overflow:hidden;}
+.tp.active{display:flex;}
+
+/* HOME TAB */
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px 14px;flex-shrink:0;}
+.dc{background:#161619;border:.5px solid #1E1E24;border-radius:12px;padding:12px;}
+.dc .dl{font-size:10px;color:#6B6B80;font-weight:500;margin-bottom:4px;display:flex;align-items:center;gap:3px;}
+.dc .dl i{font-size:12px;}
+.dc .dv{font-size:18px;font-weight:700;letter-spacing:-.5px;}
+.dc .ds{font-size:10px;color:#6B6B80;margin-top:2px;}
+.next-s{margin:0 14px 10px;background:rgba(123,110,246,.08);border:.5px solid rgba(123,110,246,.2);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.next-s i{font-size:17px;color:#7B6EF6;flex-shrink:0;}
+.next-s .nl{font-size:10px;color:#7B6EF6;font-weight:600;margin-bottom:1px;}
+.next-s .nt{font-size:13px;font-weight:600;}
+.next-s .nm{font-size:11px;color:#6B6B80;margin-top:1px;}
+.mrow{display:flex;align-items:center;gap:8px;padding:8px 0;}
+.mav{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;}
+.minfo{flex:1;}
+.minfo .mn{font-size:13px;font-weight:500;}
+.minfo .mr{font-size:10px;color:#6B6B80;margin-top:1px;}
+.rbadge{font-size:9px;font-weight:600;padding:2px 6px;border-radius:10px;}
+.ro{background:rgba(240,192,96,.15);color:#F0C060;border:.5px solid rgba(240,192,96,.3);}
+.re{background:rgba(123,110,246,.15);color:#A89EFF;border:.5px solid rgba(123,110,246,.3);}
+.rv{background:rgba(107,107,128,.1);color:#6B6B80;border:.5px solid rgba(107,107,128,.2);}
+
+/* SCHEDULE TAB */
+.date-strip{display:flex;gap:6px;padding:10px 14px 10px;overflow-x:auto;flex-shrink:0;scrollbar-width:none;}
+.date-strip::-webkit-scrollbar{display:none;}
+.dchip{display:flex;flex-direction:column;align-items:center;padding:6px 10px;border-radius:10px;border:.5px solid #1E1E24;cursor:pointer;flex-shrink:0;background:#161619;}
+.dchip.active{background:#7B6EF6;border-color:#7B6EF6;}
+.dchip .dow{font-size:9px;color:#6B6B80;font-weight:500;}
+.dchip .day{font-size:15px;font-weight:700;color:#E8E8F0;}
+.dchip.active .dow,.dchip.active .day{color:#fff;}
+.sitem{display:flex;gap:10px;padding:0;margin-bottom:12px;}
+.tcol{display:flex;flex-direction:column;align-items:center;width:38px;flex-shrink:0;}
+.tlabel{font-size:10px;color:#6B6B80;font-weight:500;}
+.tdot{width:7px;height:7px;border-radius:50%;background:#7B6EF6;margin-top:3px;flex-shrink:0;}
+.tline{flex:1;width:1px;background:#1E1E24;margin-top:4px;min-height:18px;}
+.sc{flex:1;background:#161619;border:.5px solid #1E1E24;border-radius:10px;padding:10px 12px;position:relative;overflow:hidden;}
+.sc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;}
+.sc.food::before{background:#F0C060;}
+.sc.land::before{background:#7B6EF6;}
+.sc.hotel::before{background:#34D399;}
+.sc h4{font-size:13px;font-weight:600;margin-bottom:2px;}
+.sc .ss{font-size:11px;color:#6B6B80;}
+.vpills{display:flex;gap:5px;margin-top:6px;}
+.vp{display:flex;align-items:center;gap:3px;font-size:10px;padding:2px 7px;border-radius:20px;background:#1E1E24;color:#6B6B80;font-weight:500;}
+.vp.g{background:rgba(123,110,246,.15);color:#A89EFF;}
+.vp i{font-size:10px;}
+
+/* PLACES TAB */
+.seg{display:flex;gap:4px;padding:10px 14px 10px;flex-shrink:0;}
+.seg-btn{flex:1;padding:6px 0;font-size:12px;font-weight:600;border:none;border-radius:20px;cursor:pointer;background:#1E1E24;color:#6B6B80;font-family:'Noto Sans KR',sans-serif;}
+.seg-btn.active{background:#7B6EF6;color:#fff;}
+.pcard{background:#161619;border:.5px solid #1E1E24;border-radius:12px;margin-bottom:8px;overflow:hidden;display:flex;align-items:stretch;}
+.pcard-thumb{width:72px;height:80px;background:#1E1E24;flex-shrink:0;background-size:cover;background-position:center;}
+.pcard-body{flex:1;padding:10px 12px;min-width:0;}
+.pcard-body .pname{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pcard-body .paddr{font-size:11px;color:#6B6B80;margin-top:2px;}
+.pcard-body .ptags{display:flex;gap:4px;margin-top:6px;}
+.ptag{font-size:10px;padding:2px 6px;border-radius:6px;background:#1E1E24;color:#6B6B80;}
+.pcard-vote{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 12px;flex-shrink:0;border-left:.5px solid #1E1E24;}
+.pcard-vote .vnum{font-size:13px;font-weight:700;color:#A89EFF;}
+.pcard-vote i{font-size:18px;color:#4A4A62;cursor:pointer;}
+.pcard-vote i.voted{color:#7B6EF6;}
+.cat-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:2px 7px;border-radius:6px;background:#1E1E24;color:#9090A8;margin-bottom:4px;}
+
+/* EXPENSE TAB */
+.esumm{margin:10px 14px 10px;background:#161619;border:.5px solid #1E1E24;border-radius:14px;padding:13px;flex-shrink:0;}
+.esumm-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:9px;}
+.esumm-top .el{font-size:10px;color:#6B6B80;margin-bottom:2px;}
+.esumm-top .ea{font-size:21px;font-weight:700;color:#F0C060;letter-spacing:-.5px;}
+.pbg{height:3px;background:#1E1E24;border-radius:2px;overflow:hidden;}
+.pfill{height:100%;border-radius:2px;background:#7B6EF6;}
+.strow{background:#161619;border:.5px solid #1E1E24;border-radius:10px;padding:9px 12px;display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.stav{width:27px;height:27px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;}
+.stn{flex:1;}
+.stn .sf{font-size:12px;font-weight:600;}
+.stn .sar{display:flex;align-items:center;gap:4px;margin-top:1px;}
+.stn .st{font-size:11px;color:#6B6B80;}
+.stn .si{font-size:12px;color:#7B6EF6;}
+.stamt{text-align:right;}
+.stamt .sy{font-size:13px;font-weight:700;color:#F0C060;}
+.stamt .sk{font-size:10px;color:#6B6B80;}
+.eitem{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:.5px solid #1A1A22;}
+.eitem:last-child{border-bottom:none;}
+.eico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.eico.food{background:rgba(240,192,96,.12);color:#F0C060;}
+.eico.tr{background:rgba(96,165,250,.12);color:#60A5FA;}
+.eico.hotel{background:rgba(52,211,153,.12);color:#34D399;}
+.eico.shop{background:rgba(123,110,246,.12);color:#A89EFF;}
+.ein{flex:1;min-width:0;}
+.ein .en{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ein .em{font-size:10px;color:#6B6B80;margin-top:1px;}
+.ert{text-align:right;flex-shrink:0;}
+.ert .ea2{font-size:12px;font-weight:600;}
+.ert .ep{font-size:10px;color:#6B6B80;margin-top:1px;}
+
+/* PHOTOS TAB */
+.photo-filters{display:flex;gap:5px;padding:10px 14px 10px;overflow-x:auto;flex-shrink:0;scrollbar-width:none;}
+.photo-filters::-webkit-scrollbar{display:none;}
+.pfil{font-size:11px;font-weight:600;padding:5px 12px;border-radius:20px;border:.5px solid #1E1E24;background:#161619;color:#6B6B80;cursor:pointer;white-space:nowrap;font-family:'Noto Sans KR',sans-serif;}
+.pfil.active{background:#7B6EF6;color:#fff;border-color:#7B6EF6;}
+.photo-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;}
+.pg-item{aspect-ratio:1;background:#161619;background-size:cover;background-position:center;position:relative;cursor:pointer;}
+.pg-item .uploader{position:absolute;bottom:4px;left:4px;width:18px;height:18px;border-radius:50%;background:#2A2A38;border:1.5px solid rgba(13,13,15,.8);display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:700;color:#A89EFF;}
+.date-divider{grid-column:1/-1;font-size:10px;font-weight:600;color:#6B6B80;padding:8px 2px 4px;letter-spacing:.5px;}
+
+/* FAB */
+.fab-abs{position:absolute;bottom:70px;right:16px;width:42px;height:42px;border-radius:50%;background:#7B6EF6;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:20;}
+.fab-abs i{font-size:20px;color:#fff;}
+</style>
+
+<h2 class="sr-only">모여행 여행 상세 — 홈·일정·장소·경비·사진 5개 탭 인터랙티브 모크업</h2>
+
+<div class="pw">
+<div class="phone">
+<div class="notch"></div>
+
+<div style="position:relative;flex-shrink:0;">
+  <div class="hero">
+    <div class="hero-bg" style="background-image:url('https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=700&q=70')"></div>
+    <div class="hero-ov"></div>
+    <div class="hero-ct"><h2>도쿄 · 오사카 5박 6일</h2><div class="dates">6월 14일 – 19일 · 5명 · JPY 기준</div></div>
+  </div>
+  <button class="back-btn"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+</div>
+
+<div class="itabs" id="itabs">
+  <button class="itab active" onclick="switchTab('home',this)">홈</button>
+  <button class="itab" onclick="switchTab('sched',this)">일정</button>
+  <button class="itab" onclick="switchTab('place',this)">장소</button>
+  <button class="itab" onclick="switchTab('exp',this)">경비</button>
+  <button class="itab" onclick="switchTab('photo',this)">사진</button>
+</div>
+
+<!-- HOME -->
+<div class="tp active" id="tp-home">
+  <div class="dash-grid">
+    <div class="dc"><div class="dl"><i class="ti ti-cloud" aria-hidden="true"></i>내일 날씨</div><div style="font-size:22px;margin-bottom:2px;">🌤</div><div class="dv">24°</div><div class="ds">맑음 · 습도 62%</div></div>
+    <div class="dc"><div class="dl"><i class="ti ti-currency-yen" aria-hidden="true"></i>환율</div><div class="dv" style="color:#F0C060;margin-top:6px;">¥100</div><div class="ds">= ₩ 900.5 · 오늘</div></div>
+  </div>
+  <div class="next-s">
+    <i class="ti ti-clock-hour-4" aria-hidden="true"></i>
+    <div><div class="nl">다음 일정</div><div class="nt">츠키지 시장</div><div class="nm">내일 09:30 · 도쿄 츄오구</div></div>
+  </div>
+  <div class="sa">
+    <div class="slabel">멤버</div>
+    <div class="mrow"><div class="mav" style="background:rgba(240,192,96,.15);color:#F0C060;">민</div><div class="minfo"><div class="mn">민준</div><div class="mr">총무</div></div><span class="rbadge ro">owner</span></div>
+    <div class="mrow"><div class="mav" style="background:rgba(123,110,246,.15);color:#A89EFF;">지</div><div class="minfo"><div class="mn">지수</div><div class="mr">동행</div></div><span class="rbadge re">editor</span></div>
+    <div class="mrow"><div class="mav" style="background:rgba(52,211,153,.15);color:#34D399;">수</div><div class="minfo"><div class="mn">수진</div><div class="mr">동행</div></div><span class="rbadge re">editor</span></div>
+    <div class="mrow"><div class="mav" style="background:rgba(96,165,250,.15);color:#60A5FA;">현</div><div class="minfo"><div class="mn">현우</div><div class="mr">참가자</div></div><span class="rbadge rv">viewer</span></div>
+    <div style="margin-top:12px;padding:10px 12px;background:#161619;border:.5px solid #1E1E24;border-radius:10px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="font-size:12px;font-weight:600;">초대 링크 공유</div>
+      <div style="display:flex;gap:6px;">
+        <div style="font-size:10px;padding:4px 10px;border-radius:20px;background:rgba(123,110,246,.15);color:#A89EFF;border:.5px solid rgba(123,110,246,.3);font-weight:600;">복사</div>
+        <div style="font-size:10px;padding:4px 10px;border-radius:20px;background:#1E1E24;color:#6B6B80;font-weight:600;">카톡</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCHEDULE -->
+<div class="tp" id="tp-sched">
+  <div style="display:flex;gap:4px;padding:10px 14px 6px;flex-shrink:0;">
+    <button style="flex:1;padding:5px 0;font-size:11px;font-weight:600;border:none;border-radius:20px;cursor:pointer;background:#7B6EF6;color:#fff;font-family:'Noto Sans KR',sans-serif;">확정</button>
+    <button style="flex:1;padding:5px 0;font-size:11px;font-weight:600;border:none;border-radius:20px;cursor:pointer;background:#1E1E24;color:#6B6B80;font-family:'Noto Sans KR',sans-serif;">위시리스트</button>
+  </div>
+  <div class="date-strip">
+    <div class="dchip"><span class="dow">토</span><span class="day">14</span></div>
+    <div class="dchip active"><span class="dow">일</span><span class="day">15</span></div>
+    <div class="dchip"><span class="dow">월</span><span class="day">16</span></div>
+    <div class="dchip"><span class="dow">화</span><span class="day">17</span></div>
+    <div class="dchip"><span class="dow">수</span><span class="day">18</span></div>
+    <div class="dchip"><span class="dow">목</span><span class="day">19</span></div>
+  </div>
+  <div class="sa">
+    <div class="sitem">
+      <div class="tcol"><span class="tlabel">09:30</span><div class="tdot"></div><div class="tline"></div></div>
+      <div class="sc land"><h4>츠키지 시장</h4><div class="ss">도쿄 · 츄오구</div><div class="vpills"><div class="vp g"><i class="ti ti-thumb-up"></i>4</div><div class="vp"><i class="ti ti-thumb-down"></i>0</div></div></div>
+    </div>
+    <div class="sitem">
+      <div class="tcol"><span class="tlabel">12:00</span><div class="tdot" style="background:#F0C060;"></div><div class="tline"></div></div>
+      <div class="sc food"><h4>스키야바시 지로</h4><div class="ss">스시 · 긴자점</div><div class="vpills"><div class="vp g"><i class="ti ti-thumb-up"></i>5</div><div class="vp"><i class="ti ti-thumb-down"></i>1</div></div></div>
+    </div>
+    <div class="sitem">
+      <div class="tcol"><span class="tlabel">14:30</span><div class="tdot" style="background:#60A5FA;"></div><div class="tline"></div></div>
+      <div class="sc" style="border-left:none;padding-left:12px;"><div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:#60A5FA;border-radius:0;"></div><h4>도쿄 스카이트리</h4><div class="ss">스미다구 · 전망대</div><div class="vpills"><div class="vp g"><i class="ti ti-thumb-up"></i>3</div><div class="vp"><i class="ti ti-thumb-down"></i>2</div></div></div>
+    </div>
+    <div class="sitem">
+      <div class="tcol"><span class="tlabel">18:00</span><div class="tdot" style="background:#34D399;"></div><div class="tline" style="background:transparent;"></div></div>
+      <div class="sc hotel"><h4>아사쿠사 호텔 체크인</h4><div class="ss">타이토구</div><div class="vpills"><div class="vp g"><i class="ti ti-thumb-up"></i>5</div></div></div>
+    </div>
+  </div>
+  <button class="fab-abs"><i class="ti ti-plus" aria-hidden="true"></i></button>
+</div>
+
+<!-- PLACES -->
+<div class="tp" id="tp-place">
+  <div class="seg">
+    <button class="seg-btn active">확정 장소</button>
+    <button class="seg-btn">위시리스트</button>
+    <button class="seg-btn">쇼핑 리스트</button>
+  </div>
+  <div class="sa">
+    <div class="slabel">전체 6곳</div>
+    <div class="pcard">
+      <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1534430480872-3498386e7856?w=200&q=70')"></div>
+      <div class="pcard-body">
+        <div class="cat-badge"><i class="ti ti-tools-kitchen-2" style="font-size:10px;" aria-hidden="true"></i>식당</div>
+        <div class="pname">스키야바시 지로</div>
+        <div class="paddr">도쿄 · 긴자 4-2-15</div>
+        <div class="ptags"><span class="ptag">스시</span><span class="ptag">미슐랭</span></div>
+      </div>
+      <div class="pcard-vote"><i class="ti ti-thumb-up voted"></i><span class="vnum">5</span></div>
+    </div>
+    <div class="pcard">
+      <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1513407030348-c983a97b98d8?w=200&q=70')"></div>
+      <div class="pcard-body">
+        <div class="cat-badge"><i class="ti ti-building" style="font-size:10px;" aria-hidden="true"></i>랜드마크</div>
+        <div class="pname">도쿄 스카이트리</div>
+        <div class="paddr">스미다구 · 634m 전망대</div>
+        <div class="ptags"><span class="ptag">전망</span><span class="ptag">쇼핑몰</span></div>
+      </div>
+      <div class="pcard-vote"><i class="ti ti-thumb-up voted"></i><span class="vnum">4</span></div>
+    </div>
+    <div class="pcard">
+      <div class="pcard-thumb" style="background-image:url('https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=200&q=70')"></div>
+      <div class="pcard-body">
+        <div class="cat-badge"><i class="ti ti-map-pin" style="font-size:10px;" aria-hidden="true"></i>관광지</div>
+        <div class="pname">아사쿠사 센소지</div>
+        <div class="paddr">타이토구 · 아사쿠사</div>
+        <div class="ptags"><span class="ptag">사원</span><span class="ptag">포토스팟</span></div>
+      </div>
+      <div class="pcard-vote"><i class="ti ti-thumb-up voted"></i><span class="vnum">5</span></div>
+    </div>
+    <div class="pcard">
+      <div class="pcard-thumb" style="background:#1E1E24;display:flex;align-items:center;justify-content:center;color:#6B6B80;font-size:22px;"></div>
+      <div class="pcard-body">
+        <div class="cat-badge"><i class="ti ti-shopping-bag" style="font-size:10px;" aria-hidden="true"></i>쇼핑</div>
+        <div class="pname">돈키호테 신주쿠</div>
+        <div class="paddr">신주쿠구 · 가부키초</div>
+        <div class="ptags"><span class="ptag">면세</span><span class="ptag">24h</span></div>
+      </div>
+      <div class="pcard-vote"><i class="ti ti-thumb-up" style="color:#4A4A62;"></i><span class="vnum" style="color:#6B6B80;">2</span></div>
+    </div>
+  </div>
+  <button class="fab-abs"><i class="ti ti-plus" aria-hidden="true"></i></button>
+</div>
+
+<!-- EXPENSE -->
+<div class="tp" id="tp-exp">
+  <div class="esumm">
+    <div class="esumm-top">
+      <div><div class="el">총 지출 (JPY)</div><div class="ea">¥ 184,500</div><div style="font-size:10px;color:#6B6B80;margin-top:1px;">≈ 1,660,000원</div></div>
+      <div style="text-align:right;"><div class="el">공금 잔액</div><div style="font-size:15px;font-weight:700;color:#34D399;">¥ 22,000</div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;color:#6B6B80;margin-bottom:5px;"><span>5명 · 18건</span><span>미정산 3건</span></div>
+    <div class="pbg"><div class="pfill" style="width:78%;"></div></div>
+  </div>
+  <div class="sa">
+    <div class="slabel">정산 요약</div>
+    <div class="strow">
+      <div class="stav" style="background:rgba(123,110,246,.15);color:#A89EFF;">지</div>
+      <div class="stn"><div class="sf">지수</div><div class="sar"><i class="ti ti-arrow-right si"></i><span class="st">민준에게</span></div></div>
+      <div class="stamt"><div class="sy">¥ 12,400</div><div class="sk">≈ 111,600원</div></div>
+    </div>
+    <div class="strow">
+      <div class="stav" style="background:rgba(96,165,250,.15);color:#60A5FA;">현</div>
+      <div class="stn"><div class="sf">현우</div><div class="sar"><i class="ti ti-arrow-right si"></i><span class="st">수진에게</span></div></div>
+      <div class="stamt"><div class="sy">¥ 8,200</div><div class="sk">≈ 73,800원</div></div>
+    </div>
+    <div class="slabel" style="margin-top:12px;">지출 내역</div>
+    <div class="eitem"><div class="eico food"><i class="ti ti-tools-kitchen-2"></i></div><div class="ein"><div class="en">스키야바시 지로</div><div class="em">6.15 · N빵 5명</div></div><div class="ert"><div class="ea2">¥ 38,000</div><div class="ep">민준 결제</div></div></div>
+    <div class="eitem"><div class="eico tr"><i class="ti ti-train"></i></div><div class="ein"><div class="en">신칸센 도쿄→오사카</div><div class="em">6.17 · N빵 5명</div></div><div class="ert"><div class="ea2">¥ 54,000</div><div class="ep">공금</div></div></div>
+    <div class="eitem"><div class="eico hotel"><i class="ti ti-building"></i></div><div class="ein"><div class="en">도톤보리 호텔 2박</div><div class="em">6.17 · N빵 5명</div></div><div class="ert"><div class="ea2">¥ 62,000</div><div class="ep">수진 결제</div></div></div>
+    <div class="eitem"><div class="eico shop"><i class="ti ti-shopping-bag"></i></div><div class="ein"><div class="en">돈키호테 쇼핑</div><div class="em">6.18 · 개인</div></div><div class="ert"><div class="ea2">¥ 8,400</div><div class="ep">지수 결제</div></div></div>
+  </div>
+  <button class="fab-abs"><i class="ti ti-plus" aria-hidden="true"></i></button>
+</div>
+
+<!-- PHOTOS -->
+<div class="tp" id="tp-photo">
+  <div class="photo-filters">
+    <button class="pfil active">전체</button>
+    <button class="pfil">날짜별</button>
+    <button class="pfil">장소별</button>
+    <button class="pfil">업로더별</button>
+  </div>
+  <div class="sa" style="padding:0 14px 8px;">
+    <div class="photo-grid">
+      <div class="date-divider">6월 15일</div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1534430480872-3498386e7856?w=200&q=60')"><div class="uploader">민</div></div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=200&q=60')"><div class="uploader">지</div></div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1513407030348-c983a97b98d8?w=200&q=60')"><div class="uploader">수</div></div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1528360983277-13d401cdc186?w=200&q=60')"><div class="uploader">민</div></div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?w=200&q=60')"><div class="uploader">현</div></div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=200&q=60')"><div class="uploader">지</div></div>
+      <div class="date-divider">6월 16일</div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1504198266287-1659872e6590?w=200&q=60')"><div class="uploader">수</div></div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1587595431973-160d0d94add1?w=200&q=60')"><div class="uploader">민</div></div>
+      <div class="pg-item" style="background-image:url('https://images.unsplash.com/photo-1563492065599-3520f775eeed?w=200&q=60')"><div class="uploader">지</div></div>
+    </div>
+  </div>
+  <button class="fab-abs"><i class="ti ti-upload" aria-hidden="true"></i></button>
+</div>
+
+</div>
+</div>
+
+<div style="display:flex;gap:5px;padding:8px 10px 10px;background:#111114;justify-content:center;">
+  <button style="padding:6px 12px;font-size:10px;font-weight:600;border:.5px solid #1E1E24;border-radius:8px;background:#161619;color:#6B6B80;cursor:pointer;font-family:'Noto Sans KR',sans-serif;" onclick="switchTab('home',null)">홈</button>
+  <button style="padding:6px 12px;font-size:10px;font-weight:600;border:.5px solid #1E1E24;border-radius:8px;background:#161619;color:#6B6B80;cursor:pointer;font-family:'Noto Sans KR',sans-serif;" onclick="switchTab('sched',null)">일정</button>
+  <button style="padding:6px 12px;font-size:10px;font-weight:600;border:.5px solid #1E1E24;border-radius:8px;background:#161619;color:#6B6B80;cursor:pointer;font-family:'Noto Sans KR',sans-serif;" onclick="switchTab('place',null)">장소</button>
+  <button style="padding:6px 12px;font-size:10px;font-weight:600;border:.5px solid #1E1E24;border-radius:8px;background:#161619;color:#6B6B80;cursor:pointer;font-family:'Noto Sans KR',sans-serif;" onclick="switchTab('exp',null)">경비</button>
+  <button style="padding:6px 12px;font-size:10px;font-weight:600;border:.5px solid #1E1E24;border-radius:8px;background:#161619;color:#6B6B80;cursor:pointer;font-family:'Noto Sans KR',sans-serif;" onclick="switchTab('photo',null)">사진</button>
+</div>
+
+<script>
+const TABS=['home','sched','place','exp','photo'];
+function switchTab(name,btn){
+  TABS.forEach(t=>{
+    document.getElementById('tp-'+t).classList.remove('active');
+  });
+  document.getElementById('tp-'+name).classList.add('active');
+  document.querySelectorAll('.itab').forEach((el,i)=>{
+    el.classList.toggle('active', TABS[i]===name);
+  });
+}
+</script>

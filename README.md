@@ -17,4 +17,34 @@
 * **Frontend**: Next.js 16 (App Router), TypeScript, Vanilla CSS
 * **Database / Auth**: Supabase (PostgreSQL)
 * **Storage**: Supabase Storage
-* **Deployment / Runtime**: Bun / Next Server
+* **Mobile**: Flutter (fvm 핀 고정)
+* **Deployment / Runtime**: Bun / Next Server (Vercel)
+
+## 저장소 구조 (모노레포)
+
+```
+trip/
+├── apps/
+│   ├── web/        # Next.js 웹 (trip-compass) — Vercel 배포
+│   └── mobile/     # Flutter 앱 (moyeo)
+├── supabase/       # 백엔드: Edge Functions, DB 마이그레이션, 스키마
+├── docs/           # 기획서·PRD·디자인 시안(HTML)·계획 문서
+└── AGENTS.md       # 에이전트 작업 지침
+```
+
+## 개발
+
+```bash
+# 웹
+cd apps/web && bun install && bun run dev
+
+# 모바일
+cd apps/mobile && fvm flutter pub get && fvm flutter run
+```
+
+백엔드는 `supabase/` (Edge Functions·마이그레이션), 초기 스키마는 `supabase/setup_supabase.sql`.
+
+## 배포 (Vercel) — 중요
+
+모노레포 전환으로 웹이 `apps/web` 하위로 이동했습니다. Vercel 프로젝트(`moyeo`)의
+**Settings → Build & Development → Root Directory** 를 `apps/web` 로 변경해야 빌드가 정상 동작합니다.
