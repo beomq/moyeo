@@ -572,10 +572,6 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                         'KRW',
                                         'JPY',
                                         'USD',
-                                        'EUR',
-                                        'CNY',
-                                        'TWD',
-                                        'THB',
                                       ]
                                       .map(
                                         (c) => DropdownMenuItem(
