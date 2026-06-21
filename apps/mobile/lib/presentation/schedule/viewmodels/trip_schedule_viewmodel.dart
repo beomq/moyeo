@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
@@ -320,6 +321,63 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
           .loadWorkspace(tripId, includePhotos: includePhotos);
     }
     return result;
+  }
+
+  // 일정 및 연동 장소 추가 비즈니스 로직
+  Future<Result<void, Exception>> addSchedule({
+    required String title,
+    required String memo,
+    required String startAt,
+    required int sortOrder,
+    required String status,
+    String? placeName,
+    String? placeAddress,
+    double? placeLat,
+    double? placeLng,
+    String? placeCategory,
+    String? placeMemo,
+  }) async {
+    try {
+      String? placeId;
+      if (placeName != null && placeAddress != null && placeLat != null && placeLng != null && placeCategory != null) {
+        final placeResult = await _tripRepository.createPlace(
+          tripId: tripId,
+          name: placeName,
+          address: placeAddress,
+          lat: placeLat,
+          lng: placeLng,
+          category: placeCategory,
+          memo: placeMemo ?? '',
+        );
+        
+        if (placeResult is Failure<String, Exception>) {
+          return Result.failure(placeResult.exception);
+        }
+        placeId = (placeResult as Success<String, Exception>).value;
+      }
+
+      final result = await _tripRepository.createSchedule(
+        tripId: tripId,
+        title: title,
+        description: jsonEncode({
+          'memo': memo,
+          'links': [],
+        }),
+        startAt: startAt,
+        sortOrder: sortOrder,
+        status: status,
+        placeId: placeId,
+      );
+
+      if (result is Success<void, Exception>) {
+        await ref
+            .read(tripWorkspaceViewModelProvider(tripId).notifier)
+            .loadWorkspace(tripId);
+      }
+      return result;
+    } catch (e) {
+      return Result.failure(Exception('일정 추가 중 오류 발생: $e'));
+    }
   }
 
   // 여행 첫날의 날짜 키(YYYY-MM-DD) — 이웃이 없을 때의 fallback.

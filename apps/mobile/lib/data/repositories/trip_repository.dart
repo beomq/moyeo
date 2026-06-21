@@ -1563,7 +1563,96 @@ class TripRepository {
       return Result.failure(Exception('대표 이미지 업로드 중 오류 발생: $e'));
     }
   }
+
+  // 장소 추가 API
+  Future<Result<String, Exception>> createPlace({
+    required String tripId,
+    required String name,
+    required String address,
+    required double lat,
+    required double lng,
+    required String category,
+    required String memo,
+  }) async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final response = await _client.from('places').insert({
+        'trip_id': tripId,
+        'name': name,
+        'address': address,
+        'lat': lat,
+        'lng': lng,
+        'category': category,
+        'memo': memo,
+        'created_by': userId,
+      }).select('id').single();
+      return Result.success(response['id'] as String);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('장소 등록 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('장소 등록 중 오류 발생: $e'));
+    }
+  }
+
+  // 일정 추가 API
+  Future<Result<void, Exception>> createSchedule({
+    required String tripId,
+    required String title,
+    required String description,
+    required String startAt,
+    required int sortOrder,
+    required String status,
+    required String? placeId,
+  }) async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      await _client.from('schedules').insert({
+        'trip_id': tripId,
+        'title': title,
+        'description': description,
+        'start_at': startAt,
+        'end_at': startAt,
+        'sort_order': sortOrder,
+        'created_by': userId,
+        'status': status,
+        'place_id': placeId,
+      });
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('일정 등록 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('일정 등록 중 오류 발생: $e'));
+    }
+  }
+
+  // Google Places 검색 API
+  Future<Result<List<dynamic>, Exception>> searchGooglePlaces(
+    String searchQuery,
+  ) async {
+    try {
+      final response = await _client.functions.invoke(
+        'google-places',
+        queryParameters: {'action': 'search'},
+        body: {'query': searchQuery},
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      if (response.data != null && response.data['results'] != null) {
+        return Result.success(response.data['results'] as List<dynamic>);
+      }
+      return const Result.success([]);
+    } catch (e) {
+      return Result.failure(Exception('구글 장소 검색 중 오류 발생: $e'));
+    }
+  }
 }
+
 
 
 

@@ -1,13 +1,13 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
 
 class GooglePlaceInfo {
   final String name;
@@ -150,10 +150,6 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
       return;
     }
 
-    final client = Supabase.instance.client;
-    final currentUserId = client.auth.currentUser?.id;
-    if (currentUserId == null) return;
-
     final isWishlist = widget.initialDay == 'wishlist';
     final targetDay = isWishlist ? workspace.trip.startDate : widget.initialDay;
 
@@ -176,9 +172,20 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                 .toList();
 
     try {
-      String? finalPlaceId;
+      String? placeName;
+      String? placeAddress;
+      double? placeLat;
+      double? placeLng;
+      String? placeCategory;
+      String? placeMemo;
 
       if (_linkedGooglePlace != null) {
+        placeName = _linkedGooglePlace!.name;
+        placeAddress = _linkedGooglePlace!.address;
+        placeLat = _linkedGooglePlace!.lat;
+        placeLng = _linkedGooglePlace!.lng;
+        placeCategory = _linkedGooglePlace!.category;
+
         String coverUrl = '';
         if (_linkedGooglePlace!.photoName != null) {
           coverUrl = Config.googlePlacesPhotoProxyPath(
@@ -188,59 +195,51 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
         } else if (_linkedGooglePlace!.coverImage != null) {
           coverUrl = _linkedGooglePlace!.coverImage!;
         }
-        final memo = coverUrl.isNotEmpty ? '[coverImage: $coverUrl]' : '';
-
-        final newPlaceResponse =
-            await client
-                .from('places')
-                .insert({
-                  'trip_id': widget.tripId,
-                  'name': _linkedGooglePlace!.name,
-                  'address': _linkedGooglePlace!.address,
-                  'lat': _linkedGooglePlace!.lat,
-                  'lng': _linkedGooglePlace!.lng,
-                  'category': _linkedGooglePlace!.category,
-                  'memo': memo,
-                  'created_by': currentUserId,
-                })
-                .select('id')
-                .single();
-        finalPlaceId = newPlaceResponse['id'] as String;
+        placeMemo = coverUrl.isNotEmpty ? '[coverImage: $coverUrl]' : '';
       }
 
-      await client.from('schedules').insert({
-        'trip_id': widget.tripId,
-        'title': title,
-        'description': jsonEncode({
-          'memo': _memoController.text.trim(),
-          'links': [],
-        }),
-        'start_at': startAt,
-        'end_at': startAt,
-        'sort_order': isWishlist ? 1 : confirmedDaySchedules.length + 1,
-        'created_by': currentUserId,
-        'status': isWishlist ? 'wishlist' : 'confirmed',
-        'place_id': finalPlaceId,
-      });
+      final result = await ref
+          .read(tripScheduleViewModelProvider(widget.tripId).notifier)
+          .addSchedule(
+            title: title,
+            memo: _memoController.text.trim(),
+            startAt: startAt,
+            sortOrder: isWishlist ? 1 : confirmedDaySchedules.length + 1,
+            status: isWishlist ? 'wishlist' : 'confirmed',
+            placeName: placeName,
+            placeAddress: placeAddress,
+            placeLat: placeLat,
+            placeLng: placeLng,
+            placeCategory: placeCategory,
+            placeMemo: placeMemo,
+          );
 
-      await ref
-          .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
-          .loadWorkspace(widget.tripId);
-
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('일정이 등록되었습니다.')));
-        Navigator.pop(context);
-      }
+      result.when(
+        success: (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('일정이 등록되었습니다.')));
+            Navigator.pop(context);
+          }
+        },
+        failure: (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('일정 등록 실패: $error'),
+                duration: const Duration(seconds: 5),
+              ),
+            );
+          }
+        },
+      );
     } catch (e) {
       debugPrint('일정 등록 오류: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '일정 등록 실패: ${e is PostgrestException ? e.message : e}',
-            ),
+            content: Text('일정 등록 중 오류 발생: $e'),
             duration: const Duration(seconds: 5),
           ),
         );
@@ -443,37 +442,21 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                                           : query;
 
                                                   try {
-                                                    final response = await Supabase
-                                                        .instance
-                                                        .client
-                                                        .functions
-                                                        .invoke(
-                                                          'google-places',
-                                                          queryParameters: {
-                                                            'action': 'search',
-                                                          },
-                                                          body: {
-                                                            'query':
-                                                                searchQuery,
-                                                          },
-                                                          headers: {
-                                                            'Content-Type':
-                                                                'application/json',
-                                                          },
-                                                        );
+                                                    final result = await ref
+                                                        .read(tripRepositoryProvider)
+                                                        .searchGooglePlaces(searchQuery);
 
-                                                    if (response.data != null &&
-                                                        response.data['results'] !=
-                                                            null) {
-                                                      if (!mounted) return;
-                                                      setState(() {
-                                                        _searchResults =
-                                                            response.data['results']
-                                                                as List<
-                                                                  dynamic
-                                                                >;
-                                                      });
-                                                    }
+                                                    result.when(
+                                                      success: (results) {
+                                                        if (!mounted) return;
+                                                        setState(() {
+                                                          _searchResults = results;
+                                                        });
+                                                      },
+                                                      failure: (e) {
+                                                        throw e;
+                                                      },
+                                                    );
                                                   } catch (e) {
                                                     if (context.mounted) {
                                                       ScaffoldMessenger.of(
