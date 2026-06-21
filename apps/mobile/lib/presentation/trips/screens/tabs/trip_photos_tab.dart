@@ -22,6 +22,7 @@ class TripPhotosTab extends ConsumerStatefulWidget {
 class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
   final ImagePicker _picker = ImagePicker();
   bool _isUploading = false;
+  File? _uploadingLocalFile; // 업로드 중 즉시 보여줄 로컬 미리보기
 
   @override
   void initState() {
@@ -202,6 +203,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
 
       setState(() {
         _isUploading = true;
+        _uploadingLocalFile = File(pickedFile.path);
       });
 
       final viewModel = ref.read(
@@ -239,6 +241,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
       if (mounted) {
         setState(() {
           _isUploading = false;
+          _uploadingLocalFile = null;
         });
       }
     }
@@ -311,7 +314,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                           .read(tripWorkspaceViewModelProvider(tripId).notifier)
                           .loadWorkspace(tripId, includePhotos: true),
                   child:
-                      photos.isEmpty
+                      (_uploadingLocalFile == null && photos.isEmpty)
                           ? Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -344,9 +347,42 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                   crossAxisSpacing: 8,
                                   mainAxisSpacing: 8,
                                 ),
-                            itemCount: photos.length,
+                            itemCount:
+                                photos.length +
+                                (_uploadingLocalFile != null ? 1 : 0),
                             itemBuilder: (context, index) {
-                              final photo = photos[index];
+                              final hasOptimistic = _uploadingLocalFile != null;
+                              if (hasOptimistic && index == 0) {
+                                return ClipRRect(
+                                  borderRadius: AppDecorations.borderSmall,
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.file(
+                                        _uploadingLocalFile!,
+                                        fit: BoxFit.cover,
+                                      ),
+                                      Container(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                        child: const Center(
+                                          child: SizedBox(
+                                            width: 24,
+                                            height: 24,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+                              final photo =
+                                  photos[index - (hasOptimistic ? 1 : 0)];
                               return GestureDetector(
                                 onTap:
                                     () => _showFullscreenViewer(context, photo),
@@ -391,8 +427,8 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                             vertical: 2,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: Colors.black.withOpacity(
-                                              0.5,
+                                            color: Colors.black.withValues(
+                                              alpha: 0.5,
                                             ),
                                             borderRadius: BorderRadius.circular(
                                               4,
@@ -422,7 +458,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
           // 업로드 중 프로그레스 베리어
           if (_isUploading)
             Container(
-              color: Colors.black.withOpacity(0.5),
+              color: Colors.black.withValues(alpha: 0.5),
               child: const Center(
                 child: LoadingIndicator(message: '사진을 압축하고 업로드하는 중...'),
               ),

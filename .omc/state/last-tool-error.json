@@ -1,7 +1,0 @@
-{
-  "tool_name": "Bash",
-  "tool_input_preview": "{\"command\":\"rtk ls public/ 2>/dev/null && echo \\\"---manifest---\\\" && rtk find . -name \\\"manifest*.json\\\" -not -path \\\"*/node_modules/*\\\" 2>/dev/null && echo \\\"---layout---\\\" && rtk find src -name \\\"la...",
-  "error": "Exit code 1\nicon.svg  288B\nlogin_logo.png  906.5K\nmanifest.webmanifest  381B\nmoyeo_logo.png  696.1K\nphoto-compressed-arrival.svg  374B\nphoto-compressed-sensoji.svg  374B\nphoto-original-arrival.svg  374B\nphoto-original-sensoji.svg  374B\nphoto-thumb-arrival.svg  374B\nphoto-thumb-sensoji.svg  374B\nsw.js  852B\n---manifest---",
-  "timestamp": "2026-06-03T23:53:06.169Z",
-  "retry_count": 1
-}

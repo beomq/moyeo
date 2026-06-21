@@ -79,7 +79,9 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
     const m = expense.memo || "";
     try {
       const p = JSON.parse(m);
-      if (p && typeof p === "object" && "note" in p) return String(p.note || "");
+      if (p && typeof p === "object") {
+        return String(p.memo ?? p.note ?? "");
+      }
     } catch {}
     return m;
   });
@@ -278,8 +280,8 @@ export function ExpenseDetailClient({ trip, expense, members }: ExpenseDetailCli
     if (!memoStr) return "";
     try {
       const parsed = JSON.parse(memoStr);
-      if (parsed && typeof parsed === "object" && "note" in parsed) {
-        return parsed.note || "";
+      if (parsed && typeof parsed === "object") {
+        return parsed.memo ?? parsed.note ?? "";
       }
     } catch (e) {
       // ignore

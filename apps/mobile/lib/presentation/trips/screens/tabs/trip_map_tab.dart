@@ -251,7 +251,7 @@ class _TripMapTabState extends ConsumerState<TripMapTab> {
                         final String label =
                             isAll
                                 ? '전체보기'
-                                : '${index}일차 (${days[index - 1].month}/${days[index - 1].day})';
+                                : '$index일차 (${days[index - 1].month}/${days[index - 1].day})';
                         final isSelected = _selectedDay == dayKey;
 
                         return GestureDetector(
@@ -279,7 +279,7 @@ class _TripMapTabState extends ConsumerState<TripMapTab> {
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.08),
+                                  color: Colors.black.withValues(alpha: 0.08),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),

@@ -4,18 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/util/ocr_parser.dart';
 import '../../../core/util/avatar_helper.dart';
 import '../../../data/models/trip_models.dart';
-import '../viewmodels/trip_workspace_viewmodel.dart';
-import '../viewmodels/trip_workspace_state.dart';
 import '../../common_widgets/custom_dropdown.dart';
+import '../viewmodels/trip_workspace_viewmodel.dart';
 
 class AddExpenseScreen extends ConsumerStatefulWidget {
   final String tripId;
-  final String? scheduleId; // optional schedule link
+  final String? scheduleId;
+  final String? expenseId;
 
-  const AddExpenseScreen({super.key, required this.tripId, this.scheduleId});
+  const AddExpenseScreen({
+    super.key,
+    required this.tripId,
+    this.scheduleId,
+    this.expenseId,
+  });
+
+  bool get isEditMode => expenseId != null;
 
   @override
   ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -24,27 +30,19 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
-  final _fxRateController = TextEditingController(text: "1.0");
-  final _noteController = TextEditingController();
-  final _ocrTextController = TextEditingController();
+  final _fxRateController = TextEditingController(text: '1.0');
 
   String _selectedCurrency = 'KRW';
-  String? _selectedPayerId;
-  String? _selectedDateKey; // YYYY-MM-DD
-  String _activeTab = 'standard'; // 'standard', 'deposit', 'ocr'
-  bool _isShared = true; // 공금 vs 개인돈
+  String? _selectedDateKey;
+  String _paymentType = 'personal'; // 'personal' | 'common' | 'private'
+  bool _isLoading = false;
+  bool _currencyInitialized = false;
 
-  // 결제 구분 / 지출 용도 드롭다운 상태
-  String _payerType = 'individual'; // 'individual' (개인돈), 'shared' (공금)
-  String _usageType =
-      'shared'; // 'shared' (공동 용도 (정산 대상)), 'individual' (개인 용도)
-
-  String? _currentUserId;
+  Expense? _existingExpense;
 
   @override
   void initState() {
     super.initState();
-    _currentUserId = Supabase.instance.client.auth.currentUser?.id;
   }
 
   @override
@@ -52,169 +50,140 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     _titleController.dispose();
     _amountController.dispose();
     _fxRateController.dispose();
-    _noteController.dispose();
-    _ocrTextController.dispose();
     super.dispose();
   }
 
-  InputDecoration _inputDeco(String hintText, {Widget? prefix}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return InputDecoration(
-      filled: true,
-      fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
-      hintText: hintText,
-      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      prefix: prefix,
-    );
-  }
+  void _initializeForEdit(TripWorkspace workspace) {
+    if (_existingExpense != null) return;
+    final expense =
+        workspace.expenses.where((e) => e.id == widget.expenseId).firstOrNull;
+    if (expense == null) return;
 
-  Widget _buildSegmentButton(String tabValue, String label) {
-    final isSelected = _activeTab == tabValue;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _activeTab = tabValue;
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color:
-                isSelected
-                    ? (isDark ? const Color(0xFF161619) : Colors.white)
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow:
-                isSelected
-                    ? [
-                      BoxShadow(
-                        color:
-                            isDark
-                                ? Colors.black26
-                                : Colors.black.withOpacity(0.05),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                    : [],
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color:
-                    isSelected
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    _existingExpense = expense;
+    _titleController.text = expense.title;
+    _amountController.text = expense.totalAmount.toStringAsFixed(0);
+    _fxRateController.text = expense.fxRate.toString();
+    _selectedCurrency = expense.currency;
+    _currencyInitialized = true;
+    _selectedDateKey = expense.expenseDate.substring(0, 10);
+    _paymentType = expense.paymentType;
   }
 
   Future<void> _saveExpense(TripWorkspace workspace) async {
     final title = _titleController.text.trim();
-    if (title.isEmpty && _activeTab != 'ocr') {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('지출 내용을 입력해주세요.')));
+    if (title.isEmpty) {
+      _showSnackBar('지출 내용을 입력해주세요.');
       return;
     }
 
     final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
-    if (amount <= 0 && _activeTab != 'ocr') {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('올바른 금액을 입력해주세요.')));
+    if (amount <= 0) {
+      _showSnackBar('올바른 금액을 입력해주세요.');
       return;
     }
 
+    setState(() => _isLoading = true);
+
     final client = Supabase.instance.client;
+    final currentUserId = client.auth.currentUser?.id;
     final fx = double.tryParse(_fxRateController.text.trim()) ?? 1.0;
-    final amountBase = amount * fx;
+    final payer = currentUserId ?? workspace.members.firstOrNull?.id ?? '';
+    final expenseDate =
+        _selectedDateKey ?? DateTime.now().toIso8601String().substring(0, 10);
+
+    final memo = jsonEncode({
+      'payerType': _paymentType == 'common' ? 'shared' : 'individual',
+      'payMethod': 'cash',
+      'isDeposit': false,
+      'usageType': _paymentType == 'personal' ? 'shared' : _paymentType,
+      'paymentType': _paymentType,
+      'splitType': 'unconfigured',
+      'excludedMembers': <String>[],
+      'splits': <String, double>{},
+      'settledSplits': <String, bool>{},
+    });
 
     try {
-      final payer =
-          _selectedPayerId ?? _currentUserId ?? workspace.members.first.id;
-      final expenseDate =
-          _selectedDateKey ?? DateTime.now().toIso8601String().substring(0, 10);
+      if (widget.isEditMode && _existingExpense != null) {
+        // 기존 memo의 paymentType만 업데이트, 나머지는 유지
+        String updatedMemo = memo;
+        final oldNote = _existingExpense!.note;
+        if (oldNote.startsWith('{') && oldNote.endsWith('}')) {
+          try {
+            final parsed = jsonDecode(oldNote) as Map<String, dynamic>;
+            parsed['paymentType'] = _paymentType;
+            parsed['payerType'] =
+                _paymentType == 'common' ? 'shared' : 'individual';
+            parsed['usageType'] =
+                _paymentType == 'personal' ? 'shared' : _paymentType;
+            updatedMemo = jsonEncode(parsed);
+          } catch (_) {}
+        }
 
-      // note 필드 내에 구조화된 JSON 저장
-      final structuredNote = jsonEncode({
-        'memo': _noteController.text.trim(),
-        'payerType': _payerType, // 'individual' or 'shared'
-        'payMethod': 'cash',
-        'isDeposit': _activeTab == 'deposit',
-        'usageType': _usageType, // 'shared' (공동용도) or 'individual' (개인용도)
-      });
-
-      await client.from('expenses').insert({
-        'trip_id': widget.tripId,
-        'schedule_id': widget.scheduleId,
-        'title': title,
-        'total_amount': amount,
-        'currency': _selectedCurrency,
-        'fx_rate': fx,
-        'amount_base': amountBase,
-        'paid_by': payer,
-        'payer_type': _payerType,
-        'is_deposit': _activeTab == 'deposit',
-        'split_members': [], // 정산은 나중에 하므로 등록 시에는 비움
-        'note': structuredNote,
-        'split_type': 'equal',
-        'pay_method': 'cash',
-        'expense_date': expenseDate,
-        'created_by': _currentUserId,
-        'settlement_status': 'unsplit', // 기본 정산 전 상태 고정
-      });
+        await client
+            .from('expenses')
+            .update({
+              'title': title,
+              'total_amount': amount,
+              'currency': _selectedCurrency,
+              'fx_rate': fx,
+              'expense_date': expenseDate,
+              'memo': updatedMemo,
+              'usage_type':
+                  _paymentType == 'personal' ? 'shared' : _paymentType,
+            })
+            .eq('id', widget.expenseId!);
+      } else {
+        await client.from('expenses').insert({
+          'trip_id': widget.tripId,
+          'schedule_id': widget.scheduleId,
+          'title': title,
+          'total_amount': amount,
+          'currency': _selectedCurrency,
+          'fx_rate': fx,
+          'paid_by': payer,
+          'split_type': 'equal',
+          'expense_date': expenseDate,
+          'memo': memo,
+          'usage_type': _paymentType == 'personal' ? 'shared' : _paymentType,
+          'created_by': currentUserId,
+          'settlement_status': 'unsplit',
+        });
+      }
 
       await ref
           .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
           .loadWorkspace(widget.tripId, includePhotos: false);
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('경비가 정상 등록되었습니다.')));
+        _showSnackBar(widget.isEditMode ? '경비가 수정되었습니다.' : '경비가 등록되었습니다.');
         context.pop();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('경비 등록 실패: $e')));
+        _showSnackBar(widget.isEditMode ? '경비 수정 실패: $e' : '경비 등록 실패: $e');
       }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  // DateTime 요일 구하기
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   String _weekdayKo(DateTime date) {
     const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
     return weekdays[date.weekday - 1];
   }
 
-  // 시작일부터 종료일까지 DateTime 리스트 생성
   List<DateTime> _getTripDays(String startDate, String endDate) {
     try {
       final start = DateTime.parse(startDate);
       final end = DateTime.parse(endDate);
       final days = <DateTime>[];
-
       for (
         var cursor = start;
         !cursor.isAfter(end);
@@ -235,31 +204,160 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     return '${date.year}-$month-$day';
   }
 
+  Widget _buildTypeCard({
+    required String value,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color iconColor,
+    required Color bgColor,
+    String? badgeText,
+  }) {
+    final isSelected = _paymentType == value;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return GestureDetector(
+      onTap: () => setState(() => _paymentType = value),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF161619) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : Colors.grey.shade200,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: iconColor, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      if (badgeText != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            badgeText,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isSelected)
+              const Icon(Icons.check_circle, color: AppColors.primary)
+            else
+              Icon(Icons.radio_button_unchecked, color: Colors.grey.shade300),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDeco(String hintText, {Widget? prefix}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InputDecoration(
+      filled: true,
+      fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+      hintText: hintText,
+      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      prefix: prefix,
+    );
+  }
+
+  String _typeDescription(String paymentType) {
+    switch (paymentType) {
+      case 'personal':
+        return '내가 먼저 내고, 나중에 동행들과 분담합니다.';
+      case 'common':
+        return '홈 화면에 누적된 모임 공금 잔액에서 즉시 차감됩니다.';
+      case 'private':
+        return '개인 물품 구입용. 남들에게 안 보이며 정산에서도 100% 빠집니다.';
+      default:
+        return '';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final workspaceState = ref.watch(
       tripWorkspaceViewModelProvider(widget.tripId),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
 
     return Scaffold(
       backgroundColor: AppColors.of(context).background,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
         backgroundColor: AppColors.of(context).background,
         elevation: 0,
         scrolledUnderElevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.close,
-              color: AppColors.textPrimary,
-              size: 24,
-            ),
-            onPressed: () => context.pop(),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(
+          widget.isEditMode ? '지출 수정' : '지출 기록',
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            color: AppColors.textPrimary,
           ),
-          const SizedBox(width: 12),
-        ],
+        ),
       ),
       body: workspaceState.when(
         initial:
@@ -272,13 +370,12 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             ),
         error: (msg) => Center(child: Text(msg)),
         success: (workspace) {
-          // 상태 초기화
-          if (_selectedPayerId == null) {
-            _selectedPayerId = _currentUserId ?? workspace.members.first.id;
-          }
-          if (_selectedCurrency == 'KRW' &&
-              workspace.trip.baseCurrency != 'KRW') {
+          if (widget.isEditMode) _initializeForEdit(workspace);
+
+          if (!_currencyInitialized && !widget.isEditMode) {
             _selectedCurrency = workspace.trip.baseCurrency;
+            _fxRateController.text = '1.0';
+            _currencyInitialized = true;
           }
           final tripDays = _getTripDays(
             workspace.trip.startDate,
@@ -288,193 +385,249 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             _selectedDateKey = _dateKey(tripDays.first);
           }
 
+          final currentMember = workspace.members.firstWhere(
+            (m) => m.id == currentUserId,
+            orElse:
+                () =>
+                    workspace.members.isNotEmpty
+                        ? workspace.members.first
+                        : const TripMember(
+                          id: '',
+                          name: '나',
+                          role: 'viewer',
+                          status: 'accepted',
+                        ),
+          );
+
           return SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.account_balance_wallet,
-                        color: AppColors.primary,
-                        size: 24,
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        '새 내역 등록',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  // 슬라이딩 세그먼트 토글
+                  // 안내 배너
                   Container(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF1E1E24)
-                              : const Color(0xFFF1F5F9),
+                      color: AppColors.primary.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSegmentButton('standard', '일반 지출'),
-                        _buildSegmentButton('ocr', '영수증 OCR'),
-                        _buildSegmentButton('deposit', '회비 충전'),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '본인 결제 및 정산 유형 완전 분화',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '다른 동행인에게 공유하지 않고, 나만의 개인 여행 예산 가계부로 남기고 싶은 쇼핑 내역은 세 번째 버튼을 골라보세요!',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
-                  if (_activeTab == 'ocr') ...[
-                    const Text(
-                      '영수증 텍스트를 붙여넣고 영수증 분석을 시도해 보세요.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                  // 결제자 (본인 고정)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF161619) : Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color:
+                            isDark
+                                ? const Color(0xFF1E1E24)
+                                : Colors.grey.shade100,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _ocrTextController,
-                      maxLines: 5,
-                      decoration: _inputDeco('영수증 텍스트 입력...'),
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Row(
                       children: [
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _ocrTextController.text =
-                                  "마트 쇼핑\n2026年6月20日\n合計 ¥4,200";
-                            });
-                          },
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundColor: AppColors.primary.withAlpha(20),
+                          backgroundImage:
+                              currentMember.avatarUrl != null &&
+                                      getAvatarUrl(
+                                        currentMember.avatarUrl!,
+                                      ).isNotEmpty
+                                  ? NetworkImage(
+                                    getAvatarUrl(currentMember.avatarUrl!),
+                                  )
+                                  : null,
+                          child:
+                              currentMember.avatarUrl == null ||
+                                      getAvatarUrl(
+                                        currentMember.avatarUrl!,
+                                      ).isEmpty
+                                  ? Text(
+                                    currentMember.name.isNotEmpty
+                                        ? currentMember.name.substring(0, 1)
+                                        : '나',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                    ),
+                                  )
+                                  : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '결제인 (본인 자동 고정)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                currentMember.name,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           child: const Text(
-                            '데모 영수증 입력',
+                            '범석',
                             style: TextStyle(
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: AppColors.primary,
                             ),
                           ),
                         ),
-                        ElevatedButton.icon(
-                          icon: const Icon(Icons.analytics_outlined, size: 16),
-                          label: const Text(
-                            '영수증 분석',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // 지출 성격 선택
+                  const Text(
+                    '지출 성격 선택',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildTypeCard(
+                    value: 'personal',
+                    title: '함께 정산할 지출',
+                    subtitle: '내가 먼저 내고, 나중에 동행들과 분담합니다.',
+                    icon: Icons.account_balance_wallet_outlined,
+                    iconColor: AppColors.primary,
+                    bgColor: AppColors.primary.withValues(alpha: 0.1),
+                  ),
+                  _buildTypeCard(
+                    value: 'common',
+                    title: '공금 예산에서 지출',
+                    subtitle: '홈 화면에 누적된 모임 공금 잔액에서 즉시 차감됩니다.',
+                    icon: Icons.paid_outlined,
+                    iconColor: Colors.orange,
+                    bgColor: Colors.orange.withValues(alpha: 0.1),
+                  ),
+                  _buildTypeCard(
+                    value: 'private',
+                    title: '개인 전용 지출',
+                    subtitle: '개인 물품 구입용. 남들에게 안 보이며 정산에서도 100% 빠집니다.',
+                    icon: Icons.lock_outline,
+                    iconColor: Colors.amber.shade700,
+                    bgColor: Colors.amber.withValues(alpha: 0.1),
+                    badgeText: '나만 보기',
+                  ),
+                  const SizedBox(height: 24),
+
+                  // 선택된 유형 설명
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.lightbulb_outline,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _typeDescription(_paymentType),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
                           ),
-                          onPressed: () {
-                            final rawText = _ocrTextController.text.trim();
-                            if (rawText.isEmpty) return;
-
-                            final result = OcrParser.parseReceiptOcrText(
-                              rawText,
-                            );
-
-                            setState(() {
-                              if (result.storeName != null) {
-                                _titleController.text = result.storeName!;
-                              }
-                              if (result.totalAmount != null) {
-                                _amountController.text = result.totalAmount!
-                                    .toStringAsFixed(0);
-                              }
-                              _noteController.text = "OCR 원문:\n$rawText";
-                              _activeTab = 'standard'; // 분석 후 지출 기록 탭으로 자동 이동
-                            });
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('영수증 분석 완료! 데이터를 확인해 주세요.'),
-                              ),
-                            );
-                          },
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                  ],
+                  ),
+                  const SizedBox(height: 24),
 
+                  // 지출 내용
                   const Text(
-                    '연동할 일정 장소 (선택)',
+                    '지출 내용',
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  CustomDropdownFormField<String?>(
-                    value: widget.scheduleId,
-                    decoration: _inputDeco(''),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text(
-                          '일정에 없는 지출 (공동 경비)',
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ),
-                      ...workspace.schedules
-                          .where((s) => s.status == 'confirmed')
-                          .map(
-                            (s) => DropdownMenuItem<String?>(
-                              value: s.id,
-                              child: Text(
-                                '[${s.startAt.substring(5, 10)}] ${s.title}',
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            ),
-                          ),
-                    ],
-                    onChanged: (val) {
-                      // schedule_id 매핑 처리
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  const Text(
-                    '지출 내용 (경비 제목)',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _titleController,
-                    decoration: _inputDeco('예: 택시비, 마트 쇼핑'),
-                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _titleController,
+                    decoration: _inputDeco('예: 홍대지 저녁 식사, 택시비'),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
-                  // 지출 금액 및 통화 종류 가로 정렬
+                  // 금액 및 통화
                   Row(
                     children: [
                       Expanded(
@@ -485,21 +638,21 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             const Text(
                               '지출 금액',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 14,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: _amountController,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
-                              decoration: _inputDeco('예: 4,200'),
+                              decoration: _inputDeco('금액을 입력하세요'),
                               style: const TextStyle(
-                                fontSize: 14,
+                                fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -513,14 +666,14 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              '통화 종류',
+                              '통화',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 14,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             CustomDropdownFormField<String>(
                               value: _selectedCurrency,
                               decoration: _inputDeco(''),
@@ -538,9 +691,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                         (c) => DropdownMenuItem(
                                           value: c,
                                           child: Text(
-                                            c,
+                                            c == 'KRW'
+                                                ? 'KRW (₩)'
+                                                : c == 'JPY'
+                                                ? 'JPY (¥)'
+                                                : c,
                                             style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                             ),
                                           ),
                                         ),
@@ -551,17 +708,14 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                   setState(() {
                                     _selectedCurrency = val;
                                     if (val == workspace.trip.baseCurrency) {
-                                      _fxRateController.text = "1.0";
+                                      _fxRateController.text = '1.0';
                                     } else {
-                                      if (val == "JPY") {
-                                        _fxRateController.text = "9.0";
-                                      } else if (val == "USD") {
-                                        _fxRateController.text = "1350.0";
-                                      } else if (val == "EUR") {
-                                        _fxRateController.text = "1450.0";
-                                      } else {
-                                        _fxRateController.text = "1.0";
-                                      }
+                                      _fxRateController.text = switch (val) {
+                                        'JPY' => '9.0',
+                                        'USD' => '1350.0',
+                                        'EUR' => '1450.0',
+                                        _ => '1.0',
+                                      };
                                     }
                                   });
                                 }
@@ -574,267 +728,127 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   ),
                   const SizedBox(height: 16),
 
+                  // 환율
                   if (_selectedCurrency != workspace.trip.baseCurrency) ...[
-                    Text(
-                      '원화 환산 환율 (1 $_selectedCurrency = ? 원)',
-                      style: const TextStyle(
-                        fontSize: 13,
+                    const Text(
+                      '원화 환산 환율',
+                      style: TextStyle(
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _fxRateController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: _inputDeco('환율 입력'),
-                      style: const TextStyle(fontSize: 14),
+                      decoration: _inputDeco(
+                        '1 $_selectedCurrency = ? ${workspace.trip.baseCurrency}',
+                      ),
+                      style: const TextStyle(fontSize: 15),
                     ),
                     const SizedBox(height: 16),
                   ],
 
-                  // 결제자 및 결제 일자 가로 정렬
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _activeTab == 'deposit' ? '입금자' : '결제자',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            CustomDropdownFormField<String>(
-                              value: _selectedPayerId,
-                              decoration: _inputDeco(''),
-                              items:
-                                  workspace.members
-                                      .map(
-                                        (m) => DropdownMenuItem(
-                                          value: m.id,
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              CircleAvatar(
-                                                radius: 12,
-                                                backgroundColor: AppColors
-                                                    .primary
-                                                    .withAlpha(20),
-                                                backgroundImage:
-                                                    m.avatarUrl != null &&
-                                                            getAvatarUrl(
-                                                              m.avatarUrl!,
-                                                            ).isNotEmpty
-                                                        ? NetworkImage(
-                                                          getAvatarUrl(
-                                                            m.avatarUrl!,
-                                                          ),
-                                                        )
-                                                        : null,
-                                                child:
-                                                    m.avatarUrl == null ||
-                                                            getAvatarUrl(
-                                                              m.avatarUrl!,
-                                                            ).isEmpty
-                                                        ? Text(
-                                                          m.name.isNotEmpty
-                                                              ? m.name
-                                                                  .substring(
-                                                                    0,
-                                                                    1,
-                                                                  )
-                                                              : 'M',
-                                                          style: const TextStyle(
-                                                            fontSize: 8,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            color:
-                                                                AppColors
-                                                                    .primary,
-                                                          ),
-                                                        )
-                                                        : null,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                m.name,
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() {
-                                    _selectedPayerId = val;
-                                  });
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              '결제 일자',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            CustomDropdownFormField<String>(
-                              value: _selectedDateKey,
-                              decoration: _inputDeco(''),
-                              items:
-                                  tripDays.map((d) {
-                                    final label =
-                                        "${d.month}/${d.day} (${_weekdayKo(d)})";
-                                    return DropdownMenuItem(
-                                      value: _dateKey(d),
-                                      child: Text(
-                                        label,
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    );
-                                  }).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() {
-                                    _selectedDateKey = val;
-                                  });
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  if (_activeTab == 'standard') ...[
-                    // 결제 구분
-                    const Text(
-                      '결제 구분',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    CustomDropdownFormField<String>(
-                      value: _payerType,
-                      decoration: _inputDeco(''),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'individual',
-                          child: Text('개인돈', style: TextStyle(fontSize: 13)),
-                        ),
-                        DropdownMenuItem(
-                          value: 'shared',
-                          child: Text('공금', style: TextStyle(fontSize: 13)),
-                        ),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            _payerType = val;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 지출 용도
-                    const Text(
-                      '지출 용도',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    CustomDropdownFormField<String>(
-                      value: _usageType,
-                      decoration: _inputDeco(''),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'shared',
-                          child: Text(
-                            '공동 용도 (정산 대상)',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        DropdownMenuItem(
-                          value: 'individual',
-                          child: Text('개인 용도', style: TextStyle(fontSize: 13)),
-                        ),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            _usageType = val;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
+                  // 결제일
                   const Text(
-                    '메모',
+                    '결제 일자',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _noteController,
-                    maxLines: 3,
-                    decoration: _inputDeco('지출처, 영수증 번호 등 메모...'),
-                    style: const TextStyle(fontSize: 14),
+                  const SizedBox(height: 10),
+                  CustomDropdownFormField<String>(
+                    value: _selectedDateKey,
+                    decoration: _inputDeco(''),
+                    items:
+                        tripDays.map((d) {
+                          final label =
+                              '${d.month}/${d.day} (${_weekdayKo(d)})';
+                          return DropdownMenuItem(
+                            value: _dateKey(d),
+                            child: Text(
+                              label,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          );
+                        }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _selectedDateKey = val);
+                      }
+                    },
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
+
+                  // 하단 안내
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.lock_outline,
+                          size: 16,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _paymentType == 'private'
+                                ? '정밀 보안: 이 경비는 동행인에게 노출되지 않으며, 나의 개인 여행 예산 가계부에만 기록됩니다.'
+                                : '균등 1/N로 우선 등록되며, 세부 개별 정산 및 멤버 제외는 등록 후 리스트 상세페이지에서 변경할 수 있습니다.',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // 저장 버튼
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 54),
+                      minimumSize: const Size(0, 56),
                       backgroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    onPressed: () => _saveExpense(workspace),
-                    child: const Text(
-                      '등록 완료',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 16,
-                        color: Colors.white,
-                      ),
-                    ),
+                    onPressed:
+                        _isLoading ? null : () => _saveExpense(workspace),
+                    child:
+                        _isLoading
+                            ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                            : Text(
+                              widget.isEditMode ? '수정 완료' : '등록 완료',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                                color: Colors.white,
+                              ),
+                            ),
                   ),
                   const SizedBox(height: 24),
                 ],

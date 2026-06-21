@@ -8,11 +8,18 @@ import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../data/models/trip_models.dart';
+import '../../../data/providers/auth_provider.dart';
+import '../../../core/config.dart';
+import '../../../core/util/storage_url.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../data/repositories/trip_repository.dart';
+import '../viewmodels/trip_schedule_viewmodel.dart';
 import '../viewmodels/trip_workspace_viewmodel.dart';
+import '../widgets/trip_member_access.dart';
 import '../../common_widgets/custom_dropdown.dart';
+import '../../common_widgets/app_card.dart';
+import '../../common_widgets/custom_button.dart';
 
 class TripScheduleDetailScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -53,8 +60,9 @@ _DetailScheduleMeta _parseDetailDescription(String description) {
 
 class _TripScheduleDetailScreenState
     extends ConsumerState<TripScheduleDetailScreen> {
-  String? _currentUserId;
   late bool _isWishlist;
+
+  String? get _currentUserId => ref.read(currentUserProvider)?.id;
 
   // Premium UI Local States
   double _averageRating = 0.0;
@@ -69,7 +77,6 @@ class _TripScheduleDetailScreenState
   @override
   void initState() {
     super.initState();
-    _currentUserId = Supabase.instance.client.auth.currentUser?.id;
     // 사진 포함 워크스페이스 로드 보장 (일정 목록에서 includePhotos=false로 캐시된 경우 대비)
     Future.microtask(() {
       if (mounted) {
@@ -564,7 +571,9 @@ class _TripScheduleDetailScreenState
     required String? placeId,
   }) async {
     final client = Supabase.instance.client;
-    final startAt = "$dayStr $timeStr:00";
+    // 생성(add_schedule_screen)과 동일하게 ISO8601 + KST(+09:00)로 저장해야
+    // 타임존 누락으로 시간이 9시간 어긋나는 문제를 막는다.
+    final startAt = "${dayStr}T$timeStr:00+09:00";
 
     try {
       await client
@@ -872,6 +881,7 @@ class _TripScheduleDetailScreenState
   }
 
   // Premium Add Expense Sheet
+  // ignore: unused_element
   void _showAddExpenseSheet(ScheduleItem item, TripWorkspace workspace) {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1421,11 +1431,29 @@ class _TripScheduleDetailScreenState
     if (_currentUserId == null) return;
 
     try {
+      // 이미 매긴 별점을 다시 누르면 평점 취소(삭제)
+      if (_myRating == stars) {
+        await client
+            .from('place_ratings')
+            .delete()
+            .eq('place_id', placeId)
+            .eq('user_id', _currentUserId!);
+
+        _loadRatings(placeId);
+
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('평점을 취소했습니다.')));
+        }
+        return;
+      }
+
       await client.from('place_ratings').upsert({
         'place_id': placeId,
         'user_id': _currentUserId!,
         'rating': stars,
-      });
+      }, onConflict: 'place_id,user_id');
 
       _loadRatings(placeId);
 
@@ -1445,7 +1473,6 @@ class _TripScheduleDetailScreenState
 
   // Delete Schedule
   Future<void> _deleteSchedule(String id) async {
-    final client = Supabase.instance.client;
     final confirm = await showDialog<bool>(
       context: context,
       builder:
@@ -1467,73 +1494,43 @@ class _TripScheduleDetailScreenState
     );
 
     if (confirm == true) {
-      try {
-        await client.from('schedules').delete().eq('id', id);
-        await ref
-            .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
-            .loadWorkspace(widget.tripId);
+      final result = await ref
+          .read(tripScheduleViewModelProvider(widget.tripId).notifier)
+          .deleteSchedule(id);
 
-        if (mounted) {
+      if (!mounted) return;
+      result.when(
+        success: (_) {
           context.pop(); // Back to schedules list
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('일정이 삭제되었습니다.')));
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('일정 삭제 실패: $e')));
-        }
-      }
+        },
+        failure:
+            (error) => ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error.toString()))),
+      );
     }
   }
 
   // Handle Wishlist Vote
   Future<void> _voteOnWishlist(String scheduleId, bool vote) async {
-    final client = Supabase.instance.client;
-    if (_currentUserId == null) return;
+    final userId = _currentUserId;
+    if (userId == null) return;
 
-    try {
-      // Check if already voted
-      final existing =
-          await client
-              .from('schedule_votes')
-              .select('id')
-              .eq('schedule_id', scheduleId)
-              .eq('user_id', _currentUserId!)
-              .maybeSingle();
+    final result = await ref
+        .read(tripScheduleViewModelProvider(widget.tripId).notifier)
+        .setWishlistVote(scheduleId: scheduleId, userId: userId, vote: vote);
 
-      if (existing != null) {
-        // Update vote
-        await client
-            .from('schedule_votes')
-            .update({'vote': vote})
-            .eq('id', existing['id']);
-      } else {
-        // Insert new vote
-        await client.from('schedule_votes').insert({
-          'trip_id': widget.tripId,
-          'schedule_id': scheduleId,
-          'user_id': _currentUserId!,
-          'vote': vote,
-        });
-      }
-
-      await ref
-          .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
-          .loadWorkspace(widget.tripId);
-
-      setState(() {
-        // Vote state synced
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('투표 처리 실패: $e')));
-      }
-    }
+    if (!mounted) return;
+    result.when(
+      success: (_) {},
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString()))),
+    );
   }
 
   List<String> _getTripDates(String startStr, String endStr) {
@@ -1936,39 +1933,29 @@ class _TripScheduleDetailScreenState
           }
 
           if (rawCover.isNotEmpty) {
-            if (rawCover.startsWith('http') || rawCover.startsWith('file://')) {
-              resolvedHeroImageUrl = rawCover;
-            } else if (rawCover.startsWith('/')) {
+            if (rawCover.startsWith('/')) {
               final pathOnly = rawCover.replaceFirst(
                 '/api/places/photo?name=',
                 '',
               );
-              resolvedHeroImageUrl =
-                  'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=$pathOnly';
+              resolvedHeroImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(
+                pathOnly,
+              );
             } else {
-              resolvedHeroImageUrl = Supabase.instance.client.storage
-                  .from('trip-assets')
-                  .getPublicUrl(rawCover);
+              resolvedHeroImageUrl = toPublicStorageUrl(rawCover);
             }
           } else if (associatedPlace != null) {
             // 3. 구글 플레이스 사진 fallback
-            resolvedHeroImageUrl =
-                'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=${Uri.encodeComponent(associatedPlace.name)}';
+            resolvedHeroImageUrl = Config.googlePlacesPhotoUrl(
+              associatedPlace.name,
+            );
           }
         }
         final heroImageUrl = resolvedHeroImageUrl;
 
         // User role check
-        final userMember = workspace.members.firstWhere(
-          (m) => m.id == _currentUserId,
-          orElse:
-              () => TripMember(
-                id: _currentUserId ?? '',
-                name: '사용자',
-                role: 'viewer',
-                status: 'accepted',
-              ),
-        );
+        final userAccess = resolveTripMemberAccess(workspace, _currentUserId);
+        final userMember = userAccess.member;
         final isViewer = userMember.role == 'viewer';
         final bool canEditOrDelete =
             userMember.role == 'owner' || schedule.createdBy == _currentUserId;
@@ -1988,29 +1975,32 @@ class _TripScheduleDetailScreenState
             slivers: [
               // Sliver AppBar with Place Cover Image (Hero Image)
               SliverAppBar(
-                expandedHeight: heroImageUrl != null ? 240.0 : 120.0,
+                expandedHeight: heroImageUrl != null ? 260.0 : 120.0,
                 floating: false,
                 pinned: true,
-                backgroundColor: AppColors.primary,
+                backgroundColor: colors.primary,
                 elevation: 0,
                 scrolledUnderElevation: 0,
                 iconTheme: const IconThemeData(color: Colors.white),
                 actions: [
                   if (canEditOrDelete && !isViewer) ...[
-                    IconButton(
-                      icon: const Icon(Icons.edit_rounded, color: Colors.white),
-                      onPressed:
-                          () => _showEditScheduleSheet(
-                            schedule,
-                            workspace.places,
-                          ),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: Colors.white,
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: _HeaderIconButton(
+                        icon: Icons.edit_rounded,
+                        onTap:
+                            () => _showEditScheduleSheet(
+                              schedule,
+                              workspace.places,
+                            ),
                       ),
-                      onPressed: () => _deleteSchedule(schedule.id),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: _HeaderIconButton(
+                        icon: Icons.delete_outline_rounded,
+                        onTap: () => _deleteSchedule(schedule.id),
+                      ),
                     ),
                   ],
                 ],
@@ -2028,10 +2018,10 @@ class _TripScheduleDetailScreenState
                                     Container(color: Colors.grey.shade200),
                             errorWidget:
                                 (context, url, error) => Container(
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     gradient: LinearGradient(
                                       colors: [
-                                        AppColors.primary,
+                                        colors.primary,
                                         AppColors.secondary,
                                       ],
                                       begin: Alignment.topLeft,
@@ -2041,31 +2031,30 @@ class _TripScheduleDetailScreenState
                                 ),
                           )
                           : Container(
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                colors: [
-                                  AppColors.primary,
-                                  AppColors.secondary,
-                                ],
+                                colors: [colors.primary, AppColors.secondary],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
                             ),
                           ),
                       // Gradient overlay for readability
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.black.withAlpha(120),
-                              Colors.transparent,
-                              Colors.black.withAlpha(80),
-                            ],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
+                      if (heroImageUrl != null)
+                        Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.transparent,
+                                Colors.transparent,
+                                Color(0xCC000000),
+                              ],
+                              stops: [0.0, 0.45, 1.0],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
                           ),
                         ),
-                      ),
                       // Camera Icon Overlay to update cover image
                       if (associatedPlace != null &&
                           canEditOrDelete &&
@@ -2078,12 +2067,12 @@ class _TripScheduleDetailScreenState
                                 () => _uploadPlaceCoverImage(associatedPlace),
                             borderRadius: BorderRadius.circular(20),
                             child: Container(
-                              padding: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: Colors.black.withAlpha(120),
+                                color: Colors.black.withAlpha(130),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: Colors.white.withAlpha(100),
+                                  color: Colors.white.withAlpha(60),
                                   width: 1,
                                 ),
                               ),
@@ -2121,19 +2110,7 @@ class _TripScheduleDetailScreenState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // 1. Info Card
-                        Container(
-                          padding: const EdgeInsets.all(20.0),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color:
-                                  isDark
-                                      ? const Color(0xFF1E1E24)
-                                      : Colors.grey.shade100,
-                              width: 1.5,
-                            ),
-                          ),
+                        AppCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -2144,7 +2121,7 @@ class _TripScheduleDetailScreenState
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
-                                      vertical: 4,
+                                      vertical: 5,
                                     ),
                                     decoration: BoxDecoration(
                                       color:
@@ -2155,13 +2132,13 @@ class _TripScheduleDetailScreenState
                                               : colors.primary.withValues(
                                                 alpha: 0.1,
                                               ),
-                                      borderRadius: BorderRadius.circular(20),
+                                      borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       _isWishlist ? '위시리스트' : '확정 일정',
                                       style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
                                         color:
                                             _isWishlist
                                                 ? (isDark
@@ -2174,8 +2151,8 @@ class _TripScheduleDetailScreenState
                                   Text(
                                     dateStr,
                                     style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
                                       color: colors.textSecondary,
                                     ),
                                   ),
@@ -2186,21 +2163,18 @@ class _TripScheduleDetailScreenState
                                 schedule.title,
                                 style: TextStyle(
                                   fontSize: 20,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: colors.textPrimary,
                                   height: 1.3,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               Row(
                                 children: [
                                   Icon(
                                     Icons.access_time_rounded,
-                                    size: 14,
-                                    color:
-                                        isDark
-                                            ? const Color(0xFF6B6B80)
-                                            : Colors.grey.shade400,
+                                    size: 15,
+                                    color: colors.textLight,
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
@@ -2217,28 +2191,27 @@ class _TripScheduleDetailScreenState
                                 Divider(
                                   height: 28,
                                   thickness: 1,
-                                  color:
-                                      isDark ? const Color(0xFF2E2E38) : null,
+                                  color: colors.border,
                                 ),
                                 Text(
                                   meta.memo,
                                   style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 14,
                                     color: colors.textSecondary,
-                                    height: 1.5,
+                                    height: 1.6,
                                   ),
                                 ),
                               ],
                               Divider(
                                 height: 28,
                                 thickness: 1,
-                                color: isDark ? const Color(0xFF2E2E38) : null,
+                                color: colors.border,
                               ),
                               Text(
                                 '포털 및 추천 정보',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                   color: colors.textSecondary,
                                 ),
                               ),
@@ -2374,39 +2347,17 @@ class _TripScheduleDetailScreenState
                                 Divider(
                                   height: 28,
                                   thickness: 1,
-                                  color:
-                                      isDark ? const Color(0xFF2E2E38) : null,
+                                  color: colors.border,
                                 ),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: colors.primary,
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
+                                CustomButton(
+                                  text: '일정으로 확정',
+                                  icon: Icons.calendar_month_rounded,
+                                  size: ButtonSize.medium,
+                                  onPressed:
+                                      () => _showConfirmWishlistBottomSheet(
+                                        schedule,
+                                        workspace,
                                       ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.calendar_month_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text(
-                                      '일정으로 확정',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    onPressed:
-                                        () => _showConfirmWishlistBottomSheet(
-                                          schedule,
-                                          workspace,
-                                        ),
-                                  ),
                                 ),
                               ],
                             ],
@@ -2416,27 +2367,15 @@ class _TripScheduleDetailScreenState
 
                         // 2. Wishlist Vote Card (Only for wishlist items)
                         if (_isWishlist) ...[
-                          Container(
-                            padding: const EdgeInsets.all(20.0),
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color:
-                                    isDark
-                                        ? const Color(0xFF1E1E24)
-                                        : Colors.grey.shade100,
-                                width: 1.5,
-                              ),
-                            ),
+                          AppCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   '일정 찬반 투표',
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
                                     color: colors.textPrimary,
                                   ),
                                 ),
@@ -2449,36 +2388,27 @@ class _TripScheduleDetailScreenState
                                           Text(
                                             '찬성',
                                             style: TextStyle(
-                                              fontSize: 12,
-                                              color:
-                                                  isDark
-                                                      ? Colors.green.shade300
-                                                      : Colors.green,
-                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: colors.success,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
                                             '$yesVotes 명',
                                             style: TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.w900,
-                                              color:
-                                                  isDark
-                                                      ? Colors.green.shade300
-                                                      : Colors.green,
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w700,
+                                              color: colors.success,
                                             ),
                                           ),
                                         ],
                                       ),
                                     ),
                                     Container(
-                                      width: 1.5,
+                                      width: 1,
                                       height: 40,
-                                      color:
-                                          isDark
-                                              ? const Color(0xFF2E2E38)
-                                              : Colors.grey.shade100,
+                                      color: colors.border,
                                     ),
                                     Expanded(
                                       child: Column(
@@ -2486,28 +2416,18 @@ class _TripScheduleDetailScreenState
                                           Text(
                                             '반대',
                                             style: TextStyle(
-                                              fontSize: 12,
-                                              color:
-                                                  isDark
-                                                      ? Colors
-                                                          .redAccent
-                                                          .shade100
-                                                      : Colors.redAccent,
-                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: colors.danger,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
                                             '$noVotes 명',
                                             style: TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.w900,
-                                              color:
-                                                  isDark
-                                                      ? Colors
-                                                          .redAccent
-                                                          .shade100
-                                                      : Colors.redAccent,
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w700,
+                                              color: colors.danger,
                                             ),
                                           ),
                                         ],
@@ -2518,8 +2438,7 @@ class _TripScheduleDetailScreenState
                                 Divider(
                                   height: 28,
                                   thickness: 1,
-                                  color:
-                                      isDark ? const Color(0xFF2E2E38) : null,
+                                  color: colors.border,
                                 ),
                                 Row(
                                   children: [
@@ -2529,18 +2448,15 @@ class _TripScheduleDetailScreenState
                                           backgroundColor:
                                               isDark
                                                   ? const Color(0xFF1A2D22)
-                                                  : Colors.green.shade50,
-                                          foregroundColor:
-                                              isDark
-                                                  ? Colors.green.shade300
-                                                  : Colors.green.shade800,
+                                                  : AppColors.successLight,
+                                          foregroundColor: colors.success,
                                           elevation: 0,
                                           padding: const EdgeInsets.symmetric(
                                             vertical: 12,
                                           ),
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(
-                                              14,
+                                              12,
                                             ),
                                           ),
                                         ),
@@ -2551,7 +2467,7 @@ class _TripScheduleDetailScreenState
                                         label: const Text(
                                           '찬성',
                                           style: TextStyle(
-                                            fontWeight: FontWeight.bold,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                         onPressed:
@@ -2568,18 +2484,15 @@ class _TripScheduleDetailScreenState
                                           backgroundColor:
                                               isDark
                                                   ? const Color(0xFF2D1A1A)
-                                                  : Colors.red.shade50,
-                                          foregroundColor:
-                                              isDark
-                                                  ? Colors.redAccent.shade100
-                                                  : Colors.redAccent.shade700,
+                                                  : AppColors.dangerLight,
+                                          foregroundColor: colors.danger,
                                           elevation: 0,
                                           padding: const EdgeInsets.symmetric(
                                             vertical: 12,
                                           ),
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(
-                                              14,
+                                              12,
                                             ),
                                           ),
                                         ),
@@ -2590,7 +2503,7 @@ class _TripScheduleDetailScreenState
                                         label: const Text(
                                           '반대',
                                           style: TextStyle(
-                                            fontWeight: FontWeight.bold,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                         onPressed:
@@ -2606,14 +2519,13 @@ class _TripScheduleDetailScreenState
                                   Divider(
                                     height: 20,
                                     thickness: 1,
-                                    color:
-                                        isDark ? const Color(0xFF2E2E38) : null,
+                                    color: colors.border,
                                   ),
                                   Text(
                                     '참여 현황',
                                     style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
                                       color: colors.textSecondary,
                                     ),
                                   ),
@@ -2677,27 +2589,15 @@ class _TripScheduleDetailScreenState
 
                         // 3. Associated Place Card & Interactive Star Rating
                         if (associatedPlace != null) ...[
-                          Container(
-                            padding: const EdgeInsets.all(20.0),
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color:
-                                    isDark
-                                        ? const Color(0xFF1E1E24)
-                                        : Colors.grey.shade100,
-                                width: 1.5,
-                              ),
-                            ),
+                          AppCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   '연동된 여행 장소',
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
                                     color: colors.textPrimary,
                                   ),
                                 ),
@@ -2729,10 +2629,9 @@ class _TripScheduleDetailScreenState
                                           height: 46,
                                           alignment: Alignment.center,
                                           decoration: BoxDecoration(
-                                            color:
-                                                isDark
-                                                    ? const Color(0xFF1E2D3D)
-                                                    : Colors.blue.shade50,
+                                            color: colors.primary.withValues(
+                                              alpha: 0.1,
+                                            ),
                                             borderRadius: BorderRadius.circular(
                                               14,
                                             ),
@@ -2756,17 +2655,15 @@ class _TripScheduleDetailScreenState
                                                 associatedPlace.name,
                                                 style: TextStyle(
                                                   fontSize: 14,
-                                                  fontWeight: FontWeight.bold,
+                                                  fontWeight: FontWeight.w700,
                                                   color: colors.textPrimary,
-                                                  decoration:
-                                                      TextDecoration.underline,
                                                 ),
                                               ),
                                               const SizedBox(height: 4),
                                               Text(
                                                 associatedPlace.address,
                                                 style: TextStyle(
-                                                  fontSize: 11,
+                                                  fontSize: 12,
                                                   color: colors.textSecondary,
                                                 ),
                                                 maxLines: 1,
@@ -2775,10 +2672,11 @@ class _TripScheduleDetailScreenState
                                             ],
                                           ),
                                         ),
+                                        const SizedBox(width: 8),
                                         Icon(
                                           Icons.open_in_new_rounded,
                                           size: 16,
-                                          color: colors.textSecondary,
+                                          color: colors.textLight,
                                         ),
                                       ],
                                     ),
@@ -2787,194 +2685,253 @@ class _TripScheduleDetailScreenState
 
                                 // Interactive Rating Area (Only if confirmed schedule)
                                 if (!_isWishlist) ...[
-                                  Divider(
-                                    height: 28,
-                                    thickness: 1,
-                                    color:
-                                        isDark ? const Color(0xFF2C2C35) : null,
-                                  ),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '장소 평점 매기기',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: colors.textPrimary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            _ratingsCount > 0
-                                                ? '평균 ${_averageRating.toStringAsFixed(1)} ($_ratingsCount명 참여)'
-                                                : '아직 평가가 없습니다.',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: colors.textSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      _isLoadingRatings
-                                          ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                          : Row(
-                                            children: List.generate(5, (index) {
-                                              final starIndex = index + 1;
-                                              final isFilled =
-                                                  starIndex <= _myRating;
-                                              return GestureDetector(
-                                                onTap:
-                                                    () => _saveRating(
-                                                      associatedPlace.id,
-                                                      starIndex,
-                                                    ),
-                                                child: Icon(
-                                                  isFilled
-                                                      ? Icons.star_rounded
-                                                      : Icons
-                                                          .star_border_rounded,
-                                                  color:
-                                                      isFilled
-                                                          ? Colors.amber
-                                                          : (isDark
-                                                              ? Colors
-                                                                  .grey
-                                                                  .shade700
-                                                              : Colors
-                                                                  .grey
-                                                                  .shade300),
-                                                  size: 24,
-                                                ),
-                                              );
-                                            }),
-                                          ),
-                                    ],
-                                  ),
-                                  if (_detailedRatings.isNotEmpty) ...[
-                                    Divider(
-                                      height: 20,
-                                      thickness: 1,
+                                  const SizedBox(height: 16),
+                                  Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
                                       color:
                                           isDark
-                                              ? const Color(0xFF2C2C35)
-                                              : null,
+                                              ? AppCard.darkElevatedSurface
+                                              : colors.background,
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
-                                    Text(
-                                      '동행자 평가 피드백',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: colors.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    ListView.builder(
-                                      shrinkWrap: true,
-                                      physics:
-                                          const NeverScrollableScrollPhysics(),
-                                      itemCount: _detailedRatings.length,
-                                      itemBuilder: (context, idx) {
-                                        final rating = _detailedRatings[idx];
-                                        final name = rating['name'] as String;
-                                        final stars = rating['rating'] as int;
-                                        final avatarUrl =
-                                            rating['avatarUrl'] as String;
-
-                                        // Find member avatar URL as fallback
-                                        final member = workspace.members
-                                            .firstWhere(
-                                              (m) => m.id == rating['userId'],
-                                              orElse:
-                                                  () => TripMember(
-                                                    id:
-                                                        rating['userId']
-                                                            as String,
-                                                    name: name,
-                                                    role: 'viewer',
-                                                    status: 'accepted',
-                                                  ),
-                                            );
-                                        final finalAvatar =
-                                            avatarUrl.isNotEmpty
-                                                ? avatarUrl
-                                                : (member.avatarUrl ??
-                                                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200');
-
-                                        return Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 6.0,
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Row(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
                                                 children: [
-                                                  CircleAvatar(
-                                                    radius: 12,
-                                                    backgroundColor: AppColors
-                                                        .primary
-                                                        .withAlpha(20),
-                                                    backgroundImage:
-                                                        CachedNetworkImageProvider(
-                                                          finalAvatar,
-                                                        ),
-                                                  ),
-                                                  const SizedBox(width: 8),
                                                   Text(
-                                                    name,
+                                                    '장소 평점 매기기',
                                                     style: TextStyle(
                                                       fontSize: 13,
                                                       fontWeight:
-                                                          FontWeight.bold,
+                                                          FontWeight.w600,
                                                       color: colors.textPrimary,
                                                     ),
                                                   ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    _ratingsCount > 0
+                                                        ? '평균 ${_averageRating.toStringAsFixed(1)} · $_ratingsCount명 참여'
+                                                        : '아직 평가가 없습니다',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color:
+                                                          colors.textSecondary,
+                                                    ),
+                                                  ),
+                                                  if (_myRating > 0) ...[
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      '내 평점 $_myRating점 · 같은 별을 다시 누르면 취소',
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        color: colors.primary,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ],
                                               ),
-                                              Row(
-                                                children: List.generate(5, (
-                                                  starIdx,
-                                                ) {
-                                                  final isFilled =
-                                                      starIdx < stars;
-                                                  return Icon(
-                                                    isFilled
-                                                        ? Icons.star_rounded
-                                                        : Icons
-                                                            .star_border_rounded,
-                                                    color:
-                                                        isFilled
-                                                            ? Colors.amber
-                                                            : (isDark
-                                                                ? Colors
-                                                                    .grey
-                                                                    .shade800
-                                                                : Colors
-                                                                    .grey
-                                                                    .shade200),
-                                                    size: 14,
-                                                  );
-                                                }),
-                                              ),
-                                            ],
+                                            ),
+                                            _isLoadingRatings
+                                                ? const SizedBox(
+                                                  width: 20,
+                                                  height: 20,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                )
+                                                : Row(
+                                                  children: List.generate(5, (
+                                                    index,
+                                                  ) {
+                                                    final starIndex = index + 1;
+                                                    final isFilled =
+                                                        starIndex <= _myRating;
+                                                    return GestureDetector(
+                                                      onTap:
+                                                          () => _saveRating(
+                                                            associatedPlace.id,
+                                                            starIndex,
+                                                          ),
+                                                      child: Padding(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 1,
+                                                            ),
+                                                        child: Icon(
+                                                          isFilled
+                                                              ? Icons
+                                                                  .star_rounded
+                                                              : Icons
+                                                                  .star_border_rounded,
+                                                          color:
+                                                              isFilled
+                                                                  ? AppColors
+                                                                      .warning
+                                                                  : colors
+                                                                      .textLight,
+                                                          size: 26,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }),
+                                                ),
+                                          ],
+                                        ),
+                                        if (_detailedRatings.isNotEmpty) ...[
+                                          Divider(
+                                            height: 24,
+                                            thickness: 1,
+                                            color: colors.border,
                                           ),
-                                        );
-                                      },
+                                          Text(
+                                            '동행자 평가 피드백',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: colors.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          ListView.separated(
+                                            shrinkWrap: true,
+                                            physics:
+                                                const NeverScrollableScrollPhysics(),
+                                            itemCount: _detailedRatings.length,
+                                            separatorBuilder:
+                                                (context, idx) =>
+                                                    const SizedBox(height: 10),
+                                            itemBuilder: (context, idx) {
+                                              final rating =
+                                                  _detailedRatings[idx];
+                                              final name =
+                                                  rating['name'] as String;
+                                              final stars =
+                                                  rating['rating'] as int;
+                                              final avatarUrl =
+                                                  rating['avatarUrl'] as String;
+
+                                              // Find member avatar URL as fallback
+                                              final member = workspace.members
+                                                  .firstWhere(
+                                                    (m) =>
+                                                        m.id ==
+                                                        rating['userId'],
+                                                    orElse:
+                                                        () => TripMember(
+                                                          id:
+                                                              rating['userId']
+                                                                  as String,
+                                                          name: name,
+                                                          role: 'viewer',
+                                                          status: 'accepted',
+                                                        ),
+                                                  );
+                                              final rawAvatar =
+                                                  avatarUrl.isNotEmpty
+                                                      ? avatarUrl
+                                                      : (member.avatarUrl ?? '');
+                                              final finalAvatar =
+                                                  toPublicStorageUrl(
+                                                    rawAvatar.isNotEmpty
+                                                        ? rawAvatar
+                                                        : null,
+                                                  );
+
+                                              return Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      CircleAvatar(
+                                                        radius: 12,
+                                                        backgroundColor: colors
+                                                            .primary
+                                                            .withValues(
+                                                              alpha: 0.1,
+                                                            ),
+                                                        backgroundImage:
+                                                            finalAvatar.isNotEmpty
+                                                                ? CachedNetworkImageProvider(
+                                                                    finalAvatar,
+                                                                  )
+                                                                : null,
+                                                        child:
+                                                            finalAvatar.isEmpty
+                                                                ? Text(
+                                                                  name.isNotEmpty
+                                                                      ? name
+                                                                          .substring(
+                                                                            0,
+                                                                            1,
+                                                                          )
+                                                                          .toUpperCase()
+                                                                      : 'U',
+                                                                  style: TextStyle(
+                                                                    fontSize: 10,
+                                                                    color: colors
+                                                                        .primary,
+                                                                  ),
+                                                                )
+                                                                : null,
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Text(
+                                                        name,
+                                                        style: TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              colors
+                                                                  .textPrimary,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  Row(
+                                                    children: List.generate(5, (
+                                                      starIdx,
+                                                    ) {
+                                                      final isFilled =
+                                                          starIdx < stars;
+                                                      return Icon(
+                                                        isFilled
+                                                            ? Icons.star_rounded
+                                                            : Icons
+                                                                .star_border_rounded,
+                                                        color:
+                                                            isFilled
+                                                                ? AppColors
+                                                                    .warning
+                                                                : colors
+                                                                    .textLight,
+                                                        size: 14,
+                                                      );
+                                                    }),
+                                                  ),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ],
                             ),
@@ -2983,19 +2940,7 @@ class _TripScheduleDetailScreenState
                         ],
 
                         // 4. Share Links Card
-                        Container(
-                          padding: const EdgeInsets.all(20.0),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color:
-                                  isDark
-                                      ? const Color(0xFF1E1E24)
-                                      : Colors.grey.shade100,
-                              width: 1.5,
-                            ),
-                          ),
+                        AppCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -3006,8 +2951,8 @@ class _TripScheduleDetailScreenState
                                   Text(
                                     '🔗 관련 공유 링크',
                                     style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
                                       color: colors.textPrimary,
                                     ),
                                   ),
@@ -3023,8 +2968,8 @@ class _TripScheduleDetailScreenState
                                         child: Text(
                                           '+ 추가',
                                           style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
                                             color: colors.primary,
                                           ),
                                         ),
@@ -3032,7 +2977,7 @@ class _TripScheduleDetailScreenState
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
                               if (meta.links.isEmpty)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -3055,11 +3000,8 @@ class _TripScheduleDetailScreenState
                                   itemCount: meta.links.length,
                                   separatorBuilder:
                                       (context, idx) => Divider(
-                                        color:
-                                            isDark
-                                                ? const Color(0xFF2E2E38)
-                                                : Colors.grey.shade100,
-                                        height: 16,
+                                        color: colors.border,
+                                        height: 18,
                                       ),
                                   itemBuilder: (context, idx) {
                                     final link = meta.links[idx];
@@ -3138,12 +3080,9 @@ class _TripScheduleDetailScreenState
                                                           ? '유튜브 비디오 보기'
                                                           : '블로그 리뷰 보기'),
                                                   style: TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
                                                     color: colors.textPrimary,
-                                                    decoration:
-                                                        TextDecoration
-                                                            .underline,
                                                   ),
                                                 ),
                                                 const SizedBox(height: 2),
@@ -3183,19 +3122,7 @@ class _TripScheduleDetailScreenState
 
                         if (!_isWishlist) ...[
                           // 5. Associated Expenses Card
-                          Container(
-                            padding: const EdgeInsets.all(20.0),
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color:
-                                    isDark
-                                        ? const Color(0xFF1E1E24)
-                                        : Colors.grey.shade100,
-                                width: 1.5,
-                              ),
-                            ),
+                          AppCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -3206,8 +3133,8 @@ class _TripScheduleDetailScreenState
                                     Text(
                                       '연동 경비 지출',
                                       style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
                                         color: colors.textPrimary,
                                       ),
                                     ),
@@ -3226,8 +3153,8 @@ class _TripScheduleDetailScreenState
                                           child: Text(
                                             '+ 추가',
                                             style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
                                               color: colors.primary,
                                             ),
                                           ),
@@ -3324,8 +3251,7 @@ class _TripScheduleDetailScreenState
                                   Divider(
                                     height: 20,
                                     thickness: 1,
-                                    color:
-                                        isDark ? const Color(0xFF2E2E38) : null,
+                                    color: colors.border,
                                   ),
                                   Row(
                                     mainAxisAlignment:
@@ -3334,20 +3260,17 @@ class _TripScheduleDetailScreenState
                                       Text(
                                         '원화 정산 기준 총합',
                                         style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
                                           color: colors.textSecondary,
                                         ),
                                       ),
                                       Text(
                                         '총 ${totalExpenseAmount.toStringAsFixed(0)} ${workspace.trip.baseCurrency}',
                                         style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                          color:
-                                              isDark
-                                                  ? Colors.redAccent.shade100
-                                                  : Colors.redAccent,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.danger,
                                         ),
                                       ),
                                     ],
@@ -3360,19 +3283,7 @@ class _TripScheduleDetailScreenState
                         ],
 
                         // 6. Travel Photos Card (Grid & Viewer)
-                        Container(
-                          padding: const EdgeInsets.all(20.0),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color:
-                                  isDark
-                                      ? const Color(0xFF1E1E24)
-                                      : Colors.grey.shade100,
-                              width: 1.5,
-                            ),
-                          ),
+                        AppCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -3383,8 +3294,8 @@ class _TripScheduleDetailScreenState
                                   Text(
                                     '관련 추억 사진',
                                     style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
                                       color: colors.textPrimary,
                                     ),
                                   ),
@@ -3400,8 +3311,8 @@ class _TripScheduleDetailScreenState
                                         child: Text(
                                           '+ 추가',
                                           style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
                                             color: colors.primary,
                                           ),
                                         ),
@@ -3409,18 +3320,19 @@ class _TripScheduleDetailScreenState
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
                               if (_uploadingPhoto &&
                                   _photoUploadProgress.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 12.0),
                                   child: Row(
                                     children: [
-                                      const SizedBox(
+                                      SizedBox(
                                         width: 14,
                                         height: 14,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
+                                          color: colors.primary,
                                         ),
                                       ),
                                       const SizedBox(width: 10),
@@ -3437,15 +3349,25 @@ class _TripScheduleDetailScreenState
                               if (associatedPhotos.isEmpty)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 12.0,
+                                    vertical: 20.0,
                                   ),
                                   child: Center(
-                                    child: Text(
-                                      '이 일정과 연동된 사진이 아직 없습니다.',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: colors.textSecondary,
-                                      ),
+                                    child: Column(
+                                      children: [
+                                        Icon(
+                                          Icons.photo_outlined,
+                                          size: 28,
+                                          color: colors.textLight,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          '이 일정과 연동된 사진이 아직 없습니다',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 )
@@ -3479,10 +3401,16 @@ class _TripScheduleDetailScreenState
                                               (context) => Dialog(
                                                 backgroundColor:
                                                     Colors.transparent,
-                                                child: InteractiveViewer(
-                                                  child: CachedNetworkImage(
-                                                    imageUrl: fullImageUrl,
-                                                    fit: BoxFit.contain,
+                                                insetPadding:
+                                                    const EdgeInsets.all(16),
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                  child: InteractiveViewer(
+                                                    child: CachedNetworkImage(
+                                                      imageUrl: fullImageUrl,
+                                                      fit: BoxFit.contain,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -3497,14 +3425,23 @@ class _TripScheduleDetailScreenState
                                               (context, url) => Container(
                                                 color:
                                                     isDark
-                                                        ? const Color(
-                                                          0xFF2C2C35,
-                                                        )
-                                                        : Colors.grey.shade100,
+                                                        ? AppCard
+                                                            .darkElevatedSurface
+                                                        : colors.background,
                                               ),
                                           errorWidget:
-                                              (context, url, err) => const Icon(
-                                                Icons.broken_image,
+                                              (context, url, err) => Container(
+                                                color:
+                                                    isDark
+                                                        ? AppCard
+                                                            .darkElevatedSurface
+                                                        : colors.background,
+                                                alignment: Alignment.center,
+                                                child: Icon(
+                                                  Icons.broken_image_outlined,
+                                                  color: colors.textLight,
+                                                  size: 20,
+                                                ),
                                               ),
                                         ),
                                       ),
@@ -3523,6 +3460,31 @@ class _TripScheduleDetailScreenState
           ),
         );
       },
+    );
+  }
+}
+
+/// 헤더(SliverAppBar) 위에 떠 있는 수정/삭제 아이콘 버튼.
+/// 어떤 커버 이미지 위에서도 잘 보이도록 반투명 원형 배경을 적용한다.
+class _HeaderIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _HeaderIconButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.black.withAlpha(90),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
     );
   }
 }

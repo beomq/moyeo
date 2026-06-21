@@ -48,16 +48,16 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
   const [purchasePrice, setPurchasePrice] = useState("");
 
   const SHOP_CATEGORIES = [
-    { value: "alcohol", label: "🥃 주류" },
-    { value: "cosmetics", label: "💄 화장품" },
-    { value: "food", label: "🍫 식품" },
-    { value: "electronics", label: "🔌 전자제품" },
-    { value: "fashion", label: "👕 패션" },
-    { value: "etc", label: "📦 기타" }
+    { value: "alcohol", label: "주류" },
+    { value: "cosmetics", label: "화장품" },
+    { value: "food", label: "식품" },
+    { value: "electronics", label: "전자제품" },
+    { value: "fashion", label: "패션" },
+    { value: "etc", label: "기타" }
   ];
 
   function shopCategoryLabel(value: string): string {
-    return SHOP_CATEGORIES.find((c) => c.value === value)?.label ?? "📦 기타";
+    return SHOP_CATEGORIES.find((c) => c.value === value)?.label ?? "기타";
   }
 
   // 카테고리별 그룹핑
@@ -167,7 +167,7 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
             color: viewMode === "places" ? "white" : "var(--muted)"
           }}
         >
-          🗺️ 가고싶은 장소
+          가고싶은 장소
         </button>
         <button
           onClick={() => setViewMode("shopping")}
@@ -178,7 +178,7 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
             color: viewMode === "shopping" ? "white" : "var(--muted)"
           }}
         >
-          🛍️ 사고싶은 물건
+          사고싶은 물건
         </button>
       </div>
 
@@ -354,7 +354,7 @@ export function WishlistClient({ trip, wishlistSchedules, places, members, sched
                             color: item.isPurchased ? "var(--muted)" : "var(--secondary)"
                           }}
                         >
-                          {item.isPurchased ? "↩️ 구매 취소" : "✓ 구매 완료"}
+                          {item.isPurchased ? "구매 취소" : "✓ 구매 완료"}
                         </button>
                       </div>
                     );

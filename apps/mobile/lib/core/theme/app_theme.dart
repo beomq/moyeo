@@ -20,7 +20,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   final Color warning;
   final Color info;
   final Color success;
-  
+
   final Color borderDark;
   final Color primaryLight;
   final Color wishBorder;
@@ -116,7 +116,8 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       primaryLight: Color.lerp(primaryLight, other.primaryLight, t)!,
       wishBorder: Color.lerp(wishBorder, other.wishBorder, t)!,
       catBackground: Color.lerp(catBackground, other.catBackground, t)!,
-      dropdownBackground: Color.lerp(dropdownBackground, other.dropdownBackground, t)!,
+      dropdownBackground:
+          Color.lerp(dropdownBackground, other.dropdownBackground, t)!,
       ampmBackground: Color.lerp(ampmBackground, other.ampmBackground, t)!,
       ampmText: Color.lerp(ampmText, other.ampmText, t)!,
     );
@@ -125,7 +126,8 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
 
 // BuildContext 확장 헬퍼
 extension AppThemeContext on BuildContext {
-  AppColorsExtension get colors => Theme.of(this).extension<AppColorsExtension>()!;
+  AppColorsExtension get colors =>
+      Theme.of(this).extension<AppColorsExtension>()!;
 }
 
 // 런타임에 다크/라이트 값을 동적으로 가지는 const Color 클래스 정의
@@ -141,13 +143,9 @@ class ThemeColor extends Color {
 
 class AppColors {
   // 글로벌 테마 상태 보관
-  static ThemeMode _globalThemeMode = ThemeMode.light;
-  static set globalThemeMode(ThemeMode mode) {
-    _globalThemeMode = mode;
-  }
-  static ThemeMode get globalThemeMode => _globalThemeMode;
+  static ThemeMode globalThemeMode = ThemeMode.light;
 
-  static bool get isDark => _globalThemeMode == ThemeMode.dark;
+  static bool get isDark => globalThemeMode == ThemeMode.dark;
 
   // context를 통해 현재 테마의 색상을 동적 획득하는 통로
   static AppColorsExtension of(BuildContext context) => context.colors;
@@ -161,7 +159,7 @@ class AppColors {
   static const Color textSecondary = ThemeColor(0xFF6B7280, 0xFF9090A8);
   static const Color textLight = ThemeColor(0xFF9CA3AF, 0xFF6B6B80);
   static const Color border = ThemeColor(0xFFE5E7EB, 0xFF1E1E24);
-  
+
   static const Color borderDark = ThemeColor(0xFFD1D5DB, 0xFF2A2A38);
   static const Color primaryLight = ThemeColor(0xFFEEF2F6, 0xFFA89EFF);
   static const Color wishBorder = ThemeColor(0xFFE5E7EB, 0x337B6EF6);
@@ -179,7 +177,7 @@ class AppColors {
   static const Color warningLight = ThemeColor(0xFFFFFBEB, 0xFF2D2214);
   static const Color infoLight = ThemeColor(0xFFEFF6FF, 0xFF14202D);
   static const Color successLight = ThemeColor(0xFFECFDF5, 0xFF142D20);
-  
+
   static const Color kakaoYellow = Color(0xFFFEE500);
   static const Color kakaoText = Color(0xFF191919);
 
@@ -194,7 +192,7 @@ class AppTextStyles {
     fontWeight: FontWeight.bold,
     color: AppColors.textPrimary,
   );
-  
+
   static const TextStyle titleMedium = TextStyle(
     fontSize: 18,
     fontWeight: FontWeight.bold,
@@ -210,7 +208,7 @@ class AppTextStyles {
     fontSize: 14,
     color: AppColors.textSecondary,
   );
-  
+
   static const TextStyle caption = TextStyle(
     fontSize: 12,
     color: AppColors.textLight,
@@ -230,7 +228,10 @@ class AppDecorations {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return [
       BoxShadow(
-        color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.07),
+        color:
+            isDark
+                ? Colors.black.withValues(alpha: 0.3)
+                : Colors.black.withValues(alpha: 0.07),
         blurRadius: 14,
         offset: const Offset(0, 4),
       ),
@@ -239,89 +240,95 @@ class AppDecorations {
 }
 
 // 라이트 테마 정의
-final lightTheme = AppComponentThemes.apply(dark: false, ThemeData(
-  useMaterial3: true,
-  brightness: Brightness.light,
-  fontFamily: 'SUIT',
-  primaryColor: const Color(0xFF4F46E5),
-  scaffoldBackgroundColor: const Color(0xFFF9FAFB),
-  cardColor: Colors.white,
-  appBarTheme: const AppBarTheme(
-    backgroundColor: Colors.white,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    iconTheme: IconThemeData(color: Color(0xFF111827)),
-    titleTextStyle: TextStyle(
-      color: Color(0xFF111827),
-      fontSize: 18,
-      fontWeight: FontWeight.bold,
+final lightTheme = AppComponentThemes.apply(
+  dark: false,
+  ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    fontFamily: 'SUIT',
+    primaryColor: const Color(0xFF4F46E5),
+    scaffoldBackgroundColor: const Color(0xFFF9FAFB),
+    cardColor: Colors.white,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      iconTheme: IconThemeData(color: Color(0xFF111827)),
+      titleTextStyle: TextStyle(
+        color: Color(0xFF111827),
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+      ),
     ),
+    extensions: const [
+      AppColorsExtension(
+        primary: Color(0xFF4F46E5),
+        secondary: Color(0xFF10B981),
+        background: Color(0xFFF9FAFB),
+        surface: Colors.white,
+        textPrimary: Color(0xFF111827),
+        textSecondary: Color(0xFF6B7280),
+        textLight: Color(0xFF9CA3AF),
+        border: Color(0xFFE5E7EB),
+        danger: Color(0xFFEF4444),
+        warning: Color(0xFFF59E0B),
+        info: Color(0xFF3B82F6),
+        success: Color(0xFF10B981),
+        borderDark: Color(0xFFD1D5DB),
+        primaryLight: Color(0xFFEEF2F6),
+        wishBorder: Color(0xFFE5E7EB),
+        catBackground: Color(0xFFF3F4F6),
+        dropdownBackground: Colors.white,
+        ampmBackground: Color(0xFFF3F4F6),
+        ampmText: Color(0xFF1F2937),
+      ),
+    ],
   ),
-  extensions: const [
-    AppColorsExtension(
-      primary: Color(0xFF4F46E5),
-      secondary: Color(0xFF10B981),
-      background: Color(0xFFF9FAFB),
-      surface: Colors.white,
-      textPrimary: Color(0xFF111827),
-      textSecondary: Color(0xFF6B7280),
-      textLight: Color(0xFF9CA3AF),
-      border: Color(0xFFE5E7EB),
-      danger: Color(0xFFEF4444),
-      warning: Color(0xFFF59E0B),
-      info: Color(0xFF3B82F6),
-      success: Color(0xFF10B981),
-      borderDark: Color(0xFFD1D5DB),
-      primaryLight: Color(0xFFEEF2F6),
-      wishBorder: Color(0xFFE5E7EB),
-      catBackground: Color(0xFFF3F4F6),
-      dropdownBackground: Colors.white,
-      ampmBackground: Color(0xFFF3F4F6),
-      ampmText: Color(0xFF1F2937),
-    ),
-  ],
-));
+);
 
 // 다크 테마 정의 (HTML 시안 반영)
-final darkTheme = AppComponentThemes.apply(dark: true, ThemeData(
-  useMaterial3: true,
-  brightness: Brightness.dark,
-  fontFamily: 'SUIT',
-  primaryColor: const Color(0xFF7B6EF6),
-  scaffoldBackgroundColor: const Color(0xFF0D0D0F),
-  cardColor: const Color(0xFF161619),
-  appBarTheme: const AppBarTheme(
-    backgroundColor: Color(0xFF161619),
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    iconTheme: IconThemeData(color: Color(0xFFE8E8F0)),
-    titleTextStyle: TextStyle(
-      color: Color(0xFFE8E8F0),
-      fontSize: 18,
-      fontWeight: FontWeight.bold,
+final darkTheme = AppComponentThemes.apply(
+  dark: true,
+  ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    fontFamily: 'SUIT',
+    primaryColor: const Color(0xFF7B6EF6),
+    scaffoldBackgroundColor: const Color(0xFF0D0D0F),
+    cardColor: const Color(0xFF161619),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF161619),
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      iconTheme: IconThemeData(color: Color(0xFFE8E8F0)),
+      titleTextStyle: TextStyle(
+        color: Color(0xFFE8E8F0),
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+      ),
     ),
+    extensions: const [
+      AppColorsExtension(
+        primary: Color(0xFF7B6EF6),
+        secondary: Color(0xFF10B981),
+        background: Color(0xFF0D0D0F),
+        surface: Color(0xFF161619),
+        textPrimary: Color(0xFFE8E8F0),
+        textSecondary: Color(0xFF9090A8),
+        textLight: Color(0xFF6B6B80),
+        border: Color(0xFF1E1E24),
+        danger: Color(0xFFEF4444),
+        warning: Color(0xFFF59E0B),
+        info: Color(0xFF3B82F6),
+        success: Color(0xFF10B981),
+        borderDark: Color(0xFF2A2A38),
+        primaryLight: Color(0xFFA89EFF),
+        wishBorder: Color(0x337B6EF6),
+        catBackground: Color(0xFF1E1E24),
+        dropdownBackground: Color(0xFF1A1A22),
+        ampmBackground: Color(0xFF1E1E24),
+        ampmText: Color(0xFFE8E8F0),
+      ),
+    ],
   ),
-  extensions: const [
-    AppColorsExtension(
-      primary: Color(0xFF7B6EF6),
-      secondary: Color(0xFF10B981),
-      background: Color(0xFF0D0D0F),
-      surface: Color(0xFF161619),
-      textPrimary: Color(0xFFE8E8F0),
-      textSecondary: Color(0xFF9090A8),
-      textLight: Color(0xFF6B6B80),
-      border: Color(0xFF1E1E24),
-      danger: Color(0xFFEF4444),
-      warning: Color(0xFFF59E0B),
-      info: Color(0xFF3B82F6),
-      success: Color(0xFF10B981),
-      borderDark: Color(0xFF2A2A38),
-      primaryLight: Color(0xFFA89EFF),
-      wishBorder: Color(0x337B6EF6),
-      catBackground: Color(0xFF1E1E24),
-      dropdownBackground: Color(0xFF1A1A22),
-      ampmBackground: Color(0xFF1E1E24),
-      ampmText: Color(0xFFE8E8F0),
-    ),
-  ],
-));
+);

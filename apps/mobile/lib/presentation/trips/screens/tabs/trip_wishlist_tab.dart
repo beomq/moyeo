@@ -5,15 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../../data/models/trip_models.dart';
+import '../../../../core/config.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/util/storage_url.dart';
 import '../../../../core/constants.dart';
+import '../../../../data/models/trip_models.dart';
+import '../../../../data/providers/auth_provider.dart';
 import '../../viewmodels/trip_workspace_viewmodel.dart';
 import '../../viewmodels/shopping_list_viewmodel.dart';
 import '../../viewmodels/trip_dashboard_viewmodel.dart';
+import '../../viewmodels/trip_schedule_viewmodel.dart';
 import '../../widgets/schedule_ui_helpers.dart';
+import '../../widgets/trip_member_access.dart';
 import '../../../../core/util/currency_util.dart';
-import '../../../../core/util/result.dart';
 import '../../../common_widgets/custom_dropdown.dart';
 
 class TripWishlistTab extends ConsumerStatefulWidget {
@@ -27,9 +31,13 @@ class TripWishlistTab extends ConsumerStatefulWidget {
 
 class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
   String _viewMode = 'places'; // 'places' or 'shopping'
-  String? _currentUserId;
-  late bool _isViewer;
   bool _requestedPhotoRefresh = false;
+
+  String? get _currentUserId => ref.read(currentUserProvider)?.id;
+
+  bool get _isViewer {
+    return resolveTripMemberAccess(widget.workspace, _currentUserId).isViewer;
+  }
 
   // Shopping Category States
   String _selectedShoppingCategory = '전체';
@@ -46,8 +54,6 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
   @override
   void initState() {
     super.initState();
-    _currentUserId = Supabase.instance.client.auth.currentUser?.id;
-    _updateRoles();
     _initShoppingList();
     _ensurePhotosLoaded();
   }
@@ -56,8 +62,6 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
   void didUpdateWidget(covariant TripWishlistTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.workspace != widget.workspace) {
-      _currentUserId = Supabase.instance.client.auth.currentUser?.id;
-      _updateRoles();
       _ensurePhotosLoaded();
     }
     if (oldWidget.workspace.shoppingItems != widget.workspace.shoppingItems) {
@@ -75,20 +79,6 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
           )
           .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
     });
-  }
-
-  void _updateRoles() {
-    final member = widget.workspace.members.firstWhere(
-      (m) => m.id == _currentUserId,
-      orElse:
-          () => TripMember(
-            id: _currentUserId ?? '',
-            name: '사용자',
-            role: 'viewer',
-            status: 'accepted',
-          ),
-    );
-    _isViewer = member.role == 'viewer';
   }
 
   void _initShoppingList() {
@@ -140,49 +130,24 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
 
   // Vote handlers
   Future<void> _voteOnWishlistPlace(String scheduleId, bool vote) async {
-    final client = Supabase.instance.client;
     final userId = _currentUserId;
     if (userId == null) return;
 
-    try {
-      final existing =
-          await client
-              .from('schedule_votes')
-              .select('id')
-              .eq('schedule_id', scheduleId)
-              .eq('user_id', userId)
-              .maybeSingle();
+    final result = await ref
+        .read(tripScheduleViewModelProvider(widget.workspace.trip.id).notifier)
+        .setWishlistVote(scheduleId: scheduleId, userId: userId, vote: vote);
 
-      if (existing != null) {
-        await client
-            .from('schedule_votes')
-            .update({'vote': vote})
-            .eq('id', existing['id']);
-      } else {
-        await client.from('schedule_votes').upsert({
-          'trip_id': widget.workspace.trip.id,
-          'schedule_id': scheduleId,
-          'user_id': userId,
-          'vote': vote,
-        });
-      }
-
-      await ref
-          .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
-          )
-          .loadWorkspace(widget.workspace.trip.id);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('투표 업데이트 실패: $e')));
-      }
-    }
+    if (!mounted) return;
+    result.when(
+      success: (_) {},
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString()))),
+    );
   }
 
   Future<void> _deleteWishlistPlace(String scheduleId) async {
-    final client = Supabase.instance.client;
     final confirm = await showDialog<bool>(
       context: context,
       builder:
@@ -204,20 +169,20 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
     );
 
     if (confirm == true) {
-      try {
-        await client.from('schedules').delete().eq('id', scheduleId);
-        await ref
-            .read(
-              tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
-            )
-            .loadWorkspace(widget.workspace.trip.id);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('삭제 실패: $e')));
-        }
-      }
+      final result = await ref
+          .read(
+            tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
+          )
+          .deleteSchedule(scheduleId);
+
+      if (!mounted) return;
+      result.when(
+        success: (_) {},
+        failure:
+            (error) => ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error.toString()))),
+      );
     }
   }
 
@@ -471,7 +436,7 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
                                 final coverImage = item['coverImage'] ?? '';
                                 final finalPhoto =
                                     photoName != null
-                                        ? 'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=${Uri.encodeComponent(photoName)}'
+                                        ? Config.googlePlacesPhotoUrl(photoName)
                                         : coverImage;
 
                                 return ListTile(
@@ -538,7 +503,7 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.05),
+                              color: AppColors.primary.withValues(alpha: 0.05),
                               border: Border.all(
                                 color: AppColors.primary,
                                 width: 1.5,
@@ -680,7 +645,9 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
                                   selectedGooglePlace!['photoName'] as String?;
                               if (photoName != null && photoName.isNotEmpty) {
                                 final coverUrl =
-                                    '/api/places/photo?name=${Uri.encodeComponent(photoName)}';
+                                    Config.googlePlacesPhotoProxyPath(
+                                      photoName,
+                                    );
                                 finalMemo =
                                     '[coverImage: $coverUrl]\n$finalMemo';
                               } else {
@@ -1059,23 +1026,19 @@ class _TripWishlistTabState extends ConsumerState<TripWishlistTab> {
           }
 
           if (rawCover.isNotEmpty) {
-            if (rawCover.startsWith('http') || rawCover.startsWith('file://')) {
-              placeImageUrl = rawCover;
-            } else if (rawCover.startsWith('/')) {
+            if (rawCover.startsWith('/')) {
               final pathOnly = rawCover.replaceFirst(
                 '/api/places/photo?name=',
                 '',
               );
-              placeImageUrl =
-                  'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=$pathOnly';
+              placeImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(
+                pathOnly,
+              );
             } else {
-              placeImageUrl = Supabase.instance.client.storage
-                  .from('trip-assets')
-                  .getPublicUrl(rawCover);
+              placeImageUrl = toPublicStorageUrl(rawCover);
             }
           } else {
-            placeImageUrl =
-                'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=${Uri.encodeComponent(linkedPlace.name)}';
+            placeImageUrl = Config.googlePlacesPhotoUrl(linkedPlace.name);
           }
         }
 

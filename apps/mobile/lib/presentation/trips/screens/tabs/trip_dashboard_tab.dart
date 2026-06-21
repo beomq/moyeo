@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/config.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/avatar_helper.dart';
+import '../../../../core/util/storage_url.dart';
 import '../../viewmodels/trip_dashboard_viewmodel.dart';
 import '../../viewmodels/trip_dashboard_state.dart';
 import '../../viewmodels/trip_workspace_viewmodel.dart';
+import '../../widgets/trip_member_access.dart';
 import '../../../../core/util/currency_util.dart';
 
 class TripDashboardTab extends ConsumerStatefulWidget {
@@ -21,17 +25,16 @@ class TripDashboardTab extends ConsumerStatefulWidget {
 }
 
 class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
-  String? _currentUserId;
-  late String _currentUserRole;
-  late bool _isOwner;
-  late bool _isViewer;
-  String _treasurerId = "";
+  String? get _currentUserId => ref.read(currentUserProvider)?.id;
+  TripMemberAccess get _memberAccess =>
+      resolveTripMemberAccess(widget.workspace, _currentUserId);
+  bool get _isOwner => _memberAccess.isOwner;
+  bool get _isViewer => _memberAccess.isViewer;
+  String get _treasurerId => resolveTripTreasurerId(widget.workspace);
 
   @override
   void initState() {
     super.initState();
-    _currentUserId = Supabase.instance.client.auth.currentUser?.id;
-    _updateRoles();
     _triggerInit();
   }
 
@@ -39,50 +42,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
   void didUpdateWidget(covariant TripDashboardTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.workspace != widget.workspace) {
-      _currentUserId = Supabase.instance.client.auth.currentUser?.id;
-      _updateRoles();
       _triggerInit();
-    }
-  }
-
-  void _updateRoles() {
-    final member = widget.workspace.members.firstWhere(
-      (m) => m.id == _currentUserId,
-      orElse:
-          () => TripMember(
-            id: _currentUserId ?? '',
-            name: '사용자',
-            role: 'viewer',
-            status: 'accepted',
-          ),
-    );
-    _currentUserRole = member.role;
-    _isOwner = _currentUserRole == 'owner';
-    _isViewer = _currentUserRole == 'viewer';
-
-    // Parse Treasurer
-    try {
-      if (widget.workspace.trip.description.startsWith("{")) {
-        final parsed = jsonDecode(widget.workspace.trip.description);
-        _treasurerId = parsed['treasurerId'] ?? "";
-      }
-    } catch (_) {}
-
-    if (_treasurerId.isEmpty) {
-      final owner = widget.workspace.members.firstWhere(
-        (m) => m.role == 'owner',
-        orElse:
-            () =>
-                widget.workspace.members.isNotEmpty
-                    ? widget.workspace.members.first
-                    : TripMember(
-                      id: '',
-                      name: '',
-                      role: 'owner',
-                      status: 'accepted',
-                    ),
-      );
-      _treasurerId = owner.id;
     }
   }
 
@@ -97,18 +57,17 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
   }
 
   // Helper to parse cover image url
+  // ignore: unused_element
   String _getCoverImageUrl() {
     try {
       if (widget.workspace.trip.description.startsWith("{")) {
         final parsed = jsonDecode(widget.workspace.trip.description);
         final path = parsed['coverImageUrl'] ?? "";
         if (path.isNotEmpty) {
-          if (path.startsWith('http') || path.startsWith('/api')) {
+          if (path.startsWith('/api')) {
             return path;
           }
-          return Supabase.instance.client.storage
-              .from('trip-assets')
-              .getPublicUrl(path);
+          return toPublicStorageUrl(path);
         }
       }
     } catch (_) {}
@@ -116,6 +75,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
   }
 
   // D-Day Display Text
+  // ignore: unused_element
   String _getDayDisplayText() {
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
@@ -163,9 +123,8 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
               .single();
 
       final token = response['token'] as String;
-      final inviteLink = 'io.moyeo://trips/invite/$token';
-      final webInviteLink =
-          'https://trip-compass-moyeo.vercel.app/trips/invite/$token';
+      final inviteLink = Config.tripInviteDeepLink(token);
+      final webInviteLink = Config.tripInviteWebUrl(token);
 
       await Clipboard.setData(ClipboardData(text: webInviteLink));
 
@@ -199,6 +158,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
   }
 
   // edit trip details
+  // ignore: unused_element
   void _showEditTripSheet() {
     final titleController = TextEditingController(
       text: widget.workspace.trip.title,
@@ -365,6 +325,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
   }
 
   // leave or delete trip
+  // ignore: unused_element
   Future<void> _handleLeaveOrDeleteTrip() async {
     final client = Supabase.instance.client;
     if (_isOwner) {
@@ -749,7 +710,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                   ? []
                   : [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -795,7 +756,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                 ? []
                 : [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
+                    color: Colors.black.withValues(alpha: 0.03),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -876,7 +837,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                   ? []
                   : [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -922,7 +883,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                 ? []
                 : [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
+                    color: Colors.black.withValues(alpha: 0.03),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -1054,8 +1015,8 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                                     decoration: BoxDecoration(
                                       color:
                                           isSelected
-                                              ? AppColors.primary.withOpacity(
-                                                0.08,
+                                              ? AppColors.primary.withValues(
+                                                alpha: 0.08,
                                               )
                                               : AppColors.of(context).surface,
                                       borderRadius: BorderRadius.circular(16),
@@ -1701,24 +1662,18 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                   }
 
                   if (rawCover.isNotEmpty) {
-                    if (rawCover.startsWith('http') ||
-                        rawCover.startsWith('file://')) {
-                      placeImageUrl = rawCover;
-                    } else if (rawCover.startsWith('/')) {
+                    if (rawCover.startsWith('/')) {
                       final pathOnly = rawCover.replaceFirst(
                         '/api/places/photo?name=',
                         '',
                       );
                       placeImageUrl =
-                          'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=$pathOnly';
+                          Config.googlePlacesPhotoUrlFromEncodedName(pathOnly);
                     } else {
-                      placeImageUrl = Supabase.instance.client.storage
-                          .from('trip-assets')
-                          .getPublicUrl(rawCover);
+                      placeImageUrl = toPublicStorageUrl(rawCover);
                     }
                   } else {
-                    placeImageUrl =
-                        'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=${Uri.encodeComponent(place.name)}';
+                    placeImageUrl = Config.googlePlacesPhotoUrl(place.name);
                   }
                 }
 
@@ -1864,7 +1819,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     return Center(
       child: Icon(
         iconData,
-        color: AppColors.textSecondary.withOpacity(0.5),
+        color: AppColors.textSecondary.withValues(alpha: 0.5),
         size: 20,
       ),
     );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/trip_models.dart';
 import '../../common_widgets/custom_dropdown.dart';
@@ -180,8 +181,10 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
       if (_linkedGooglePlace != null) {
         String coverUrl = '';
         if (_linkedGooglePlace!.photoName != null) {
-          coverUrl =
-              '/api/places/photo?name=${Uri.encodeComponent(_linkedGooglePlace!.photoName!)}&maxWidthPx=800';
+          coverUrl = Config.googlePlacesPhotoProxyPath(
+            _linkedGooglePlace!.photoName!,
+            maxWidthPx: 800,
+          );
         } else if (_linkedGooglePlace!.coverImage != null) {
           coverUrl = _linkedGooglePlace!.coverImage!;
         }
@@ -462,6 +465,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                                     if (response.data != null &&
                                                         response.data['results'] !=
                                                             null) {
+                                                      if (!mounted) return;
                                                       setState(() {
                                                         _searchResults =
                                                             response.data['results']
@@ -471,7 +475,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                                       });
                                                     }
                                                   } catch (e) {
-                                                    if (mounted) {
+                                                    if (context.mounted) {
                                                       ScaffoldMessenger.of(
                                                         context,
                                                       ).showSnackBar(
@@ -483,9 +487,11 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                                       );
                                                     }
                                                   } finally {
-                                                    setState(() {
-                                                      _isSearching = false;
-                                                    });
+                                                    if (mounted) {
+                                                      setState(() {
+                                                        _isSearching = false;
+                                                      });
+                                                    }
                                                   }
                                                 },
                                         style: ElevatedButton.styleFrom(
@@ -561,7 +567,9 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                               item['coverImage'] ?? '';
                                           final finalPhoto =
                                               photoName != null
-                                                  ? 'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=${Uri.encodeComponent(photoName)}'
+                                                  ? Config.googlePlacesPhotoUrl(
+                                                    photoName,
+                                                  )
                                                   : coverImage;
 
                                           return ListTile(
