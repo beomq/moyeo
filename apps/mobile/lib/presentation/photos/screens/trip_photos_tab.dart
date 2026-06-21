@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/presentation/photos/viewmodels/photo_list_viewmodel.dart';
@@ -268,7 +268,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final currentUserId = ref.watch(currentUserProvider)?.id;
     final currentUserMember = widget.workspace.members.firstWhere(
       (m) => m.id == currentUserId,
       orElse:

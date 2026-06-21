@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/core/util/storage_url.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
@@ -228,9 +228,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
           placeImageUrl =
               'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=$pathOnly';
         } else {
-          placeImageUrl = Supabase.instance.client.storage
-              .from('trip-assets')
-              .getPublicUrl(rawCover);
+          placeImageUrl = toPublicStorageUrl(rawCover);
         }
       } else if (place != null) {
         placeImageUrl =
@@ -569,9 +567,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
           placeImageUrl =
               'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=$pathOnly';
         } else {
-          placeImageUrl = Supabase.instance.client.storage
-              .from('trip-assets')
-              .getPublicUrl(rawCover);
+          placeImageUrl = toPublicStorageUrl(rawCover);
         }
       } else if (place != null) {
         placeImageUrl =

@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/constants.dart';
@@ -11,6 +9,7 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_filter_chips.dart';
@@ -258,26 +257,20 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                                       : trimmedQuery;
 
                                   try {
-                                    final response = await Supabase
-                                        .instance.client.functions
-                                        .invoke(
-                                      'google-places',
-                                      queryParameters: {
-                                        'action': 'search',
+                                    final result = await ref
+                                        .read(tripRepositoryProvider)
+                                        .searchGooglePlaces(searchQuery);
+
+                                    result.when(
+                                      success: (results) {
+                                        setModalState(() {
+                                          googleSearchResults = results;
+                                        });
                                       },
-                                      body: {'query': searchQuery},
-                                      headers: {
-                                        'Content-Type': 'application/json',
+                                      failure: (e) {
+                                        throw e;
                                       },
                                     );
-
-                                    if (response.data != null &&
-                                        response.data['results'] != null) {
-                                      setModalState(() {
-                                        googleSearchResults = response
-                                            .data['results'] as List<dynamic>;
-                                      });
-                                    }
                                   } catch (e) {
                                     if (modalContext.mounted) {
                                       ScaffoldMessenger.of(modalContext)
@@ -588,68 +581,41 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     required double lat,
     required double lng,
   }) async {
-    final client = Supabase.instance.client;
     final tripId = widget.workspace.trip.id;
     final userId = _currentUserId;
     if (userId == null) return;
 
-    try {
-      final placeRow = await client
-          .from('places')
-          .insert({
-            'trip_id': tripId,
-            'name': name,
-            'address': address.isEmpty ? null : address,
-            'lat': lat,
-            'lng': lng,
-            'category': category.name,
-            'memo': memo.isEmpty ? null : memo,
-            'is_wishlist': true,
-            'created_by': userId,
-          })
-          .select('id')
-          .single();
-
-      final newPlaceId = placeRow['id'] as String;
-
-      final tripRow = await client
-          .from('trips')
-          .select('start_date')
-          .eq('id', tripId)
-          .single();
-      final startDate = tripRow['start_date'] as String;
-      final startAt = '${startDate}T00:00:00+09:00';
-
-      final desc = jsonEncode({'memo': memo, 'links': const []});
-
-      await client.from('schedules').insert({
-        'trip_id': tripId,
-        'place_id': newPlaceId,
-        'title': name,
-        'description': desc,
-        'start_at': startAt,
-        'end_at': startAt,
-        'sort_order': 1,
-        'created_by': userId,
-        'status': 'wishlist',
-      });
-
-      await ref
-          .read(tripWorkspaceViewModelProvider(tripId).notifier)
-          .loadWorkspace(tripId);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('가고싶은 장소가 성공적으로 추가되었습니다.')),
+    final result = await ref
+        .read(tripWorkspaceViewModelProvider(tripId).notifier)
+        .addWishlistPlace(
+          name: name,
+          address: address,
+          category: category.name,
+          memo: memo,
+          lat: lat,
+          lng: lng,
         );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('장소 추가 실패: $e')),
-        );
-      }
-    }
+
+    result.when(
+      success: (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('가고싶은 장소가 성공적으로 추가되었습니다.')),
+          );
+        }
+      },
+      failure: (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '장소 추가 실패: ${e.toString().replaceAll('Exception: ', '')}',
+              ),
+            ),
+          );
+        }
+      },
+    );
   }
 
   Widget _buildEmptyWishlist(bool isTotalEmpty) {

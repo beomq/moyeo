@@ -188,6 +188,33 @@ class TripWorkspaceViewModel
       failure: (e) => Result.failure(e),
     );
   }
+
+  // 위시리스트 장소/일정 추가 및 워크스페이스 업데이트
+  Future<Result<void, Exception>> addWishlistPlace({
+    required String name,
+    required String address,
+    required String category,
+    required String memo,
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _tripRepository.addWishlistPlace(
+      tripId: tripId,
+      name: name,
+      address: address,
+      category: category,
+      memo: memo,
+      lat: lat,
+      lng: lng,
+    );
+    return result.when(
+      success: (_) async {
+        await loadWorkspace(tripId);
+        return const Result.success(null);
+      },
+      failure: (e) => Result.failure(e),
+    );
+  }
 }
 
 // Riverpod NotifierProvider.family 정의

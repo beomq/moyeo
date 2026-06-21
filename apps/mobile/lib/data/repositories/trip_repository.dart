@@ -1843,6 +1843,72 @@ class TripRepository {
       return Result.failure(Exception('총무 변경 중 오류 발생: $e'));
     }
   }
+
+  // 위시리스트 장소 및 일정 추가
+  Future<Result<void, Exception>> addWishlistPlace({
+    required String tripId,
+    required String name,
+    required String address,
+    required String category,
+    required String memo,
+    required double lat,
+    required double lng,
+  }) async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
+      // 1. place 등록
+      final placeRow = await _client
+          .from('places')
+          .insert({
+            'trip_id': tripId,
+            'name': name,
+            'address': address.isEmpty ? null : address,
+            'lat': lat,
+            'lng': lng,
+            'category': category,
+            'memo': memo.isEmpty ? null : memo,
+            'is_wishlist': true,
+            'created_by': userId,
+          })
+          .select('id')
+          .single();
+
+      final newPlaceId = placeRow['id'] as String;
+
+      // 2. start_date 조회
+      final tripRow = await _client
+          .from('trips')
+          .select('start_date')
+          .eq('id', tripId)
+          .single();
+      final startDate = tripRow['start_date'] as String;
+      final startAt = '${startDate}T00:00:00+09:00';
+
+      // 3. schedule 등록 (status: wishlist)
+      final desc = jsonEncode({'memo': memo, 'links': const []});
+      await _client.from('schedules').insert({
+        'trip_id': tripId,
+        'place_id': newPlaceId,
+        'title': name,
+        'description': desc,
+        'start_at': startAt,
+        'end_at': startAt,
+        'sort_order': 1,
+        'created_by': userId,
+        'status': 'wishlist',
+      });
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('장소 추가 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('장소 추가 중 오류 발생: $e'));
+    }
+  }
 }
 
 
