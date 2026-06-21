@@ -65,6 +65,7 @@ class ScheduleListView extends StatelessWidget {
         compact: false,
         isViewer: isViewer,
         allDaySchedules: selectedSchedules,
+        currentUserId: currentUserId,
         onDelete: () => onDeleteSchedule(selectedSchedules[index]),
       ),
     );

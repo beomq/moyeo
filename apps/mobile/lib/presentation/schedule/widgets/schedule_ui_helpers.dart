@@ -73,29 +73,26 @@ String weekdayKo(DateTime date) {
 
 String scheduleDateKey(ScheduleItem schedule, String fallbackDate) {
   try {
-    final parsed = DateTime.parse(schedule.startAt).toLocal();
-    final month = parsed.month.toString().padLeft(2, '0');
-    final day = parsed.day.toString().padLeft(2, '0');
-    return '${parsed.year}-$month-$day';
-  } catch (_) {
-    if (schedule.startAt.length < 10) return fallbackDate;
-    return schedule.startAt.substring(0, 10);
-  }
+    if (schedule.startAt.length >= 10) {
+      return schedule.startAt.substring(0, 10);
+    }
+  } catch (_) {}
+  return fallbackDate;
 }
 
 String scheduleTimeLabel(ScheduleItem schedule) {
-  if (schedule.startAt.isEmpty) return '시간 미지정';
+  if (schedule.startAt.isEmpty) return '시간 미정';
   try {
-    final parsed = DateTime.parse(schedule.startAt).toLocal();
-    if (parsed.hour == 0 && parsed.minute == 0) {
-      return '시간 미지정';
+    final tIndex = schedule.startAt.indexOf('T');
+    if (tIndex >= 0 && schedule.startAt.length >= tIndex + 6) {
+      final timePart = schedule.startAt.substring(tIndex + 1, tIndex + 6); // "HH:MM"
+      if (timePart == '00:00') {
+        return '시간 미정';
+      }
+      return timePart;
     }
-    final hour = parsed.hour.toString().padLeft(2, '0');
-    final minute = parsed.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  } catch (_) {
-    return '시간 미지정';
-  }
+  } catch (_) {}
+  return '시간 미정';
 }
 
 String scheduleFullDateLabel(ScheduleItem schedule) {

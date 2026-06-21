@@ -18,6 +18,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
   final bool compact;
   final bool isViewer;
   final List<ScheduleItem> allDaySchedules;
+  final String? currentUserId;
   final VoidCallback onDelete;
 
   const ScheduleTimelineItemCard({
@@ -30,6 +31,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     required this.compact,
     required this.isViewer,
     required this.allDaySchedules,
+    this.currentUserId,
     required this.onDelete,
   });
 
@@ -94,6 +96,22 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     if (minutes < 1) minutes = 1;
 
     return '차로 $minutes분 이동 (${dist.toStringAsFixed(1)}km)';
+  }
+
+  bool get _canDelete {
+    if (isViewer) return false;
+    final myMember = workspace.members.firstWhere(
+      (m) => m.id == currentUserId,
+      orElse: () => const TripMember(
+        id: '',
+        name: '',
+        role: 'viewer',
+        status: 'accepted',
+      ),
+    );
+    final isOwner = myMember.role == 'owner';
+    final isEditor = myMember.role == 'editor';
+    return isOwner || (isEditor && item.createdBy == currentUserId);
   }
 
   Widget _buildTravelTimeRow(String travelText) {
@@ -391,7 +409,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  if (!compact && !isViewer)
+                                  if (!compact && _canDelete)
                                     IconButton(
                                       constraints: const BoxConstraints(
                                         minWidth: 36,
