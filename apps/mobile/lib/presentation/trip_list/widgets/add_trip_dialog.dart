@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
+import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 
 class AddTripDialog extends ConsumerStatefulWidget {
   const AddTripDialog({super.key});
@@ -185,6 +186,26 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final profileState = ref.watch(profileViewModelProvider);
+    String userBaseCurrency = 'KRW';
+    profileState.whenOrNull(
+      success: (profile) {
+        userBaseCurrency = profile.baseCurrency;
+      },
+    );
+
+    final countryCurrency = _countryCurrency[_selectedCountry] ?? 'KRW';
+    final Set<String> availableCurrencies = {
+      countryCurrency,
+      'USD',
+      userBaseCurrency,
+    };
+    final currencyList = availableCurrencies.toList();
+
+    if (!currencyList.contains(_selectedCurrency)) {
+      _selectedCurrency = countryCurrency;
+    }
+
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(
         horizontal: 20,
@@ -311,7 +332,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
               CustomDropdownFormField<String>(
                 value: _selectedCurrency,
                 decoration: _inputDeco(isDark, '기준 통화', ''),
-                items: ['KRW', 'JPY', 'USD', 'EUR', 'CNY', 'TWD']
+                items: currencyList
                     .map(
                       (c) => DropdownMenuItem(
                         value: c,
@@ -321,7 +342,9 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                     .toList(),
                 onChanged: (val) {
                   if (val != null) {
-                    _selectedCurrency = val;
+                    setState(() {
+                      _selectedCurrency = val;
+                    });
                   }
                 },
               ),
