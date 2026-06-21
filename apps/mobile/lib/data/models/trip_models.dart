@@ -207,3 +207,18 @@ abstract class UserProfile with _$UserProfile {
   factory UserProfile.fromJson(Map<String, dynamic> json) =>
       _$UserProfileFromJson(json);
 }
+
+class PlaceRating {
+  final String userId;
+  final int rating;
+  final String name;
+  final String avatarUrl;
+
+  const PlaceRating({
+    required this.userId,
+    required this.rating,
+    required this.name,
+    required this.avatarUrl,
+  });
+}
+

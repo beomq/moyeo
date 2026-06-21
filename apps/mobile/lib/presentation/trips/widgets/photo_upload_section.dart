@@ -1,0 +1,272 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/di/injection_container.dart';
+import '../../../data/models/trip_models.dart';
+import '../../../data/repositories/trip_repository.dart';
+import '../viewmodels/trip_workspace_viewmodel.dart';
+import '../../common_widgets/app_card.dart';
+
+class PhotoUploadSection extends ConsumerStatefulWidget {
+  final String tripId;
+  final ScheduleItem schedule;
+  final List<Photo> associatedPhotos;
+  final bool isViewer;
+
+  const PhotoUploadSection({
+    super.key,
+    required this.tripId,
+    required this.schedule,
+    required this.associatedPhotos,
+    required this.isViewer,
+  });
+
+  @override
+  ConsumerState<PhotoUploadSection> createState() => _PhotoUploadSectionState();
+}
+
+class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
+  bool _uploadingPhoto = false;
+  String _photoUploadProgress = '';
+
+  Future<void> _uploadPhotos(ScheduleItem item) async {
+    final picker = ImagePicker();
+    final List<XFile> images = await picker.pickMultiImage(imageQuality: 85);
+    if (images.isEmpty) return;
+
+    setState(() {
+      _uploadingPhoto = true;
+      _photoUploadProgress = '0 / ${images.length} 업로드 준비 중...';
+    });
+
+    try {
+      final tripRepo = sl<TripRepository>();
+      for (int i = 0; i < images.length; i++) {
+        final image = images[i];
+        final file = File(image.path);
+
+        setState(() {
+          _photoUploadProgress =
+              '${i + 1} / ${images.length} 이미지 변환 및 업로드 중...';
+        });
+
+        final result = await tripRepo.uploadPhoto(
+          tripId: widget.tripId,
+          file: file,
+          scheduleId: item.id,
+        );
+
+        result.when(
+          success: (_) {},
+          failure: (error) {
+            throw error;
+          },
+        );
+      }
+
+      await ref
+          .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
+          .loadWorkspace(widget.tripId);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('사진 업로드 실패: $e')),
+        );
+      }
+    } finally {
+      setState(() {
+        _uploadingPhoto = false;
+        _photoUploadProgress = '';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '일정 사진첩',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: colors.textPrimary,
+                ),
+              ),
+              if (!widget.isViewer)
+                InkWell(
+                  onTap: () => _uploadPhotos(widget.schedule),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      '+ 추가',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (_uploadingPhoto && _photoUploadProgress.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12.0),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    _photoUploadProgress,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (widget.associatedPhotos.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: 20.0,
+              ),
+              child: Center(
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.photo_outlined,
+                      size: 28,
+                      color: colors.textLight,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '이 일정과 연동된 사진이 아직 없습니다',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: widget.associatedPhotos.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              itemBuilder: (context, idx) {
+                final photo = widget.associatedPhotos[idx];
+                final imageUrl = photo.thumbnailUrl.isNotEmpty
+                    ? photo.thumbnailUrl
+                    : photo.displayUrl;
+                final fullImageUrl = photo.displayUrl.isNotEmpty
+                    ? photo.displayUrl
+                    : photo.thumbnailUrl;
+
+                return GestureDetector(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (context) => Dialog(
+                        backgroundColor: Colors.transparent,
+                        insetPadding: const EdgeInsets.all(10),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            InteractiveViewer(
+                              child: CachedNetworkImage(
+                                imageUrl: fullImageUrl,
+                                placeholder: (context, url) => const Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                                errorWidget: (context, url, error) =>
+                                    const Icon(Icons.error),
+                              ),
+                            ),
+                            Positioned(
+                              top: 10,
+                              right: 10,
+                              child: CircleAvatar(
+                                backgroundColor: Colors.black54,
+                                child: IconButton(
+                                  icon: const Icon(
+                                    Icons.close,
+                                    color: Colors.white,
+                                  ),
+                                  onPressed: () => Navigator.pop(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Container(
+                        color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+                        child: const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) => Container(
+                        color: Colors.grey.shade300,
+                        child: const Icon(Icons.broken_image),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}

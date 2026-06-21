@@ -1178,7 +1178,186 @@ class TripRepository {
       return Result.failure(Exception('정산 등록 중 오류 발생: $e'));
     }
   }
+
+  // 평점 목록 조회
+  Future<Result<List<PlaceRating>, Exception>> getPlaceRatings(String placeId) async {
+    try {
+      final List<dynamic> data = await _client
+          .from('place_ratings')
+          .select('user_id, rating, profiles(name, avatar_url)')
+          .eq('place_id', placeId);
+
+      final ratings = data.map((row) {
+        final profilesMap = row['profiles'] as Map<String, dynamic>?;
+        final name = profilesMap?['name'] as String? ?? '동행자';
+        final avatarUrl = profilesMap?['avatar_url'] as String? ?? '';
+        return PlaceRating(
+          userId: row['user_id'] as String? ?? '',
+          rating: row['rating'] as int? ?? 0,
+          name: name,
+          avatarUrl: avatarUrl,
+        );
+      }).toList();
+
+      return Result.success(ratings);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('평점 조회 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('평점 조회 중 오류 발생: $e'));
+    }
+  }
+
+  // 평점 등록/수정
+  Future<Result<void, Exception>> upsertPlaceRating(String placeId, int rating) async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
+      await _client.from('place_ratings').upsert({
+        'place_id': placeId,
+        'user_id': userId,
+        'rating': rating,
+      });
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('평점 등록 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('평점 등록 중 오류 발생: $e'));
+    }
+  }
+
+  // 평점 삭제
+  Future<Result<void, Exception>> deletePlaceRating(String placeId) async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
+      await _client
+          .from('place_ratings')
+          .delete()
+          .eq('place_id', placeId)
+          .eq('user_id', userId);
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('평점 삭제 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('평점 삭제 중 오류 발생: $e'));
+    }
+  }
+
+  // 일정 수정
+  Future<Result<void, Exception>> updateSchedule({
+    required String id,
+    String? title,
+    String? description,
+    String? startAt,
+    String? endAt,
+    String? placeId,
+    String? status,
+    int? sortOrder,
+  }) async {
+    try {
+      final Map<String, dynamic> updates = {};
+      if (title != null) updates['title'] = title;
+      if (description != null) updates['description'] = description;
+      if (startAt != null) updates['start_at'] = startAt;
+      if (endAt != null) updates['end_at'] = endAt;
+      if (placeId != null) updates['place_id'] = placeId;
+      if (status != null) updates['status'] = status;
+      if (sortOrder != null) updates['sort_order'] = sortOrder;
+
+      await _client.from('schedules').update(updates).eq('id', id);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('일정 수정 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('일정 수정 중 오류 발생: $e'));
+    }
+  }
+
+  // 경비 등록
+  Future<Result<void, Exception>> createExpense({
+    required String tripId,
+    required String? scheduleId,
+    required String title,
+    required double totalAmount,
+    required String currency,
+    required double fxRate,
+    required double amountBase,
+    required String paidBy,
+    required String payerType,
+    required List<String> splitMembers,
+    required String note,
+  }) async {
+    try {
+      final userId = _client.auth.currentUser?.id;
+      await _client.from('expenses').insert({
+        'trip_id': tripId,
+        'schedule_id': scheduleId,
+        'title': title,
+        'total_amount': totalAmount,
+        'currency': currency,
+        'fx_rate': fxRate,
+        'amount_base': amountBase,
+        'paid_by': paidBy,
+        'payer_type': payerType,
+        'is_deposit': false,
+        'split_members': splitMembers,
+        'note': note,
+        'split_type': 'equal',
+        'pay_method': 'cash',
+        'expense_date': DateTime.now().toIso8601String(),
+        'created_by': userId,
+      });
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('경비 등록 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('경비 등록 중 오류 발생: $e'));
+    }
+  }
+
+  // 장소 대표 이미지 업로드
+  Future<Result<String, Exception>> uploadPlaceCoverImage({
+    required String tripId,
+    required String placeId,
+    required File file,
+    required String originalMemo,
+  }) async {
+    try {
+      final fileExt = file.path.split('.').last;
+      final path = 'trips/$tripId/places/$placeId/${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+
+      await _client.storage.from('trip-assets').upload(path, file);
+
+      String newMemo = '';
+      if (originalMemo.startsWith('[coverImage:')) {
+        newMemo = originalMemo.replaceFirst(
+          RegExp(r'^\[coverImage:[^\]]+\]\s*'),
+          '[coverImage: $path]\n',
+        );
+      } else {
+        newMemo = '[coverImage: $path]\n$originalMemo';
+      }
+
+      await _client.from('places').update({'memo': newMemo}).eq('id', placeId);
+      return Result.success(newMemo);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('대표 이미지 DB 업데이트 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('대표 이미지 업로드 중 오류 발생: $e'));
+    }
+  }
 }
+
+
+
 
 /// profiles.avatar_url 에 저장된 값을 storage object path 로 정규화한다.
 /// Legacy public URL 형식의 아바타 주소라도 스토리지 상대 경로로 파싱해 줍니다.
