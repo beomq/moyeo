@@ -202,49 +202,42 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
             ? ref.watch(wishlistSchedulesProvider(widget.workspace.trip.id))
             : ref.watch(daySchedulesProvider("${widget.workspace.trip.id}_$_selectedDate"));
 
-    return Material(
-      color: colors.background,
-      child: Stack(
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ScheduleHeader(
-                isViewer: _isViewer,
-                onOpenReorder: _openReorderScreen,
-              ),
-              ScheduleDateSelector(
-                days: days,
-                selectedDate: _selectedDate,
-                onSelect: (day) => setState(() => _selectedDate = day),
-              ),
-              Expanded(
-                child: ScheduleListView(
-                  workspace: widget.workspace,
-                  selectedSchedules: selectedSchedules,
-                  isWishlistSelected: isWishlistSelected,
-                  selectedDate: _selectedDate,
-                  isViewer: _isViewer,
-                  currentUserId: _currentUserId,
-                  onAddSchedule: _showAddScheduleDialog,
-                  onDeleteSchedule: _deleteSchedule,
-                  onVoteOnWishlistPlace: _voteOnWishlistPlace,
-                ),
-              ),
-            ],
+          ScheduleHeader(
+            isViewer: _isViewer,
+            onOpenReorder: _openReorderScreen,
           ),
-          if (!_isViewer)
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: FloatingActionButton(
-                onPressed: _showAddScheduleDialog,
-                backgroundColor: colors.primary,
-                child: const Icon(Icons.add, color: Colors.white),
-              ),
+          ScheduleDateSelector(
+            days: days,
+            selectedDate: _selectedDate,
+            onSelect: (day) => setState(() => _selectedDate = day),
+          ),
+          Expanded(
+            child: ScheduleListView(
+              workspace: widget.workspace,
+              selectedSchedules: selectedSchedules,
+              isWishlistSelected: isWishlistSelected,
+              selectedDate: _selectedDate,
+              isViewer: _isViewer,
+              currentUserId: _currentUserId,
+              onAddSchedule: _showAddScheduleDialog,
+              onDeleteSchedule: _deleteSchedule,
+              onVoteOnWishlistPlace: _voteOnWishlistPlace,
             ),
+          ),
         ],
       ),
+      floatingActionButton: (!_isViewer)
+          ? FloatingActionButton(
+              onPressed: _showAddScheduleDialog,
+              backgroundColor: colors.primary,
+              child: const Icon(Icons.add, color: Colors.white),
+            )
+          : null,
     );
   }
 }

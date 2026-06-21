@@ -21,6 +21,24 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
   String _selectedCity = "도쿄";
   String _selectedCurrency = "KRW";
 
+  final Map<String, List<String>> _countryCities = {
+    '한국': ['서울', '제주', '부산'],
+    '일본': ['도쿄', '오사카', '후쿠오카', '삿포로', '오키나와', '가고시마'],
+    '미국': ['하와이', '뉴욕', '로스앤젤레스', '샌프란시스코'],
+    '베트남': ['다낭', '하노이', '호치민', '나트랑'],
+    '대만': ['타이베이', '가오슝'],
+    '태국': ['방콕', '치앙마이', '푸켓'],
+  };
+
+  final Map<String, String> _countryCurrency = {
+    '한국': 'KRW',
+    '일본': 'JPY',
+    '미국': 'USD',
+    '베트남': 'USD',
+    '대만': 'TWD',
+    '태국': 'USD',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -251,23 +269,39 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
-                      initialValue: _selectedCountry,
-                      style: const TextStyle(fontSize: 14),
-                      decoration: _inputDeco(isDark, '여행 국가', '예: 일본'),
+                    child: CustomDropdownFormField<String>(
+                      value: _selectedCountry,
+                      decoration: _inputDeco(isDark, '여행 국가', ''),
+                      items: _countryCities.keys
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
                       onChanged: (val) {
-                        _selectedCountry = val;
+                        if (val != null) {
+                          setState(() {
+                            _selectedCountry = val;
+                            _selectedCity = _countryCities[val]!.first;
+                            if (_countryCurrency.containsKey(val)) {
+                              _selectedCurrency = _countryCurrency[val]!;
+                            }
+                          });
+                        }
                       },
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextFormField(
-                      initialValue: _selectedCity,
-                      style: const TextStyle(fontSize: 14),
-                      decoration: _inputDeco(isDark, '여행 도시', '예: 도쿄'),
+                    child: CustomDropdownFormField<String>(
+                      value: _selectedCity,
+                      decoration: _inputDeco(isDark, '여행 도시', ''),
+                      items: _countryCities[_selectedCountry]!
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
                       onChanged: (val) {
-                        _selectedCity = val;
+                        if (val != null) {
+                          setState(() {
+                            _selectedCity = val;
+                          });
+                        }
                       },
                     ),
                   ),
