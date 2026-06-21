@@ -6,6 +6,7 @@ create table if not exists public.profiles (
   email text not null,
   name text,
   avatar_url text,
+  base_currency text not null default 'KRW',
   created_at timestamptz not null default now()
 );
 

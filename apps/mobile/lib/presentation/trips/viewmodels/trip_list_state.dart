@@ -1,0 +1,12 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import '../../../../data/models/trip_models.dart';
+
+part 'trip_list_state.freezed.dart';
+
+@freezed
+sealed class TripListState with _$TripListState {
+  const factory TripListState.initial() = _Initial;
+  const factory TripListState.loading() = _Loading;
+  const factory TripListState.success(List<Trip> trips) = _Success;
+  const factory TripListState.error(String message) = _Error;
+}

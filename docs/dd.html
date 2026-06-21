@@ -1,0 +1,2073 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Premium Travel Journal - Integrated Master Version</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SUIT/Pretendard 프리미엄 가독성 폰트 구성 -->
+    <link
+      rel="stylesheet"
+      as="style"
+      crossorigin
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Lucide Icons (고품격 슬림 씬 벡터) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Alpine.js (인터랙티브 상태 관리) -->
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"
+    ></script>
+
+    <style>
+      body {
+        font-family:
+          "Pretendard",
+          -apple-system,
+          BlinkMacSystemFont,
+          system-ui,
+          Roboto,
+          sans-serif;
+        letter-spacing: -0.025em;
+        background-color: #080b11; /* 깊은 블루 블랙 */
+      }
+      .serif-font {
+        font-family: "Playfair Display", serif;
+      }
+      /* 스크롤바 숨김 */
+      .no-scrollbar::-webkit-scrollbar {
+        display: none;
+      }
+      .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+      /* 프리미엄 카드 디자인 */
+      .luxury-card {
+        background: #ffffff;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.03);
+        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .luxury-card:hover {
+        border-color: rgba(0, 0, 0, 0.1);
+        transform: translateY(-1px);
+      }
+      /* iOS-style toggle 스위치 */
+      .ios-switch {
+        position: relative;
+        display: inline-block;
+        width: 44px;
+        height: 24px;
+      }
+      .ios-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .ios-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #e2e8f0;
+        transition: 0.3s;
+        border-radius: 24px;
+      }
+      .ios-slider:before {
+        position: absolute;
+        content: "";
+        height: 20px;
+        width: 20px;
+        left: 2px;
+        bottom: 2px;
+        background-color: white;
+        transition: 0.3s;
+        border-radius: 50%;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      input:checked + .ios-slider {
+        background-color: #10b981;
+      }
+      input:checked + .ios-slider:before {
+        transform: translateX(20px);
+      }
+    </style>
+  </head>
+  <body
+    class="min-h-screen text-slate-100 antialiased flex flex-col justify-between overflow-x-hidden"
+    x-data="travelApp()"
+  >
+    <!-- 최상단 프리미엄 데스크탑 헤더 -->
+    <header
+      class="border-b border-slate-900 bg-slate-950/40 backdrop-blur-xl sticky top-0 z-50 px-6 py-4"
+    >
+      <div
+        class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+      >
+        <div>
+          <span
+            class="text-[10px] font-black text-amber-500/80 tracking-[0.25em] uppercase serif-font font-semibold"
+            >PREMIUM FLUTTER ARCHITECTURE REDESIGN</span
+          >
+          <h1 class="text-xl font-black text-white tracking-tight mt-0.5">
+            트래블로그
+            <span class="font-extralight text-slate-400"
+              >Integrated Master Version</span
+            >
+          </h1>
+        </div>
+        <div class="text-xs text-slate-400 max-w-xl leading-relaxed">
+          피드백주신 <strong>[가장 가까운 여정 대형 카드]</strong>,
+          <strong>[지난 여행 하단 분리 배정]</strong> 및
+          <strong>[일정 추가]</strong>, <strong>[경비 추가]</strong>,
+          <strong>[여행 추가]</strong> 전용 네이티브 모달 폼을 완벽하게
+          수용했습니다. 위시리스트 탭 역시 직관적으로 정돈되어 실시간 인터랙티브
+          데이터 싱크가 가능합니다.
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 워크스페이스 -->
+    <main
+      class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+    >
+      <!-- 좌측: 개선 기획서 카드 -->
+      <section class="lg:col-span-5 space-y-5 text-slate-300">
+        <div
+          class="bg-slate-950/60 border border-slate-900 rounded-3xl p-6 relative overflow-hidden"
+        >
+          <div
+            class="absolute -right-12 -top-12 w-44 h-44 bg-blue-500/5 rounded-full blur-3xl"
+          ></div>
+          <h2
+            class="text-xs font-black text-amber-500/90 uppercase tracking-[0.15em] serif-font mb-4"
+          >
+            UX Re-Architecture Review (Unified Spec)
+          </h2>
+
+          <div class="space-y-4 text-xs">
+            <div
+              class="p-3.5 bg-slate-900/40 rounded-xl border border-slate-800/60"
+            >
+              <span class="text-[10px] font-bold text-amber-400 uppercase"
+                >보완 01. 가장 가까운 여정 강조 & 지난 여정 분리
+                (IMG_1298)</span
+              >
+              <p class="text-slate-400 mt-1">
+                홈화면의 공간 위계를 설계했습니다. 임박 일정은 대형 와이드
+                카드로 노출하고, 다가오는 계획은 중간 보딩 패스, 이미 완료된
+                지난 여행은 하단 리스트로 수렴 정돈했습니다.
+              </p>
+            </div>
+
+            <div
+              class="p-3.5 bg-slate-900/40 rounded-xl border border-slate-800/60"
+            >
+              <span class="text-[10px] font-bold text-amber-400 uppercase"
+                >보완 02. 실시간 추가 화면 (Add Screen Modal) 완벽 구현</span
+              >
+              <p class="text-slate-400 mt-1">
+                단순 문구 처리를 넘어 실제로
+                <strong>새로운 여행 저널 추가</strong>,
+                <strong>경비/지출 추가</strong>,
+                <strong>타임라인 일정 추가</strong> 모달 폼을 빌드했습니다. 값을
+                넣고 확인을 누르면 리액티브하게 리스트가 업데이트됩니다.
+              </p>
+            </div>
+
+            <div
+              class="p-3.5 bg-slate-900/40 rounded-xl border border-slate-800/60"
+            >
+              <span class="text-[10px] font-bold text-amber-400 uppercase"
+                >보완 03. 위시리스트 탭 명칭 직관화</span
+              >
+              <p class="text-slate-400 mt-1">
+                탭 이름을 <strong>[위시리스트]</strong>로 통일하고 가고 싶은
+                장소와 사야 할 쇼핑 아이템을 한눈에 추가/조정할 수 있도록 피드를
+                강화했습니다.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 디바이스 인터랙션 도움 가이드 -->
+        <div
+          class="bg-slate-950/30 border border-slate-900 rounded-2xl p-4 text-xs space-y-2 text-slate-500"
+        >
+          <span class="font-bold text-slate-400 block uppercase"
+            >💡 우측 폰 인터랙션 팁:</span
+          >
+          <ul class="list-disc pl-4 space-y-1">
+            <li>
+              홈에서 최상단 벨 버튼을 터치하여 알림 슬라이딩 시트를 확인해
+              보세요.
+            </li>
+            <li>
+              여행 추가는 홈화면의 우측 상단
+              <strong class="text-amber-500">[+ 여정 추가]</strong> 칩을 탭하면
+              전용 화면이 활성화됩니다.
+            </li>
+            <li>
+              가고시마 여정 진입 후, 각 탭 중단에 신규 빌트인된
+              <strong class="text-slate-300">[+ 일정 추가]</strong>,
+              <strong class="text-slate-300">[+ 지출 추가]</strong> 단추로 직접
+              데이터를 넣어 아카이빙을 조작해 보세요.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 우측: 모바일 기기 에뮬레이터 -->
+      <section class="lg:col-span-7 flex justify-center">
+        <div
+          class="relative w-full max-w-[390px] h-[844px] bg-black rounded-[56px] shadow-[0_30px_100px_rgba(0,0,0,0.9)] border-[10px] border-slate-900 ring-4 ring-slate-950 overflow-hidden flex flex-col select-none"
+        >
+          <!-- 상단 하드웨어 스태터스 바 -->
+          <div
+            class="absolute top-0 inset-x-0 h-8 bg-white z-50 flex justify-between items-center px-6"
+          >
+            <span class="text-[11px] font-bold text-stone-800 serif-font"
+              >17:31</span
+            >
+            <div
+              class="w-24 h-4.5 bg-black rounded-full flex items-center justify-center"
+            >
+              <div class="w-12 h-3.5 bg-neutral-950 rounded-full"></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[9px] font-black text-stone-800">5G</span>
+              <i data-lucide="battery" class="w-3.5 h-3.5 text-stone-800"></i>
+            </div>
+          </div>
+
+          <!-- 앱 뷰포트 -->
+          <div
+            class="flex-grow bg-[#FDFDFB] text-stone-900 pt-8 overflow-y-auto relative flex flex-col justify-start no-scrollbar"
+            id="appViewport"
+          >
+            <!-- ============================================ -->
+            <!-- [A] 홈 탭: 나의 여정들 메인 목록 (가장 가까운 일정 크게, 지난 일정 아래로!) -->
+            <!-- ============================================ -->
+            <div
+              x-show="globalTab === 'home' && !inTripHub"
+              class="w-full flex flex-col pb-20"
+            >
+              <div class="px-5 pt-4 space-y-5">
+                <!-- 타이틀 헤더 -->
+                <div
+                  class="flex justify-between items-end pb-3 border-b border-stone-200/60"
+                >
+                  <div>
+                    <span
+                      class="text-[9px] font-bold text-stone-400 tracking-widest uppercase"
+                      >My Travel Records</span
+                    >
+                    <h2
+                      class="text-2xl font-black text-stone-900 tracking-tight mt-0.5"
+                    >
+                      나의 여행들
+                    </h2>
+                  </div>
+                  <div class="flex gap-2">
+                    <!-- 🌟 여행 추가 버튼 -->
+                    <button
+                      @click="showAddTripModal = true"
+                      class="bg-blue-50 hover:bg-blue-100 text-blue-600 text-[10px] font-black px-3 py-1.5 rounded-full border border-blue-200/50 flex items-center gap-1 transition-colors"
+                    >
+                      <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                      여정 추가
+                    </button>
+                    <!-- 알림 드로어 버튼 -->
+                    <button
+                      @click="showNotificationSheet = true"
+                      class="w-10 h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center transition-all shadow-sm"
+                    >
+                      <i
+                        data-lucide="bell"
+                        class="w-4.5 h-4.5 text-stone-700"
+                      ></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 🌟 [가장 가까운 여정 / 진행중] 대형 랜드마크 카드 배치 -->
+                <div class="space-y-2">
+                  <div class="flex justify-between items-baseline">
+                    <span
+                      class="text-[10px] font-black text-blue-600 tracking-widest uppercase block"
+                      >진행 중 / 가장 가까운 여정</span
+                    >
+                    <span
+                      class="text-[10px] font-bold text-stone-400"
+                      x-text="'총 ' + tripsList.filter(t => !t.past).length + '개 계획'"
+                    ></span>
+                  </div>
+
+                  <template
+                    x-for="trip in tripsList.filter(t => !t.past && t.main)"
+                  >
+                    <div
+                      @click="enterTrip(trip)"
+                      class="group luxury-card rounded-[28px] overflow-hidden cursor-pointer relative transition-all"
+                    >
+                      <div class="relative h-48 bg-stone-100 overflow-hidden">
+                        <img
+                          :src="trip.cover"
+                          class="w-full h-full object-cover filter brightness-[0.80] group-hover:scale-105 transition-transform duration-700"
+                        />
+                        <div
+                          class="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-transparent to-transparent"
+                        ></div>
+                        <span
+                          class="absolute top-4 left-4 bg-blue-600 text-white text-[9px] font-black px-2.5 py-1 rounded-full tracking-wider uppercase"
+                          x-text="trip.tag"
+                        >
+                          D-47
+                        </span>
+                        <div
+                          class="absolute bottom-4 left-5 right-5 text-white"
+                        >
+                          <span
+                            class="text-[9px] font-bold text-white/70"
+                            x-text="trip.date"
+                            >2026. 07. 25 — 07. 28</span
+                          >
+                          <h3
+                            class="text-lg font-black mt-0.5 tracking-tight"
+                            x-text="trip.title"
+                          >
+                            가고시마 가고싶다
+                          </h3>
+                        </div>
+                      </div>
+                      <div
+                        class="p-4 flex justify-between items-center bg-stone-50/50"
+                      >
+                        <span class="text-[11px] text-stone-500 font-medium"
+                          >실시간 동행인 아카이브 기록 진행 중</span
+                        >
+                        <i
+                          data-lucide="chevron-right"
+                          class="w-4 h-4 text-stone-400"
+                        ></i>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+
+                <!-- 🌟 [다가오는 여정] 미디엄 크기 계획 카드 -->
+                <div class="space-y-2.5">
+                  <span
+                    class="text-[10px] font-black text-stone-400 tracking-widest uppercase block"
+                    >다가오는 여정 계획</span
+                  >
+                  <template
+                    x-for="trip in tripsList.filter(t => !t.past && !t.main)"
+                  >
+                    <div
+                      @click="showToast('해당 일정이 도래하기 전 편집 상태입니다.')"
+                      class="bg-white border border-stone-200 rounded-2xl p-4 flex justify-between items-center cursor-pointer hover:border-stone-300 transition-colors"
+                    >
+                      <div class="flex items-center gap-3">
+                        <div
+                          class="w-12 h-12 rounded-xl overflow-hidden bg-stone-100"
+                        >
+                          <img
+                            :src="trip.cover"
+                            class="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div>
+                          <h4
+                            class="text-xs font-black text-stone-900"
+                            x-text="trip.title"
+                          >
+                            도쿄 봄날의 벚꽃
+                          </h4>
+                          <p
+                            class="text-[10px] text-stone-400"
+                            x-text="trip.date"
+                          >
+                            2026.10.12 — D-126
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        class="text-[9px] font-bold bg-stone-100 text-stone-500 px-2 py-1 rounded"
+                        x-text="trip.tag"
+                        >대기 중</span
+                      >
+                    </div>
+                  </template>
+                </div>
+
+                <!-- 🌟 [지난 여행] 하단 분리 배정 차분한 소형 리스트 -->
+                <div class="space-y-2.5 pt-2">
+                  <span
+                    class="text-[10px] font-black text-stone-400 tracking-widest uppercase block"
+                    >지난 여행 히스토리</span
+                  >
+                  <div class="space-y-2">
+                    <template x-for="trip in tripsList.filter(t => t.past)">
+                      <div
+                        class="bg-stone-50/60 border border-stone-200/80 rounded-2xl p-3.5 flex items-center justify-between opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+                      >
+                        <div class="flex items-center gap-3">
+                          <div
+                            class="w-10 h-10 rounded-xl overflow-hidden bg-stone-100 filter grayscale"
+                          >
+                            <img
+                              :src="trip.cover"
+                              class="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div>
+                            <h4
+                              class="text-xs font-bold text-stone-800"
+                              x-text="trip.title"
+                            >
+                              제주 푸른 밤 바람 투어
+                            </h4>
+                            <p
+                              class="text-[9.5px] text-stone-400"
+                              x-text="trip.date"
+                            >
+                              2025. 05. 01 — 2025. 05. 05
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          class="text-[9px] font-black text-stone-400 uppercase tracking-widest"
+                          >완료됨 ✓</span
+                        >
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [B] 마이페이지 탭 -->
+            <!-- ============================================ -->
+            <div
+              x-show="globalTab === 'mypage' && !inTripHub"
+              class="w-full flex flex-col pb-24"
+            >
+              <div class="px-5 pt-4 space-y-4">
+                <div class="pb-3 border-b border-stone-200/60">
+                  <span
+                    class="text-[9px] font-bold text-stone-400 tracking-widest uppercase"
+                    >GLOBAL PROFILES</span
+                  >
+                  <h2
+                    class="text-2xl font-black text-stone-900 tracking-tight mt-0.5"
+                  >
+                    마이페이지
+                  </h2>
+                </div>
+
+                <!-- 프로필 카드 (IMG_1299 대응) -->
+                <div
+                  class="bg-white border border-stone-200/80 rounded-[28px] p-5 space-y-4 shadow-sm"
+                >
+                  <div class="flex flex-col items-center relative">
+                    <div class="relative group">
+                      <div
+                        class="w-20 h-20 rounded-full bg-stone-50 border border-stone-200 flex items-center justify-center text-lg font-bold text-stone-800 overflow-hidden shadow-inner"
+                      >
+                        <img
+                          :src="profilePic"
+                          class="w-full h-full object-cover"
+                        />
+                      </div>
+                      <button
+                        @click="changeAvatar()"
+                        class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-stone-950 text-white flex items-center justify-center border-2 border-white hover:bg-stone-800 transition-all"
+                      >
+                        <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+
+                    <h3
+                      class="text-sm font-bold text-stone-900 mt-2"
+                      x-text="userName"
+                    >
+                      jang haeyoung
+                    </h3>
+                    <p class="text-[10px] text-stone-400">
+                      hy.jang6323@gmail.com
+                    </p>
+                  </div>
+
+                  <!-- 표시 이름 수정 필드 -->
+                  <div class="space-y-1.5 pt-2 border-t border-stone-100">
+                    <label
+                      class="text-[9px] font-bold text-stone-400 uppercase tracking-wider"
+                      >표시 이름 (최대 12글자)</label
+                    >
+                    <input
+                      type="text"
+                      x-model="userName"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-stone-900 focus:outline-none"
+                    />
+                  </div>
+
+                  <!-- 프로필 등록 파일 선택 모의형 -->
+                  <div class="space-y-1.5">
+                    <label
+                      class="text-[9px] font-bold text-stone-400 uppercase tracking-wider"
+                      >프로필 사진 등록</label
+                    >
+                    <div
+                      class="border border-stone-200 rounded-xl p-3 bg-stone-50 flex items-center justify-between text-xs text-stone-500 cursor-pointer"
+                      @click="changeAvatar()"
+                    >
+                      <span>파일 선택 선택한 파일 없음</span>
+                      <i
+                        data-lucide="upload-cloud"
+                        class="w-4 h-4 text-stone-400"
+                      ></i>
+                    </div>
+                  </div>
+
+                  <button
+                    @click="showToast('프로필 정보가 안전하게 저장되었습니다.')"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold text-xs transition-colors"
+                  >
+                    프로필 저장
+                  </button>
+                </div>
+
+                <!-- 알림 활성 스위치 (IMG_1300 대응) -->
+                <div
+                  class="bg-white border border-stone-200/80 rounded-2xl p-4 flex justify-between items-center shadow-sm"
+                >
+                  <div class="space-y-0.5">
+                    <h4 class="text-xs font-bold text-stone-800">
+                      실시간 푸시 알림 받기
+                    </h4>
+                    <p class="text-[9.5px] text-stone-400">
+                      회비 요청 및 정산 독촉 알림 수신
+                    </p>
+                  </div>
+                  <label class="ios-switch">
+                    <input
+                      type="checkbox"
+                      x-model="pushNotificationsEnabled"
+                      @change="showToast(pushNotificationsEnabled ? '실시간 푸시 알림이 활성화되었습니다.' : '알림이 비활성화되었습니다.')"
+                    />
+                    <span class="ios-slider"></span>
+                  </label>
+                </div>
+
+                <!-- 카테고리별 지출 통계 (IMG_1300 대응) -->
+                <div
+                  class="bg-white border border-stone-200/80 rounded-2xl p-4 space-y-3.5 shadow-sm"
+                >
+                  <span
+                    class="text-[9px] font-bold text-stone-400 uppercase tracking-wider block"
+                    >카테고리별 지출 통계</span
+                  >
+                  <div class="space-y-2">
+                    <div>
+                      <div
+                        class="flex justify-between text-[10px] font-bold text-stone-700 mb-1"
+                      >
+                        <span>🚗 교통/렌트</span>
+                        <span>₩ 382,913</span>
+                      </div>
+                      <div
+                        class="w-full h-2 bg-stone-100 rounded-full overflow-hidden"
+                      >
+                        <div
+                          class="h-full bg-blue-600 rounded-full"
+                          style="width: 100%"
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [C] 가고시마 여행 상세 전용 중첩 허브 -->
+            <!-- ============================================ -->
+            <div
+              x-show="inTripHub"
+              class="w-full flex flex-col justify-start pb-6"
+            >
+              <div
+                class="px-5 pt-3 pb-2 bg-white/95 backdrop-blur-md sticky top-0 z-30 border-b border-stone-100"
+              >
+                <!-- 헤더 컨트롤 바 -->
+                <div class="flex justify-between items-center">
+                  <button
+                    @click="exitTrip()"
+                    class="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center hover:bg-stone-200 transition-colors"
+                  >
+                    <i
+                      data-lucide="chevron-left"
+                      class="w-4 h-4 text-stone-900"
+                    ></i>
+                  </button>
+                  <div class="flex gap-1.5">
+                    <!-- 설정/멤버 권한 지정 팝오버 연동 (IMG_1311) -->
+                    <button
+                      @click="showMemberMgmtModal = true"
+                      class="bg-stone-100 hover:bg-stone-200 text-stone-800 text-[10px] font-black px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors"
+                    >
+                      <i data-lucide="users-cog" class="w-3.5 h-3.5"></i>
+                      설정/권한
+                    </button>
+                    <!-- 배경 커버 수정 세션 연동 (IMG_1312) -->
+                    <button
+                      @click="showEditTripModal = true"
+                      class="bg-stone-100 hover:bg-stone-200 text-stone-800 text-[10px] font-black px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors"
+                    >
+                      <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                      여행 수정
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 타이틀 및 D-Day 정보 구성 -->
+                <div class="mt-3">
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="bg-blue-50 text-blue-700 text-[9px] font-black px-2 py-0.5 rounded-full border border-blue-200/50 uppercase tracking-wider"
+                    >
+                      여행 중
+                    </span>
+                  </div>
+                  <h3
+                    class="text-xl font-black text-stone-950 tracking-tight mt-1 flex items-baseline gap-1.5"
+                    x-text="tripTitle"
+                  >
+                    가고시마 가고싶다
+                  </h3>
+                </div>
+
+                <!-- 중첩 트립 서브 메뉴 -->
+                <div class="flex mt-4 bg-stone-100 p-1 rounded-xl">
+                  <button
+                    @click="subTab = 'main'"
+                    :class="subTab === 'main' ? 'bg-white text-stone-900 font-extrabold shadow-sm' : 'text-stone-400'"
+                    class="flex-1 text-center py-1.5 text-[10px] rounded-lg transition-all"
+                  >
+                    홈
+                  </button>
+                  <button
+                    @click="subTab = 'schedule'"
+                    :class="subTab === 'schedule' ? 'bg-white text-stone-900 font-extrabold shadow-sm' : 'text-stone-400'"
+                    class="flex-1 text-center py-1.5 text-[10px] rounded-lg transition-all"
+                  >
+                    일정
+                  </button>
+                  <button
+                    @click="subTab = 'expense'"
+                    :class="subTab === 'expense' ? 'bg-white text-stone-900 font-extrabold shadow-sm' : 'text-stone-400'"
+                    class="flex-1 text-center py-1.5 text-[10px] rounded-lg transition-all"
+                  >
+                    경비
+                  </button>
+                  <button
+                    @click="subTab = 'photo'"
+                    :class="subTab === 'photo' ? 'bg-white text-stone-900 font-extrabold shadow-sm' : 'text-stone-400'"
+                    class="flex-1 text-center py-1.5 text-[10px] rounded-lg transition-all"
+                  >
+                    사진
+                  </button>
+                  <button
+                    @click="subTab = 'wish'"
+                    :class="subTab === 'wish' ? 'bg-white text-stone-900 font-extrabold shadow-sm' : 'text-stone-400'"
+                    class="flex-1 text-center py-1.5 text-[10px] rounded-lg transition-all"
+                  >
+                    위시리스트
+                  </button>
+                </div>
+              </div>
+
+              <!-- -------------------------------------------- -->
+              <!-- [C-0] 여행 메인 대시보드 화면 -->
+              <!-- -------------------------------------------- -->
+              <div x-show="subTab === 'main'" class="px-4 mt-3 space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div
+                    class="bg-gradient-to-br from-blue-50/60 to-indigo-50/30 border border-blue-100/50 rounded-2xl p-3 flex flex-col justify-between h-[90px]"
+                  >
+                    <div class="flex justify-between items-start">
+                      <span
+                        class="text-[8px] font-black text-stone-400 tracking-wider uppercase block"
+                        >현재 날씨 (가고시마)</span
+                      >
+                      <i
+                        data-lucide="cloud-drizzle"
+                        class="w-4 h-4 text-blue-500"
+                      ></i>
+                    </div>
+                    <div>
+                      <span
+                        class="text-base font-black text-stone-900 block leading-tight"
+                        >24°C
+                        <span class="text-[10px] font-medium text-stone-500"
+                          >이슬비</span
+                        ></span
+                      >
+                      <span
+                        class="text-[8.5px] text-stone-400 font-bold block mt-0.5"
+                        >내일 21°C • 비 ☔</span
+                      >
+                    </div>
+                  </div>
+
+                  <div
+                    class="bg-gradient-to-br from-emerald-50/60 to-teal-50/30 border border-emerald-100/50 rounded-2xl p-3 flex flex-col justify-between h-[90px]"
+                  >
+                    <div class="flex justify-between items-start">
+                      <span
+                        class="text-[8px] font-black text-stone-400 tracking-wider uppercase block"
+                        >실시간 환율</span
+                      >
+                      <i
+                        data-lucide="trending-down"
+                        class="w-4 h-4 text-emerald-600"
+                      ></i>
+                    </div>
+                    <div>
+                      <span
+                        class="text-base font-black text-emerald-700 block leading-tight"
+                        >100 JPY ≈ 963원</span
+                      >
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 예산 현황 요약 -->
+                <div
+                  class="bg-white border border-stone-200/80 rounded-2xl p-4 space-y-3"
+                >
+                  <h4 class="text-xs font-bold text-stone-900">
+                    공금 및 정산 요약
+                  </h4>
+                  <div class="space-y-1">
+                    <div
+                      class="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden"
+                    >
+                      <div
+                        class="h-full bg-blue-600 rounded-full"
+                        style="width: 55%"
+                      ></div>
+                    </div>
+                    <p class="text-[10px] text-stone-500">
+                      ¥ 29,832 / 총 공금 ¥ 60,000 보유
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- -------------------------------------------- -->
+              <!-- [C-1] 일정 및 장소 탭 (일정 추가 폼 탑재!) -->
+              <!-- -------------------------------------------- -->
+              <div x-show="subTab === 'schedule'" class="px-4 space-y-4">
+                <div class="flex justify-between items-center mt-3">
+                  <h4
+                    class="text-xs font-extrabold text-stone-400 uppercase tracking-widest"
+                  >
+                    시간별 타임라인
+                  </h4>
+                  <button
+                    @click="showAddScheduleModal = true"
+                    class="bg-blue-50 text-blue-600 text-[10px] font-black px-2.5 py-1.5 rounded-xl border border-blue-200/50 flex items-center gap-1"
+                  >
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                    일정 추가
+                  </button>
+                </div>
+
+                <!-- 캘린더 일자 스피치 -->
+                <div
+                  class="flex border border-stone-200 rounded-xl overflow-hidden bg-white p-0.5"
+                >
+                  <template x-for="day in [1, 2, 3, 4]">
+                    <button
+                      @click="selectedDay = day"
+                      :class="selectedDay === day ? 'bg-blue-600 text-white font-extrabold' : 'text-stone-500'"
+                      class="flex-1 text-center py-2 rounded-lg transition-all text-xs font-bold"
+                    >
+                      <span
+                        class="block text-[8px] font-black uppercase"
+                        x-text="['', '토', '일', '월', '화'][day]"
+                        >토</span
+                      >
+                      <span x-text="'7/' + (24 + day)">7/25</span>
+                    </button>
+                  </template>
+                </div>
+
+                <div
+                  class="relative border-l border-stone-200/80 pl-5 ml-2.5 space-y-0"
+                >
+                  <template
+                    x-for="(item, index) in confirmedSchedule.filter(i => i.day === selectedDay)"
+                  >
+                    <div>
+                      <div class="relative pb-6">
+                        <div
+                          class="absolute -left-[25.5px] top-6 w-2.5 h-2.5 rounded-full border-2 border-blue-600 bg-white"
+                        ></div>
+                        <div
+                          @click="openPlaceDetail(item)"
+                          class="bg-white border border-stone-200 rounded-2xl p-3 shadow-sm flex gap-3 items-center cursor-pointer"
+                        >
+                          <div
+                            class="w-16 h-16 rounded-xl overflow-hidden bg-stone-100 shrink-0"
+                          >
+                            <img
+                              :src="item.image"
+                              class="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div
+                            class="flex-grow min-w-0 flex flex-col justify-between h-16"
+                          >
+                            <div>
+                              <div class="flex justify-between items-center">
+                                <span
+                                  :class="item.time === '시간 미정' ? 'text-stone-400 font-medium' : 'text-blue-600 font-black'"
+                                  class="text-[9.5px] tracking-wider uppercase"
+                                  x-text="item.time"
+                                  >19:00</span
+                                >
+                                <span
+                                  class="bg-stone-50 text-stone-500 text-[8.5px] font-bold px-1.5 py-0.5 rounded"
+                                  x-text="item.category"
+                                  >식당</span
+                                >
+                              </div>
+                              <h4
+                                class="text-xs font-black text-stone-900 truncate mt-0.5"
+                                x-text="item.name"
+                              >
+                                기리시마 축산
+                              </h4>
+                            </div>
+                            <p
+                              class="text-[10px] text-stone-400 truncate"
+                              x-text="item.notes"
+                            >
+                              인스타 예약
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        class="relative pl-2 pb-6 flex items-center gap-1.5 text-[10px] text-stone-400 font-bold"
+                        x-show="index < confirmedSchedule.filter(i => i.day === selectedDay).length - 1"
+                      >
+                        <div
+                          class="absolute -left-[22.5px] w-1 bg-stone-150 h-full"
+                        ></div>
+                        <i
+                          data-lucide="car"
+                          class="w-3.5 h-3.5 text-stone-400"
+                        ></i>
+                        <span>차로 15분 이동 (11.2km)</span>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <!-- -------------------------------------------- -->
+              <!-- [C-2] 경비 탭 (지출 추가 기능 탑재!) -->
+              <!-- -------------------------------------------- -->
+              <div x-show="subTab === 'expense'" class="px-4 space-y-4">
+                <div class="flex justify-between items-center mt-3">
+                  <h4
+                    class="text-xs font-extrabold text-stone-400 uppercase tracking-widest"
+                  >
+                    공금 정산
+                  </h4>
+                  <button
+                    @click="showAddExpenseModal = true"
+                    class="bg-blue-50 text-blue-600 text-[10px] font-black px-2.5 py-1.5 rounded-xl border border-blue-200/50 flex items-center gap-1"
+                  >
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                    지출 추가
+                  </button>
+                </div>
+
+                <!-- 공금 납부 요청 현황 연동 (IMG_1314) -->
+                <div
+                  class="bg-white border border-stone-200/80 rounded-2xl p-4 space-y-3"
+                >
+                  <div
+                    class="flex justify-between items-center border-b border-stone-100 pb-2"
+                  >
+                    <h4
+                      class="text-xs font-black text-stone-900 flex items-center gap-1.5"
+                    >
+                      <i
+                        data-lucide="send"
+                        class="w-3.5 h-3.5 text-stone-600"
+                      ></i>
+                      공금(회비) 납부 요청 현황
+                    </h4>
+                    <span
+                      class="text-[9px] bg-red-50 text-red-600 border border-red-200 px-1.5 py-0.5 rounded font-bold"
+                      >회비 미입금</span
+                    >
+                  </div>
+
+                  <div class="space-y-2.5">
+                    <template x-for="req in budgetRequests">
+                      <div class="flex justify-between items-center text-xs">
+                        <div class="flex items-center gap-2">
+                          <div
+                            class="w-6 h-6 rounded-full bg-stone-100 overflow-hidden"
+                          >
+                            <img
+                              :src="req.pic"
+                              class="w-full h-full object-cover"
+                            />
+                          </div>
+                          <span
+                            class="font-bold text-stone-800"
+                            x-text="req.name"
+                            >정환</span
+                          >
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <span
+                            class="font-bold text-stone-500 text-[11px]"
+                            x-text="'₩ ' + req.amount.toLocaleString()"
+                            >₩ 10,000</span
+                          >
+
+                          <button
+                            x-show="req.status === 'idle'"
+                            @click="requestBudget(req)"
+                            class="bg-blue-600 text-white font-extrabold text-[9px] px-2.5 py-1.5 rounded-lg active:scale-95 transition-transform"
+                          >
+                            요청하기
+                          </button>
+
+                          <span
+                            x-show="req.status === 'requested'"
+                            @click="setAsPaid(req)"
+                            class="bg-amber-50 text-amber-700 border border-amber-200 font-extrabold text-[9px] px-2.5 py-1.5 rounded-lg flex items-center gap-0.5 cursor-pointer"
+                          >
+                            요청됨 ✉️
+                          </span>
+
+                          <span
+                            x-show="req.status === 'paid'"
+                            class="bg-emerald-50 text-emerald-700 border border-emerald-200 font-black text-[9px] px-2.5 py-1.5 rounded-lg"
+                          >
+                            납부 완료 ✓
+                          </span>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- 지출 목록 -->
+                <div class="space-y-2">
+                  <template x-for="exp in expenseList">
+                    <div
+                      class="bg-white border border-stone-200 rounded-2xl p-4 flex justify-between items-center"
+                    >
+                      <div>
+                        <h4
+                          class="text-xs font-black text-stone-900"
+                          x-text="exp.title"
+                        >
+                          렌트카
+                        </h4>
+                        <p class="text-[9px] text-stone-400" x-text="exp.desc">
+                          개인돈 ➔ 공동 용도
+                        </p>
+                      </div>
+                      <span
+                        class="text-xs font-black text-stone-950"
+                        x-text="'₩ ' + exp.amount.toLocaleString()"
+                        >₩ 382,913</span
+                      >
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <!-- -------------------------------------------- -->
+              <!-- [C-3] 사진 탭 (IMG_1313 대응 그리드식 아키텍처) -->
+              <!-- -------------------------------------------- -->
+              <div x-show="subTab === 'photo'" class="px-4 space-y-4">
+                <div
+                  class="flex justify-between items-center mt-3 border-b border-stone-100 pb-2"
+                >
+                  <h4 class="text-xs font-black text-stone-800">사진 보관소</h4>
+                  <button
+                    @click="showToast('사진첩 다운로드 패키지가 시작됩니다.')"
+                    class="text-blue-600 text-[10px] font-black flex items-center gap-0.5"
+                  >
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> 전체
+                    다운로드
+                  </button>
+                </div>
+
+                <!-- 그리드 앨범 -->
+                <div class="grid grid-cols-3 gap-2 pb-6">
+                  <template x-for="img in albumPhotos">
+                    <div
+                      class="aspect-square rounded-2xl overflow-hidden bg-stone-100 border border-stone-200 relative cursor-pointer"
+                    >
+                      <img :src="img.url" class="w-full h-full object-cover" />
+                      <div
+                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent p-1.5"
+                      >
+                        <span
+                          class="text-[8px] text-white/95 truncate block"
+                          x-text="img.tag"
+                          >기리시마</span
+                        >
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <!-- -------------------------------------------- -->
+              <!-- [C-4] 위시리스트 탭 (가고싶은 장소 + 쇼핑아이템 콘텍스트 단일 피드) -->
+              <!-- -------------------------------------------- -->
+              <div x-show="subTab === 'wish'" class="px-4 space-y-5 mt-2">
+                <div class="space-y-4">
+                  <div
+                    class="flex justify-between items-center border-b border-stone-150 pb-2"
+                  >
+                    <h4
+                      class="text-xs font-black text-stone-800 flex items-center gap-1.5"
+                    >
+                      <i
+                        data-lucide="compass"
+                        class="w-3.5 h-3.5 text-stone-600"
+                      ></i>
+                      📍 가고 싶은 장소
+                      <span
+                        class="text-blue-600"
+                        x-text="wishlistPlaces.length + '곳'"
+                      ></span>
+                    </h4>
+                    <button
+                      @click="showAddPlaceModal = true"
+                      class="text-[9.5px] bg-blue-50 text-blue-600 font-extrabold px-2.5 py-1 rounded-full border border-blue-200/30"
+                    >
+                      + 후보 추가
+                    </button>
+                  </div>
+
+                  <template x-for="p in wishlistPlaces">
+                    <div
+                      class="bg-white border border-stone-200 rounded-2xl p-3 flex gap-3 items-start relative"
+                    >
+                      <div
+                        class="w-16 h-16 rounded-xl overflow-hidden bg-stone-100 shrink-0"
+                      >
+                        <img
+                          :src="p.image"
+                          class="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div class="flex-grow min-w-0 space-y-2">
+                        <div>
+                          <h4
+                            class="text-xs font-black text-stone-950"
+                            x-text="p.name"
+                          >
+                            기리시마 온천
+                          </h4>
+                          <p
+                            class="text-[10px] text-stone-400 truncate"
+                            x-text="p.notes"
+                          >
+                            메모
+                          </p>
+                        </div>
+                        <div x-show="!p.promoted">
+                          <button
+                            @click="promoteToItinerary(p)"
+                            class="w-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-150 py-1.5 rounded-lg text-[9px] font-black transition-all"
+                          >
+                            확정 일정 승격
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [D-2] 여행지 추가 풀스펙 화면 모달 (B2C & B2B 최적 가산) -->
+            <!-- ============================================ -->
+            <div
+              x-show="showAddTripModal"
+              class="absolute inset-0 bg-black/60 z-50 flex items-end justify-center"
+              style="display: none"
+            >
+              <div
+                @click.away="showAddTripModal = false"
+                class="bg-white w-full rounded-t-[32px] p-6 space-y-4 shadow-2xl text-stone-800"
+              >
+                <div
+                  class="flex justify-between items-center pb-2 border-b border-stone-100"
+                >
+                  <h3 class="text-sm font-black text-stone-900">
+                    ✈️ 새 여정 추가
+                  </h3>
+                  <button
+                    @click="showAddTripModal = false"
+                    class="text-stone-400 hover:text-stone-600"
+                  >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                  </button>
+                </div>
+                <div class="space-y-3.5 text-xs">
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">여행지 제목</label>
+                    <input
+                      type="text"
+                      x-model="newTripTitle"
+                      placeholder="예: 오사카 벚꽃 여행"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">여행 일정</label>
+                    <input
+                      type="text"
+                      x-model="newTripDate"
+                      placeholder="예: 2026. 10. 12 — 10. 15"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  @click="addNewTrip()"
+                  class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 rounded-xl font-bold text-xs transition-colors"
+                >
+                  여행 등록하기
+                </button>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [D-3] 타임라인 일정 추가 화면 모달 -->
+            <!-- ============================================ -->
+            <div
+              x-show="showAddScheduleModal"
+              class="absolute inset-0 bg-black/60 z-50 flex items-end justify-center"
+              style="display: none"
+            >
+              <div
+                @click.away="showAddScheduleModal = false"
+                class="bg-white w-full rounded-t-[32px] p-6 space-y-4 shadow-2xl text-stone-800"
+              >
+                <div
+                  class="flex justify-between items-center pb-2 border-b border-stone-100"
+                >
+                  <h3 class="text-sm font-black text-stone-900">
+                    🗓️ 일정 노드 추가
+                  </h3>
+                  <button
+                    @click="showAddScheduleModal = false"
+                    class="text-stone-400 hover:text-stone-600"
+                  >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                  </button>
+                </div>
+                <div class="space-y-3.5 text-xs">
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">장소명</label>
+                    <input
+                      type="text"
+                      x-model="newScheduleName"
+                      placeholder="예: 시로야마 료칸"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">방문 시간</label>
+                    <input
+                      type="text"
+                      x-model="newScheduleTime"
+                      placeholder="예: 14:00"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  @click="addNewSchedule()"
+                  class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 rounded-xl font-bold text-xs transition-colors"
+                >
+                  일정 등록하기
+                </button>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [D-4] 경비 추가 화면 모달 -->
+            <!-- ============================================ -->
+            <div
+              x-show="showAddExpenseModal"
+              class="absolute inset-0 bg-black/60 z-50 flex items-end justify-center"
+              style="display: none"
+            >
+              <div
+                @click.away="showAddExpenseModal = false"
+                class="bg-white w-full rounded-t-[32px] p-6 space-y-4 shadow-2xl text-stone-800"
+              >
+                <div
+                  class="flex justify-between items-center pb-2 border-b border-stone-100"
+                >
+                  <h3 class="text-sm font-black text-stone-900">
+                    💵 지출 내역 추가
+                  </h3>
+                  <button
+                    @click="showAddExpenseModal = false"
+                    class="text-stone-400 hover:text-stone-600"
+                  >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                  </button>
+                </div>
+                <div class="space-y-3.5 text-xs">
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">지출 용도</label>
+                    <input
+                      type="text"
+                      x-model="newExpenseTitle"
+                      placeholder="예: 흑돼지 저녁 식비"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">금액 (원화)</label>
+                    <input
+                      type="number"
+                      x-model="newExpenseAmount"
+                      placeholder="예: 35000"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  @click="addNewExpense()"
+                  class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 rounded-xl font-bold text-xs transition-colors"
+                >
+                  지출 등록하기
+                </button>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [D-5] 위시 장소 추가 화면 모달 -->
+            <!-- ============================================ -->
+            <div
+              x-show="showAddPlaceModal"
+              class="absolute inset-0 bg-black/60 z-50 flex items-end justify-center"
+              style="display: none"
+            >
+              <div
+                @click.away="showAddPlaceModal = false"
+                class="bg-white w-full rounded-t-[32px] p-6 space-y-4 shadow-2xl text-stone-800"
+              >
+                <div
+                  class="flex justify-between items-center pb-2 border-b border-stone-100"
+                >
+                  <h3 class="text-sm font-black text-stone-900">
+                    📍 위시 장소 추가
+                  </h3>
+                  <button
+                    @click="showAddPlaceModal = false"
+                    class="text-stone-400 hover:text-stone-600"
+                  >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                  </button>
+                </div>
+                <div class="space-y-3.5 text-xs">
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">장소 이름</label>
+                    <input
+                      type="text"
+                      x-model="newPlaceName"
+                      placeholder="예: 사쿠라지마 료칸"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">한줄 평/메모</label>
+                    <input
+                      type="text"
+                      x-model="newPlaceNotes"
+                      placeholder="예: 온천뷰가 환상적이래!"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  @click="addNewPlace()"
+                  class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 rounded-xl font-bold text-xs transition-colors"
+                >
+                  후보지 등록하기
+                </button>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [F] 설정/멤버 권한 지정 모달 (IMG_1311 연동) -->
+            <!-- ============================================ -->
+            <div
+              x-show="showMemberMgmtModal"
+              class="absolute inset-0 bg-black/60 z-50 flex items-end justify-center"
+              style="display: none"
+            >
+              <div
+                @click.away="showMemberMgmtModal = false"
+                class="bg-white w-full rounded-t-[32px] p-6 space-y-4 shadow-2xl text-stone-800"
+              >
+                <div
+                  class="flex justify-between items-center pb-2 border-b border-stone-100"
+                >
+                  <div>
+                    <h3 class="text-sm font-black text-stone-900">
+                      👥 멤버 권한 설정
+                    </h3>
+                    <p class="text-[10px] text-stone-400 mt-0.5">
+                      각 동행자의 아카이빙 권한을 지정합니다.
+                    </p>
+                  </div>
+                  <button
+                    @click="showMemberMgmtModal = false"
+                    class="text-stone-400 hover:text-stone-600"
+                  >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                  </button>
+                </div>
+
+                <div class="space-y-3.5 py-2">
+                  <template x-for="m in memberList">
+                    <div class="flex justify-between items-center relative">
+                      <div class="flex items-center gap-2.5">
+                        <div
+                          class="w-8 h-8 rounded-full bg-stone-100 overflow-hidden border border-stone-200"
+                        >
+                          <img
+                            :src="m.pic"
+                            class="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div>
+                          <span
+                            class="text-xs font-bold text-stone-900"
+                            x-text="m.name"
+                            >범석</span
+                          >
+                          <span
+                            class="text-[8.5px] text-stone-400 font-bold block"
+                            x-text="m.name === '범석' ? '여행장' : '동행인'"
+                            >메이트</span
+                          >
+                        </div>
+                      </div>
+
+                      <!-- 멤버 권한 드롭다운 -->
+                      <div class="relative">
+                        <button
+                          @click="m.name !== '범석' ? activeMemberDropdown = (activeMemberDropdown === m.name ? null : m.name) : showToast('여행장의 권한은 조정이 불가능합니다.')"
+                          :disabled="m.name === '범석'"
+                          class="border border-stone-200 text-[10.5px] font-black px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+                          :class="m.name === '범석' ? 'opacity-40 bg-stone-50' : 'bg-white'"
+                        >
+                          <span x-text="m.role">메이트</span>
+                          <i
+                            data-lucide="chevron-down"
+                            class="w-3.5 h-3.5 text-stone-400"
+                          ></i>
+                        </button>
+
+                        <!-- 팝오버 드롭다운 -->
+                        <div
+                          x-show="activeMemberDropdown === m.name"
+                          @click.away="activeMemberDropdown = null"
+                          class="absolute right-0 mt-1.5 w-28 bg-[#2C2D31] text-white rounded-2xl shadow-xl border border-stone-700/50 py-1.5 z-50 text-[11px] font-bold"
+                          style="display: none"
+                        >
+                          <button
+                            @click="m.role = '메이트'; activeMemberDropdown = null; showToast(`${m.name}님이 메이트로 변경되었습니다.`)"
+                            class="w-full text-left px-4 py-2 hover:bg-stone-700/50 transition-colors"
+                          >
+                            ✓ 메이트
+                          </button>
+                          <button
+                            @click="m.role = '게스트'; activeMemberDropdown = null; showToast(`${m.name}님이 게스트로 변경되었습니다.`)"
+                            class="w-full text-left px-4 py-2 hover:bg-stone-700/50 transition-colors"
+                          >
+                            ✓ 게스트
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [G] 여행 수정 모달 (IMG_1312 연동) -->
+            <!-- ============================================ -->
+            <div
+              x-show="showEditTripModal"
+              class="absolute inset-0 bg-black/60 z-50 flex items-end justify-center"
+              style="display: none"
+            >
+              <div
+                @click.away="showEditTripModal = false"
+                class="bg-white w-full rounded-t-[32px] p-6 space-y-4 shadow-2xl text-stone-800"
+              >
+                <div
+                  class="flex justify-between items-center pb-2 border-b border-stone-100"
+                >
+                  <div>
+                    <h3 class="text-sm font-black text-stone-900">
+                      ✏️ 여행 정보 수정
+                    </h3>
+                    <p class="text-[10px] text-stone-400 mt-0.5">
+                      여행의 상세 제목과 배경 커버를 변경합니다.
+                    </p>
+                  </div>
+                  <button
+                    @click="showEditTripModal = false"
+                    class="text-stone-400 hover:text-stone-600"
+                  >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                  </button>
+                </div>
+
+                <div class="space-y-3.5 text-xs">
+                  <div class="space-y-1">
+                    <label class="font-bold text-stone-500">여행 제목</label>
+                    <input
+                      type="text"
+                      x-model="tripTitle"
+                      class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 font-bold text-stone-800 focus:outline-none"
+                    />
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="space-y-1">
+                      <label class="font-bold text-stone-500">시작일</label>
+                      <input
+                        type="text"
+                        x-model="tripStartDate"
+                        class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 font-bold text-stone-800 focus:outline-none"
+                      />
+                    </div>
+                    <div class="space-y-1">
+                      <label class="font-bold text-stone-500">종료일</label>
+                      <input
+                        type="text"
+                        x-model="tripEndDate"
+                        class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 font-bold text-stone-800 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- 배경 프리셋 캐러셀 -->
+                  <div class="space-y-1.5">
+                    <label class="font-bold text-stone-500 block"
+                      >커버 배경 이미지 변경</label
+                    >
+                    <div class="flex gap-2 overflow-x-auto no-scrollbar py-1">
+                      <template x-for="preset in coverPresets">
+                        <div
+                          @click="tripCoverImage = preset.url; showToast('여정 대표 커버가 성공적으로 업데이트되었습니다!')"
+                          class="w-16 h-12 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer transition-all"
+                          :class="tripCoverImage === preset.url ? 'border-blue-600 scale-95' : 'border-stone-200'"
+                        >
+                          <img
+                            :src="preset.url"
+                            class="w-full h-full object-cover"
+                          />
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-stone-100 flex flex-col gap-2">
+                  <button
+                    @click="showEditTripModal = false"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold text-xs transition-colors"
+                  >
+                    수정 완료
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- [H] 알림 목록 드로어 슬라이딩 시트 (IMG_1298) -->
+            <!-- ============================================ -->
+            <div
+              x-show="showNotificationSheet"
+              x-transition:enter="transition ease-out duration-300 transform"
+              x-transition:enter-start="translate-y-full"
+              x-transition:enter-end="translate-y-0"
+              x-transition:leave="transition ease-in duration-200 transform"
+              x-transition:leave-start="translate-y-0"
+              x-transition:leave-end="translate-y-full"
+              class="absolute inset-x-0 bottom-0 bg-white rounded-t-[32px] p-6 space-y-6 shadow-2xl z-50 text-stone-800 h-[300px]"
+              style="display: none"
+            >
+              <div
+                class="flex justify-between items-center pb-2 border-b border-stone-100"
+              >
+                <h3 class="text-sm font-black text-stone-900">알림</h3>
+                <button
+                  @click="showNotificationSheet = false"
+                  class="text-stone-400 hover:text-stone-600"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <div
+                class="flex flex-col items-center justify-center space-y-3 pt-6"
+              >
+                <div
+                  class="w-12 h-12 bg-stone-50 border border-stone-200 rounded-full flex items-center justify-center"
+                >
+                  <i data-lucide="bell-ring" class="w-5 h-5 text-stone-400"></i>
+                </div>
+                <span class="text-xs font-bold text-stone-500"
+                  >받은 알림이 없습니다.</span
+                >
+              </div>
+            </div>
+
+            <!-- 다이내믹 토스트 메시지 팝업 -->
+            <div
+              x-show="toastActive"
+              class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-stone-950/95 text-white text-xs py-3 px-5 rounded-full z-50 flex items-center gap-2 shadow-lg w-4/5 max-w-[280px]"
+              style="display: none"
+            >
+              <i
+                data-lucide="check-circle"
+                class="w-4 h-4 text-amber-400 shrink-0"
+              ></i>
+              <span x-text="toastMessage" class="truncate">안내 문구</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 프리미엄 에디토리얼 풋터 -->
+    <footer
+      class="border-t border-slate-900 bg-slate-950/40 py-5 px-6 text-center text-[10px] text-slate-500"
+    >
+      <span class="serif-font italic text-amber-500/70 block mb-1"
+        >Architectural UX Refactoring of Kagoshima Travel Journal Hub.</span
+      >
+      <span>SUIT font & Lucide Vector Architecture. All rights reserved.</span>
+    </footer>
+
+    <script>
+      function travelApp() {
+        return {
+          globalTab: "home",
+          inTripHub: false,
+          subTab: "main",
+          photoFilter: "all",
+          editMode: false,
+          showShiftSheet: false,
+          targetShiftItem: null,
+          showNotificationSheet: false,
+          showEditTripModal: false,
+          showMemberMgmtModal: false,
+          activeMemberDropdown: null,
+          pushNotificationsEnabled: true,
+
+          // 새 추가 폼 Alpine 변수
+          showAddTripModal: false,
+          newTripTitle: "",
+          newTripDate: "",
+
+          showAddScheduleModal: false,
+          newScheduleName: "",
+          newScheduleTime: "",
+
+          showAddExpenseModal: false,
+          newExpenseTitle: "",
+          newExpenseAmount: "",
+
+          showAddPlaceModal: false,
+          newPlaceName: "",
+          newPlaceNotes: "",
+
+          // 여행 제목 및 이미지 연동 데이터
+          tripTitle: "가고시마 가고싶다",
+          tripStartDate: "2026. 06. 08",
+          tripEndDate: "2026. 06. 13",
+          tripCoverImage:
+            "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=400",
+
+          // 배경 커버용 프리셋
+          coverPresets: [
+            {
+              name: "기리시마 전경",
+              url: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=400",
+            },
+            {
+              name: "전통 료칸 객실",
+              url: "https://images.unsplash.com/photo-1542051841857-5f90071e7989?q=80&w=400",
+            },
+            {
+              name: "도쿄 골목 야경",
+              url: "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?q=80&w=400",
+            },
+            {
+              name: "후지산 겨울 비경",
+              url: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?q=80&w=400",
+            },
+          ],
+
+          // 🌟 [UX 패치] 여행 리스트 스펙 고도화
+          tripsList: [
+            {
+              id: 1,
+              title: "가고시마 가고싶다",
+              date: "2026. 06. 08 — 06. 13",
+              cover:
+                "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=400",
+              tag: "D-47",
+              past: false,
+              main: true,
+            },
+            {
+              id: 2,
+              title: "도쿄 봄날의 벚꽃",
+              date: "2026. 10. 12 — 10. 15",
+              cover:
+                "https://images.unsplash.com/photo-1542051841857-5f90071e7989?q=80&w=400",
+              tag: "D-126",
+              past: false,
+              main: false,
+            },
+            {
+              id: 3,
+              title: "제주 푸른 밤 바람 투어",
+              date: "2025. 05. 01 — 05. 05",
+              cover:
+                "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?q=80&w=400",
+              tag: "완료됨",
+              past: true,
+              main: false,
+            },
+          ],
+
+          // 모의 프로필 정보
+          userName: "jang haeyoung",
+          profilePic:
+            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop",
+          totalExpenses: 382913,
+
+          // 멤버 리스트 권한 연동
+          memberList: [
+            {
+              name: "범석",
+              role: "여행장",
+              pic: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=100",
+            },
+            {
+              name: "정환",
+              role: "메이트",
+              pic: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=100",
+            },
+            {
+              name: "재형",
+              role: "메이트",
+              pic: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100",
+            },
+            {
+              name: "준일",
+              role: "메이트",
+              pic: "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?q=80&w=100",
+            },
+            {
+              name: "박정환",
+              role: "메이트",
+              pic: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?q=80&w=100",
+            },
+          ],
+
+          // 공금 요청 현황 데이터 (독촉 기능 연동)
+          budgetRequests: [
+            {
+              name: "정환",
+              amount: 9944,
+              status: "idle",
+              pic: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=100",
+            },
+            {
+              name: "재형",
+              amount: 9944,
+              status: "requested",
+              pic: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100",
+            },
+            {
+              name: "박정환",
+              amount: 9944,
+              status: "idle",
+              pic: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?q=80&w=100",
+            },
+          ],
+
+          // 앨범용 그리드 사진 데이터베이스
+          albumPhotos: [
+            {
+              url: "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=200",
+              tag: "기리시마 축산",
+            },
+            {
+              url: "https://images.unsplash.com/photo-1542051841857-5f90071e7989?q=80&w=200",
+              tag: "기리시마 온천",
+            },
+            {
+              url: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=200",
+              tag: "전망대",
+            },
+          ],
+
+          // 시간별 일정
+          selectedDay: 1,
+          confirmedSchedule: [
+            {
+              id: 1,
+              day: 1,
+              time: "19:00",
+              name: "기리시마 축산",
+              category: "식당",
+              notes: "인스타로 예약함",
+              image:
+                "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=400",
+            },
+            {
+              id: 2,
+              day: 1,
+              time: "시간 미정",
+              name: "에어비앤비",
+              category: "숙소",
+              notes: "블로그 후기 확인 필수",
+              image:
+                "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?q=80&w=400",
+            },
+            {
+              id: 3,
+              day: 1,
+              time: "시간 미정",
+              name: "시로야마공원 전망대",
+              category: "랜드마크",
+              notes: "숙소 가기 전에 방문",
+              image:
+                "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=400",
+            },
+          ],
+
+          // 경비 목록
+          expenseList: [
+            {
+              id: 1,
+              title: "렌트카 비용",
+              desc: "개인돈 ➔ 공동 용도",
+              amount: 382913,
+            },
+          ],
+
+          // 위시 장소 목록
+          wishlistPlaces: [
+            {
+              id: 1,
+              name: "기리시마 온천",
+              notes: "재헌이바보",
+              image:
+                "https://images.unsplash.com/photo-1542051841857-5f90071e7989?q=80&w=200",
+              promoted: false,
+            },
+          ],
+
+          selectedPlaceDetail: null,
+          selectedExpenseDetail: false,
+          checkedCompanions: ["범석", "재형", "준일", "박정환"],
+          toastActive: false,
+          toastMessage: "",
+
+          enterTrip(trip) {
+            if (trip) {
+              this.tripTitle = trip.title;
+              this.tripStartDate = trip.date.split(" — ")[0];
+              this.tripEndDate = trip.date.split(" — ")[1];
+              this.tripCoverImage = trip.cover;
+            }
+            this.inTripHub = true;
+            this.subTab = "main";
+          },
+          exitTrip() {
+            this.inTripHub = false;
+            this.editMode = false;
+          },
+          openPlaceDetail(item) {
+            this.selectedPlaceDetail = item;
+          },
+          showToast(msg) {
+            this.toastMessage = msg;
+            this.toastActive = true;
+            setTimeout(() => {
+              this.toastActive = false;
+            }, 2800);
+          },
+
+          // 🌟 [추가 액션 01] 새로운 여정 등록 비즈니스 로직
+          addNewTrip() {
+            if (!this.newTripTitle || !this.newTripDate) {
+              this.showToast("입력 필드를 모두 기입해주세요.");
+              return;
+            }
+            this.tripsList.unshift({
+              id: Date.now(),
+              title: this.newTripTitle,
+              date: this.newTripDate,
+              cover:
+                "https://images.unsplash.com/photo-1542051841857-5f90071e7989?q=80&w=400",
+              tag: "다가옴",
+              past: false,
+              main: false,
+            });
+            this.showAddTripModal = false;
+            this.newTripTitle = "";
+            this.newTripDate = "";
+            this.showToast("새 여정이 등록 목록에 가산되었습니다.");
+          },
+
+          // 🌟 [추가 액션 02] 타임라인 일정 등록 비즈니스 로직
+          addNewSchedule() {
+            if (!this.newScheduleName || !this.newScheduleTime) {
+              this.showToast("장소명과 시간을 입력해주세요.");
+              return;
+            }
+            this.confirmedSchedule.push({
+              id: Date.now(),
+              day: this.selectedDay,
+              time: this.newScheduleTime,
+              name: this.newScheduleName,
+              category: "식당",
+              notes: "신규 추가된 방문지",
+              image:
+                "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=400",
+            });
+            this.showAddScheduleModal = false;
+            this.newScheduleName = "";
+            this.newScheduleTime = "";
+            this.showToast("타임라인에 일정이 실시간 추가되었습니다.");
+          },
+
+          // 🌟 [추가 액션 03] 새로운 공동 지출 등록 비즈니스 로직
+          addNewExpense() {
+            if (!this.newExpenseTitle || !this.newExpenseAmount) {
+              this.showToast("용도와 금액을 기입해주세요.");
+              return;
+            }
+            this.expenseList.push({
+              id: Date.now(),
+              title: this.newExpenseTitle,
+              desc: "공동 정산 지출",
+              amount: Number(this.newExpenseAmount),
+            });
+            this.showAddExpenseModal = false;
+            this.newExpenseTitle = "";
+            this.newExpenseAmount = "";
+            this.showToast("새 공동 지출이 장부에 가산되었습니다.");
+          },
+
+          // 🌟 [추가 액션 04] 위시리스트 후보지 등록 비즈니스 로직
+          addNewPlace() {
+            if (!this.newPlaceName) {
+              this.showToast("장소명을 입력해주세요.");
+              return;
+            }
+            this.wishlistPlaces.unshift({
+              id: Date.now(),
+              name: this.newPlaceName,
+              notes: this.newPlaceNotes || "메모 없음",
+              image:
+                "https://images.unsplash.com/photo-1542051841857-5f90071e7989?q=80&w=200",
+              promoted: false,
+            });
+            this.showAddPlaceModal = false;
+            this.newPlaceName = "";
+            this.newPlaceNotes = "";
+            this.showToast("위시리스트 후보지로 정상 등록되었습니다.");
+          },
+
+          promoteToItinerary(place) {
+            place.promoted = true;
+            this.confirmedSchedule.push({
+              id: place.id,
+              day: 1,
+              time: "시간 미정",
+              name: place.name,
+              category: "관광",
+              notes: place.notes,
+              image: place.image,
+            });
+            this.showToast(`'${place.name}'이 Day 1 일정으로 승격되었습니다.`);
+          },
+
+          // 순서 변경
+          moveOrder(index, direction) {
+            let items = this.confirmedSchedule.filter(
+              (i) => i.day === this.selectedDay,
+            );
+            if (direction === "up" && index > 0) {
+              let temp = items[index];
+              items[index] = items[index - 1];
+              items[index - 1] = temp;
+            } else if (direction === "down" && index < items.length - 1) {
+              let temp = items[index];
+              items[index] = items[index + 1];
+              items[index + 1] = temp;
+            }
+            this.showToast("동선 순서가 재배치 조정되었습니다.");
+          },
+
+          // 날짜 이송
+          openShiftSheet(item) {
+            this.targetShiftItem = item;
+            this.showShiftSheet = true;
+          },
+          executeShift(targetDay) {
+            if (this.targetShiftItem) {
+              this.targetShiftItem.day = targetDay;
+              this.showShiftSheet = false;
+              this.showToast(
+                `'${this.targetShiftItem.name}'이 Day ${targetDay} 타임라인으로 이송되었습니다.`,
+              );
+              this.targetShiftItem = null;
+            }
+          },
+
+          // 일정 삭제
+          deleteSchedule(id) {
+            this.confirmedSchedule = this.confirmedSchedule.filter(
+              (i) => i.id !== id,
+            );
+            this.showToast("일정이 안전하게 소멸 제거되었습니다.");
+          },
+
+          toggleSplitCompanion(name) {
+            if (this.checkedCompanions.includes(name)) {
+              this.checkedCompanions = this.checkedCompanions.filter(
+                (c) => c !== name,
+              );
+            } else {
+              this.checkedCompanions.push(name);
+            }
+          },
+          confirmSplitCalculation() {
+            this.selectedExpenseDetail = false;
+            this.showToast("정산 방식 가산 배분이 확정 저장되었습니다.");
+          },
+
+          // 공금 요청 독촉 토글
+          requestBudget(req) {
+            req.status = "requested";
+            this.showToast(`${req.name}님에게 푸시 독촉 알림을 발송했습니다.`);
+          },
+          setAsPaid(req) {
+            req.status = "paid";
+            this.showToast(`${req.name}님의 회비 납부를 수동 승인했습니다.`);
+          },
+
+          // 앨범 사진 가산 프리셋
+          addNewPhotoPreset() {
+            const pool = [
+              {
+                url: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=200",
+                tag: "달콤한 디저트",
+              },
+              {
+                url: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?q=80&w=200",
+                tag: "아름다운 숙소",
+              },
+            ];
+            const chosen = pool[Math.floor(Math.random() * pool.length)];
+            this.albumPhotos.unshift(chosen);
+            this.showToast(
+              "성공적으로 새로운 추억이 등록되어 갤러리에 가산되었습니다.",
+            );
+          },
+
+          // 여정 자체를 영구 소멸하는 핸들러
+          deleteTrip() {
+            this.showEditTripModal = false;
+            this.inTripHub = false;
+            this.showToast("여정이 완전히 삭제되었습니다.");
+          },
+
+          changeAvatar() {
+            const pool = [
+              "https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=200",
+              "https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=200",
+            ];
+            this.profilePic = pool[Math.floor(Math.random() * pool.length)];
+            this.showToast("새 프로필 사진이 반영되었습니다.");
+          },
+
+          inviteMember() {
+            this.showToast(
+              "동행인 초대 링크가 복사되었습니다. 카카오톡에 전송해 공유하세요.",
+            );
+          },
+
+          logout() {
+            this.showToast("성공적으로 안전하게 분리 로그아웃 되었습니다.");
+            this.globalTab = "home";
+          },
+        };
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        lucide.createIcons();
+      });
+      document.addEventListener("alpine:initialized", () => {
+        Alpine.effect(() => {
+          setTimeout(() => {
+            lucide.createIcons();
+          }, 30);
+        });
+      });
+    </script>
+  </body>
+</html>

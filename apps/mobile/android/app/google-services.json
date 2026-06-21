@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "680496635751",
+    "project_id": "moyeo-68285",
+    "storage_bucket": "moyeo-68285.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:680496635751:android:11061953609b886caa59c2",
+        "android_client_info": {
+          "package_name": "com.beomseok.moyeo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCeYkMIt1UeHsJ5BR0hlYoh9d1wawuJIlg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+
+/// 공통 카드 컨테이너.
+/// 라이트: 은은한 이중 그림자 / 다크: 밝은 surface 단계 + 보더로 깊이 표현.
+/// 탭 가능한 카드는 [onTap]을 넘기면 ripple이 내장된다.
+class AppCard extends StatelessWidget {
+  static const double defaultRadius = 16;
+  static const Color darkElevatedSurface = Color(0xFF1C1C21);
+  static const Color _darkBorder = Color(0xFF2A2A38);
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final double radius;
+  final Color? color;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  const AppCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.margin,
+    this.radius = defaultRadius,
+    this.color,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  /// 라이트 모드 전용 이중 그림자. 다크 모드는 그림자 대신 surface 명도+보더.
+  static List<BoxShadow> shadows(bool isDark) => isDark
+      ? const []
+      : [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderRadius = BorderRadius.circular(radius);
+    final background =
+        color ?? (isDark ? darkElevatedSurface : context.colors.surface);
+
+    Widget content = Padding(padding: padding, child: child);
+    if (onTap != null || onLongPress != null) {
+      content = Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: borderRadius,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: content,
+        ),
+      );
+    }
+
+    return Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: borderRadius,
+        border: isDark ? Border.all(color: _darkBorder) : null,
+        boxShadow: shadows(isDark),
+      ),
+      child: content,
+    );
+  }
+}
