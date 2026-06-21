@@ -361,3 +361,48 @@ final tripScheduleViewModelProvider =
     NotifierProvider.family<TripScheduleViewModel, List<ScheduleItem>, String>(
       TripScheduleViewModel.new,
     );
+
+// 특정 일차의 스케줄을 가져오는 정렬 프로바이더 (tripId_dayKey 형식)
+final daySchedulesProvider = Provider.family<List<ScheduleItem>, String>((ref, arg) {
+  final parts = arg.split('_');
+  if (parts.length < 2) return [];
+  final tripId = parts[0];
+  final dayKey = parts[1];
+
+  final schedules = ref.watch(tripScheduleViewModelProvider(tripId));
+  final workspaceState = ref.watch(tripWorkspaceViewModelProvider(tripId));
+
+  return workspaceState.maybeWhen(
+    success: (workspace) {
+      return schedules
+          .where((item) => item.status == 'confirmed')
+          .where((item) => scheduleDateKey(item, workspace.trip.startDate) == dayKey)
+          .toList()
+        ..sort((left, right) => left.sortOrder.compareTo(right.sortOrder));
+    },
+    orElse: () => [],
+  );
+});
+
+// 위시리스트 스케줄을 가져와 득표순으로 정렬하는 프로바이더
+final wishlistSchedulesProvider = Provider.family<List<ScheduleItem>, String>((ref, tripId) {
+  final schedules = ref.watch(tripScheduleViewModelProvider(tripId));
+  final workspaceState = ref.watch(tripWorkspaceViewModelProvider(tripId));
+
+  return workspaceState.maybeWhen(
+    success: (workspace) {
+      final candidates = schedules.where((s) => s.status == 'wishlist').toList();
+      candidates.sort((l, r) {
+        final lVotes = workspace.scheduleVotes
+            .where((v) => v.scheduleId == l.id && v.vote)
+            .length;
+        final rVotes = workspace.scheduleVotes
+            .where((v) => v.scheduleId == r.id && v.vote)
+            .length;
+        return rVotes.compareTo(lVotes);
+      });
+      return candidates;
+    },
+    orElse: () => [],
+  );
+});

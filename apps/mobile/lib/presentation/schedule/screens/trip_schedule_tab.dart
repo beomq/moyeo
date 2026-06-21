@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
@@ -132,77 +132,29 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     return member.role == 'viewer';
   }
 
-  List<ScheduleItem> _daySchedules(List<ScheduleItem> schedules, String day) {
-    return schedules
-        .where((item) => item.status == 'confirmed')
-        .where(
-          (item) =>
-              scheduleDateKey(item, widget.workspace.trip.startDate) == day,
-        )
-        .toList()
-      ..sort((left, right) => left.sortOrder.compareTo(right.sortOrder));
-  }
-
-  List<ScheduleItem> _wishlistSchedules(List<ScheduleItem> schedules) {
-    final candidates = schedules.where((s) => s.status == 'wishlist').toList();
-    candidates.sort((l, r) {
-      final lVotes =
-          widget.workspace.scheduleVotes
-              .where((v) => v.scheduleId == l.id && v.vote)
-              .length;
-      final rVotes =
-          widget.workspace.scheduleVotes
-              .where((v) => v.scheduleId == r.id && v.vote)
-              .length;
-      return rVotes.compareTo(lVotes);
-    });
-    return candidates;
-  }
-
   Future<void> _voteOnWishlistPlace(String scheduleId, bool vote) async {
-    final client = Supabase.instance.client;
     if (_currentUserId == null) return;
 
     try {
-      final existingVotes =
-          await client
-              .from('schedule_votes')
-              .select('id, vote')
-              .eq('schedule_id', scheduleId)
-              .eq('user_id', _currentUserId!)
-              .maybeSingle();
-
-      if (existingVotes != null) {
-        if (existingVotes['vote'] == vote) {
-          await client
-              .from('schedule_votes')
-              .delete()
-              .eq('id', existingVotes['id']);
-        } else {
-          await client
-              .from('schedule_votes')
-              .update({'vote': vote})
-              .eq('id', existingVotes['id']);
-        }
-      } else {
-        await client.from('schedule_votes').insert({
-          'trip_id': widget.workspace.trip.id,
-          'schedule_id': scheduleId,
-          'user_id': _currentUserId!,
-          'vote': vote,
-        });
+      final result = await ref
+          .read(tripScheduleViewModelProvider(widget.workspace.trip.id).notifier)
+          .setWishlistVote(
+            scheduleId: scheduleId,
+            userId: _currentUserId!,
+            vote: vote,
+            toggleSameVote: true,
+          );
+      
+      if (result is Failure && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('투표 처리 실패')),
+        );
       }
-
-      await ref
-          .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
-          )
-          .loadWorkspace(widget.workspace.trip.id);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('투표 처리 실패: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('투표 처리 오류: $e')),
+        );
       }
     }
   }
@@ -220,20 +172,20 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     if (!confirmed) return;
 
     try {
-      await Supabase.instance.client
-          .from('schedules')
-          .delete()
-          .eq('id', item.id);
-      await ref
-          .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
-          )
-          .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
+      final result = await ref
+          .read(tripScheduleViewModelProvider(widget.workspace.trip.id).notifier)
+          .deleteSchedule(item.id, includePhotos: true);
+      
+      if (result is Failure && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('일정 삭제 실패')),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('일정 삭제 실패: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('일정 삭제 오류: $error')),
+      );
     }
   }
 
@@ -244,14 +196,11 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       widget.workspace.trip.startDate,
       widget.workspace.trip.endDate,
     );
-    final schedules = ref.watch(
-      tripScheduleViewModelProvider(widget.workspace.trip.id),
-    );
     final isWishlistSelected = _selectedDate == 'wishlist';
     final selectedSchedules =
         isWishlistSelected
-            ? _wishlistSchedules(schedules)
-            : _daySchedules(schedules, _selectedDate);
+            ? ref.watch(wishlistSchedulesProvider(widget.workspace.trip.id))
+            : ref.watch(daySchedulesProvider("${widget.workspace.trip.id}_$_selectedDate"));
 
     return Material(
       color: colors.background,
