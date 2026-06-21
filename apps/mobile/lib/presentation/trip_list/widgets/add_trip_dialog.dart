@@ -148,7 +148,9 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
 
-    final result = await ref.read(tripListViewModelProvider.notifier).createTrip(
+    final tripListNotifier = ref.read(tripListViewModelProvider.notifier);
+
+    final result = await tripListNotifier.createTrip(
           title: title,
           startDate: _startDateStr,
           endDate: _endDateStr,
@@ -157,19 +159,18 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
           currency: _selectedCurrency,
         );
 
+    if (!mounted) return;
+
     result.when(
       success: (tripId) {
-        ref.read(tripListViewModelProvider.notifier).loadTrips();
+        tripListNotifier.loadTrips();
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('새 여행이 성공적으로 생성되었습니다!')),
-          );
-          context.go('/trips/$tripId');
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('새 여행이 성공적으로 생성되었습니다!')),
+        );
+        context.go('/trips/$tripId');
       },
       failure: (error) {
-        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
