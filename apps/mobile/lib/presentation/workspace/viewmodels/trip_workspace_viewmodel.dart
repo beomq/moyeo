@@ -118,13 +118,25 @@ class TripWorkspaceViewModel
       tripId: tripId,
       userId: userId,
     );
-    return result;
+    return result.when(
+      success: (_) async {
+        await LocalCacheHelper.deleteWorkspaceCache(tripId);
+        return const Result.success(null);
+      },
+      failure: (e) => Result.failure(e),
+    );
   }
 
   // 여행 삭제
   Future<Result<void, Exception>> deleteTrip() async {
     final result = await _tripRepository.deleteTrip(tripId);
-    return result;
+    return result.when(
+      success: (_) async {
+        await LocalCacheHelper.deleteWorkspaceCache(tripId);
+        return const Result.success(null);
+      },
+      failure: (e) => Result.failure(e),
+    );
   }
 
   // 여행 정보 수정 및 워크스페이스 상태 업데이트
