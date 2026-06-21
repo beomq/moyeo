@@ -1697,14 +1697,22 @@ class TripRepository {
       // 1. 해당 여행 관련 사진들의 스토리지 경로 획득
       final photosData = await _client
           .from('photos')
-          .select('storage_path')
+          .select('original_url, compressed_url, thumbnail_url')
           .eq('trip_id', tripId);
       
       final List<String> paths = [];
       for (final p in photosData) {
-        final path = p['storage_path'];
-        if (path is String) {
-          paths.add(path);
+        final orig = p['original_url'];
+        final comp = p['compressed_url'];
+        final thumb = p['thumbnail_url'];
+        if (orig is String && orig.isNotEmpty && !orig.startsWith('http') && !orig.startsWith('/')) {
+          paths.add(orig);
+        }
+        if (comp is String && comp.isNotEmpty && !comp.startsWith('http') && !comp.startsWith('/')) {
+          paths.add(comp);
+        }
+        if (thumb is String && thumb.isNotEmpty && !thumb.startsWith('http') && !thumb.startsWith('/')) {
+          paths.add(thumb);
         }
       }
       
