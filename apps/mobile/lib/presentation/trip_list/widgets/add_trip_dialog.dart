@@ -20,6 +20,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
   String _selectedCountry = "일본";
   String _selectedCity = "도쿄";
   String _selectedCurrency = "JPY";
+  bool _isLoading = false;
 
   final Map<String, List<String>> _countryCities = {
     '한국': ['서울', '제주', '부산'],
@@ -148,38 +149,50 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
 
-    final tripListNotifier = ref.read(tripListViewModelProvider.notifier);
+    setState(() {
+      _isLoading = true;
+    });
 
-    final result = await tripListNotifier.createTrip(
-          title: title,
-          startDate: _startDateStr,
-          endDate: _endDateStr,
-          country: _selectedCountry.trim(),
-          city: _selectedCity.trim(),
-          currency: _selectedCurrency,
-        );
+    try {
+      final tripListNotifier = ref.read(tripListViewModelProvider.notifier);
 
-    if (!mounted) return;
+      final result = await tripListNotifier.createTrip(
+        title: title,
+        startDate: _startDateStr,
+        endDate: _endDateStr,
+        country: _selectedCountry.trim(),
+        city: _selectedCity.trim(),
+        currency: _selectedCurrency,
+      );
 
-    result.when(
-      success: (tripId) {
-        tripListNotifier.loadTrips();
+      if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('새 여행이 성공적으로 생성되었습니다!')),
-        );
-        context.go('/trips/$tripId');
-      },
-      failure: (error) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '여행 생성 실패: ${error.toString().replaceAll('Exception: ', '')}',
+      result.when(
+        success: (tripId) {
+          tripListNotifier.loadTrips();
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('새 여행이 성공적으로 생성되었습니다!')),
+          );
+          context.go('/trips/$tripId');
+        },
+        failure: (error) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '여행 생성 실패: ${error.toString().replaceAll('Exception: ', '')}',
+              ),
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -311,9 +324,9 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
               const SizedBox(height: 24),
               CustomButton(
                 text: '여행 생성하기',
+                isLoading: _isLoading,
                 onPressed: () async {
                   if (_titleController.text.trim().isEmpty) return;
-                  Navigator.pop(context);
                   await _createTrip();
                 },
               ),
