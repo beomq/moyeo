@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
@@ -54,7 +54,7 @@ class TripDashboardViewModel extends FamilyNotifier<TripDashboardState, String> 
 
   /// 현재 로그인 사용자의 기준 통화. 조회 실패 시 KRW.
   Future<String> _fetchUserBaseCurrency() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final userId = ref.read(currentUserProvider)?.id;
     if (userId == null) return 'KRW';
     final result = await sl<TripRepository>().getProfile(userId);
     if (result is Success<UserProfile, Exception>) {

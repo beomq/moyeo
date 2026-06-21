@@ -1775,6 +1775,74 @@ class TripRepository {
       return Result.failure(Exception('여행 정보 업데이트 중 오류 발생: $e'));
     }
   }
+
+  // 초대 링크 생성을 위한 DB Insert
+  Future<Result<String, Exception>> createTripInvite({
+    required String tripId,
+    required String role,
+  }) async {
+    try {
+      final currentUserId = _client.auth.currentUser?.id;
+      if (currentUserId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final response = await _client
+          .from('trip_invites')
+          .insert({
+            'trip_id': tripId,
+            'role': role,
+            'created_by': currentUserId,
+          })
+          .select('token')
+          .single();
+
+      final token = response['token'] as String;
+      return Result.success(token);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('초대 링크 생성 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('초대 링크 생성 중 오류 발생: $e'));
+    }
+  }
+
+  // 총무 지정 (description 내 treasurerId 업데이트)
+  Future<Result<void, Exception>> updateTreasurer({
+    required String tripId,
+    required String newTreasurerId,
+    required String currentDescription,
+  }) async {
+    try {
+      String country = "일본";
+      String city = "가고시마";
+      String coverUrl = "";
+
+      try {
+        if (currentDescription.startsWith('{')) {
+          final parsed = jsonDecode(currentDescription);
+          country = parsed['country'] ?? "일본";
+          city = parsed['city'] ?? "가고시마";
+          coverUrl = parsed['coverImageUrl'] ?? "";
+        }
+      } catch (_) {}
+
+      final newDescription = jsonEncode({
+        'country': country,
+        'city': city,
+        'coverImageUrl': coverUrl,
+        'treasurerId': newTreasurerId,
+      });
+
+      await _client
+          .from('trips')
+          .update({'description': newDescription})
+          .eq('id', tripId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('총무 변경 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('총무 변경 중 오류 발생: $e'));
+    }
+  }
 }
 
 

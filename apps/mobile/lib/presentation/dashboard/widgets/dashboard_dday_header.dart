@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -70,45 +69,52 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
   Future<void> _handleInviteShare(String role) async {
     if (_currentUserId == null) return;
     try {
-      final response = await Supabase.instance.client
-          .from('trip_invites')
-          .insert({
-            'trip_id': widget.workspace.trip.id,
-            'role': role,
-            'created_by': _currentUserId,
-          })
-          .select('token')
-          .single();
+      final result = await ref
+          .read(
+            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
+          )
+          .createTripInvite(role: role);
 
-      final token = response['token'] as String;
-      final inviteLink = Config.tripInviteDeepLink(token);
-      final webInviteLink = Config.tripInviteWebUrl(token);
+      result.when(
+        success: (token) async {
+          final inviteLink = Config.tripInviteDeepLink(token);
+          final webInviteLink = Config.tripInviteWebUrl(token);
 
-      await Clipboard.setData(ClipboardData(text: webInviteLink));
+          await Clipboard.setData(ClipboardData(text: webInviteLink));
 
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('초대 링크 복사 완료 🔗'),
-            content: Text(
-              '동행 친구에게 초대 링크가 복사되었습니다.\n\n'
-              '웹 링크:\n$webInviteLink\n\n'
-              '앱 딥링크:\n$inviteLink',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('확인'),
-              ),
-            ],
-          ),
-        );
-      }
+          if (mounted) {
+            showDialog(
+              context: context,
+              builder:
+                  (context) => AlertDialog(
+                    title: const Text('초대 링크 복사 완료 🔗'),
+                    content: Text(
+                      '동행 친구에게 초대 링크가 복사되었습니다.\n\n'
+                      '웹 링크:\n$webInviteLink\n\n'
+                      '앱 딥링크:\n$inviteLink',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('확인'),
+                      ),
+                    ],
+                  ),
+            );
+          }
+        },
+        failure: (e) {
+          throw e;
+        },
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('초대 링크 생성 실패: $e')),
+          SnackBar(
+            content: Text(
+              '초대 링크 생성 실패: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
+          ),
         );
       }
     }
@@ -774,48 +780,37 @@ void showTreasurerSelectDialog(BuildContext context, TripWorkspace workspace, Wi
   );
 }
 
-Future<void> changeTreasurer(BuildContext context, WidgetRef ref, TripWorkspace workspace, String newTreasurerId) async {
-  final client = Supabase.instance.client;
-  String country = "일본";
-  String city = "가고시마";
-  String coverUrl = "";
-
-  try {
-    if (workspace.trip.description.startsWith('{')) {
-      final parsed = jsonDecode(workspace.trip.description);
-      country = parsed['country'] ?? "일본";
-      city = parsed['city'] ?? "가고시마";
-      coverUrl = parsed['coverImageUrl'] ?? "";
-    }
-  } catch (_) {}
-
-  final newDescription = jsonEncode({
-    'country': country,
-    'city': city,
-    'coverImageUrl': coverUrl,
-    'treasurerId': newTreasurerId,
-  });
-
-  try {
-    await client
-        .from('trips')
-        .update({'description': newDescription})
-        .eq('id', workspace.trip.id);
-
-    await ref
-        .read(tripWorkspaceViewModelProvider(workspace.trip.id).notifier)
-        .loadWorkspace(workspace.trip.id);
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('총무가 성공적으로 설정되었습니다.')),
+Future<void> changeTreasurer(
+  BuildContext context,
+  WidgetRef ref,
+  TripWorkspace workspace,
+  String newTreasurerId,
+) async {
+  final result = await ref
+      .read(tripWorkspaceViewModelProvider(workspace.trip.id).notifier)
+      .updateTreasurer(
+        newTreasurerId: newTreasurerId,
+        currentDescription: workspace.trip.description,
       );
-    }
-  } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('총무 변경 실패: $e')),
-      );
-    }
-  }
+
+  result.when(
+    success: (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('총무가 성공적으로 설정되었습니다.')),
+        );
+      }
+    },
+    failure: (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '총무 변경 실패: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
+          ),
+        );
+      }
+    },
+  );
 }

@@ -159,6 +159,35 @@ class TripWorkspaceViewModel
       failure: (e) => Result.failure(e),
     );
   }
+
+  // 초대 링크 생성
+  Future<Result<String, Exception>> createTripInvite({
+    required String role,
+  }) async {
+    return await _tripRepository.createTripInvite(
+      tripId: tripId,
+      role: role,
+    );
+  }
+
+  // 총무 지정 및 워크스페이스 업데이트
+  Future<Result<void, Exception>> updateTreasurer({
+    required String newTreasurerId,
+    required String currentDescription,
+  }) async {
+    final result = await _tripRepository.updateTreasurer(
+      tripId: tripId,
+      newTreasurerId: newTreasurerId,
+      currentDescription: currentDescription,
+    );
+    return result.when(
+      success: (_) async {
+        await loadWorkspace(tripId);
+        return const Result.success(null);
+      },
+      failure: (e) => Result.failure(e),
+    );
+  }
 }
 
 // Riverpod NotifierProvider.family 정의
