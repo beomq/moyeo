@@ -44,7 +44,10 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
   void initState() {
     super.initState();
     _startDateStr = DateTime.now().toString().substring(0, 10);
-    _endDateStr = DateTime.now().add(const Duration(days: 3)).toString().substring(0, 10);
+    _endDateStr = DateTime.now()
+        .add(const Duration(days: 3))
+        .toString()
+        .substring(0, 10);
   }
 
   @override
@@ -59,29 +62,17 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
       fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
       labelText: label,
       hintText: hint,
-      labelStyle: const TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: 13,
-      ),
-      hintStyle: const TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: 13,
-      ),
+      labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
   }
 
@@ -96,10 +87,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
             borderRadius: BorderRadius.circular(16),
@@ -145,6 +133,60 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     );
   }
 
+  Future<void> _selectDateRange(BuildContext context) async {
+    final initialRange = DateTimeRange(
+      start: DateTime.tryParse(_startDateStr) ?? DateTime.now(),
+      end: DateTime.tryParse(_endDateStr) ?? DateTime.now().add(const Duration(days: 3)),
+    );
+
+    final picked = await showDateRangePicker(
+      context: context,
+      initialDateRange: initialRange,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Theme(
+          data: Theme.of(context).copyWith(
+            appBarTheme: AppBarTheme(
+              backgroundColor: isDark ? const Color(0xFF1E1E24) : AppColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+            colorScheme: isDark
+                ? const ColorScheme.dark(
+                    primary: AppColors.primary,
+                    onPrimary: Colors.white,
+                    surface: Color(0xFF1E1E24),
+                    onSurface: Colors.white,
+                    secondary: AppColors.primary,
+                  )
+                : const ColorScheme.light(
+                    primary: AppColors.primary,
+                    onPrimary: Colors.white,
+                    surface: Colors.white,
+                    onSurface: AppColors.textPrimary,
+                    secondary: AppColors.primary,
+                  ),
+            textTheme: Theme.of(context).textTheme.apply(
+              fontFamily: 'SUIT',
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _startDateStr =
+            "${picked.start.year}-${picked.start.month.toString().padLeft(2, '0')}-${picked.start.day.toString().padLeft(2, '0')}";
+        _endDateStr =
+            "${picked.end.year}-${picked.end.month.toString().padLeft(2, '0')}-${picked.end.day.toString().padLeft(2, '0')}";
+      });
+    }
+  }
+
   Future<void> _createTrip() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
@@ -171,10 +213,15 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
         success: (tripId) {
           tripListNotifier.loadTrips();
 
-          ScaffoldMessenger.of(context).showSnackBar(
+          final scaffoldMessenger = ScaffoldMessenger.of(context);
+          final router = GoRouter.of(context);
+
+          Navigator.of(context).pop();
+
+          scaffoldMessenger.showSnackBar(
             const SnackBar(content: Text('새 여행이 성공적으로 생성되었습니다!')),
           );
-          context.go('/trips/$tripId');
+          router.go('/trips/$tripId');
         },
         failure: (error) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -200,10 +247,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 24,
-      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: Padding(
         padding: const EdgeInsets.all(24.0),
         child: SingleChildScrollView(
@@ -227,7 +271,10 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                     child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F5F9),
+                        color:
+                            isDark
+                                ? const Color(0xFF1E1E24)
+                                : const Color(0xFFF1F5F9),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -248,35 +295,9 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _buildDateSelector(isDark, '시작일', _startDateStr, () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: DateTime.tryParse(_startDateStr) ?? DateTime.now(),
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2030),
-                    );
-                    if (picked != null) {
-                      setState(() {
-                        _startDateStr =
-                            "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
-                      });
-                    }
-                  }),
+                  _buildDateSelector(isDark, '시작일', _startDateStr, () => _selectDateRange(context)),
                   const SizedBox(width: 12),
-                  _buildDateSelector(isDark, '종료일', _endDateStr, () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: DateTime.tryParse(_endDateStr) ?? DateTime.now(),
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2030),
-                    );
-                    if (picked != null) {
-                      setState(() {
-                        _endDateStr =
-                            "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
-                      });
-                    }
-                  }),
+                  _buildDateSelector(isDark, '종료일', _endDateStr, () => _selectDateRange(context)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -286,9 +307,13 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                     child: CustomDropdownFormField<String>(
                       value: _selectedCountry,
                       decoration: _inputDeco(isDark, '여행 국가', ''),
-                      items: _countryCities.keys
-                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                          .toList(),
+                      items:
+                          _countryCities.keys
+                              .map(
+                                (c) =>
+                                    DropdownMenuItem(value: c, child: Text(c)),
+                              )
+                              .toList(),
                       onChanged: (val) {
                         if (val != null) {
                           setState(() {
@@ -307,9 +332,13 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                     child: CustomDropdownFormField<String>(
                       value: _selectedCity,
                       decoration: _inputDeco(isDark, '여행 도시', ''),
-                      items: _countryCities[_selectedCountry]!
-                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                          .toList(),
+                      items:
+                          _countryCities[_selectedCountry]!
+                              .map(
+                                (c) =>
+                                    DropdownMenuItem(value: c, child: Text(c)),
+                              )
+                              .toList(),
                       onChanged: (val) {
                         if (val != null) {
                           setState(() {
