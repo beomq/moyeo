@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/screens/trip_dashboard_tab.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
@@ -95,7 +95,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
           dDayText = 'D-$diff';
         }
 
-        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+        final currentUserId = ref.watch(currentUserProvider)?.id;
         final isOwner = workspace.members.any(
           (m) => m.id == currentUserId && m.role == 'owner',
         );

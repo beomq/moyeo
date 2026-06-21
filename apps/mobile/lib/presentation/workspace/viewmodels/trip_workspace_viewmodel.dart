@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
@@ -90,6 +91,73 @@ class TripWorkspaceViewModel
     }
 
     return workspace.copyWith(photos: preservedPhotos);
+  }
+
+  // 멤버 역할(권한) 수정 및 워크스페이스 상태 업데이트
+  Future<Result<void, Exception>> updateMemberRole({
+    required String userId,
+    required String role,
+  }) async {
+    final result = await _tripRepository.updateMemberRole(
+      tripId: tripId,
+      userId: userId,
+      role: role,
+    );
+    return result.when(
+      success: (_) async {
+        await loadWorkspace(tripId);
+        return const Result.success(null);
+      },
+      failure: (e) => Result.failure(e),
+    );
+  }
+
+  // 여행 나가기 (멤버 탈퇴)
+  Future<Result<void, Exception>> leaveTrip(String userId) async {
+    final result = await _tripRepository.leaveTrip(
+      tripId: tripId,
+      userId: userId,
+    );
+    return result;
+  }
+
+  // 여행 삭제
+  Future<Result<void, Exception>> deleteTrip() async {
+    final result = await _tripRepository.deleteTrip(tripId);
+    return result;
+  }
+
+  // 여행 정보 수정 및 워크스페이스 상태 업데이트
+  Future<Result<void, Exception>> updateTrip({
+    required String title,
+    required String startDate,
+    required String endDate,
+    required String baseCurrency,
+    required String country,
+    required String city,
+    required String? existingCoverPath,
+    required File? pickedImageFile,
+    required bool isImageDeleted,
+  }) async {
+    final result = await _tripRepository.updateTrip(
+      tripId: tripId,
+      title: title,
+      startDate: startDate,
+      endDate: endDate,
+      baseCurrency: baseCurrency,
+      country: country,
+      city: city,
+      existingCoverPath: existingCoverPath,
+      pickedImageFile: pickedImageFile,
+      isImageDeleted: isImageDeleted,
+    );
+    return result.when(
+      success: (_) async {
+        await loadWorkspace(tripId);
+        return const Result.success(null);
+      },
+      failure: (e) => Result.failure(e),
+    );
   }
 }
 

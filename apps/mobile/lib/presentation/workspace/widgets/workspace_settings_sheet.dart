@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -23,7 +23,6 @@ void showWorkspaceSettingsDialog(
     return;
   }
 
-  final client = Supabase.instance.client;
   final titleController = TextEditingController(text: workspace.trip.title);
   String baseCurrency = workspace.trip.baseCurrency;
   DateTime startDate =
@@ -531,69 +530,54 @@ void showWorkspaceSettingsDialog(
                               if (titleController.text.trim().isEmpty) return;
                               Navigator.pop(context);
 
-                              try {
-                                String? newCoverPath = existingCoverPath;
-                                if (isImageDeleted) {
-                                  newCoverPath = null;
-                                }
-
-                                if (pickedImageFile != null) {
-                                  final storagePath =
-                                      'trips/${workspace.trip.id}/cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
-                                  await client.storage
-                                      .from('trip-assets')
-                                      .upload(
-                                        storagePath,
-                                        File(pickedImageFile!.path),
-                                      );
-                                  newCoverPath = storagePath;
-                                }
-
-                                final newDesc = jsonEncode({
-                                  'country': country,
-                                  'city': city,
-                                  'coverImageUrl': newCoverPath,
-                                });
-
-                                await client
-                                    .from('trips')
-                                    .update({
-                                      'title': titleController.text.trim(),
-                                      'start_date': startDate
-                                          .toIso8601String()
-                                          .substring(0, 10),
-                                      'end_date': endDate
-                                          .toIso8601String()
-                                          .substring(0, 10),
-                                      'base_currency': baseCurrency,
-                                      'description': newDesc,
-                                    })
-                                    .eq('id', workspace.trip.id);
-
-                                await ref
-                                    .read(
-                                      tripWorkspaceViewModelProvider(
-                                        workspace.trip.id,
-                                      ).notifier,
-                                    )
-                                    .loadWorkspace(workspace.trip.id);
-
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('여행 정보가 성공적으로 수정되었습니다.'),
-                                    ),
+                              final result = await ref
+                                  .read(
+                                    tripWorkspaceViewModelProvider(
+                                      workspace.trip.id,
+                                    ).notifier,
+                                  )
+                                  .updateTrip(
+                                    title: titleController.text.trim(),
+                                    startDate: startDate
+                                        .toIso8601String()
+                                        .substring(0, 10),
+                                    endDate: endDate
+                                        .toIso8601String()
+                                        .substring(0, 10),
+                                    baseCurrency: baseCurrency,
+                                    country: country,
+                                    city: city,
+                                    existingCoverPath: existingCoverPath,
+                                    pickedImageFile: pickedImageFile != null
+                                        ? File(pickedImageFile!.path)
+                                        : null,
+                                    isImageDeleted: isImageDeleted,
                                   );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('여행 정보 수정 실패: $e'),
-                                    ),
-                                  );
-                                }
-                              }
+
+                              result.when(
+                                success: (_) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          '여행 정보가 성공적으로 수정되었습니다.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                                failure: (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          '여행 정보 수정 실패: ${e.toString().replaceAll('Exception: ', '')}',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                              );
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
@@ -630,7 +614,7 @@ void showWorkspaceSettingsDialog(
                     ElevatedButton(
                       onPressed: () async {
                         Navigator.pop(context);
-                        await deleteTripWorkspace(context, workspace.trip.id);
+                        await deleteTripWorkspace(context, ref, workspace.trip.id);
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFFEF2F2),
@@ -656,9 +640,12 @@ void showWorkspaceSettingsDialog(
   );
 }
 
-Future<void> leaveTripWorkspace(BuildContext context, String tripId) async {
-  final client = Supabase.instance.client;
-  final currentUserId = client.auth.currentUser?.id;
+Future<void> leaveTripWorkspace(
+  BuildContext context,
+  WidgetRef ref,
+  String tripId,
+) async {
+  final currentUserId = ref.read(currentUserProvider)?.id;
   if (currentUserId == null) return;
 
   final confirm = await showDialog<bool>(
@@ -682,31 +669,41 @@ Future<void> leaveTripWorkspace(BuildContext context, String tripId) async {
   );
 
   if (confirm == true) {
-    try {
-      await client
-          .from('trip_members')
-          .delete()
-          .eq('trip_id', tripId)
-          .eq('user_id', currentUserId);
+    final result = await ref
+        .read(tripWorkspaceViewModelProvider(tripId).notifier)
+        .leaveTrip(currentUserId);
 
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('여행을 탈퇴했습니다.')));
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('여행 나가기 실패: $e')));
-      }
-    }
+    result.when(
+      success: (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('여행을 탈퇴했습니다.')));
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+      },
+      failure: (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(
+            SnackBar(
+              content: Text(
+                '여행 나가기 실패: ${e.toString().replaceAll('Exception: ', '')}',
+              ),
+            ),
+          );
+        }
+      },
+    );
   }
 }
 
-Future<void> deleteTripWorkspace(BuildContext context, String tripId) async {
-  final client = Supabase.instance.client;
+Future<void> deleteTripWorkspace(
+  BuildContext context,
+  WidgetRef ref,
+  String tripId,
+) async {
   final confirm = await showDialog<bool>(
     context: context,
     builder:
@@ -730,33 +727,32 @@ Future<void> deleteTripWorkspace(BuildContext context, String tripId) async {
   );
 
   if (confirm == true) {
-    try {
-      final photosData = await client
-          .from('photos')
-          .select('storage_path')
-          .eq('trip_id', tripId);
-      final List<String> paths =
-          (photosData as List)
-              .map((p) => p['storage_path'] as String)
-              .toList();
-      if (paths.isNotEmpty) {
-        await client.storage.from('trip-assets').remove(paths);
-      }
+    final result = await ref
+        .read(tripWorkspaceViewModelProvider(tripId).notifier)
+        .deleteTrip();
 
-      await client.from('trips').delete().eq('id', tripId);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('여행이 삭제되었습니다.')));
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('여행 삭제 실패: $e')));
-      }
-    }
+    result.when(
+      success: (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('여행이 삭제되었습니다.')));
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+      },
+      failure: (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(
+            SnackBar(
+              content: Text(
+                '여행 삭제 실패: ${e.toString().replaceAll('Exception: ', '')}',
+              ),
+            ),
+          );
+        }
+      },
+    );
   }
 }

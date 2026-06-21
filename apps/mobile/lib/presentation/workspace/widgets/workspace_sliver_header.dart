@@ -324,7 +324,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                           )
                         else
                           GestureDetector(
-                            onTap: () => leaveTripWorkspace(context, workspace.trip.id),
+                            onTap: () => leaveTripWorkspace(context, ref, workspace.trip.id),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,

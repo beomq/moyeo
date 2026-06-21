@@ -1651,6 +1651,130 @@ class TripRepository {
       return Result.failure(Exception('구글 장소 검색 중 오류 발생: $e'));
     }
   }
+
+  // 멤버 역할(권한) 수정 API
+  Future<Result<void, Exception>> updateMemberRole({
+    required String tripId,
+    required String userId,
+    required String role,
+  }) async {
+    try {
+      await _client
+          .from('trip_members')
+          .update({'role': role})
+          .eq('trip_id', tripId)
+          .eq('user_id', userId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('멤버 역할 수정 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('멤버 역할 수정 중 오류 발생: $e'));
+    }
+  }
+
+  // 여행 나가기 (멤버 탈퇴)
+  Future<Result<void, Exception>> leaveTrip({
+    required String tripId,
+    required String userId,
+  }) async {
+    try {
+      await _client
+          .from('trip_members')
+          .delete()
+          .eq('trip_id', tripId)
+          .eq('user_id', userId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('여행 나가기 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('여행 나가기 중 오류 발생: $e'));
+    }
+  }
+
+  // 여행 삭제 (스토리지 사진 삭제 포함)
+  Future<Result<void, Exception>> deleteTrip(String tripId) async {
+    try {
+      // 1. 해당 여행 관련 사진들의 스토리지 경로 획득
+      final photosData = await _client
+          .from('photos')
+          .select('storage_path')
+          .eq('trip_id', tripId);
+      final List<String> paths =
+          (photosData as List)
+              .map((p) => p['storage_path'] as String)
+              .toList();
+      
+      // 2. 스토리지 파일 제거
+      if (paths.isNotEmpty) {
+        await _client.storage.from('trip-assets').remove(paths);
+      }
+
+      // 3. 여행 삭제
+      await _client.from('trips').delete().eq('id', tripId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('여행 삭제 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('여행 삭제 중 오류 발생: $e'));
+    }
+  }
+
+  // 여행 정보 및 커버 이미지 업데이트
+  Future<Result<void, Exception>> updateTrip({
+    required String tripId,
+    required String title,
+    required String startDate,
+    required String endDate,
+    required String baseCurrency,
+    required String country,
+    required String city,
+    required String? existingCoverPath,
+    required File? pickedImageFile,
+    required bool isImageDeleted,
+  }) async {
+    try {
+      String? newCoverPath = existingCoverPath;
+      if (isImageDeleted) {
+        newCoverPath = null;
+      }
+
+      // 커버 이미지 스토리지 업로드
+      if (pickedImageFile != null) {
+        final storagePath =
+            'trips/$tripId/cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        await _client.storage
+            .from('trip-assets')
+            .upload(
+              storagePath,
+              pickedImageFile,
+            );
+        newCoverPath = storagePath;
+      }
+
+      final newDesc = jsonEncode({
+        'country': country,
+        'city': city,
+        'coverImageUrl': newCoverPath,
+      });
+
+      await _client
+          .from('trips')
+          .update({
+            'title': title,
+            'start_date': startDate,
+            'end_date': endDate,
+            'base_currency': baseCurrency,
+            'description': newDesc,
+          })
+          .eq('id', tripId);
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('여행 정보 업데이트 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('여행 정보 업데이트 중 오류 발생: $e'));
+    }
+  }
 }
 
 

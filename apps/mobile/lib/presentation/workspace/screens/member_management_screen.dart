@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 
 class MemberManagementScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -38,8 +38,7 @@ class _MemberManagementScreenState
     final workspaceState = ref.watch(
       tripWorkspaceViewModelProvider(widget.tripId),
     );
-    final client = Supabase.instance.client;
-    final currentUserId = client.auth.currentUser?.id;
+    final currentUserId = ref.watch(currentUserProvider)?.id;
 
     return Scaffold(
       backgroundColor: AppColors.of(context).background,
@@ -235,31 +234,33 @@ class _MemberManagementScreenState
                                   ],
                                   onChanged: (val) async {
                                     if (val != null) {
-                                      try {
-                                        await client
-                                            .from('trip_members')
-                                            .update({'role': val})
-                                            .eq('trip_id', workspace.trip.id)
-                                            .eq('user_id', member.id);
-
-                                        await ref
-                                            .read(
-                                              tripWorkspaceViewModelProvider(
-                                                workspace.trip.id,
-                                              ).notifier,
-                                            )
-                                            .loadWorkspace(workspace.trip.id);
-                                      } catch (e) {
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text('권한 변경 실패: $e'),
-                                            ),
+                                      final result = await ref
+                                          .read(
+                                            tripWorkspaceViewModelProvider(
+                                              workspace.trip.id,
+                                            ).notifier,
+                                          )
+                                          .updateMemberRole(
+                                            userId: member.id,
+                                            role: val,
                                           );
-                                        }
-                                      }
+
+                                      result.when(
+                                        success: (_) {},
+                                        failure: (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  '권한 변경 실패: ${e.toString().replaceAll('Exception: ', '')}',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                      );
                                     }
                                   },
                                 ),
