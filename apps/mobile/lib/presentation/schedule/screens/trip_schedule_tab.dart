@@ -9,7 +9,7 @@ import '../../../../data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
-import 'package:moyeo/presentation/schedule/screens/add_schedule_screen.dart';
+import 'package:moyeo/presentation/schedule/widgets/add_schedule_dialog.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';

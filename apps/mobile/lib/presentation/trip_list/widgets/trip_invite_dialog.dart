@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
+
+class TripInviteDialog extends ConsumerStatefulWidget {
+  const TripInviteDialog({super.key});
+
+  @override
+  ConsumerState<TripInviteDialog> createState() => _TripInviteDialogState();
+}
+
+class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
+  final _inviteController = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _inviteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
+
+    return Dialog(
+      backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '초대 코드로 여행 참가 🔗',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F5F9),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.close,
+                      size: 16,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '공유받은 웹 초대 링크 또는 초대 코드를 입력해 주세요.',
+              style: TextStyle(
+                fontSize: 12,
+                color: colors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _inviteController,
+              maxLines: 1,
+              style: TextStyle(
+                color: isDark ? Colors.white : colors.textPrimary,
+                fontSize: 14,
+              ),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+                hintText: 'https://.../invite/토큰 또는 토큰값 입력',
+                hintStyle: TextStyle(
+                  color: isDark ? Colors.white38 : colors.textSecondary,
+                  fontSize: 13,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(
+                    color: AppColors.primary,
+                    width: 1.5,
+                  ),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _isLoading ? null : () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      side: BorderSide(
+                        color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade300,
+                      ),
+                    ),
+                    child: Text(
+                      '취소',
+                      style: TextStyle(
+                        color: isDark ? Colors.white70 : colors.textSecondary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
+                    ),
+                    onPressed: _isLoading
+                        ? null
+                        : () async {
+                            final input = _inviteController.text.trim();
+                            if (input.isEmpty) return;
+
+                            setState(() {
+                              _isLoading = true;
+                            });
+
+                            final result = await ref
+                                .read(tripListViewModelProvider.notifier)
+                                .acceptTripInvite(input);
+
+                            if (!mounted || !context.mounted) return;
+
+                            result.when(
+                              success: (newTripId) async {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('여행 초대를 수락하고 참여하였습니다!'),
+                                  ),
+                                );
+                                await ref.read(tripListViewModelProvider.notifier).loadTrips();
+
+                                if (!mounted || !context.mounted) return;
+
+                                if (Navigator.canPop(context)) {
+                                  Navigator.pop(context);
+                                }
+
+                                context.push('/trips/$newTripId');
+                              },
+                              failure: (error) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '참가 실패: ${error.toString().replaceAll('Exception: ', '')}',
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+
+                            if (mounted) {
+                              setState(() {
+                                _isLoading = false;
+                              });
+                            }
+                          },
+                    child: _isLoading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            '참가하기',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

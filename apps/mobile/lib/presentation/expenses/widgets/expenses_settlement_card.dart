@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../data/models/trip_models.dart';
+import '../../../../data/providers/auth_provider.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/util/settlement_helper.dart';
+import '../../../../core/util/currency_util.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
+
+class ExpensesSettlementCard extends ConsumerWidget {
+  final TripWorkspace workspace;
+  final VoidCallback onSettleAll;
+
+  const ExpensesSettlementCard({
+    super.key,
+    required this.workspace,
+    required this.onSettleAll,
+  });
+
+  String _getMemberName(String userId) {
+    final member = workspace.members.where((m) => m.id == userId).firstOrNull;
+    return member?.name ?? '알 수 없는 멤버';
+  }
+
+  String _currencySymbol(String currency) {
+    return currency == "JPY"
+        ? "¥"
+        : currency == "USD"
+        ? "\$"
+        : "₩";
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final expenses = workspace.expenses;
+    final baseCurrency = workspace.trip.baseCurrency;
+    final currentUserId = ref.watch(currentUserProvider)?.id;
+
+    final balances = summarizeBalances(expenses, workspace.members);
+    final transfers = buildSettlementTransfers(balances);
+
+    final dashboardState = ref.watch(
+      tripDashboardViewModelProvider(workspace.trip.id),
+    );
+    final userBaseCurrency = dashboardState.userBaseCurrency;
+
+    double myReceiveTotal = 0.0;
+    double mySendTotal = 0.0;
+    final myTransfers = <SettlementTransfer>[];
+
+    for (final t in transfers) {
+      if (t.toUserId == currentUserId) {
+        myReceiveTotal += t.amount;
+        myTransfers.add(t);
+      } else if (t.fromUserId == currentUserId) {
+        mySendTotal += t.amount;
+        myTransfers.add(t);
+      }
+    }
+
+    final myNetBalance = myReceiveTotal - mySendTotal;
+    final myProfile = workspace.members.firstWhere(
+      (m) => m.id == currentUserId,
+      orElse: () => TripMember(
+        id: '',
+        name: '여행자',
+        role: 'viewer',
+        status: 'accepted',
+      ),
+    );
+
+    final memberAccess = resolveTripMemberAccess(workspace, currentUserId);
+    final isViewer = memberAccess.isViewer;
+
+    String krwEquivalentStr = "";
+    if (baseCurrency != userBaseCurrency && dashboardState.rates != null) {
+      final convertedAmount = CurrencyUtil.convertToBase(
+        amount: myNetBalance.abs(),
+        fromCurrency: baseCurrency,
+        base: userBaseCurrency,
+        rates: dashboardState.rates,
+      );
+      krwEquivalentStr =
+          "≈ ${CurrencyUtil.formatAmount(convertedAmount, userBaseCurrency)}";
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.blue.withValues(alpha: 0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${myProfile.name}님의 실시간 정산 현황',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  '실시간 환율 적용됨',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                myNetBalance > 0
+                    ? '받을 금액: ${_currencySymbol(baseCurrency)} ${myNetBalance.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
+                    : myNetBalance < 0
+                    ? '보낼 금액: ${_currencySymbol(baseCurrency)} ${(-myNetBalance).toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
+                    : '정산할 내역이 없습니다',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (krwEquivalentStr.isNotEmpty && myNetBalance != 0) ...[
+                const SizedBox(width: 8),
+                Text(
+                  krwEquivalentStr,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (myTransfers.isNotEmpty) ...[
+            Divider(
+              color: Colors.white.withValues(alpha: 0.15),
+              height: 24,
+            ),
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: myTransfers.length,
+              separatorBuilder: (context, index) => Divider(
+                color: Colors.white.withValues(alpha: 0.08),
+                height: 12,
+              ),
+              itemBuilder: (context, index) {
+                final t = myTransfers[index];
+                final isMeReceiver = t.toUserId == currentUserId;
+                final otherMemberName = _getMemberName(
+                  isMeReceiver ? t.fromUserId : t.toUserId,
+                );
+
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isMeReceiver
+                          ? 'From. $otherMemberName (받기)'
+                          : 'To. $otherMemberName (보내기)',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      CurrencyUtil.formatAmount(
+                        t.amount,
+                        baseCurrency,
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+          if (!isViewer &&
+              expenses.any(
+                (e) =>
+                    !e.isDeposit &&
+                    (e.settlementStatus ?? 'unsplit') != 'settled',
+              )) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: onSettleAll,
+                icon: const Icon(
+                  Icons.receipt_long_outlined,
+                  size: 14,
+                  color: AppColors.primary,
+                ),
+                label: const Text(
+                  '정산 완료 처리',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: AppColors.primary,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:
+                      isDark ? const Color(0xFF161619) : Colors.white,
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

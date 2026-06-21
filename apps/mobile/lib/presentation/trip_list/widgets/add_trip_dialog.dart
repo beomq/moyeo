@@ -1,0 +1,309 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
+
+class AddTripDialog extends ConsumerStatefulWidget {
+  const AddTripDialog({super.key});
+
+  @override
+  ConsumerState<AddTripDialog> createState() => _AddTripDialogState();
+}
+
+class _AddTripDialogState extends ConsumerState<AddTripDialog> {
+  final _titleController = TextEditingController();
+  late String _startDateStr;
+  late String _endDateStr;
+  String _selectedCountry = "일본";
+  String _selectedCity = "도쿄";
+  String _selectedCurrency = "KRW";
+
+  @override
+  void initState() {
+    super.initState();
+    _startDateStr = DateTime.now().toString().substring(0, 10);
+    _endDateStr = DateTime.now().add(const Duration(days: 3)).toString().substring(0, 10);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  InputDecoration _inputDeco(bool isDark, String label, String hint) {
+    return InputDecoration(
+      filled: true,
+      fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+      labelText: label,
+      hintText: hint,
+      labelStyle: const TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 13,
+      ),
+      hintStyle: const TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 13,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: 1.5,
+        ),
+      ),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 16,
+      ),
+    );
+  }
+
+  Widget _buildDateSelector(
+    bool isDark,
+    String label,
+    String dateStr,
+    VoidCallback onTap,
+  ) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade100,
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 16,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      dateStr,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createTrip() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) return;
+
+    final result = await ref.read(tripListViewModelProvider.notifier).createTrip(
+          title: title,
+          startDate: _startDateStr,
+          endDate: _endDateStr,
+          country: _selectedCountry.trim(),
+          city: _selectedCity.trim(),
+          currency: _selectedCurrency,
+        );
+
+    result.when(
+      success: (tripId) {
+        ref.read(tripListViewModelProvider.notifier).loadTrips();
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('새 여행이 성공적으로 생성되었습니다!')),
+          );
+          context.go('/trips/$tripId');
+        }
+      },
+      failure: (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '여행 생성 실패: ${error.toString().replaceAll('Exception: ', '')}',
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 24,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '새 여행 만들기',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F5F9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _titleController,
+                style: const TextStyle(fontSize: 14),
+                decoration: _inputDeco(isDark, '여행 제목 *', '예: 도쿄 맛집 탐방'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _buildDateSelector(isDark, '시작일', _startDateStr, () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: DateTime.tryParse(_startDateStr) ?? DateTime.now(),
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2030),
+                    );
+                    if (picked != null) {
+                      setState(() {
+                        _startDateStr =
+                            "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                      });
+                    }
+                  }),
+                  const SizedBox(width: 12),
+                  _buildDateSelector(isDark, '종료일', _endDateStr, () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: DateTime.tryParse(_endDateStr) ?? DateTime.now(),
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2030),
+                    );
+                    if (picked != null) {
+                      setState(() {
+                        _endDateStr =
+                            "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                      });
+                    }
+                  }),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: _selectedCountry,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: _inputDeco(isDark, '여행 국가', '예: 일본'),
+                      onChanged: (val) {
+                        _selectedCountry = val;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: _selectedCity,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: _inputDeco(isDark, '여행 도시', '예: 도쿄'),
+                      onChanged: (val) {
+                        _selectedCity = val;
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              CustomDropdownFormField<String>(
+                value: _selectedCurrency,
+                decoration: _inputDeco(isDark, '기준 통화', ''),
+                items: ['KRW', 'JPY', 'USD', 'EUR', 'CNY', 'TWD']
+                    .map(
+                      (c) => DropdownMenuItem(
+                        value: c,
+                        child: Text(c),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) {
+                    _selectedCurrency = val;
+                  }
+                },
+              ),
+              const SizedBox(height: 24),
+              CustomButton(
+                text: '여행 생성하기',
+                onPressed: () async {
+                  if (_titleController.text.trim().isEmpty) return;
+                  Navigator.pop(context);
+                  await _createTrip();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
