@@ -614,7 +614,6 @@ void showWorkspaceSettingsDialog(
                     const SizedBox(height: 12),
                     ElevatedButton(
                       onPressed: () async {
-                        Navigator.pop(context);
                         await deleteTripWorkspace(context, ref, workspace.trip.id);
                       },
                       style: ElevatedButton.styleFrom(
