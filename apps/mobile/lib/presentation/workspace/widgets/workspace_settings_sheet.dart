@@ -9,6 +9,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 
 void showWorkspaceSettingsDialog(
@@ -679,6 +680,7 @@ Future<void> leaveTripWorkspace(
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('여행을 탈퇴했습니다.')));
+          ref.read(tripListViewModelProvider.notifier).loadTrips();
           context.go('/trips');
         }
       },
@@ -737,6 +739,7 @@ Future<void> deleteTripWorkspace(
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('여행이 삭제되었습니다.')));
+          ref.read(tripListViewModelProvider.notifier).loadTrips();
           context.go('/trips');
         }
       },
