@@ -1,7 +1,7 @@
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../data/repositories/auth_repository.dart';
-import '../../data/repositories/trip_repository.dart';
+import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 
 // 서비스 로케이터 인스턴스 정의
 final sl = GetIt.instance;

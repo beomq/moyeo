@@ -1,19 +1,19 @@
 import 'package:go_router/go_router.dart';
 
-import '../core/di/injection_container.dart';
-import '../core/util/go_router_refresh_stream.dart';
-import '../data/repositories/auth_repository.dart';
-import '../presentation/auth/screens/login_screen.dart';
-import '../presentation/auth/screens/splash_screen.dart';
-import '../presentation/notification/screens/notification_screen.dart';
-import '../presentation/profile/screens/profile_screen.dart';
-import '../presentation/trips/screens/add_expense_screen.dart';
-import '../presentation/trips/screens/add_schedule_screen.dart';
-import '../presentation/trips/screens/expense_detail_screen.dart';
-import '../presentation/trips/screens/trip_list_screen.dart';
-import '../presentation/trips/screens/trip_schedule_detail_screen.dart';
-import '../presentation/trips/screens/trip_workspace_screen.dart';
-import '../presentation/trips/screens/schedule_reorder_screen.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/go_router_refresh_stream.dart';
+import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/presentation/auth/screens/login_screen.dart';
+import 'package:moyeo/presentation/auth/screens/splash_screen.dart';
+import 'package:moyeo/presentation/notification/screens/notification_screen.dart';
+import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
+import 'package:moyeo/presentation/expenses/screens/add_expense_screen.dart';
+import 'package:moyeo/presentation/schedule/screens/add_schedule_screen.dart';
+import 'package:moyeo/presentation/expenses/screens/expense_detail_screen.dart';
+import 'package:moyeo/presentation/trip_list/screens/trip_list_screen.dart';
+import 'package:moyeo/presentation/schedule/screens/trip_schedule_detail_screen.dart';
+import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart';
+import 'package:moyeo/presentation/schedule/screens/schedule_reorder_screen.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',

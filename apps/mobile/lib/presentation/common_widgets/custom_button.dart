@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 
 enum ButtonType { primary, outlined, kakao, google }
 

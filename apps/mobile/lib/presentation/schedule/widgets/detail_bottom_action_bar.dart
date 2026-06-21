@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/expenses/widgets/add_expense_bottom_sheet.dart';
+import 'package:moyeo/presentation/schedule/widgets/confirm_wishlist_bottom_sheet.dart';
+
+class DetailBottomActionBar extends ConsumerWidget {
+  final ScheduleItem schedule;
+  final TripWorkspace workspace;
+  final bool isWishlist;
+  final bool isViewer;
+  final String? currentUserId;
+
+  const DetailBottomActionBar({
+    super.key,
+    required this.schedule,
+    required this.workspace,
+    required this.isWishlist,
+    required this.isViewer,
+    required this.currentUserId,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (isViewer) return const SizedBox.shrink();
+
+    final colors = AppColors.of(context);
+
+    final userMember = workspace.members.firstWhere(
+      (m) => m.id == currentUserId,
+      orElse: () => TripMember(
+        id: currentUserId ?? '',
+        name: '동행자',
+        role: 'viewer',
+        status: 'accepted',
+      ),
+    );
+    final bool canConfirm =
+        userMember.role == 'owner' || schedule.createdBy == currentUserId;
+
+    if (isWishlist && !canConfirm) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        MediaQuery.of(context).padding.bottom + 12,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(
+          top: BorderSide(
+            color: colors.border,
+            width: 1,
+          ),
+        ),
+      ),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(double.infinity, 50),
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        onPressed: () {
+          if (isWishlist) {
+            ConfirmWishlistBottomSheet.show(
+              context: context,
+              schedule: schedule,
+              workspace: workspace,
+            );
+          } else {
+            AddExpenseBottomSheet.show(
+              context: context,
+              schedule: schedule,
+              workspace: workspace,
+            );
+          }
+        },
+        child: Text(
+          isWishlist ? '일정으로 확정하기 📅' : '연동 경비 추가 💰',
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 15,
+          ),
+        ),
+      ),
+    );
+  }
+}

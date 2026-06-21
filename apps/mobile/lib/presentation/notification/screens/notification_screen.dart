@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../viewmodels/notification_viewmodel.dart';
+import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
 
 class NotificationScreen extends ConsumerWidget {
   const NotificationScreen({super.key});

@@ -7,11 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
-import 'package:moyeo/presentation/trips/screens/tabs/trip_shopping_tab.dart';
-import 'package:moyeo/presentation/trips/screens/tabs/trip_schedule_tab.dart';
-import 'package:moyeo/presentation/trips/viewmodels/shopping_list_viewmodel.dart';
-import 'package:moyeo/presentation/trips/viewmodels/trip_schedule_viewmodel.dart';
-import 'package:moyeo/presentation/trips/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
+import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
+import 'package:moyeo/presentation/shopping/viewmodels/shopping_list_viewmodel.dart';
+import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
 class _TestScheduleViewModel extends TripScheduleViewModel {
   @override

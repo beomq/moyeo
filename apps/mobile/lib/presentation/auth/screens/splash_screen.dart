@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../../data/providers/auth_provider.dart';
-import '../../common_widgets/app_logo.dart';
-import '../../common_widgets/loading_indicator.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/common_widgets/app_logo.dart';
+import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});

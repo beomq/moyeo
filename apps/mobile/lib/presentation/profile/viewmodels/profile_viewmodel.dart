@@ -4,7 +4,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import '../../../../data/models/trip_models.dart';
-import 'profile_state.dart';
+import 'package:moyeo/presentation/profile/viewmodels/profile_state.dart';
 
 class ProfileViewModel extends Notifier<ProfileState> {
   late final TripRepository _tripRepository;

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
-import '../../data/models/trip_models.dart';
+import 'package:moyeo/data/models/trip_models.dart';
 
 class LocalCacheHelper {
   // 로컬 캐시 파일 가져오기

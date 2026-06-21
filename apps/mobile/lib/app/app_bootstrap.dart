@@ -4,9 +4,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/config.dart';
-import '../core/di/injection_container.dart';
-import '../core/util/push_notification_helper.dart';
+import 'package:moyeo/core/config.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/push_notification_helper.dart';
 
 Future<void> bootstrapApp() async {
   WidgetsFlutterBinding.ensureInitialized();

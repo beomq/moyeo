@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 
 /// 공통 카드 컨테이너.
 /// 라이트: 은은한 이중 그림자 / 다크: 밝은 surface 단계 + 보더로 깊이 표현.

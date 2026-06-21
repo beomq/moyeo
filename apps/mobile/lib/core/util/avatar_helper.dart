@@ -1,4 +1,4 @@
-import 'storage_url.dart';
+import 'package:moyeo/core/util/storage_url.dart';
 
 /// 아바타 URL을 처리하는 공용 헬퍼 함수
 ///

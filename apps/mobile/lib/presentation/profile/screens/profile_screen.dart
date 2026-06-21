@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
-import '../viewmodels/profile_viewmodel.dart';
-import '../viewmodels/my_page_stats_viewmodel.dart';
-import '../../../data/providers/auth_provider.dart';
-import '../../trips/viewmodels/trip_list_viewmodel.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/util/avatar_helper.dart';
-import '../../../core/util/currency_util.dart';
-import '../../common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
+import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/avatar_helper.dart';
+import 'package:moyeo/core/util/currency_util.dart';
+import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final VoidCallback? onGoToTrips;

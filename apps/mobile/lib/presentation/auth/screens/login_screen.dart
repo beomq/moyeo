@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../../core/util/push_notification_helper.dart';
-import '../../../data/providers/auth_provider.dart';
-import '../../common_widgets/app_logo.dart';
-import '../../common_widgets/custom_button.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/push_notification_helper.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/common_widgets/app_logo.dart';
+import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 
 class LoginScreen extends ConsumerWidget {
   const LoginScreen({super.key});

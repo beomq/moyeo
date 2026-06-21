@@ -1,4 +1,4 @@
-import '../../data/models/trip_models.dart';
+import 'package:moyeo/data/models/trip_models.dart';
 
 class MemberBalance {
   final String userId;

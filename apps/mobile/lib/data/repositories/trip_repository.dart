@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/util/result.dart';
-import '../../core/util/photo_pipeline.dart';
-import '../models/trip_models.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/photo_pipeline.dart';
+import 'package:moyeo/data/models/trip_models.dart';
 
 class TripRepository {
   final SupabaseClient _client = Supabase.instance.client;

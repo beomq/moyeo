@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
-import '../../data/models/trip_models.dart';
-import 'app_card.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/common_widgets/app_card.dart';
 
 class TripCard extends StatelessWidget {
   final Trip trip;

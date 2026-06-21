@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/di/injection_container.dart';
-import '../../core/util/result.dart';
-import '../models/trip_models.dart';
-import '../repositories/trip_repository.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 
 // Trip Repository Provider
 final tripRepositoryProvider = Provider<TripRepository>((ref) {

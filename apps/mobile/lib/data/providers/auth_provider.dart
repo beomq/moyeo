@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/di/injection_container.dart';
-import '../repositories/auth_repository.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/data/repositories/auth_repository.dart';
 
 // Auth Repository Provider
 final authRepositoryProvider = Provider<AuthRepository>((ref) {

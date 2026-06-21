@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/dashboard/screens/trip_dashboard_tab.dart';
+import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
+import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
+import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
+import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
+
+class TripWorkspaceScreen extends ConsumerStatefulWidget {
+  final String tripId;
+
+  const TripWorkspaceScreen({super.key, required this.tripId});
+
+  @override
+  ConsumerState<TripWorkspaceScreen> createState() =>
+      _TripWorkspaceScreenState();
+}
+
+class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
+  int _selectedIndex = 1; // 기본선택: '일정' 탭 (시안 이미지 기준)
+  late ScrollController _scrollController;
+  double _scrollOffset = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+    _scrollController.addListener(() {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) return;
+
+      if (_scrollController.hasClients) {
+        setState(() {
+          _scrollOffset = _scrollController.offset;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildTabContent(TripWorkspace workspace) {
+    switch (_selectedIndex) {
+      case 0:
+        return TripDashboardTab(workspace: workspace);
+      case 1:
+        return TripScheduleTab(workspace: workspace);
+      case 2:
+        return TripExpensesTab(workspace: workspace);
+      case 3:
+        return TripPhotosTab(workspace: workspace);
+      case 4:
+        return TripShoppingTab(workspace: workspace);
+      default:
+        return TripScheduleTab(workspace: workspace);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final workspaceState = ref.watch(
+      tripWorkspaceViewModelProvider(widget.tripId),
+    );
+
+    return workspaceState.when(
+      initial: () => const Scaffold(body: Center(child: LoadingIndicator())),
+      loading:
+          () => const Scaffold(
+            body: Center(child: LoadingIndicator(message: '여행 정보를 불러오는 중...')),
+          ),
+      success: (workspace) {
+        // 오늘 날짜 기준 D-Day 계산
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final start = DateTime.tryParse(workspace.trip.startDate) ?? today;
+        final end = DateTime.tryParse(workspace.trip.endDate) ?? today;
+
+        String dDayText = '';
+        if ((today.isAfter(start) || today.isAtSameMomentAs(start)) &&
+            (today.isBefore(end) || today.isAtSameMomentAs(end))) {
+          dDayText = '여행 중';
+        } else {
+          final diff = start.difference(today).inDays;
+          dDayText = 'D-$diff';
+        }
+
+        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+        final isOwner = workspace.members.any(
+          (m) => m.id == currentUserId && m.role == 'owner',
+        );
+
+        return Scaffold(
+          backgroundColor: AppColors.of(context).background,
+          body: NestedScrollView(
+            key: PageStorageKey('trip_workspace_scroll_${widget.tripId}'),
+            controller: _scrollController,
+            headerSliverBuilder: (
+              BuildContext context,
+              bool innerBoxIsScrolled,
+            ) {
+              return <Widget>[
+                WorkspaceSliverHeader(
+                  workspace: workspace,
+                  dDayText: dDayText,
+                  isOwner: isOwner,
+                  scrollOffset: _scrollOffset,
+                  selectedIndex: _selectedIndex,
+                  onTabSelected: (index) {
+                    setState(() {
+                      _selectedIndex = index;
+                    });
+                  },
+                ),
+              ];
+            },
+            body: _buildTabContent(workspace),
+          ),
+        );
+      },
+      error:
+          (message) => Scaffold(
+            appBar: AppBar(title: const Text('오류')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 16, color: Colors.red),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed:
+                          () => ref
+                              .read(
+                                tripWorkspaceViewModelProvider(
+                                  widget.tripId,
+                                ).notifier,
+                              )
+                              .loadWorkspace(widget.tripId),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('다시 시도'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+    );
+  }
+}

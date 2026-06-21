@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'app_component_themes.dart';
+import 'package:moyeo/core/theme/app_component_themes.dart';
 
 // 테마 모드 프로바이더 정의
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);

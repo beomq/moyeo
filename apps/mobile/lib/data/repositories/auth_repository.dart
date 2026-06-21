@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
-import '../../core/util/result.dart';
+import 'package:moyeo/core/util/result.dart';
 
 class AuthRepository {
   final SupabaseClient _client = Supabase.instance.client;

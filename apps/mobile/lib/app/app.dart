@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/theme/app_theme.dart';
-import 'app_router.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/app/app_router.dart';
 
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});

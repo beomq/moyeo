@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
-import '../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 
 /// 앱 공통 드롭다운. dropdown_button2 기반으로 다크모드·라운드·부드러운
 /// 펼침 메뉴를 일관되게 제공한다. raw [DropdownButtonFormField] 대체용.

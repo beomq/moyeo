@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 
 /// 앱 브랜드 로고 락업. 인디고 그라데이션 둥근 사각형 심볼 +
 /// 'moyeo' 워드마크. 스플래시·로그인 등 진입 화면에서 재사용한다.
