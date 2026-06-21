@@ -1699,14 +1699,22 @@ class TripRepository {
           .from('photos')
           .select('storage_path')
           .eq('trip_id', tripId);
-      final List<String> paths =
-          (photosData as List)
-              .map((p) => p['storage_path'] as String)
-              .toList();
       
-      // 2. 스토리지 파일 제거
+      final List<String> paths = [];
+      for (final p in photosData) {
+        final path = p['storage_path'];
+        if (path is String) {
+          paths.add(path);
+        }
+      }
+      
+      // 2. 스토리지 파일 제거 (개별 오류가 나더라도 데이터베이스 여행 삭제는 진행되도록 격리)
       if (paths.isNotEmpty) {
-        await _client.storage.from('trip-assets').remove(paths);
+        try {
+          await _client.storage.from('trip-assets').remove(paths);
+        } catch (storageError) {
+          debugPrint('Storage deletion error (ignored): $storageError');
+        }
       }
 
       // 3. 여행 삭제
