@@ -42,18 +42,24 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
   File? _selectedImage;
 
   String _getCategoryName(String cat) {
-    switch (cat) {
+    switch (cat.toLowerCase().trim()) {
       case 'food':
+      case '음식':
         return '음식';
       case 'gift':
+      case '선물':
         return '선물';
       case 'cosmetics':
+      case '화장품':
         return '화장품';
       case 'souvenir':
+      case '기념품':
         return '기념품';
       case 'etc':
-      default:
+      case '기타':
         return '기타';
+      default:
+        return cat.isNotEmpty ? cat : '기타';
     }
   }
 

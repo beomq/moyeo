@@ -71,10 +71,6 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // D-day visual header & member list stacked card
-                DashboardDdayHeader(workspace: widget.workspace),
-                const SizedBox(height: 16),
-
                 // Weather and real-time Fx currency converter cards
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,6 +84,10 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 16),
+
+                // Members list panel (previously DashboardDdayHeader)
+                DashboardDdayHeader(workspace: widget.workspace),
                 const SizedBox(height: 16),
 
                 // Public budget settlement card

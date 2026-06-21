@@ -3,15 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:get_it/get_it.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/shopping/viewmodels/shopping_list_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+
+class _FakeTripRepository implements TripRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _TestScheduleViewModel extends TripScheduleViewModel {
   @override
@@ -68,6 +75,11 @@ class _ShoppingWorkspaceHarnessState extends State<_ShoppingWorkspaceHarness> {
 }
 
 void main() {
+  setUpAll(() {
+    final sl = GetIt.instance;
+    sl.registerLazySingleton<TripRepository>(() => _FakeTripRepository());
+  });
+
   ScheduleItem scheduleWithStartAt(String startAt) {
     return ScheduleItem(
       id: 'schedule-1',
@@ -345,7 +357,12 @@ void main() {
     await tester.pumpWidget(scheduleTabUnderTest());
     await tester.pump();
 
-    final size = tester.getSize(find.widgetWithText(GestureDetector, '순서 변경'));
+    final size = tester.getSize(
+      find.ancestor(
+        of: find.text('순서 변경'),
+        matching: find.byType(GestureDetector),
+      ),
+    );
     expect(size.height, greaterThanOrEqualTo(44));
     expect(size.width, greaterThanOrEqualTo(44));
   });

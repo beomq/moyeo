@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +6,6 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/avatar_helper.dart';
-import '../../../../core/util/storage_url.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 
@@ -27,44 +25,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
   bool get _isViewer => _memberAccess.isViewer;
   String get _treasurerId => resolveTripTreasurerId(widget.workspace);
 
-  String _getCoverImageUrl() {
-    try {
-      if (widget.workspace.trip.description.startsWith("{")) {
-        final parsed = jsonDecode(widget.workspace.trip.description);
-        final path = parsed['coverImageUrl'] ?? "";
-        if (path.isNotEmpty) {
-          if (path.startsWith('/api')) {
-            return path;
-          }
-          return toPublicStorageUrl(path);
-        }
-      }
-    } catch (_) {}
-    return "";
-  }
 
-  String _getDayDisplayText() {
-    final today = DateTime.now();
-    final todayDate = DateTime(today.year, today.month, today.day);
-    try {
-      final start = DateTime.parse(widget.workspace.trip.startDate);
-      final end = DateTime.parse(widget.workspace.trip.endDate);
-      final startDate = DateTime(start.year, start.month, start.day);
-      final endDate = DateTime(end.year, end.month, end.day);
-
-      if (todayDate.isBefore(startDate)) {
-        final diff = startDate.difference(todayDate).inDays;
-        return '여행 시작 D-$diff';
-      } else if (todayDate.isAfter(endDate)) {
-        return '여행 종료';
-      } else {
-        final diff = todayDate.difference(startDate).inDays + 1;
-        return '여행 $diff일차';
-      }
-    } catch (_) {
-      return '여행 중';
-    }
-  }
 
   Future<void> _handleInviteShare(String role) async {
     if (_currentUserId == null) return;
@@ -124,129 +85,9 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
-    final coverUrl = _getCoverImageUrl();
-    final dDayText = _getDayDisplayText();
 
-    // Parse location
-    String country = "일본";
-    String city = "가고시마";
-    try {
-      if (widget.workspace.trip.description.startsWith("{")) {
-        final parsed = jsonDecode(widget.workspace.trip.description);
-        country = parsed['country'] ?? "일본";
-        city = parsed['city'] ?? "가고시마";
-      }
-    } catch (_) {}
-
-    return Column(
-      children: [
-        // Premium Visual D-day Header Card
-        Container(
-          height: 140,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: isDark
-                ? []
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              children: [
-                // Background Image or Gradient
-                coverUrl.isNotEmpty
-                    ? Image.network(
-                        coverUrl,
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _buildFallbackGradient(),
-                      )
-                    : _buildFallbackGradient(),
-                // Overlay Gradient
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.1),
-                        Colors.black.withValues(alpha: 0.6),
-                      ],
-                    ),
-                  ),
-                ),
-                // Text Contents
-                Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          dDayText,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '$country $city',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          shadows: [
-                            Shadow(
-                              offset: Offset(0, 1),
-                              blurRadius: 4.0,
-                              color: Colors.black45,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.workspace.trip.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Members Panel Card
-        Container(
+    // Members Panel Card
+    return Container(
           padding: const EdgeInsets.all(20.0),
           decoration: BoxDecoration(
             color: colors.surface,
@@ -430,24 +271,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
               ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFallbackGradient() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Color(0xFF3B82F6),
-            Color(0xFF1D4ED8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-    );
+        );
   }
 
   void _showInviteDialog(BuildContext context) {

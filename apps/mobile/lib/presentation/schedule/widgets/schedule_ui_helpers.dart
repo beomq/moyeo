@@ -72,39 +72,66 @@ String weekdayKo(DateTime date) {
 }
 
 String scheduleDateKey(ScheduleItem schedule, String fallbackDate) {
+  if (schedule.startAt.isEmpty) return fallbackDate;
   try {
+    final parsed = DateTime.parse(schedule.startAt);
+    final kst = parsed.toUtc().add(const Duration(hours: 9));
+    final month = kst.month.toString().padLeft(2, '0');
+    final day = kst.day.toString().padLeft(2, '0');
+    return '${kst.year}-$month-$day';
+  } catch (_) {
     if (schedule.startAt.length >= 10) {
       return schedule.startAt.substring(0, 10);
     }
-  } catch (_) {}
+  }
   return fallbackDate;
 }
 
 String scheduleTimeLabel(ScheduleItem schedule) {
-  if (schedule.startAt.isEmpty) return '시간 미정';
+  if (schedule.startAt.isEmpty) return '시간 미지정';
   try {
-    final tIndex = schedule.startAt.indexOf('T');
-    if (tIndex >= 0 && schedule.startAt.length >= tIndex + 6) {
-      final timePart = schedule.startAt.substring(tIndex + 1, tIndex + 6); // "HH:MM"
-      if (timePart == '00:00') {
-        return '시간 미정';
+    final parsed = DateTime.parse(schedule.startAt);
+    
+    // ISO 8601 형식 문자열에 타임존 표시(Z 또는 +/-)가 없다면 그대로 시간 추출
+    if (!schedule.startAt.contains('Z') && !schedule.startAt.contains('+') && schedule.startAt.split('-').length < 4) {
+      final tIndex = schedule.startAt.indexOf('T');
+      if (tIndex >= 0 && schedule.startAt.length >= tIndex + 6) {
+        final timePart = schedule.startAt.substring(tIndex + 1, tIndex + 6);
+        if (timePart == '00:00') return '시간 미지정';
+        return timePart;
       }
-      return timePart;
+      return '시간 미지정';
     }
+
+    final kst = parsed.toUtc().add(const Duration(hours: 9));
+    if (kst.hour == 0 && kst.minute == 0) {
+      return '시간 미지정';
+    }
+    final hour = kst.hour.toString().padLeft(2, '0');
+    final minute = kst.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   } catch (_) {}
-  return '시간 미정';
+  return '시간 미지정';
 }
 
 String scheduleFullDateLabel(ScheduleItem schedule) {
-  if (schedule.startAt.length < 10) return '날짜 미정';
-
+  if (schedule.startAt.isEmpty) return '날짜 미정';
   try {
-    final parsed = DateTime.parse(schedule.startAt.substring(0, 10));
-    final month = parsed.month.toString().padLeft(2, '0');
-    final day = parsed.day.toString().padLeft(2, '0');
-    return '${parsed.year}.$month.$day (${weekdayKo(parsed)})';
+    final parsed = DateTime.parse(schedule.startAt);
+    final kst = parsed.toUtc().add(const Duration(hours: 9));
+    final month = kst.month.toString().padLeft(2, '0');
+    final day = kst.day.toString().padLeft(2, '0');
+    return '${kst.year}.$month.$day (${weekdayKo(kst)})';
   } catch (_) {
-    return '날짜 형식 오류';
+    if (schedule.startAt.length < 10) return '날짜 미정';
+    try {
+      final parsed = DateTime.parse(schedule.startAt.substring(0, 10));
+      final month = parsed.month.toString().padLeft(2, '0');
+      final day = parsed.day.toString().padLeft(2, '0');
+      return '${parsed.year}.$month.$day (${weekdayKo(parsed)})';
+    } catch (_) {
+      return '날짜 형식 오류';
+    }
   }
 }
 
