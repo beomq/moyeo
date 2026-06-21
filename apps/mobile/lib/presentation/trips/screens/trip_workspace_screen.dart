@@ -7,15 +7,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../data/models/trip_models.dart';
 import '../viewmodels/trip_workspace_viewmodel.dart';
-import '../viewmodels/trip_workspace_state.dart';
 import 'tabs/trip_dashboard_tab.dart';
 import 'tabs/trip_schedule_tab.dart';
 import 'tabs/trip_expenses_tab.dart';
-import 'tabs/trip_map_tab.dart';
 import 'tabs/trip_shopping_tab.dart';
 import '../../common_widgets/custom_dropdown.dart';
 import 'tabs/trip_photos_tab.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/util/storage_url.dart';
 import '../../common_widgets/loading_indicator.dart';
 
 class TripWorkspaceScreen extends ConsumerStatefulWidget {
@@ -38,6 +37,10 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
     super.initState();
     _scrollController = ScrollController();
     _scrollController.addListener(() {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) return;
+
       if (_scrollController.hasClients) {
         setState(() {
           _scrollOffset = _scrollController.offset;
@@ -66,14 +69,10 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
         descMap = jsonDecode(trip.description);
         final path = descMap['coverImageUrl'] ?? "";
         if (path.isNotEmpty) {
-          if (path.startsWith('http') ||
-              path.startsWith('/api') ||
-              path.startsWith('file://')) {
+          if (path.startsWith('/api')) {
             coverUrl = path;
           } else {
-            coverUrl = Supabase.instance.client.storage
-                .from('trip-assets')
-                .getPublicUrl(path);
+            coverUrl = toPublicStorageUrl(path);
           }
         }
       }
@@ -156,8 +155,8 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    Colors.black.withOpacity(0.35),
-                    Colors.black.withOpacity(0.65),
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.black.withValues(alpha: 0.65),
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -174,8 +173,8 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                   sigmaY: scrollRatio * 16.0,
                 ),
                 child: Container(
-                  color: const Color(0xFF0F172A).withOpacity(
-                    scrollRatio * 0.35,
+                  color: const Color(0xFF0F172A).withValues(
+                    alpha: scrollRatio * 0.35,
                   ), // 접힐수록 다크 네이비 틴트를 한 겹 더 입혀 깊이감 형성
                 ),
               ),
@@ -197,7 +196,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.25),
+                      color: Colors.white.withValues(alpha: 0.25),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -264,8 +263,8 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(
-                        (0.25 - (scrollRatio * 0.13)).clamp(0.0, 1.0),
+                      color: Colors.white.withValues(
+                        alpha: (0.25 - (scrollRatio * 0.13)).clamp(0.0, 1.0),
                       ),
                       shape: BoxShape.circle,
                     ),
@@ -301,7 +300,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: const Text(
@@ -329,7 +328,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.white.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
@@ -362,7 +361,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(0.8),
+                                color: Colors.red.withValues(alpha: 0.8),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
@@ -411,7 +410,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white.withOpacity(0.65),
+                        color: Colors.white.withValues(alpha: 0.65),
                         letterSpacing: 0.8,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -422,7 +421,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white.withOpacity(0.65),
+                        color: Colors.white.withValues(alpha: 0.65),
                         letterSpacing: 0.8,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -462,9 +461,9 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Colors.white.withOpacity(0.0),
-                      Colors.white.withOpacity(0.12),
-                      Colors.white.withOpacity(0.0),
+                      Colors.white.withValues(alpha: 0.0),
+                      Colors.white.withValues(alpha: 0.12),
+                      Colors.white.withValues(alpha: 0.0),
                     ],
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
@@ -518,7 +517,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  tabs[index]!,
+                  tabs[index],
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
@@ -589,6 +588,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
         return Scaffold(
           backgroundColor: AppColors.of(context).background,
           body: NestedScrollView(
+            key: PageStorageKey('trip_workspace_scroll_${widget.tripId}'),
             controller: _scrollController,
             headerSliverBuilder: (
               BuildContext context,
@@ -692,10 +692,10 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
 
     // Helper to get remote cover image URL
     String getCoverImageUrl(String path) {
-      if (path.startsWith('http') || path.startsWith('/api')) {
+      if (path.startsWith('/api')) {
         return path;
       }
-      return client.storage.from('trip-assets').getPublicUrl(path);
+      return toPublicStorageUrl(path);
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -707,7 +707,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
           (context) => StatefulBuilder(
             builder: (context, setModalState) {
               final hasCover =
-                  existingCoverPath != null && existingCoverPath!.isNotEmpty;
+                  existingCoverPath != null && existingCoverPath.isNotEmpty;
 
               InputDecoration inputDeco(String label) {
                 return InputDecoration(
@@ -1099,7 +1099,9 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                                           fit: BoxFit.cover,
                                         )
                                         : Image.network(
-                                          getCoverImageUrl(existingCoverPath!),
+                                          getCoverImageUrl(
+                                            existingCoverPath ?? '',
+                                          ),
                                           fit: BoxFit.cover,
                                           errorBuilder:
                                               (_, __, ___) => const Center(
@@ -1650,7 +1652,7 @@ class _MemberManagementScreenState
                                             )
                                             .loadWorkspace(workspace.trip.id);
                                       } catch (e) {
-                                        if (mounted) {
+                                        if (context.mounted) {
                                           ScaffoldMessenger.of(
                                             context,
                                           ).showSnackBar(

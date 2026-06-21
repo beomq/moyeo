@@ -8,6 +8,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../data/providers/auth_provider.dart';
 import '../../viewmodels/trip_schedule_viewmodel.dart';
 import '../../viewmodels/trip_workspace_viewmodel.dart';
 import '../../widgets/schedule_ui_helpers.dart';
@@ -26,8 +27,8 @@ class TripScheduleTab extends ConsumerStatefulWidget {
 class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   String? _currentUserId;
   late String _selectedDate;
-  bool _isEditMode = false;
   bool _requestedPhotoRefresh = false;
+  bool _isOpeningReorder = false;
 
   @override
   void initState() {
@@ -37,7 +38,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       widget.workspace.trip.endDate,
     );
     _selectedDate = dateKey(days.first);
-    _currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    _currentUserId = ref.read(currentUserProvider)?.id;
     _initSchedules();
     _ensurePhotosLoaded();
   }
@@ -54,10 +55,25 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       if (!validDates.contains(_selectedDate)) {
         _selectedDate = dateKey(days.first);
       }
-      _currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      _currentUserId = ref.read(currentUserProvider)?.id;
       _initSchedules();
       _ensurePhotosLoaded();
     }
+  }
+
+  void _openReorderScreen() {
+    if (_isOpeningReorder) return;
+    _isOpeningReorder = true;
+
+    context
+        .push(
+          '/trips/${widget.workspace.trip.id}/schedule/reorder?startDate=${widget.workspace.trip.startDate}&endDate=${widget.workspace.trip.endDate}',
+        )
+        .then((_) {
+          if (mounted) {
+            _isOpeningReorder = false;
+          }
+        });
   }
 
   void _initSchedules() {
@@ -1114,105 +1130,71 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
             ? _wishlistSchedules(schedules)
             : _daySchedules(schedules, _selectedDate);
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Material(
+      color: colors.background,
+      child: Stack(
         children: [
-          _ScheduleHeader(
-            isEditMode: _isEditMode,
-            isViewer: _isViewer,
-            onToggleEdit: () => setState(() => _isEditMode = !_isEditMode),
-            onAddSchedule: _showAddScheduleDialog,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ScheduleHeader(
+                isViewer: _isViewer,
+                onOpenReorder: _openReorderScreen,
+                onAddSchedule: _showAddScheduleDialog,
+              ),
+              _DateSelector(
+                days: days,
+                selectedDate: _selectedDate,
+                onSelect: (day) => setState(() => _selectedDate = day),
+              ),
+              Expanded(
+                child:
+                    selectedSchedules.isEmpty
+                        ? _EmptyScheduleState(
+                          canAdd: false, // 모든 추가는 FAB로 처리하므로 인라인 버튼 제거
+                          onAdd: _showAddScheduleDialog,
+                          isWishlist: isWishlistSelected,
+                        )
+                        : isWishlistSelected
+                        ? ListView.builder(
+                          key: PageStorageKey('wishlist_list_${widget.workspace.trip.id}'),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                          itemCount: selectedSchedules.length,
+                          itemBuilder:
+                              (context, index) => _buildWishlistItem(
+                                item: selectedSchedules[index],
+                                index: index,
+                              ),
+                        )
+                        : ListView.builder(
+                          key: PageStorageKey('schedule_list_${widget.workspace.trip.id}_$_selectedDate'),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                          itemCount: selectedSchedules.length,
+                          itemBuilder:
+                              (context, index) => _buildTimelineItem(
+                                item: selectedSchedules[index],
+                                index: index,
+                                total: selectedSchedules.length,
+                                day: _selectedDate,
+                                compact: false,
+                                allDaySchedules: selectedSchedules,
+                              ),
+                        ),
+              ),
+            ],
           ),
-          if (!_isEditMode)
-            _DateSelector(
-              days: days,
-              selectedDate: _selectedDate,
-              onSelect: (day) => setState(() => _selectedDate = day),
-            ),
-          Expanded(
-            child:
-                _isEditMode
-                    ? _EditScheduleList(
-                      days: days,
-                      schedules: schedules,
-                      tripStartDate: widget.workspace.trip.startDate,
-                      onReorder: (day, oldIndex, newIndex) {
-                        ref
-                            .read(
-                              tripScheduleViewModelProvider(
-                                widget.workspace.trip.id,
-                              ).notifier,
-                            )
-                            .reorderSchedulesInDay(day, oldIndex, newIndex);
-                      },
-                      itemBuilder: (item, index, total, day) {
-                        final dayItems =
-                            schedules
-                                .where((s) => s.status == 'confirmed')
-                                .where(
-                                  (s) =>
-                                      scheduleDateKey(
-                                        s,
-                                        widget.workspace.trip.startDate,
-                                      ) ==
-                                      day,
-                                )
-                                .toList()
-                              ..sort(
-                                (l, r) => l.sortOrder.compareTo(r.sortOrder),
-                              );
-                        return _buildTimelineItem(
-                          item: item,
-                          index: index,
-                          total: total,
-                          day: day,
-                          compact: true,
-                          allDaySchedules: dayItems,
-                        );
-                      },
-                    )
-                    : selectedSchedules.isEmpty
-                    ? _EmptyScheduleState(
-                      canAdd: false, // 모든 추가는 FAB로 처리하므로 인라인 버튼 제거
-                      onAdd: _showAddScheduleDialog,
-                      isWishlist: isWishlistSelected,
-                    )
-                    : isWishlistSelected
-                    ? ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                      itemCount: selectedSchedules.length,
-                      itemBuilder:
-                          (context, index) => _buildWishlistItem(
-                            item: selectedSchedules[index],
-                            index: index,
-                          ),
-                    )
-                    : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                      itemCount: selectedSchedules.length,
-                      itemBuilder:
-                          (context, index) => _buildTimelineItem(
-                            item: selectedSchedules[index],
-                            index: index,
-                            total: selectedSchedules.length,
-                            day: _selectedDate,
-                            compact: false,
-                            allDaySchedules: selectedSchedules,
-                          ),
-                    ),
-          ),
-        ],
-      ),
-      floatingActionButton:
-          (!_isViewer && !_isEditMode)
-              ? FloatingActionButton(
+          if (!_isViewer)
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: FloatingActionButton(
                 onPressed: _showAddScheduleDialog,
                 backgroundColor: colors.primary,
                 child: const Icon(Icons.add, color: Colors.white),
-              )
-              : null,
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1784,15 +1766,13 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
 }
 
 class _ScheduleHeader extends StatelessWidget {
-  final bool isEditMode;
   final bool isViewer;
-  final VoidCallback onToggleEdit;
+  final VoidCallback onOpenReorder;
   final VoidCallback onAddSchedule;
 
   const _ScheduleHeader({
-    required this.isEditMode,
     required this.isViewer,
-    required this.onToggleEdit,
+    required this.onOpenReorder,
     required this.onAddSchedule,
   });
 
@@ -1807,7 +1787,7 @@ class _ScheduleHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              isEditMode ? '일정 순서 변경' : '시간별 타임라인',
+              '시간별 타임라인',
               style: TextStyle(
                 fontSize: 18,
                 color: colors.textPrimary,
@@ -1816,22 +1796,35 @@ class _ScheduleHeader extends StatelessWidget {
             ),
           ),
           if (!isViewer) ...[
-            TextButton(
-              onPressed: onToggleEdit,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(44, 32),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onOpenReorder,
+              child: Container(
+                constraints: const BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 44,
                 ),
-                foregroundColor: colors.primary,
-                backgroundColor:
-                    isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F4FD),
-                shape: RoundedRectangleBorder(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color:
+                      isDark
+                          ? const Color(0xFF1E1E24)
+                          : const Color(0xFFF1F4FD),
                   borderRadius: BorderRadius.circular(10),
                 ),
+                alignment: Alignment.center,
+                child: Text(
+                  '순서 변경',
+                  style: TextStyle(
+                    color: colors.primary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
               ),
-              child: Text(isEditMode ? '완료' : '순서 변경'),
             ),
           ],
         ],
@@ -1872,9 +1865,8 @@ class _DateSelector extends StatelessWidget {
             // 1. 위시리스트 (가고 싶은 곳) 칩
             Padding(
               padding: const EdgeInsets.only(right: 4),
-              child: InkWell(
+              child: GestureDetector(
                 onTap: () => onSelect('wishlist'),
-                borderRadius: BorderRadius.circular(12),
                 child: Container(
                   constraints: const BoxConstraints(minWidth: 78),
                   padding: const EdgeInsets.symmetric(
@@ -1924,9 +1916,8 @@ class _DateSelector extends StatelessWidget {
               final selected = key == selectedDate;
               return Padding(
                 padding: const EdgeInsets.only(right: 4),
-                child: InkWell(
+                child: GestureDetector(
                   onTap: () => onSelect(key),
-                  borderRadius: BorderRadius.circular(12),
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 54),
                     padding: const EdgeInsets.symmetric(
@@ -1963,101 +1954,10 @@ class _DateSelector extends StatelessWidget {
                   ),
                 ),
               );
-            }).toList(),
+            }),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _EditScheduleList extends StatelessWidget {
-  final List<DateTime> days;
-  final List<ScheduleItem> schedules;
-  final String tripStartDate;
-  final void Function(String day, int oldIndex, int newIndex) onReorder;
-  final Widget Function(ScheduleItem item, int index, int total, String day)
-  itemBuilder;
-
-  const _EditScheduleList({
-    required this.days,
-    required this.schedules,
-    required this.tripStartDate,
-    required this.onReorder,
-    required this.itemBuilder,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-      children:
-          days.map((date) {
-            final day = dateKey(date);
-            final dayItems =
-                schedules
-                    .where((item) => item.status == 'confirmed')
-                    .where(
-                      (item) => scheduleDateKey(item, tripStartDate) == day,
-                    )
-                    .toList()
-                  ..sort(
-                    (left, right) => left.sortOrder.compareTo(right.sortOrder),
-                  );
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 10, 0, 8),
-                  child: Text(
-                    '${date.month}/${date.day} (${weekdayKo(date)})',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                if (dayItems.isEmpty)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.border,
-                        style: BorderStyle.solid,
-                      ),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        '-',
-                        style: TextStyle(color: AppColors.textLight),
-                      ),
-                    ),
-                  )
-                else
-                  ReorderableListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    buildDefaultDragHandles: true,
-                    itemCount: dayItems.length,
-                    onReorder:
-                        (oldIndex, newIndex) =>
-                            onReorder(day, oldIndex, newIndex),
-                    itemBuilder:
-                        (context, index) => itemBuilder(
-                          dayItems[index],
-                          index,
-                          dayItems.length,
-                          day,
-                        ),
-                  ),
-              ],
-            );
-          }).toList(),
     );
   }
 }
