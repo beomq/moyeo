@@ -133,19 +133,22 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
             viewModel.completePurchase(item, actualPrice);
 
             if (addToExpense && actualPrice != null && actualPrice > 0) {
-              final paidBy = ref
+              final paidBy =
+                  ref
                       .read(
                         tripWorkspaceViewModelProvider(
                           widget.workspace.trip.id,
                         ),
                       )
                       .whenOrNull(
-                        success: (w) => w.members
-                            .firstWhere(
-                              (m) => m.id == _currentUserId,
-                              orElse: () => w.members.first,
-                            )
-                            .id,
+                        success:
+                            (w) =>
+                                w.members
+                                    .firstWhere(
+                                      (m) => m.id == _currentUserId,
+                                      orElse: () => w.members.first,
+                                    )
+                                    .id,
                       ) ??
                   '';
               viewModel.convertToExpense(
@@ -172,8 +175,9 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
           onDelete: () {
             ref
                 .read(
-                  shoppingListViewModelProvider(widget.workspace.trip.id)
-                      .notifier,
+                  shoppingListViewModelProvider(
+                    widget.workspace.trip.id,
+                  ).notifier,
                 )
                 .deleteItem(item.id);
             Navigator.pop(dialogContext);
@@ -217,13 +221,15 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // 카테고리 필터링 적용
-    final filteredItems = _selectedCategory == '전체'
-        ? shoppingItems
-        : shoppingItems
-            .where(
-              (item) => _getCategoryName(item.category) == _selectedCategory,
-            )
-            .toList();
+    final filteredItems =
+        _selectedCategory == '전체'
+            ? shoppingItems
+            : shoppingItems
+                .where(
+                  (item) =>
+                      _getCategoryName(item.category) == _selectedCategory,
+                )
+                .toList();
 
     // 구매 완료와 미완료 분류
     final pendingItems =
@@ -231,126 +237,131 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     final purchasedItems =
         filteredItems.where((item) => item.isPurchased).toList();
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: Column(
+    return Material(
+      color: colors.background,
+      child: Stack(
         children: [
-          // 카테고리 필터 바
-          Container(
-            height: 50,
-            color: isDark ? const Color(0xFF161619) : Colors.white,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: _categories.length,
-              itemBuilder: (context, index) {
-                final cat = _categories[index];
-                final isSelected = cat == _selectedCategory;
-                return GestureDetector(
-                  onTap: () => _selectCategory(cat),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? colors.primary
-                          : (isDark
-                              ? const Color(0xFF1E1E24)
-                              : Colors.grey.shade100),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      cat,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: isSelected
-                            ? Colors.white
-                            : colors.textSecondary,
+          Column(
+            children: [
+              // 카테고리 필터 바
+              Container(
+                height: 50,
+                color: isDark ? const Color(0xFF161619) : Colors.white,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  itemCount: _categories.length,
+                  itemBuilder: (context, index) {
+                    final cat = _categories[index];
+                    final isSelected = cat == _selectedCategory;
+                    return GestureDetector(
+                      onTap: () => _selectCategory(cat),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color:
+                              isSelected
+                                  ? colors.primary
+                                  : (isDark
+                                      ? const Color(0xFF1E1E24)
+                                      : Colors.grey.shade100),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          cat,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected ? Colors.white : colors.textSecondary,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                );
-              },
+                    );
+                  },
+                ),
+              ),
+
+              Expanded(
+                child:
+                    filteredItems.isEmpty
+                        ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.shopping_cart_outlined,
+                                size: 64,
+                                color:
+                                    isDark
+                                        ? const Color(0xFF2E2E38)
+                                        : Colors.grey.shade300,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                '쇼핑 목록이 비어있습니다.',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                        : SingleChildScrollView(
+                          key: PageStorageKey(
+                            'shopping_list_${widget.workspace.trip.id}_$_selectedCategory',
+                          ),
+                          primary: true,
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (pendingItems.isNotEmpty) ...[
+                                _buildSectionHeader('살 것 (${pendingItems.length})'),
+                                ...pendingItems.map(
+                                  (item) => ShoppingItemCard(
+                                    item: item,
+                                    onTap: () => _showDetailDialog(context, item),
+                                    onPurchasedToggle:
+                                        () => _onPurchasedToggle(item),
+                                  ),
+                                ),
+                              ],
+                              if (purchasedItems.isNotEmpty) ...[
+                                const SizedBox(height: 24),
+                                _buildSectionHeader(
+                                  '구매 완료 (${purchasedItems.length})',
+                                ),
+                                ...purchasedItems.map(
+                                  (item) => ShoppingItemCard(
+                                    item: item,
+                                    onTap: () => _showDetailDialog(context, item),
+                                    onPurchasedToggle:
+                                        () => _onPurchasedToggle(item),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+              ),
+            ],
+          ),
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton(
+              onPressed: () => _showAddDialog(context),
+              backgroundColor: colors.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: const Icon(Icons.add),
             ),
           ),
-
-          Expanded(
-            child: filteredItems.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.shopping_cart_outlined,
-                          size: 64,
-                          color: isDark
-                              ? const Color(0xFF2E2E38)
-                              : Colors.grey.shade300,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          '쇼핑 목록이 비어있습니다.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : SingleChildScrollView(
-                    key: PageStorageKey(
-                      'shopping_list_${widget.workspace.trip.id}_$_selectedCategory',
-                    ),
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (pendingItems.isNotEmpty) ...[
-                          _buildSectionHeader(
-                            '살 것 (${pendingItems.length})',
-                          ),
-                          ...pendingItems.map(
-                            (item) => ShoppingItemCard(
-                              item: item,
-                              onTap: () => _showDetailDialog(context, item),
-                              onPurchasedToggle: () =>
-                                  _onPurchasedToggle(item),
-                            ),
-                          ),
-                        ],
-                        if (purchasedItems.isNotEmpty) ...[
-                          const SizedBox(height: 24),
-                          _buildSectionHeader(
-                            '구매 완료 (${purchasedItems.length})',
-                          ),
-                          ...purchasedItems.map(
-                            (item) => ShoppingItemCard(
-                              item: item,
-                              onTap: () => _showDetailDialog(context, item),
-                              onPurchasedToggle: () =>
-                                  _onPurchasedToggle(item),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-          ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddDialog(context),
-        backgroundColor: colors.primary,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Icon(Icons.add),
       ),
     );
   }

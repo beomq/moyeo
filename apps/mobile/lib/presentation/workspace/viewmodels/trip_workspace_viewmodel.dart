@@ -26,16 +26,24 @@ class TripWorkspaceViewModel
   // 워크스페이스 로드 비즈니스 로직 (Stale-While-Revalidate 오프라인 캐시 동기화)
   Future<Result<TripWorkspace, Exception>> loadWorkspace(String targetTripId,
       {bool includePhotos = true}) async {
+    // 이미 success 상태로 데이터가 화면에 표시되고 있다면, 이전 로컬 캐시로 다시 덮어써서 튕기는 현상 방지
+    final hasCurrentSuccess = state.maybeWhen(
+      success: (_) => true,
+      orElse: () => false,
+    );
+
     // 1. 먼저 로컬 캐시 조회 시도 (Offline-First)
     final cachedWorkspace =
         await LocalCacheHelper.readWorkspaceCache(targetTripId);
 
-    if (cachedWorkspace != null) {
-      // 캐시가 있으면 로딩 없이 캐시 화면을 즉시 노출
-      state = TripWorkspaceState.success(cachedWorkspace);
-    } else {
-      // 캐시가 없는 경우에만 최초 로딩 노출
-      state = const TripWorkspaceState.loading();
+    if (!hasCurrentSuccess) {
+      if (cachedWorkspace != null) {
+        // 캐시가 있으면 로딩 없이 캐시 화면을 즉시 노출
+        state = TripWorkspaceState.success(cachedWorkspace);
+      } else {
+        // 캐시가 없는 경우에만 최초 로딩 노출
+        state = const TripWorkspaceState.loading();
+      }
     }
 
     // 2. 백그라운드에서 Supabase 원격 데이터 동기화

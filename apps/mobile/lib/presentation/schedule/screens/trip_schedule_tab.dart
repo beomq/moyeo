@@ -72,6 +72,13 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         .then((_) {
           if (mounted) {
             _isOpeningReorder = false;
+            ref
+                .read(
+                  tripWorkspaceViewModelProvider(
+                    widget.workspace.trip.id,
+                  ).notifier,
+                )
+                .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
           }
         });
   }
@@ -137,24 +144,26 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
 
     try {
       final result = await ref
-          .read(tripScheduleViewModelProvider(widget.workspace.trip.id).notifier)
+          .read(
+            tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
+          )
           .setWishlistVote(
             scheduleId: scheduleId,
             userId: _currentUserId!,
             vote: vote,
             toggleSameVote: true,
           );
-      
+
       if (result is Failure && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('투표 처리 실패')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('투표 처리 실패')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('투표 처리 오류: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('투표 처리 오류: $e')));
       }
     }
   }
@@ -173,19 +182,21 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
 
     try {
       final result = await ref
-          .read(tripScheduleViewModelProvider(widget.workspace.trip.id).notifier)
+          .read(
+            tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
+          )
           .deleteSchedule(item.id, includePhotos: true);
-      
+
       if (result is Failure && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('일정 삭제 실패')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('일정 삭제 실패')));
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('일정 삭제 오류: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('일정 삭제 오류: $error')));
     }
   }
 
@@ -200,7 +211,11 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     final selectedSchedules =
         isWishlistSelected
             ? ref.watch(wishlistSchedulesProvider(widget.workspace.trip.id))
-            : ref.watch(daySchedulesProvider("${widget.workspace.trip.id}_$_selectedDate"));
+            : ref.watch(
+              daySchedulesProvider(
+                "${widget.workspace.trip.id}_$_selectedDate",
+              ),
+            );
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -231,13 +246,14 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           ),
         ],
       ),
-      floatingActionButton: (!_isViewer)
-          ? FloatingActionButton(
-              onPressed: _showAddScheduleDialog,
-              backgroundColor: colors.primary,
-              child: const Icon(Icons.add, color: Colors.white),
-            )
-          : null,
+      floatingActionButton:
+          (!_isViewer)
+              ? FloatingActionButton(
+                onPressed: _showAddScheduleDialog,
+                backgroundColor: colors.primary,
+                child: const Icon(Icons.add, color: Colors.white),
+              )
+              : null,
     );
   }
 }
