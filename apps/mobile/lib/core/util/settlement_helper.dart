@@ -28,23 +28,120 @@ class SettlementTransfer {
   });
 }
 
-// 1. 멤버별 정산 밸런스 집계
+class ExpenseSplitResult {
+  final Map<String, double> splits;
+  final double remainder;
+
+  ExpenseSplitResult({required this.splits, required this.remainder});
+}
+
+/// 해당 경비가 정산 연산에 포함되는지 여부
+bool isExpenseSettleable(Expense expense) {
+  return !expense.isDeposit &&
+      expense.paymentType != 'common' &&
+      expense.paymentType != 'private';
+}
+
+/// 경비의 유효 분담 대상 멤버 ID 집합 반환
+List<String> resolveSplitTargetIds(Expense expense, List<TripMember> members) {
+  if (expense.splitMembers.isNotEmpty) {
+    return expense.splitMembers
+        .where((id) => !expense.excludedMembers.contains(id))
+        .toList();
+  }
+  return members.map((m) => m.id).where((id) => !expense.excludedMembers.contains(id)).toList();
+}
+
+/// 경비의 멤버별 분담 금액을 계산한다.
+/// [baseAmount]는 amount_base(원화 환산 기준)를 권장한다.
+ExpenseSplitResult calculateExpenseSplits({
+  required Expense expense,
+  required List<TripMember> members,
+}) {
+  final targetIds = resolveSplitTargetIds(expense, members);
+
+  // custom 모드이고 splits가 유효하면 그대로 사용
+  if (expense.splitType == 'custom' && expense.splits.isNotEmpty) {
+    final customSplits = {
+      for (final id in targetIds)
+        if (expense.splits.containsKey(id)) id: expense.splits[id]!,
+    };
+    final totalCustom = customSplits.values.fold<double>(0.0, (sum, v) => sum + v);
+    final remainder = expense.amountBase - totalCustom;
+    return ExpenseSplitResult(splits: customSplits, remainder: remainder);
+  }
+
+  // unconfigured이거나 equal이면 균등 분배
+  if (targetIds.isEmpty) {
+    return ExpenseSplitResult(splits: {}, remainder: expense.amountBase);
+  }
+
+  final baseShare = expense.amountBase / targetIds.length;
+  final splits = {
+    for (final id in targetIds) id: baseShare,
+  };
+  // 소수점 보정: 마지막 사람에게 나머지 금액 조정
+  final total = splits.values.fold<double>(0.0, (sum, v) => sum + v);
+  final remainder = expense.amountBase - total;
+  if (remainder.abs() > 0.001 && splits.isNotEmpty) {
+    final lastId = targetIds.last;
+    splits[lastId] = (splits[lastId] ?? 0.0) + remainder;
+  }
+  return ExpenseSplitResult(splits: splits, remainder: 0.0);
+}
+
+/// 경비의 특정 멤버 정산 잔액(아직 안 받은/내야 할 금액)을 계산한다.
+/// 결제자: 얼마나 더 받아야 하는지(양수)
+/// 비결제자: 얼마나 별도로 복귀/송금해야 하는지(음수)
+double calculateMemberSplitNet({
+  required Expense expense,
+  required String memberId,
+  required List<TripMember> members,
+}) {
+  if (!isExpenseSettleable(expense)) return 0.0;
+
+  final splitResult = calculateExpenseSplits(expense: expense, members: members);
+  final splits = splitResult.splits;
+  if (splits.isEmpty) return 0.0;
+
+  final paid = expense.paidBy == memberId ? expense.amountBase : 0.0;
+  final owed = splits[memberId] ?? 0.0;
+  return paid - owed;
+}
+
+/// 경비가 완전히 정산되었는지 확인
+bool isExpenseFullySettled(Expense expense, List<TripMember> members) {
+  if (!isExpenseSettleable(expense)) return true;
+
+  final splitResult = calculateExpenseSplits(expense: expense, members: members);
+  final splits = splitResult.splits;
+  if (splits.isEmpty) return false;
+
+  for (final id in splits.keys) {
+    if (id == expense.paidBy) continue; // 결제자는 수납 확인 대상이 아님
+    final settled = expense.settledSplits[id] ?? false;
+    if (!settled) return false;
+  }
+  return true;
+}
+
+/// 1. 멤버별 정산 밸런스 집계
 List<MemberBalance> summarizeBalances(List<Expense> expenses, List<TripMember> members) {
-  // 공금(shared) 결제, 회비 충전(isDeposit) 지출 제외
-  final individualExpenses = expenses.where((e) => !e.isDeposit && e.payerType != 'shared').toList();
+  final settleableExpenses = expenses.where(isExpenseSettleable).toList();
 
   return members.map((member) {
-    // 해당 멤버가 지불한 총액
-    final paid = individualExpenses
-        .where((e) => e.paidBy == member.id)
-        .fold<double>(0.0, (sum, e) => sum + e.amountBase);
-
-    // 해당 멤버가 1/N로 부담해야 할 총액
+    double paid = 0.0;
     double owedShare = 0.0;
-    for (final expense in individualExpenses) {
-      if (expense.splitMembers.contains(member.id) && expense.splitMembers.isNotEmpty) {
-        owedShare += expense.amountBase / expense.splitMembers.length;
+
+    for (final expense in settleableExpenses) {
+      final splitResult = calculateExpenseSplits(expense: expense, members: members);
+      final splits = splitResult.splits;
+      if (splits.isEmpty) continue;
+
+      if (expense.paidBy == member.id) {
+        paid += expense.amountBase;
       }
+      owedShare += splits[member.id] ?? 0.0;
     }
 
     return MemberBalance(
@@ -57,13 +154,13 @@ List<MemberBalance> summarizeBalances(List<Expense> expenses, List<TripMember> m
   }).toList();
 }
 
-// 2. 최종 송금 경로 생성 (최소 이체 알고리즘)
+/// 2. 최종 송금 경로 생성 (최소 이체 알고리즘)
 List<SettlementTransfer> buildSettlementTransfers(List<MemberBalance> balances) {
   final debtors = balances
       .where((b) => b.net < -0.01)
       .map((b) => _TempBalance(userId: b.userId, amount: b.net.abs()))
       .toList();
-      
+
   final creditors = balances
       .where((b) => b.net > 0.01)
       .map((b) => _TempBalance(userId: b.userId, amount: b.net))

@@ -144,6 +144,22 @@ _$ExpenseImpl _$$ExpenseImplFromJson(Map<String, dynamic> json) =>
               .map((e) => e as String)
               .toList(),
       settlementStatus: json['settlementStatus'] as String?,
+      paymentType: json['paymentType'] as String? ?? 'personal',
+      excludedMembers:
+          (json['excludedMembers'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
+      splits:
+          (json['splits'] as Map<String, dynamic>?)?.map(
+            (k, e) => MapEntry(k, (e as num).toDouble()),
+          ) ??
+          const {},
+      settledSplits:
+          (json['settledSplits'] as Map<String, dynamic>?)?.map(
+            (k, e) => MapEntry(k, e as bool),
+          ) ??
+          const {},
     );
 
 Map<String, dynamic> _$$ExpenseImplToJson(_$ExpenseImpl instance) =>
@@ -165,6 +181,10 @@ Map<String, dynamic> _$$ExpenseImplToJson(_$ExpenseImpl instance) =>
       'isDeposit': instance.isDeposit,
       'splitMembers': instance.splitMembers,
       'settlementStatus': instance.settlementStatus,
+      'paymentType': instance.paymentType,
+      'excludedMembers': instance.excludedMembers,
+      'splits': instance.splits,
+      'settledSplits': instance.settledSplits,
     };
 
 _$PhotoImpl _$$PhotoImplFromJson(Map<String, dynamic> json) => _$PhotoImpl(
@@ -251,6 +271,7 @@ _$ShoppingItemImpl _$$ShoppingItemImplFromJson(Map<String, dynamic> json) =>
       actualPrice: (json['actualPrice'] as num?)?.toDouble(),
       currency: json['currency'] as String? ?? 'JPY',
       memo: json['memo'] as String?,
+      imageUrl: json['imageUrl'] as String?,
       isPurchased: json['isPurchased'] as bool? ?? false,
       createdBy: json['createdBy'] as String,
       createdAt: json['createdAt'] as String,
@@ -267,6 +288,7 @@ Map<String, dynamic> _$$ShoppingItemImplToJson(_$ShoppingItemImpl instance) =>
       'actualPrice': instance.actualPrice,
       'currency': instance.currency,
       'memo': instance.memo,
+      'imageUrl': instance.imageUrl,
       'isPurchased': instance.isPurchased,
       'createdBy': instance.createdBy,
       'createdAt': instance.createdAt,

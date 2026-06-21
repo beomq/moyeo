@@ -98,6 +98,13 @@ AGENTS.md
 
 # Build tool caches and temporary project metrics
 .omx/
+.omc/
+.omo/
+.screenshots/
+expense_mockup.png
+expense_mockup.py
+.codex/
+supabase/.temp/
 
 # Design drafts and mockup assets
 docs/design/

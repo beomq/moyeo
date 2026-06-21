@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection_container.dart';
-import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/repositories/trip_repository.dart';
 
@@ -28,7 +27,10 @@ class NotificationViewModel extends Notifier<List<NotificationItem>> {
 
   Future<void> markAsRead(String notificationId) async {
     final previousState = state;
-    state = state.map((n) => n.id == notificationId ? n.copyWith(isRead: true) : n).toList();
+    state =
+        state
+            .map((n) => n.id == notificationId ? n.copyWith(isRead: true) : n)
+            .toList();
 
     final result = await _tripRepository.markNotificationAsRead(notificationId);
     result.when(
@@ -53,6 +55,7 @@ class NotificationViewModel extends Notifier<List<NotificationItem>> {
   }
 }
 
-final notificationViewModelProvider = NotifierProvider<NotificationViewModel, List<NotificationItem>>(
-  NotificationViewModel.new,
-);
+final notificationViewModelProvider =
+    NotifierProvider<NotificationViewModel, List<NotificationItem>>(
+      NotificationViewModel.new,
+    );

@@ -1647,7 +1647,12 @@ mixin _$Expense {
   String get payMethod => throw _privateConstructorUsedError;
   bool get isDeposit => throw _privateConstructorUsedError;
   List<String> get splitMembers => throw _privateConstructorUsedError;
-  String? get settlementStatus => throw _privateConstructorUsedError;
+  String? get settlementStatus =>
+      throw _privateConstructorUsedError; // 신규 정산 시스템 필드
+  String get paymentType => throw _privateConstructorUsedError;
+  List<String> get excludedMembers => throw _privateConstructorUsedError;
+  Map<String, double> get splits => throw _privateConstructorUsedError;
+  Map<String, bool> get settledSplits => throw _privateConstructorUsedError;
 
   /// Serializes this Expense to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -1681,6 +1686,10 @@ abstract class $ExpenseCopyWith<$Res> {
     bool isDeposit,
     List<String> splitMembers,
     String? settlementStatus,
+    String paymentType,
+    List<String> excludedMembers,
+    Map<String, double> splits,
+    Map<String, bool> settledSplits,
   });
 }
 
@@ -1716,6 +1725,10 @@ class _$ExpenseCopyWithImpl<$Res, $Val extends Expense>
     Object? isDeposit = null,
     Object? splitMembers = null,
     Object? settlementStatus = freezed,
+    Object? paymentType = null,
+    Object? excludedMembers = null,
+    Object? splits = null,
+    Object? settledSplits = null,
   }) {
     return _then(
       _value.copyWith(
@@ -1804,6 +1817,26 @@ class _$ExpenseCopyWithImpl<$Res, $Val extends Expense>
                     ? _value.settlementStatus
                     : settlementStatus // ignore: cast_nullable_to_non_nullable
                         as String?,
+            paymentType:
+                null == paymentType
+                    ? _value.paymentType
+                    : paymentType // ignore: cast_nullable_to_non_nullable
+                        as String,
+            excludedMembers:
+                null == excludedMembers
+                    ? _value.excludedMembers
+                    : excludedMembers // ignore: cast_nullable_to_non_nullable
+                        as List<String>,
+            splits:
+                null == splits
+                    ? _value.splits
+                    : splits // ignore: cast_nullable_to_non_nullable
+                        as Map<String, double>,
+            settledSplits:
+                null == settledSplits
+                    ? _value.settledSplits
+                    : settledSplits // ignore: cast_nullable_to_non_nullable
+                        as Map<String, bool>,
           )
           as $Val,
     );
@@ -1836,6 +1869,10 @@ abstract class _$$ExpenseImplCopyWith<$Res> implements $ExpenseCopyWith<$Res> {
     bool isDeposit,
     List<String> splitMembers,
     String? settlementStatus,
+    String paymentType,
+    List<String> excludedMembers,
+    Map<String, double> splits,
+    Map<String, bool> settledSplits,
   });
 }
 
@@ -1870,6 +1907,10 @@ class __$$ExpenseImplCopyWithImpl<$Res>
     Object? isDeposit = null,
     Object? splitMembers = null,
     Object? settlementStatus = freezed,
+    Object? paymentType = null,
+    Object? excludedMembers = null,
+    Object? splits = null,
+    Object? settledSplits = null,
   }) {
     return _then(
       _$ExpenseImpl(
@@ -1958,6 +1999,26 @@ class __$$ExpenseImplCopyWithImpl<$Res>
                 ? _value.settlementStatus
                 : settlementStatus // ignore: cast_nullable_to_non_nullable
                     as String?,
+        paymentType:
+            null == paymentType
+                ? _value.paymentType
+                : paymentType // ignore: cast_nullable_to_non_nullable
+                    as String,
+        excludedMembers:
+            null == excludedMembers
+                ? _value._excludedMembers
+                : excludedMembers // ignore: cast_nullable_to_non_nullable
+                    as List<String>,
+        splits:
+            null == splits
+                ? _value._splits
+                : splits // ignore: cast_nullable_to_non_nullable
+                    as Map<String, double>,
+        settledSplits:
+            null == settledSplits
+                ? _value._settledSplits
+                : settledSplits // ignore: cast_nullable_to_non_nullable
+                    as Map<String, bool>,
       ),
     );
   }
@@ -1984,7 +2045,14 @@ class _$ExpenseImpl implements _Expense {
     required this.isDeposit,
     required final List<String> splitMembers,
     this.settlementStatus,
-  }) : _splitMembers = splitMembers;
+    this.paymentType = 'personal',
+    final List<String> excludedMembers = const [],
+    final Map<String, double> splits = const {},
+    final Map<String, bool> settledSplits = const {},
+  }) : _splitMembers = splitMembers,
+       _excludedMembers = excludedMembers,
+       _splits = splits,
+       _settledSplits = settledSplits;
 
   factory _$ExpenseImpl.fromJson(Map<String, dynamic> json) =>
       _$$ExpenseImplFromJson(json);
@@ -2029,10 +2097,40 @@ class _$ExpenseImpl implements _Expense {
 
   @override
   final String? settlementStatus;
+  // 신규 정산 시스템 필드
+  @override
+  @JsonKey()
+  final String paymentType;
+  final List<String> _excludedMembers;
+  @override
+  @JsonKey()
+  List<String> get excludedMembers {
+    if (_excludedMembers is EqualUnmodifiableListView) return _excludedMembers;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_excludedMembers);
+  }
+
+  final Map<String, double> _splits;
+  @override
+  @JsonKey()
+  Map<String, double> get splits {
+    if (_splits is EqualUnmodifiableMapView) return _splits;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(_splits);
+  }
+
+  final Map<String, bool> _settledSplits;
+  @override
+  @JsonKey()
+  Map<String, bool> get settledSplits {
+    if (_settledSplits is EqualUnmodifiableMapView) return _settledSplits;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(_settledSplits);
+  }
 
   @override
   String toString() {
-    return 'Expense(id: $id, tripId: $tripId, scheduleId: $scheduleId, title: $title, totalAmount: $totalAmount, currency: $currency, fxRate: $fxRate, amountBase: $amountBase, paidBy: $paidBy, splitType: $splitType, expenseDate: $expenseDate, note: $note, payerType: $payerType, payMethod: $payMethod, isDeposit: $isDeposit, splitMembers: $splitMembers, settlementStatus: $settlementStatus)';
+    return 'Expense(id: $id, tripId: $tripId, scheduleId: $scheduleId, title: $title, totalAmount: $totalAmount, currency: $currency, fxRate: $fxRate, amountBase: $amountBase, paidBy: $paidBy, splitType: $splitType, expenseDate: $expenseDate, note: $note, payerType: $payerType, payMethod: $payMethod, isDeposit: $isDeposit, splitMembers: $splitMembers, settlementStatus: $settlementStatus, paymentType: $paymentType, excludedMembers: $excludedMembers, splits: $splits, settledSplits: $settledSplits)';
   }
 
   @override
@@ -2069,12 +2167,23 @@ class _$ExpenseImpl implements _Expense {
               _splitMembers,
             ) &&
             (identical(other.settlementStatus, settlementStatus) ||
-                other.settlementStatus == settlementStatus));
+                other.settlementStatus == settlementStatus) &&
+            (identical(other.paymentType, paymentType) ||
+                other.paymentType == paymentType) &&
+            const DeepCollectionEquality().equals(
+              other._excludedMembers,
+              _excludedMembers,
+            ) &&
+            const DeepCollectionEquality().equals(other._splits, _splits) &&
+            const DeepCollectionEquality().equals(
+              other._settledSplits,
+              _settledSplits,
+            ));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     id,
     tripId,
@@ -2093,7 +2202,11 @@ class _$ExpenseImpl implements _Expense {
     isDeposit,
     const DeepCollectionEquality().hash(_splitMembers),
     settlementStatus,
-  );
+    paymentType,
+    const DeepCollectionEquality().hash(_excludedMembers),
+    const DeepCollectionEquality().hash(_splits),
+    const DeepCollectionEquality().hash(_settledSplits),
+  ]);
 
   /// Create a copy of Expense
   /// with the given fields replaced by the non-null parameter values.
@@ -2128,6 +2241,10 @@ abstract class _Expense implements Expense {
     required final bool isDeposit,
     required final List<String> splitMembers,
     final String? settlementStatus,
+    final String paymentType,
+    final List<String> excludedMembers,
+    final Map<String, double> splits,
+    final Map<String, bool> settledSplits,
   }) = _$ExpenseImpl;
 
   factory _Expense.fromJson(Map<String, dynamic> json) = _$ExpenseImpl.fromJson;
@@ -2165,7 +2282,15 @@ abstract class _Expense implements Expense {
   @override
   List<String> get splitMembers;
   @override
-  String? get settlementStatus;
+  String? get settlementStatus; // 신규 정산 시스템 필드
+  @override
+  String get paymentType;
+  @override
+  List<String> get excludedMembers;
+  @override
+  Map<String, double> get splits;
+  @override
+  Map<String, bool> get settledSplits;
 
   /// Create a copy of Expense
   /// with the given fields replaced by the non-null parameter values.
@@ -2988,6 +3113,7 @@ mixin _$ShoppingItem {
   double? get actualPrice => throw _privateConstructorUsedError;
   String get currency => throw _privateConstructorUsedError;
   String? get memo => throw _privateConstructorUsedError;
+  String? get imageUrl => throw _privateConstructorUsedError;
   bool get isPurchased => throw _privateConstructorUsedError;
   String get createdBy => throw _privateConstructorUsedError;
   String get createdAt => throw _privateConstructorUsedError;
@@ -3019,6 +3145,7 @@ abstract class $ShoppingItemCopyWith<$Res> {
     double? actualPrice,
     String currency,
     String? memo,
+    String? imageUrl,
     bool isPurchased,
     String createdBy,
     String createdAt,
@@ -3049,6 +3176,7 @@ class _$ShoppingItemCopyWithImpl<$Res, $Val extends ShoppingItem>
     Object? actualPrice = freezed,
     Object? currency = null,
     Object? memo = freezed,
+    Object? imageUrl = freezed,
     Object? isPurchased = null,
     Object? createdBy = null,
     Object? createdAt = null,
@@ -3096,6 +3224,11 @@ class _$ShoppingItemCopyWithImpl<$Res, $Val extends ShoppingItem>
                     ? _value.memo
                     : memo // ignore: cast_nullable_to_non_nullable
                         as String?,
+            imageUrl:
+                freezed == imageUrl
+                    ? _value.imageUrl
+                    : imageUrl // ignore: cast_nullable_to_non_nullable
+                        as String?,
             isPurchased:
                 null == isPurchased
                     ? _value.isPurchased
@@ -3140,6 +3273,7 @@ abstract class _$$ShoppingItemImplCopyWith<$Res>
     double? actualPrice,
     String currency,
     String? memo,
+    String? imageUrl,
     bool isPurchased,
     String createdBy,
     String createdAt,
@@ -3169,6 +3303,7 @@ class __$$ShoppingItemImplCopyWithImpl<$Res>
     Object? actualPrice = freezed,
     Object? currency = null,
     Object? memo = freezed,
+    Object? imageUrl = freezed,
     Object? isPurchased = null,
     Object? createdBy = null,
     Object? createdAt = null,
@@ -3216,6 +3351,11 @@ class __$$ShoppingItemImplCopyWithImpl<$Res>
                 ? _value.memo
                 : memo // ignore: cast_nullable_to_non_nullable
                     as String?,
+        imageUrl:
+            freezed == imageUrl
+                ? _value.imageUrl
+                : imageUrl // ignore: cast_nullable_to_non_nullable
+                    as String?,
         isPurchased:
             null == isPurchased
                 ? _value.isPurchased
@@ -3253,6 +3393,7 @@ class _$ShoppingItemImpl implements _ShoppingItem {
     this.actualPrice,
     this.currency = 'JPY',
     this.memo,
+    this.imageUrl,
     this.isPurchased = false,
     required this.createdBy,
     required this.createdAt,
@@ -3281,6 +3422,8 @@ class _$ShoppingItemImpl implements _ShoppingItem {
   @override
   final String? memo;
   @override
+  final String? imageUrl;
+  @override
   @JsonKey()
   final bool isPurchased;
   @override
@@ -3292,7 +3435,7 @@ class _$ShoppingItemImpl implements _ShoppingItem {
 
   @override
   String toString() {
-    return 'ShoppingItem(id: $id, tripId: $tripId, name: $name, category: $category, targetPrice: $targetPrice, actualPrice: $actualPrice, currency: $currency, memo: $memo, isPurchased: $isPurchased, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ShoppingItem(id: $id, tripId: $tripId, name: $name, category: $category, targetPrice: $targetPrice, actualPrice: $actualPrice, currency: $currency, memo: $memo, imageUrl: $imageUrl, isPurchased: $isPurchased, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -3312,6 +3455,8 @@ class _$ShoppingItemImpl implements _ShoppingItem {
             (identical(other.currency, currency) ||
                 other.currency == currency) &&
             (identical(other.memo, memo) || other.memo == memo) &&
+            (identical(other.imageUrl, imageUrl) ||
+                other.imageUrl == imageUrl) &&
             (identical(other.isPurchased, isPurchased) ||
                 other.isPurchased == isPurchased) &&
             (identical(other.createdBy, createdBy) ||
@@ -3334,6 +3479,7 @@ class _$ShoppingItemImpl implements _ShoppingItem {
     actualPrice,
     currency,
     memo,
+    imageUrl,
     isPurchased,
     createdBy,
     createdAt,
@@ -3364,6 +3510,7 @@ abstract class _ShoppingItem implements ShoppingItem {
     final double? actualPrice,
     final String currency,
     final String? memo,
+    final String? imageUrl,
     final bool isPurchased,
     required final String createdBy,
     required final String createdAt,
@@ -3389,6 +3536,8 @@ abstract class _ShoppingItem implements ShoppingItem {
   String get currency;
   @override
   String? get memo;
+  @override
+  String? get imageUrl;
   @override
   bool get isPurchased;
   @override

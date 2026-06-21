@@ -4,6 +4,7 @@ import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import 'trip_workspace_viewmodel.dart';
+import '../widgets/schedule_ui_helpers.dart';
 
 class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
   late final TripRepository _tripRepository;
@@ -23,66 +24,340 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     state = sorted;
   }
 
-  // 특정 날짜 내에서 드래그 앤 드롭 순서 변경 (낙관적 업데이트 + DB 동기화)
-  Future<void> reorderSchedulesInDay(String dayStr, int oldIndex, int newIndex) async {
-    if (oldIndex < newIndex) {
-      newIndex -= 1;
-    }
-
-    if (oldIndex == newIndex) return;
-
+  // 편집 모드의 단일 평면 리스트(ReorderableListView)에서 항목을 이동한다.
+  // 날짜 간 이동을 포함한다 — 삽입 위치의 이웃 날짜를 따라 start_at의 날짜
+  // 부분만 교체하고 시간/오프셋은 유지한다. (낙관적 업데이트 + DB 동기화)
+  Future<void> reorderFlat(
+    int oldIndex,
+    int newIndex,
+    String tripStartDate,
+  ) async {
     final allList = List<ScheduleItem>.from(state);
-    
-    // 1) 해당 날짜에 할당된 '확정' 일정만 필터링하여 정렬
-    //    (위시리스트는 startAt이 여행 시작일이라 첫날 그룹에 섞일 수 있으므로 제외)
-    final dayList = allList
-        .where((s) => s.status == 'confirmed' && s.startAt.startsWith(dayStr))
-        .toList()
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
-    if (oldIndex >= dayList.length || newIndex >= dayList.length) return;
+    // 1) UI와 동일 기준으로 평면 리스트 재계산:
+    //    confirmed 항목을 (scheduleDateKey, sortOrder)순으로 정렬.
+    final flatList =
+        allList.where((s) => s.status == 'confirmed').toList()..sort((a, b) {
+          final keyCompare = scheduleDateKey(
+            a,
+            tripStartDate,
+          ).compareTo(scheduleDateKey(b, tripStartDate));
+          if (keyCompare != 0) return keyCompare;
+          return a.sortOrder.compareTo(b.sortOrder);
+        });
 
-    // 2) 필터링된 하위 리스트 내에서 이동
-    final moved = dayList.removeAt(oldIndex);
-    dayList.insert(newIndex, moved);
+    // 2) ReorderableListView 인덱스 보정
+    var adjustedNewIndex = newIndex;
+    if (oldIndex < adjustedNewIndex) adjustedNewIndex -= 1;
 
-    // 3) 해당 날짜 아이템들의 sortOrder 재할당 (1-based index)
-    final List<Map<String, dynamic>> dbUpdates = [];
-    final Map<String, int> newOrders = {};
-
-    for (int i = 0; i < dayList.length; i++) {
-      final item = dayList[i];
-      final newOrder = i + 1;
-      newOrders[item.id] = newOrder;
-      dbUpdates.add({'id': item.id, 'sort_order': newOrder});
+    if (oldIndex < 0 ||
+        oldIndex >= flatList.length ||
+        adjustedNewIndex < 0 ||
+        adjustedNewIndex >= flatList.length) {
+      return;
     }
 
-    // 4) 로컬 전체 리스트 상태에서 해당 날짜 아이템들의 sortOrder 업데이트
-    final updatedAllList = allList.map((item) {
-      if (newOrders.containsKey(item.id)) {
-        return item.copyWith(sortOrder: newOrders[item.id]!);
-      }
-      return item;
-    }).toList();
+    // 3) oldIndex 제거 → adjustedNewIndex 삽입
+    final moved = flatList.removeAt(oldIndex);
+    flatList.insert(adjustedNewIndex, moved);
 
-    // 5) 즉시 로컬 상태 갱신 (정렬 적용)
-    state = updatedAllList..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    // 4) 이동 항목의 새 날짜 결정:
+    //    삽입 위치 바로 앞 항목의 날짜(없으면 바로 뒤, 둘 다 없으면 여행 첫날).
+    final fallbackDateKey = _firstTripDateKey(tripStartDate);
+    String newDateKey;
+    if (adjustedNewIndex - 1 >= 0) {
+      newDateKey = scheduleDateKey(
+        flatList[adjustedNewIndex - 1],
+        tripStartDate,
+      );
+    } else if (adjustedNewIndex + 1 < flatList.length) {
+      newDateKey = scheduleDateKey(
+        flatList[adjustedNewIndex + 1],
+        tripStartDate,
+      );
+    } else {
+      newDateKey = fallbackDateKey;
+    }
 
-    // 6) 백그라운드 DB 갱신
-    final result = await _tripRepository.updateSchedulesOrder(dbUpdates);
-    
-    result.when(
-      success: (_) {
-        ref.read(tripWorkspaceViewModelProvider(tripId).notifier).loadWorkspace(tripId, includePhotos: false);
-      },
-      failure: (error) {
-        ref.read(tripWorkspaceViewModelProvider(tripId).notifier).loadWorkspace(tripId, includePhotos: false);
-      },
+    // 5) 이동 항목의 start_at 날짜 부분만 교체 (시간/오프셋 유지)
+    final newStartAt = _replaceDate(moved.startAt, newDateKey);
+    final movedUpdated = moved.copyWith(startAt: newStartAt);
+    flatList[adjustedNewIndex] = movedUpdated;
+
+    // 6) 평면 리스트를 (날짜, 위치)순으로 다시 정렬한 뒤,
+    //    날짜별로 sort_order를 1부터 재할당.
+    final Map<String, int> dayCounters = {};
+    final Map<String, int> newOrders = {};
+    for (final item in flatList) {
+      final key = scheduleDateKey(item, tripStartDate);
+      final next = (dayCounters[key] ?? 0) + 1;
+      dayCounters[key] = next;
+      newOrders[item.id] = next;
+    }
+
+    // 7) 로컬 전체 리스트에 sort_order(및 이동 항목 start_at) 반영
+    final updatedAllList =
+        allList.map((item) {
+          if (item.id == movedUpdated.id) {
+            return item.copyWith(
+              sortOrder: newOrders[item.id]!,
+              startAt: newStartAt,
+            );
+          }
+          if (newOrders.containsKey(item.id)) {
+            return item.copyWith(sortOrder: newOrders[item.id]!);
+          }
+          return item;
+        }).toList();
+
+    // 8) 즉시 로컬 상태 갱신 (낙관적 업데이트)
+    state = updatedAllList;
+
+    // 9) 백그라운드 DB 갱신.
+    //    성공 시에는 reload하지 않는다 — 전체 reload가 리스트를 리빌드시켜
+    //    스크롤이 튕긴다. 실패 시에만 서버 상태로 원복한다.
+    final dbUpdates =
+        newOrders.entries
+            .map((e) => {'id': e.key, 'sort_order': e.value})
+            .toList();
+    final orderResult = await _tripRepository.updateSchedulesOrder(dbUpdates);
+    final startResult = await _tripRepository.updateScheduleStartAt(
+      movedUpdated.id,
+      newStartAt,
     );
+
+    final failed = orderResult is Failure || startResult is Failure;
+    if (failed) {
+      ref
+          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .loadWorkspace(tripId, includePhotos: false);
+    }
+  }
+
+  // 특정 일정을 지정한 날짜의 지정한 위치로 이동한다.
+  // 날짜 헤더가 항상 표시되어야 하는 경우(빈 날짜 포함)를 위해 사용한다.
+  Future<void> reorderToDay({
+    required String scheduleId,
+    required String targetDayKey,
+    required int targetPosition,
+    required String tripStartDate,
+  }) async {
+    final allList = List<ScheduleItem>.from(state);
+
+    final movedIndex = allList.indexWhere((s) => s.id == scheduleId);
+    if (movedIndex < 0) return;
+    final moved = allList[movedIndex];
+
+    // 이동 항목의 start_at 날짜 부분만 교체 (시간/오프셋 유지)
+    final newStartAt = _replaceDate(moved.startAt, targetDayKey);
+    final movedUpdated = moved.copyWith(startAt: newStartAt);
+
+    // 날짜별 스케줄 분리 (이동 항목 제외)
+    final sourceDayKey = scheduleDateKey(moved, tripStartDate);
+    final sourceDaySchedules =
+        allList
+            .where(
+              (s) =>
+                  s.status == 'confirmed' &&
+                  s.id != scheduleId &&
+                  scheduleDateKey(s, tripStartDate) == sourceDayKey,
+            )
+            .toList()
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    final targetDaySchedules =
+        allList
+            .where(
+              (s) =>
+                  s.status == 'confirmed' &&
+                  s.id != scheduleId &&
+                  scheduleDateKey(s, tripStartDate) == targetDayKey,
+            )
+            .toList()
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    final insertPos = targetPosition.clamp(0, targetDaySchedules.length);
+    targetDaySchedules.insert(insertPos, movedUpdated);
+
+    // sort_order 재할당
+    final newOrders = <String, int>{};
+    for (var i = 0; i < sourceDaySchedules.length; i++) {
+      newOrders[sourceDaySchedules[i].id] = i + 1;
+    }
+    for (var i = 0; i < targetDaySchedules.length; i++) {
+      newOrders[targetDaySchedules[i].id] = i + 1;
+    }
+
+    final updatedAllList =
+        allList.map((item) {
+          if (item.id == movedUpdated.id) {
+            return item.copyWith(
+              sortOrder: newOrders[item.id]!,
+              startAt: newStartAt,
+            );
+          }
+          if (newOrders.containsKey(item.id)) {
+            return item.copyWith(sortOrder: newOrders[item.id]!);
+          }
+          return item;
+        }).toList();
+
+    state = updatedAllList;
+
+    final dbUpdates =
+        newOrders.entries
+            .map((e) => {'id': e.key, 'sort_order': e.value})
+            .toList();
+    final orderResult = await _tripRepository.updateSchedulesOrder(dbUpdates);
+    final startResult = await _tripRepository.updateScheduleStartAt(
+      movedUpdated.id,
+      newStartAt,
+    );
+
+    final failed = orderResult is Failure || startResult is Failure;
+    if (failed) {
+      ref
+          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .loadWorkspace(tripId, includePhotos: false);
+    }
+  }
+
+  // 특정 날짜 내에서만 순서를 변경한다.
+  Future<void> reorderSchedulesInDay(
+    String dayKey,
+    int oldIndex,
+    int newIndex,
+    String tripStartDate,
+  ) async {
+    final allList = List<ScheduleItem>.from(state);
+    final daySchedules =
+        allList
+            .where(
+              (s) =>
+                  s.status == 'confirmed' &&
+                  scheduleDateKey(s, tripStartDate) == dayKey,
+            )
+            .toList()
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    var adjustedNewIndex = newIndex;
+    if (oldIndex < adjustedNewIndex) adjustedNewIndex -= 1;
+
+    if (oldIndex < 0 ||
+        oldIndex >= daySchedules.length ||
+        adjustedNewIndex < 0 ||
+        adjustedNewIndex >= daySchedules.length) {
+      return;
+    }
+
+    final moved = daySchedules.removeAt(oldIndex);
+    daySchedules.insert(adjustedNewIndex, moved);
+
+    final newOrders = <String, int>{};
+    for (var i = 0; i < daySchedules.length; i++) {
+      newOrders[daySchedules[i].id] = i + 1;
+    }
+
+    state =
+        allList.map((item) {
+          if (newOrders.containsKey(item.id)) {
+            return item.copyWith(sortOrder: newOrders[item.id]!);
+          }
+          return item;
+        }).toList();
+
+    final dbUpdates =
+        newOrders.entries
+            .map((e) => {'id': e.key, 'sort_order': e.value})
+            .toList();
+    final orderResult = await _tripRepository.updateSchedulesOrder(dbUpdates);
+
+    if (orderResult is Failure) {
+      await ref
+          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .loadWorkspace(tripId, includePhotos: false);
+    }
+  }
+
+  Future<Result<void, Exception>> setWishlistVote({
+    required String scheduleId,
+    required String userId,
+    required bool vote,
+    bool toggleSameVote = false,
+  }) async {
+    final result =
+        toggleSameVote
+            ? await _tripRepository.toggleScheduleVote(
+              tripId: tripId,
+              scheduleId: scheduleId,
+              userId: userId,
+              vote: vote,
+            )
+            : await _tripRepository.setScheduleVote(
+              tripId: tripId,
+              scheduleId: scheduleId,
+              userId: userId,
+              vote: vote,
+            );
+
+    if (result is Success<void, Exception>) {
+      await ref
+          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .loadWorkspace(tripId);
+    }
+
+    return result;
+  }
+
+  Future<Result<void, Exception>> deleteSchedule(
+    String scheduleId, {
+    bool includePhotos = false,
+  }) async {
+    final result = await _tripRepository.deleteSchedule(scheduleId);
+    if (result is Success<void, Exception>) {
+      await ref
+          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .loadWorkspace(tripId, includePhotos: includePhotos);
+    }
+    return result;
+  }
+
+  // 여행 첫날의 날짜 키(YYYY-MM-DD) — 이웃이 없을 때의 fallback.
+  String _firstTripDateKey(String tripStartDate) {
+    try {
+      final start = DateTime.parse(tripStartDate);
+      final month = start.month.toString().padLeft(2, '0');
+      final day = start.day.toString().padLeft(2, '0');
+      return '${start.year}-$month-$day';
+    } catch (_) {
+      if (tripStartDate.length >= 10) return tripStartDate.substring(0, 10);
+      return tripStartDate;
+    }
+  }
+
+  // start_at의 날짜 부분만 newDateKey로 교체하고 시간(HH:MM:SS)·오프셋은 유지한다.
+  // 형식: "YYYY-MM-DDTHH:MM:SS+09:00"
+  String _replaceDate(String startAt, String newDateKey) {
+    try {
+      final local = DateTime.parse(startAt).toLocal();
+      final hh = local.hour.toString().padLeft(2, '0');
+      final mm = local.minute.toString().padLeft(2, '0');
+      final ss = local.second.toString().padLeft(2, '0');
+      return '${newDateKey}T$hh:$mm:$ss+09:00';
+    } catch (_) {
+      // 파싱 실패 시 기존 시간 문자열을 최대한 보존
+      final tIndex = startAt.indexOf('T');
+      if (tIndex >= 0 && startAt.length >= tIndex + 9) {
+        final timePart = startAt.substring(tIndex + 1, tIndex + 9);
+        return '${newDateKey}T$timePart+09:00';
+      }
+      return '${newDateKey}T00:00:00+09:00';
+    }
   }
 }
 
 // Riverpod NotifierProvider.family 정의
-final tripScheduleViewModelProvider = NotifierProvider.family<TripScheduleViewModel, List<ScheduleItem>, String>(
-  TripScheduleViewModel.new,
-);
+final tripScheduleViewModelProvider =
+    NotifierProvider.family<TripScheduleViewModel, List<ScheduleItem>, String>(
+      TripScheduleViewModel.new,
+    );

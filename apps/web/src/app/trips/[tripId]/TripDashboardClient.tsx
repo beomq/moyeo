@@ -565,116 +565,176 @@ export function TripDashboardClient({
       {/* Main Container */}
       <div style={{ padding: "0 20px" }}>
         
-        {/* Prominent Weather Status Card replacing Current Location / Next Plan */}
-        {weatherLoading ? (
-          <div className="card" style={{ ...weatherCardStyle, justifyContent: "center", textAlign: "center" }}>
-            <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--accent)" }}></i>날씨 정보를 불러오는 중...
-          </div>
-        ) : (weatherInfo && weather) ? (
-          <div className="card" style={{
-            ...weatherCardStyle,
-            justifyContent: "space-between",
-          }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-              <div style={{ fontSize: "36px", color: weatherInfo.color }}>
-                <i className={weatherInfo.icon}></i>
-              </div>
-              <div>
-                <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>현재 날씨 ({cityName})</span>
-                <span style={{ fontSize: "22px", fontWeight: 900, color: "var(--fg)", fontFamily: "var(--font-mono)" }}>{weather.temp}°C</span>
-                <span className="text-sm" style={{ color: "var(--muted)", marginLeft: "8px" }}>{weatherInfo.text}</span>
-              </div>
-            </div>
-            {weatherTomorrow && (() => {
-              const tomorrowInfo = getWeatherDesc(weatherTomorrow.code);
-              return (
-                <div style={{ textAlign: "right" }}>
-                  <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>내일</span>
-                  <span style={{ fontSize: "16px", fontWeight: 800, color: "var(--fg)", fontFamily: "var(--font-mono)" }}>{weatherTomorrow.temp}°C</span>
-                  <span className="text-sm" style={{ color: tomorrowInfo.color, marginLeft: "6px" }}>
-                    <i className={tomorrowInfo.icon}></i>
-                  </span>
-                </div>
-              );
-            })()}
-          </div>
-        ) : (
-          <div className="card" style={{ ...weatherCardStyle, justifyContent: "center", textAlign: "center", color: "var(--muted)" }}>
-            날씨 정보를 불러올 수 없습니다.
-          </div>
-        )}
-
-        {/* Exchange Rate Card */}
-        {ratesLoading ? (
-          <div className="card" style={{
-            margin: "0 0 16px",
-            padding: "16px 20px",
-            borderRadius: "20px",
-            border: "1px solid var(--border)",
-            boxShadow: "var(--shadow-sm)",
-            backgroundColor: "var(--surface)",
-            display: "flex",
-            alignItems: "center",
-            gap: "14px",
-            minHeight: "64px"
-          }}>
-            <div style={{ fontSize: "28px", color: "var(--secondary)" }}><i className="fa-solid fa-coins"></i></div>
-            <div>
-              <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>실시간 환율</span>
-              <i className="fa-solid fa-spinner fa-spin" style={{ color: "var(--secondary)", fontSize: "14px" }}></i>
-            </div>
-          </div>
-        ) : (initialCountryKey !== "KOR" && COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency !== "KRW") ? (() => {
-          const targetCurrency = COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency || "JPY";
-          
-          let displayRate = 1;
-          let isFallback = false;
-          
-          if (rates && rates[targetCurrency]) {
-            const rate = rates[targetCurrency];
-            displayRate = targetCurrency === "JPY" ? (1 / rate) * 100 : (1 / rate);
-          } else {
-            isFallback = true;
-            if (targetCurrency === "JPY") displayRate = 900; // 100 JPY ≈ 900 KRW
-            else if (targetCurrency === "USD") displayRate = 1350;
-            else if (targetCurrency === "EUR") displayRate = 1450;
-            else if (targetCurrency === "CNY") displayRate = 185;
-            else if (targetCurrency === "TWD") displayRate = 42;
-            else if (targetCurrency === "THB") displayRate = 37;
-          }
-
-          const unit = targetCurrency === "JPY" ? "100 JPY" : `1 ${targetCurrency}`;
-
-          return (
+        {/* Weather & Exchange Rate Row */}
+        <div style={{ display: "flex", gap: "12px", marginBottom: "16px" }}>
+          {/* Weather Card */}
+          {weatherLoading ? (
             <div className="card" style={{
-              margin: "0 0 16px",
-              padding: "16px 20px",
+              flex: 1,
+              height: "146px",
               borderRadius: "20px",
               border: "1px solid var(--border)",
               boxShadow: "var(--shadow-sm)",
               backgroundColor: "var(--surface)",
               display: "flex",
               alignItems: "center",
+              justifyContent: "center"
+            }}>
+              <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--accent)" }}></i>
+            </div>
+          ) : (weatherInfo && weather) ? (
+            <div className="card" style={{
+              flex: 1,
+              height: "146px",
+              padding: "16px",
+              borderRadius: "20px",
+              border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-sm)",
+              backgroundColor: "var(--surface)",
+              display: "flex",
+              flexDirection: "column",
               justifyContent: "space-between"
             }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                <div style={{ fontSize: "28px", color: "var(--secondary)" }}>
-                  <i className="fa-solid fa-coins"></i>
-                </div>
-                <div>
-                  <span className="text-xs text-muted" style={{ display: "block", fontWeight: "bold" }}>
-                    {isFallback ? "환율 정보 (오프라인/기본값)" : "실시간 환율"} (원화 대비)
-                  </span>
-                  <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "4px" }}>
-                    <span style={{ fontSize: "14px", fontWeight: 800, color: "var(--fg)" }}>
-                      {unit} ≈ <span style={{ fontFamily: "var(--font-mono)", color: "var(--accent)" }}>{Math.round(displayRate).toLocaleString()}</span>원
-                    </span>
-                  </div>
-                </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{
+                  padding: "3px 8px",
+                  borderRadius: "6px",
+                  fontSize: "10px",
+                  fontWeight: "bold",
+                  backgroundColor: "#EFF6FF",
+                  color: "#2563EB"
+                }}>
+                  {cityName}
+                </span>
+                <span style={{ fontSize: "16px", color: weatherInfo.color }}>
+                  <i className={weatherInfo.icon}></i>
+                </span>
+              </div>
+              <div style={{ marginTop: "8px" }}>
+                <span style={{ fontSize: "20px", fontWeight: 900, color: "var(--fg)" }}>
+                  {Math.round(weather.temp)}°C {weatherInfo.text}
+                </span>
+              </div>
+              <div style={{ fontSize: "11px", fontWeight: "bold", color: "var(--muted)", marginTop: "auto" }}>
+                {weatherTomorrow && (() => {
+                  const tomorrowInfo = getWeatherDesc(weatherTomorrow.code);
+                  return (
+                    <span>내일 {Math.round(weatherTomorrow.temp)}°C • {tomorrowInfo.text}</span>
+                  );
+                })()}
               </div>
             </div>
-          );
-        })() : null}
+          ) : (
+            <div className="card" style={{
+              flex: 1,
+              height: "146px",
+              borderRadius: "20px",
+              border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-sm)",
+              backgroundColor: "var(--surface)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "var(--muted)",
+              fontSize: "12px"
+            }}>
+              날씨 정보 없음
+            </div>
+          )}
+
+          {/* Exchange Rate Card */}
+          {ratesLoading ? (
+            <div className="card" style={{
+              flex: 1,
+              height: "146px",
+              borderRadius: "20px",
+              border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-sm)",
+              backgroundColor: "var(--surface)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center"
+            }}>
+              <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: "8px", color: "var(--secondary)" }}></i>
+            </div>
+          ) : (initialCountryKey !== "KOR" && COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency !== "KRW") ? (() => {
+            const targetCurrency = COUNTRY_CURRENCY_MAP[initialCountryKey]?.currency || "JPY";
+            let displayRate = 1;
+            let isFallback = false;
+            
+            if (rates && rates[targetCurrency]) {
+              const rate = rates[targetCurrency];
+              displayRate = targetCurrency === "JPY" ? (1 / rate) * 100 : (1 / rate);
+            } else {
+              isFallback = true;
+              if (targetCurrency === "JPY") displayRate = 900;
+              else if (targetCurrency === "USD") displayRate = 1350;
+              else if (targetCurrency === "EUR") displayRate = 1450;
+              else if (targetCurrency === "CNY") displayRate = 185;
+              else if (targetCurrency === "TWD") displayRate = 42;
+              else if (targetCurrency === "THB") displayRate = 37;
+            }
+
+            const unit = targetCurrency === "JPY" ? "100 JPY" : `1 ${targetCurrency}`;
+            const currencyTitle = targetCurrency === "JPY" ? "원화 대비" : "실시간 환율";
+            const rateForOneKrw = rates && rates[targetCurrency] ? rates[targetCurrency].toFixed(4) : "0.0000";
+
+            return (
+              <div className="card" style={{
+                flex: 1,
+                height: "146px",
+                padding: "16px",
+                borderRadius: "20px",
+                border: "1px solid var(--border)",
+                boxShadow: "var(--shadow-sm)",
+                backgroundColor: "var(--surface)",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between"
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{
+                    padding: "3px 8px",
+                    borderRadius: "6px",
+                    fontSize: "10px",
+                    fontWeight: "bold",
+                    backgroundColor: "#ECFDF5",
+                    color: "#059669"
+                  }}>
+                    {currencyTitle}
+                  </span>
+                  <span style={{ fontSize: "16px", color: "#059669" }}>
+                    <i className="fa-solid fa-coins"></i>
+                  </span>
+                </div>
+                <div style={{ marginTop: "8px" }}>
+                  <span style={{ fontSize: "16px", fontWeight: 900, color: "var(--fg)" }}>
+                    {unit} ≈ {Math.round(displayRate).toLocaleString()}원
+                  </span>
+                </div>
+                <div style={{ fontSize: "10px", fontWeight: "bold", color: "var(--muted)", marginTop: "auto" }}>
+                  {isFallback ? "오프라인 기준 환율" : `1 KRW = ${rateForOneKrw} ${targetCurrency}`}
+                </div>
+              </div>
+            );
+          })() : (
+            <div className="card" style={{
+              flex: 1,
+              height: "146px",
+              borderRadius: "20px",
+              border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-sm)",
+              backgroundColor: "var(--surface)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "var(--muted)",
+              fontSize: "12px"
+            }}>
+              원화 사용 (환율 불필요)
+            </div>
+          )}
+        </div>
 
         {/* Members Panel */}
         <div className="card" style={{

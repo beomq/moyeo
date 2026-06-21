@@ -24,9 +24,8 @@ class TripRepository {
           .eq('user_id', userId)
           .eq('status', 'accepted');
 
-      final List<String> tripIds = memberships
-          .map((m) => m['trip_id'] as String)
-          .toList();
+      final List<String> tripIds =
+          memberships.map((m) => m['trip_id'] as String).toList();
 
       if (tripIds.isEmpty) {
         return const Result.success([]);
@@ -63,6 +62,105 @@ class TripRepository {
       return Result.failure(Exception('데이터베이스 조회 실패: ${e.message}'));
     } catch (e) {
       return Result.failure(Exception('여행 목록 로드 중 알 수 없는 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<List<TripMember>, Exception>> listAcceptedTripMembers(
+    String tripId,
+  ) async {
+    try {
+      final List<dynamic> memberRows = await _client
+          .from('trip_members')
+          .select('*, profiles(name, email, avatar_url)')
+          .eq('trip_id', tripId)
+          .eq('status', 'accepted');
+
+      final avatarPaths = <String>[];
+      for (final row in memberRows) {
+        final profile = row['profiles'] as Map<String, dynamic>?;
+        final rawAvatar = profile?['avatar_url'] as String?;
+        final norm = normalizeAvatarPath(rawAvatar);
+        if (norm != null) {
+          avatarPaths.add(norm);
+        }
+      }
+
+      final signedUrls = await _createSignedUrls(avatarPaths);
+      final members =
+          memberRows
+              .map((row) => _mapMember(row as Map<String, dynamic>, signedUrls))
+              .toList();
+      return Result.success(members);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('여행 멤버 조회 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('여행 멤버 조회 중 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<String, Exception>> acceptTripInvite(String token) async {
+    try {
+      final response = await _client.rpc(
+        'accept_trip_invite',
+        params: {'p_token': token},
+      );
+
+      final tripId = response as String?;
+      if (tripId == null || tripId.isEmpty) {
+        return Result.failure(Exception('초대 수락 후 여행 정보를 받지 못했습니다.'));
+      }
+
+      return Result.success(tripId);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('초대 수락 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('초대 수락 중 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<String, Exception>> createTripWithOwner({
+    required String title,
+    required String startDate,
+    required String endDate,
+    required String country,
+    required String city,
+    required String currency,
+  }) async {
+    try {
+      final currentUserId = _client.auth.currentUser?.id;
+      if (currentUserId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
+      final description = jsonEncode({
+        'country': country,
+        'city': city,
+        'coverImageUrl': '',
+        'treasurerId': currentUserId,
+      });
+
+      final response = await _client.rpc(
+        'create_trip_with_owner',
+        params: {
+          'p_title': title,
+          'p_start_date': startDate,
+          'p_end_date': endDate,
+          'p_description': description,
+          'p_base_currency': currency,
+          'p_gphotos_album_url': '',
+        },
+      );
+
+      final tripId = response as String?;
+      if (tripId == null || tripId.isEmpty) {
+        return Result.failure(Exception('여행 생성 후 여행 정보를 받지 못했습니다.'));
+      }
+
+      return Result.success(tripId);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('여행 생성 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('여행 생성 중 오류 발생: $e'));
     }
   }
 
@@ -103,10 +201,10 @@ class TripRepository {
         _client.from('schedule_votes').select('*').eq('trip_id', tripId),
         includePhotos
             ? _client
-                  .from('photos')
-                  .select('*')
-                  .eq('trip_id', tripId)
-                  .order('taken_at')
+                .from('photos')
+                .select('*')
+                .eq('trip_id', tripId)
+                .order('taken_at')
             : Future.value([]),
         _client
             .from('shopping_items')
@@ -174,7 +272,9 @@ class TripRepository {
         final thumb = row['thumbnail_url'] as String?;
         final comp = row['compressed_url'] as String?;
         final orig = row['original_url'] as String?;
-        if (thumb != null && !thumb.startsWith('http') && !thumb.startsWith('/')) {
+        if (thumb != null &&
+            !thumb.startsWith('http') &&
+            !thumb.startsWith('/')) {
           photoPaths.add(thumb);
         }
         if (comp != null && !comp.startsWith('http') && !comp.startsWith('/')) {
@@ -198,27 +298,22 @@ class TripRepository {
 
       // 3) Dart 모델 맵핑
       final Trip trip = _mapTrip(tripRow, assetSignedUrls);
-      final List<TripMember> members = memberRows
-          .map((m) => _mapMember(m, avatarSignedUrls))
-          .toList();
-      final List<Place> places = placeRows
-          .map((p) => _mapPlace(p, assetSignedUrls))
-          .toList();
-      final List<ScheduleItem> schedules = scheduleRows
-          .map((s) => _mapSchedule(s))
-          .toList();
-      final List<Expense> expenses = expenseRows
-          .map((e) => _mapExpense(e))
-          .toList();
-      final List<ScheduleVote> scheduleVotes = voteRows
-          .map((v) => _mapScheduleVote(v))
-          .toList();
-      final List<Photo> photos = includePhotos
-          ? photoRows.map((p) => _mapPhoto(p, photoSignedUrls)).toList()
-          : [];
-      final List<ShoppingItem> shoppingItems = shoppingRows
-          .map((s) => _mapShoppingItem(s))
-          .toList();
+      final List<TripMember> members =
+          memberRows.map((m) => _mapMember(m, avatarSignedUrls)).toList();
+      final List<Place> places =
+          placeRows.map((p) => _mapPlace(p, assetSignedUrls)).toList();
+      final List<ScheduleItem> schedules =
+          scheduleRows.map((s) => _mapSchedule(s)).toList();
+      final List<Expense> expenses =
+          expenseRows.map((e) => _mapExpense(e)).toList();
+      final List<ScheduleVote> scheduleVotes =
+          voteRows.map((v) => _mapScheduleVote(v)).toList();
+      final List<Photo> photos =
+          includePhotos
+              ? photoRows.map((p) => _mapPhoto(p, photoSignedUrls)).toList()
+              : [];
+      final List<ShoppingItem> shoppingItems =
+          shoppingRows.map((s) => _mapShoppingItem(s)).toList();
 
       final workspace = TripWorkspace(
         trip: trip,
@@ -276,7 +371,119 @@ class TripRepository {
     }
   }
 
-  // Supabase Storage 서명 URL 일괄 취득 헬퍼
+  // 4-1. 단일 일정의 start_at 갱신 (날짜 간 이동 시 사용)
+  Future<Result<void, Exception>> updateScheduleStartAt(
+    String scheduleId,
+    String startAt,
+  ) async {
+    try {
+      await _client
+          .from('schedules')
+          .update({'start_at': startAt})
+          .eq('id', scheduleId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('일정 날짜 업데이트 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('일정 날짜 업데이트 중 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<void, Exception>> setScheduleVote({
+    required String tripId,
+    required String scheduleId,
+    required String userId,
+    required bool vote,
+  }) async {
+    try {
+      final existing =
+          await _client
+              .from('schedule_votes')
+              .select('id')
+              .eq('schedule_id', scheduleId)
+              .eq('user_id', userId)
+              .maybeSingle();
+
+      if (existing != null) {
+        await _client
+            .from('schedule_votes')
+            .update({'vote': vote})
+            .eq('id', existing['id']);
+      } else {
+        await _client.from('schedule_votes').insert({
+          'trip_id': tripId,
+          'schedule_id': scheduleId,
+          'user_id': userId,
+          'vote': vote,
+        });
+      }
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('투표 업데이트 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('투표 업데이트 중 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<void, Exception>> toggleScheduleVote({
+    required String tripId,
+    required String scheduleId,
+    required String userId,
+    required bool vote,
+  }) async {
+    try {
+      final existing =
+          await _client
+              .from('schedule_votes')
+              .select('id, vote')
+              .eq('schedule_id', scheduleId)
+              .eq('user_id', userId)
+              .maybeSingle();
+
+      if (existing != null) {
+        if (existing['vote'] == vote) {
+          await _client
+              .from('schedule_votes')
+              .delete()
+              .eq('id', existing['id']);
+        } else {
+          await _client
+              .from('schedule_votes')
+              .update({'vote': vote})
+              .eq('id', existing['id']);
+        }
+      } else {
+        await _client.from('schedule_votes').insert({
+          'trip_id': tripId,
+          'schedule_id': scheduleId,
+          'user_id': userId,
+          'vote': vote,
+        });
+      }
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('투표 처리 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('투표 처리 중 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<void, Exception>> deleteSchedule(String scheduleId) async {
+    try {
+      await _client.from('schedules').delete().eq('id', scheduleId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('일정 삭제 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('일정 삭제 중 오류 발생: $e'));
+    }
+  }
+
+  // Supabase Storage public URL 일괄 취득 헬퍼.
+  // 버킷이 public 으로 전환되어 만료 없는 public URL 을 반환한다.
+  // 반환 시그니처(Map<path, url>)는 기존 호출부 호환을 위해 유지한다.
   Future<Map<String, String>> _createSignedUrls(
     List<String> paths, {
     String bucket = 'trip-assets',
@@ -284,22 +491,8 @@ class TripRepository {
     final uniquePaths = paths.toSet().toList();
     if (uniquePaths.isEmpty) return {};
 
-    try {
-      final List<SignedUrlResult> signedList = await _client.storage
-          .from(bucket)
-          .createSignedUrlsResult(uniquePaths, 60 * 60 * 24);
-
-      final Map<String, String> result = {};
-      for (final item in signedList) {
-        if (item is SignedUrlSuccess) {
-          result[item.path] = item.signedUrl;
-        }
-      }
-      return result;
-    } catch (e, stack) {
-      debugPrint('스토리지 서명 생성 실패 ($bucket): $e\n$stack');
-      return {};
-    }
+    final storage = _client.storage.from(bucket);
+    return {for (final p in uniquePaths) p: storage.getPublicUrl(p)};
   }
 
   // ==================== [DB Row to Dart Model Mapping Helper] ====================
@@ -412,20 +605,68 @@ class TripRepository {
     String payerType = 'individual';
     String payMethod = 'card';
     bool isDeposit = false;
+    String paymentType = 'personal';
+    String splitType = row['split_type'] as String? ?? 'unconfigured';
+    List<String> excludedMembers = [];
+    Map<String, double> splits = {};
+    Map<String, bool> settledSplits = {};
 
     if (memo.startsWith('{') && memo.endsWith('}')) {
       try {
-        final parsed = jsonDecode(memo);
+        final parsed = jsonDecode(memo) as Map<String, dynamic>;
         payerType = parsed['payerType'] ?? 'individual';
         payMethod = parsed['payMethod'] ?? 'card';
         isDeposit = parsed['isDeposit'] ?? false;
+        paymentType = parsed['paymentType'] ?? 'personal';
+        splitType = parsed['splitType'] ?? splitType;
+        final rawExcluded = parsed['excludedMembers'];
+        if (rawExcluded is List) {
+          excludedMembers = rawExcluded.map((e) => e.toString()).toList();
+        }
+        final rawSplits = parsed['splits'];
+        if (rawSplits is Map) {
+          splits = {
+            for (final entry in rawSplits.entries)
+              entry.key.toString(): (entry.value as num).toDouble(),
+          };
+        }
+        final rawSettled = parsed['settledSplits'];
+        if (rawSettled is Map) {
+          settledSplits = {
+            for (final entry in rawSettled.entries)
+              entry.key.toString(): entry.value == true,
+          };
+        }
       } catch (_) {}
     }
 
     final participants = row['expense_participants'] as List<dynamic>? ?? [];
-    final splitMembers = participants
-        .map((p) => p['user_id'] as String)
-        .toList();
+    final splitMembers =
+        participants.map((p) => p['user_id'] as String).toList();
+
+    // participants 데이터가 있고 splits가 비어있으면 equal로 채워넣는다.
+    if (participants.isNotEmpty && splits.isEmpty) {
+      for (final p in participants) {
+        final userId = p['user_id'] as String;
+        final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
+        splits[userId] = amount;
+      }
+    }
+
+    // participants is_settled 플래그를 settledSplits로 동기화
+    for (final p in participants) {
+      final userId = p['user_id'] as String;
+      final isSettled = p['is_settled'] as bool? ?? false;
+      settledSplits[userId] = isSettled;
+    }
+
+    // splits이 비어있고 splitMembers가 있으면 equal로 계산
+    if (splits.isEmpty && splitMembers.isNotEmpty) {
+      final share = row['amount_base'] as double? ?? 0.0 / splitMembers.length;
+      for (final id in splitMembers) {
+        splits[id] = share;
+      }
+    }
 
     return Expense(
       id: row['id'] as String,
@@ -437,7 +678,7 @@ class TripRepository {
       fxRate: (row['fx_rate'] as num).toDouble(),
       amountBase: (row['amount_base'] as num).toDouble(),
       paidBy: row['paid_by'] as String,
-      splitType: row['split_type'] as String,
+      splitType: splitType,
       expenseDate: row['expense_date'] as String,
       note: memo,
       payerType: payerType,
@@ -445,6 +686,10 @@ class TripRepository {
       isDeposit: isDeposit,
       splitMembers: splitMembers,
       settlementStatus: row['settlement_status'] as String? ?? 'unsplit',
+      paymentType: paymentType,
+      excludedMembers: excludedMembers,
+      splits: splits,
+      settledSplits: settledSplits,
     );
   }
 
@@ -481,28 +726,38 @@ class TripRepository {
   ) async {
     try {
       final currentUserId = _client.auth.currentUser?.id;
-      print('createShoppingItem: tripId=${item.tripId}, userId=$currentUserId');
-      final response = await _client
-          .from('shopping_items')
-          .insert({
-            'trip_id': item.tripId,
-            'name': item.name,
-            'category': item.category,
-            'target_price': item.targetPrice,
-            'actual_price': item.actualPrice,
-            'currency': item.currency,
-            'memo': item.memo,
-            'is_purchased': item.isPurchased,
-            'created_by': currentUserId,
-          })
-          .select()
-          .single();
+      debugPrint(
+        'createShoppingItem: tripId=${item.tripId}, userId=$currentUserId',
+      );
+      final response =
+          await _client
+              .from('shopping_items')
+              .insert({
+                'trip_id': item.tripId,
+                'name': item.name,
+                'category': item.category,
+                'target_price': item.targetPrice,
+                'actual_price': item.actualPrice,
+                'currency': item.currency,
+                'memo': item.memo,
+                'image_url': item.imageUrl,
+                'is_purchased': item.isPurchased,
+                'created_by': currentUserId,
+              })
+              .select()
+              .single();
       return Result.success(_mapShoppingItem(response));
     } on PostgrestException catch (e) {
-      print('createShoppingItem PostgrestException: message=${e.message}, code=${e.code}, details=${e.details}, hint=${e.hint}');
-      return Result.failure(Exception('쇼핑 아이템 추가 실패: ${e.message} (code: ${e.code}, details: ${e.details})'));
+      debugPrint(
+        'createShoppingItem PostgrestException: message=${e.message}, code=${e.code}, details=${e.details}, hint=${e.hint}',
+      );
+      return Result.failure(
+        Exception(
+          '쇼핑 아이템 추가 실패: ${e.message} (code: ${e.code}, details: ${e.details})',
+        ),
+      );
     } catch (e) {
-      print('createShoppingItem Generic Exception: $e');
+      debugPrint('createShoppingItem Generic Exception: $e');
       return Result.failure(Exception('쇼핑 아이템 추가 중 오류 발생: $e'));
     }
   }
@@ -512,21 +767,23 @@ class TripRepository {
     ShoppingItem item,
   ) async {
     try {
-      final response = await _client
-          .from('shopping_items')
-          .update({
-            'name': item.name,
-            'category': item.category,
-            'target_price': item.targetPrice,
-            'actual_price': item.actualPrice,
-            'currency': item.currency,
-            'memo': item.memo,
-            'is_purchased': item.isPurchased,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', item.id)
-          .select()
-          .single();
+      final response =
+          await _client
+              .from('shopping_items')
+              .update({
+                'name': item.name,
+                'category': item.category,
+                'target_price': item.targetPrice,
+                'actual_price': item.actualPrice,
+                'currency': item.currency,
+                'memo': item.memo,
+                'image_url': item.imageUrl,
+                'is_purchased': item.isPurchased,
+                'updated_at': DateTime.now().toIso8601String(),
+              })
+              .eq('id', item.id)
+              .select()
+              .single();
       return Result.success(_mapShoppingItem(response));
     } on PostgrestException catch (e) {
       return Result.failure(Exception('쇼핑 아이템 수정 실패: ${e.message}'));
@@ -547,7 +804,80 @@ class TripRepository {
     }
   }
 
-  // 14. 알림 목록 가져오기 (listNotifications)
+  // 14. 쇼핑 아이템 이미지 업로드
+  Future<Result<String, Exception>> uploadShoppingImage({
+    required String tripId,
+    required String itemId,
+    required File file,
+  }) async {
+    try {
+      final fileName =
+          '${DateTime.now().millisecondsSinceEpoch}_${file.path.split('/').last}';
+      final storagePath = 'shopping/$tripId/$itemId/$fileName';
+
+      await _client.storage.from('trip-assets').upload(storagePath, file);
+      return Result.success(storagePath);
+    } on StorageException catch (e) {
+      return Result.failure(Exception('이미지 업로드 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('이미지 업로드 중 오류 발생: $e'));
+    }
+  }
+
+  // 15. 쇼핑 아이템을 개인 쇼핑 경비로 등록
+  Future<Result<Expense, Exception>> convertShoppingItemToExpense({
+    required ShoppingItem item,
+    required String paidBy,
+  }) async {
+    try {
+      final price = item.actualPrice ?? item.targetPrice ?? 0.0;
+      if (price <= 0) {
+        return Result.failure(Exception('금액이 0보다 커야 합니다.'));
+      }
+
+      final memo = jsonEncode({
+        'payerType': 'individual',
+        'payMethod': 'cash',
+        'isDeposit': false,
+        'usageType': 'private',
+        'paymentType': 'private',
+        'splitType': 'unconfigured',
+        'excludedMembers': <String>[],
+        'splits': <String, double>{},
+        'settledSplits': <String, bool>{},
+      });
+
+      final response =
+          await _client
+              .from('expenses')
+              .insert({
+                'trip_id': item.tripId,
+                'title': item.name,
+                'total_amount': price,
+                'currency': item.currency,
+                'fx_rate': 1.0,
+                'paid_by': paidBy,
+                'split_type': 'equal',
+                'expense_date': DateTime.now().toIso8601String().substring(
+                  0,
+                  10,
+                ),
+                'memo': memo,
+                'usage_type': 'private',
+                'settlement_status': 'settled',
+              })
+              .select()
+              .single();
+
+      return Result.success(_mapExpense(response));
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('경비 등록 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('경비 등록 중 오류 발생: $e'));
+    }
+  }
+
+  // 16. 알림 목록 가져오기 (listNotifications)
   Future<Result<List<NotificationItem>, Exception>> listNotifications() async {
     try {
       final userId = _client.auth.currentUser?.id;
@@ -568,7 +898,7 @@ class TripRepository {
     }
   }
 
-  // 15. 알림 읽음 처리 (markNotificationAsRead)
+  // 17. 알림 읽음 처리 (markNotificationAsRead)
   Future<Result<void, Exception>> markNotificationAsRead(String id) async {
     try {
       await _client
@@ -583,7 +913,7 @@ class TripRepository {
     }
   }
 
-  // 16. 알림 삭제 (deleteNotification)
+  // 18. 알림 삭제 (deleteNotification)
   Future<Result<void, Exception>> deleteNotification(String id) async {
     try {
       await _client.from('notifications').delete().eq('id', id);
@@ -601,14 +931,17 @@ class TripRepository {
       tripId: row['trip_id'] as String,
       name: row['name'] as String,
       category: row['category'] as String? ?? 'etc',
-      targetPrice: row['target_price'] != null
-          ? (row['target_price'] as num).toDouble()
-          : null,
-      actualPrice: row['actual_price'] != null
-          ? (row['actual_price'] as num).toDouble()
-          : null,
+      targetPrice:
+          row['target_price'] != null
+              ? (row['target_price'] as num).toDouble()
+              : null,
+      actualPrice:
+          row['actual_price'] != null
+              ? (row['actual_price'] as num).toDouble()
+              : null,
       currency: row['currency'] as String? ?? 'JPY',
       memo: row['memo'] as String?,
+      imageUrl: row['image_url'] as String?,
       isPurchased: row['is_purchased'] as bool? ?? false,
       createdBy: row['created_by'] as String,
       createdAt: row['created_at'] as String,
@@ -631,7 +964,7 @@ class TripRepository {
     );
   }
 
-  // 17. 사진 업로드 및 데이터베이스 등록 (uploadPhoto)
+  // 19. 사진 업로드 및 데이터베이스 등록 (uploadPhoto)
   Future<Result<Photo, Exception>> uploadPhoto({
     required String tripId,
     required File file,
@@ -669,21 +1002,22 @@ class TripRepository {
       ]);
 
       // 5) 데이터베이스에 사진 정보 기록
-      final response = await _client
-          .from('photos')
-          .insert({
-            'id': plan.photoId,
-            'trip_id': tripId,
-            if (scheduleId != null) 'schedule_id': scheduleId,
-            'original_url': plan.originalPath,
-            'compressed_url': plan.compressedPath,
-            'thumbnail_url': plan.thumbnailPath,
-            'uploaded_by': userId,
-            // taken_at은 NOT NULL이므로 EXIF 없으면 현재 시간 사용
-            'taken_at': (exif.takenAt ?? DateTime.now()).toIso8601String(),
-          })
-          .select()
-          .single();
+      final response =
+          await _client
+              .from('photos')
+              .insert({
+                'id': plan.photoId,
+                'trip_id': tripId,
+                if (scheduleId != null) 'schedule_id': scheduleId,
+                'original_url': plan.originalPath,
+                'compressed_url': plan.compressedPath,
+                'thumbnail_url': plan.thumbnailPath,
+                'uploaded_by': userId,
+                // taken_at은 NOT NULL이므로 EXIF 없으면 현재 시간 사용
+                'taken_at': (exif.takenAt ?? DateTime.now()).toIso8601String(),
+              })
+              .select()
+              .single();
 
       // display_url, thumbnail_url에 대한 signedUrl 생성
       final signedUrls = await _createSignedUrls([
@@ -699,14 +1033,11 @@ class TripRepository {
     }
   }
 
-  // 18. 사용자 프로필 조회 (getProfile)
+  // 20. 사용자 프로필 조회 (getProfile)
   Future<Result<UserProfile, Exception>> getProfile(String userId) async {
     try {
-      final response = await _client
-          .from('profiles')
-          .select('*')
-          .eq('id', userId)
-          .single();
+      final response =
+          await _client.from('profiles').select('*').eq('id', userId).single();
 
       String? signedAvatarUrl;
       final rawAvatar = response['avatar_url'] as String?;
@@ -726,7 +1057,7 @@ class TripRepository {
     }
   }
 
-  // 19. 사용자 프로필 수정 (updateProfile)
+  // 21. 사용자 프로필 수정 (updateProfile)
   Future<Result<UserProfile, Exception>> updateProfile({
     required String userId,
     String? name,
@@ -743,12 +1074,13 @@ class TripRepository {
         return getProfile(userId);
       }
 
-      final response = await _client
-          .from('profiles')
-          .update(updates)
-          .eq('id', userId)
-          .select()
-          .single();
+      final response =
+          await _client
+              .from('profiles')
+              .update(updates)
+              .eq('id', userId)
+              .select()
+              .single();
 
       String? signedAvatarUrl;
       final rawAvatar = response['avatar_url'] as String?;
@@ -768,7 +1100,7 @@ class TripRepository {
     }
   }
 
-  // 20. 사용자 아바타 이미지 업로드 (uploadAvatar)
+  // 22. 사용자 아바타 이미지 업로드 (uploadAvatar)
   Future<Result<String, Exception>> uploadAvatar({
     required String userId,
     required File file,
@@ -803,7 +1135,7 @@ class TripRepository {
     );
   }
 
-  // 14. 정산 정보 등록 및 업데이트 (registerSettlement)
+  // 23. 정산 정보 등록 및 업데이트 (registerSettlement)
   Future<Result<bool, Exception>> registerSettlement({
     required String expenseId,
     required List<Map<String, dynamic>> participants,
@@ -819,12 +1151,18 @@ class TripRepository {
       if (participants.isNotEmpty) {
         await _client
             .from('expense_participants')
-            .insert(participants.map((p) => {
-              'expense_id': expenseId,
-              'user_id': p['userId'],
-              'amount': p['amount'],
-              'is_settled': false,
-            }).toList());
+            .insert(
+              participants
+                  .map(
+                    (p) => {
+                      'expense_id': expenseId,
+                      'user_id': p['userId'],
+                      'amount': p['amount'],
+                      'is_settled': false,
+                    },
+                  )
+                  .toList(),
+            );
       }
 
       // 3. 지출의 정산 상태를 'unsettled'(송금 대기)로 업데이트

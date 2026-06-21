@@ -29,7 +29,8 @@ abstract class TripMember with _$TripMember {
     @Default(0) int uploadCount,
   }) = _TripMember;
 
-  factory TripMember.fromJson(Map<String, dynamic> json) => _$TripMemberFromJson(json);
+  factory TripMember.fromJson(Map<String, dynamic> json) =>
+      _$TripMemberFromJson(json);
 }
 
 @freezed
@@ -65,7 +66,8 @@ abstract class ScheduleItem with _$ScheduleItem {
     required String status,
   }) = _ScheduleItem;
 
-  factory ScheduleItem.fromJson(Map<String, dynamic> json) => _$ScheduleItemFromJson(json);
+  factory ScheduleItem.fromJson(Map<String, dynamic> json) =>
+      _$ScheduleItemFromJson(json);
 }
 
 @freezed
@@ -79,7 +81,8 @@ abstract class ScheduleVote with _$ScheduleVote {
     required String createdAt,
   }) = _ScheduleVote;
 
-  factory ScheduleVote.fromJson(Map<String, dynamic> json) => _$ScheduleVoteFromJson(json);
+  factory ScheduleVote.fromJson(Map<String, dynamic> json) =>
+      _$ScheduleVoteFromJson(json);
 }
 
 @freezed
@@ -102,9 +105,15 @@ abstract class Expense with _$Expense {
     required bool isDeposit,
     required List<String> splitMembers,
     String? settlementStatus,
+    // 신규 정산 시스템 필드
+    @Default('personal') String paymentType,
+    @Default([]) List<String> excludedMembers,
+    @Default({}) Map<String, double> splits,
+    @Default({}) Map<String, bool> settledSplits,
   }) = _Expense;
 
-  factory Expense.fromJson(Map<String, dynamic> json) => _$ExpenseFromJson(json);
+  factory Expense.fromJson(Map<String, dynamic> json) =>
+      _$ExpenseFromJson(json);
 }
 
 @freezed
@@ -139,7 +148,8 @@ abstract class TripWorkspace with _$TripWorkspace {
     required List<ShoppingItem> shoppingItems,
   }) = _TripWorkspace;
 
-  factory TripWorkspace.fromJson(Map<String, dynamic> json) => _$TripWorkspaceFromJson(json);
+  factory TripWorkspace.fromJson(Map<String, dynamic> json) =>
+      _$TripWorkspaceFromJson(json);
 }
 
 @freezed
@@ -153,13 +163,15 @@ abstract class ShoppingItem with _$ShoppingItem {
     double? actualPrice,
     @Default('JPY') String currency,
     String? memo,
+    String? imageUrl,
     @Default(false) bool isPurchased,
     required String createdBy,
     required String createdAt,
     required String updatedAt,
   }) = _ShoppingItem;
 
-  factory ShoppingItem.fromJson(Map<String, dynamic> json) => _$ShoppingItemFromJson(json);
+  factory ShoppingItem.fromJson(Map<String, dynamic> json) =>
+      _$ShoppingItemFromJson(json);
 }
 
 @freezed
@@ -177,7 +189,8 @@ abstract class NotificationItem with _$NotificationItem {
     required String createdAt,
   }) = _NotificationItem;
 
-  factory NotificationItem.fromJson(Map<String, dynamic> json) => _$NotificationItemFromJson(json);
+  factory NotificationItem.fromJson(Map<String, dynamic> json) =>
+      _$NotificationItemFromJson(json);
 }
 
 @freezed
@@ -191,5 +204,6 @@ abstract class UserProfile with _$UserProfile {
     @Default('KRW') String baseCurrency,
   }) = _UserProfile;
 
-  factory UserProfile.fromJson(Map<String, dynamic> json) => _$UserProfileFromJson(json);
+  factory UserProfile.fromJson(Map<String, dynamic> json) =>
+      _$UserProfileFromJson(json);
 }

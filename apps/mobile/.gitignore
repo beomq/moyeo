@@ -50,3 +50,7 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+
+# Agent caches
+.omc/
+.omo/
