@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 
 /// 경비 배분 편집 위젯.
 /// 상세 화면에 인라인으로 삽입하거나 바텀시트로 사용한다.
@@ -195,64 +194,34 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
     setState(() => _isLoading = true);
 
     try {
-      final client = Supabase.instance.client;
+      final result = await ref
+          .read(expensesViewModelProvider(widget.workspace.trip.id).notifier)
+          .saveExpenseSplits(
+            expenseId: expense.id,
+            splitMode: _splitMode,
+            memo: memo,
+            finalSplits: finalSplits,
+            excludedMembers: _excludedMembers,
+            settledSplits: expense.settledSplits,
+          );
 
-      await client
-          .from('expenses')
-          .update({
-            'memo': memo,
-            'split_type': _splitMode == 'custom' ? 'item' : 'equal',
-          })
-          .eq('id', expense.id);
-
-      final existing = await client
-          .from('expense_participants')
-          .select('id, user_id')
-          .eq('expense_id', expense.id);
-
-      final existingMap = {
-        for (final p in existing as List<dynamic>)
-          p['user_id'] as String: p['id'] as String,
-      };
-
-      for (final entry in finalSplits.entries) {
-        final isSettled = expense.settledSplits[entry.key] ?? false;
-        if (existingMap.containsKey(entry.key)) {
-          await client
-              .from('expense_participants')
-              .update({'amount': entry.value, 'is_settled': isSettled})
-              .eq('id', existingMap[entry.key]!);
-        } else {
-          await client.from('expense_participants').insert({
-            'expense_id': expense.id,
-            'user_id': entry.key,
-            'amount': entry.value,
-            'is_settled': isSettled,
-          });
-        }
-      }
-
-      for (final userId in _excludedMembers) {
-        if (existingMap.containsKey(userId)) {
-          await client
-              .from('expense_participants')
-              .delete()
-              .eq('id', existingMap[userId]!);
-        }
-      }
-
-      await ref
-          .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
-          )
-          .loadWorkspace(widget.workspace.trip.id, includePhotos: false);
-
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('정산 설정이 저장되었습니다.')));
-        widget.onSaved?.call();
-      }
+      result.when(
+        success: (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('정산 설정이 저장되었습니다.')));
+            widget.onSaved?.call();
+          }
+        },
+        failure: (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('정산 설정 저장 실패: $e')));
+          }
+        },
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(

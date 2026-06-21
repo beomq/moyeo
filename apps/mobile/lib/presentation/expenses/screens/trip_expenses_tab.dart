@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/settlement_helper.dart';
 import '../../../../core/util/avatar_helper.dart';
-import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 import '../../../../core/util/currency_util.dart';
 
 class TripExpensesTab extends ConsumerStatefulWidget {
@@ -43,7 +42,6 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
   }
 
   Future<void> _settleAllExpenses() async {
-    final client = Supabase.instance.client;
     final unsplitExpenses =
         widget.workspace.expenses
             .where(
@@ -79,22 +77,26 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
 
       final expenseIds = unsplitExpenses.map((e) => e.id).toList();
 
-      await client
-          .from('expenses')
-          .update({'settlement_status': 'settled'})
-          .inFilter('id', expenseIds);
+      final result = await ref
+          .read(expensesViewModelProvider(widget.workspace.trip.id).notifier)
+          .settleAllExpenses(expenseIds: expenseIds);
 
-      await ref
-          .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
-          )
-          .loadWorkspace(widget.workspace.trip.id);
-
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('정산 완료 처리되었습니다.')));
-      }
+      result.when(
+        success: (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('정산 완료 처리되었습니다.')));
+          }
+        },
+        failure: (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('정산 처리 실패: $e')));
+          }
+        },
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(

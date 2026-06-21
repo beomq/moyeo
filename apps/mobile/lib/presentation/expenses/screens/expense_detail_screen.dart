@@ -2,14 +2,15 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/core/util/settlement_helper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 
 class ExpenseDetailScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -30,7 +31,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
   bool _isLoading = false;
   bool _isEditingSplit = false;
 
-  String? get _currentUserId => Supabase.instance.client.auth.currentUser?.id;
+  String? get _currentUserId => ref.read(currentUserProvider)?.id;
 
   Future<void> _toggleSettled(
     TripWorkspace workspace,
@@ -38,49 +39,45 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     String memberId,
     bool settled,
   ) async {
-    final client = Supabase.instance.client;
     final updatedSettled = Map<String, bool>.from(expense.settledSplits);
     updatedSettled[memberId] = settled;
 
     final updatedMemo = _rebuildMemo(expense, settledSplits: updatedSettled);
 
+    final fullySettled = isExpenseFullySettled(
+      expense.copyWith(settledSplits: updatedSettled),
+      workspace.members,
+    );
+    final settlementStatus = fullySettled ? 'settled' : 'unsplit';
+
     setState(() => _isLoading = true);
     try {
-      await client
-          .from('expenses')
-          .update({'memo': updatedMemo})
-          .eq('id', expense.id);
+      final result = await ref
+          .read(expensesViewModelProvider(widget.tripId).notifier)
+          .toggleSettlement(
+            expenseId: expense.id,
+            memberId: memberId,
+            settled: settled,
+            memo: updatedMemo,
+            settlementStatus: settlementStatus,
+          );
 
-      // participants 테이블 동기화
-      final existing =
-          await client
-              .from('expense_participants')
-              .select('id')
-              .eq('expense_id', expense.id)
-              .eq('user_id', memberId)
-              .maybeSingle();
-
-      if (existing != null) {
-        await client
-            .from('expense_participants')
-            .update({
-              'is_settled': settled,
-              'settled_at': settled ? DateTime.now().toIso8601String() : null,
-            })
-            .eq('id', existing['id'] as String);
-      }
-
-      await _syncSettlementStatus(expense, workspace, updatedSettled);
-
-      await ref
-          .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
-          .loadWorkspace(widget.tripId, includePhotos: false);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(settled ? '수납 확인 완료' : '수납 확인 취소')),
-        );
-      }
+      result.when(
+        success: (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(settled ? '수납 확인 완료' : '수납 확인 취소')),
+            );
+          }
+        },
+        failure: (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('수납 상태 업데이트 실패: $e')));
+          }
+        },
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -89,24 +86,6 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _syncSettlementStatus(
-    Expense expense,
-    TripWorkspace workspace,
-    Map<String, bool> settledSplits,
-  ) async {
-    final fullySettled = isExpenseFullySettled(
-      expense.copyWith(settledSplits: settledSplits),
-      workspace.members,
-    );
-    final newStatus = fullySettled ? 'settled' : 'unsplit';
-    if (newStatus != (expense.settlementStatus ?? 'unsplit')) {
-      await Supabase.instance.client
-          .from('expenses')
-          .update({'settlement_status': newStatus})
-          .eq('id', expense.id);
     }
   }
 
@@ -145,7 +124,6 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
   }
 
   Future<void> _deleteExpense(Expense expense) async {
-    final client = Supabase.instance.client;
     final confirm = await showDialog<bool>(
       context: context,
       builder:
@@ -168,11 +146,22 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
 
     if (confirm == true) {
       try {
-        await client.from('expenses').delete().eq('id', expense.id);
-        await ref
-            .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
-            .loadWorkspace(widget.tripId, includePhotos: false);
-        if (mounted) context.pop();
+        final result = await ref
+            .read(expensesViewModelProvider(widget.tripId).notifier)
+            .deleteExpense(expense.id);
+
+        result.when(
+          success: (_) {
+            if (mounted) context.pop();
+          },
+          failure: (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('경비 삭제 실패: $e')));
+            }
+          },
+        );
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(

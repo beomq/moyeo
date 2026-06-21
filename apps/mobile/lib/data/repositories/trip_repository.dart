@@ -1323,6 +1323,215 @@ class TripRepository {
     }
   }
 
+  // 경비 삭제
+  Future<Result<void, Exception>> deleteExpense(String expenseId) async {
+    try {
+      await _client.from('expenses').delete().eq('id', expenseId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('경비 삭제 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('경비 삭제 중 오류 발생: $e'));
+    }
+  }
+
+  // 새로운 경비 등록
+  Future<Result<void, Exception>> createTripExpense({
+    required String tripId,
+    required String? scheduleId,
+    required String title,
+    required double totalAmount,
+    required String currency,
+    required double fxRate,
+    required String paidBy,
+    required String expenseDate,
+    required String memo,
+    required String usageType,
+    required String? currentUserId,
+  }) async {
+    try {
+      await _client.from('expenses').insert({
+        'trip_id': tripId,
+        'schedule_id': scheduleId,
+        'title': title,
+        'total_amount': totalAmount,
+        'currency': currency,
+        'fx_rate': fxRate,
+        'paid_by': paidBy,
+        'split_type': 'equal',
+        'expense_date': expenseDate,
+        'memo': memo,
+        'usage_type': usageType,
+        'created_by': currentUserId,
+        'settlement_status': 'unsplit',
+      });
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('경비 등록 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('경비 등록 중 오류 발생: $e'));
+    }
+  }
+
+  // 경비 수정
+  Future<Result<void, Exception>> updateTripExpense({
+    required String expenseId,
+    required String title,
+    required double totalAmount,
+    required String currency,
+    required double fxRate,
+    required String expenseDate,
+    required String memo,
+    required String usageType,
+  }) async {
+    try {
+      await _client
+          .from('expenses')
+          .update({
+            'title': title,
+            'total_amount': totalAmount,
+            'currency': currency,
+            'fx_rate': fxRate,
+            'expense_date': expenseDate,
+            'memo': memo,
+            'usage_type': usageType,
+          })
+          .eq('id', expenseId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('경비 수정 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('경비 수정 중 오류 발생: $e'));
+    }
+  }
+
+  // 정산 설정 저장
+  Future<Result<void, Exception>> updateExpenseSplits({
+    required String expenseId,
+    required String splitMode,
+    required String memo,
+    required Map<String, double> finalSplits,
+    required List<String> excludedMembers,
+    required Map<String, bool> settledSplits,
+  }) async {
+    try {
+      // 1. expenses 테이블 업데이트
+      await _client
+          .from('expenses')
+          .update({
+            'memo': memo,
+            'split_type': splitMode == 'custom' ? 'item' : 'equal',
+          })
+          .eq('id', expenseId);
+
+      // 2. expense_participants 조회
+      final existing = await _client
+          .from('expense_participants')
+          .select('id, user_id')
+          .eq('expense_id', expenseId);
+
+      final existingMap = {
+        for (final p in existing as List<dynamic>)
+          p['user_id'] as String: p['id'] as String,
+      };
+
+      // 3. insert or update participants
+      for (final entry in finalSplits.entries) {
+        final isSettled = settledSplits[entry.key] ?? false;
+        if (existingMap.containsKey(entry.key)) {
+          await _client
+              .from('expense_participants')
+              .update({'amount': entry.value, 'is_settled': isSettled})
+              .eq('id', existingMap[entry.key]!);
+        } else {
+          await _client.from('expense_participants').insert({
+            'expense_id': expenseId,
+            'user_id': entry.key,
+            'amount': entry.value,
+            'is_settled': isSettled,
+          });
+        }
+      }
+
+      // 4. delete excluded participants
+      for (final userId in excludedMembers) {
+        if (existingMap.containsKey(userId)) {
+          await _client
+              .from('expense_participants')
+              .delete()
+              .eq('id', existingMap[userId]!);
+        }
+      }
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('정산 설정 저장 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('정산 설정 저장 중 오류 발생: $e'));
+    }
+  }
+
+  // 수납 완료/취소 상태 토글
+  Future<Result<void, Exception>> updateParticipantSettlement({
+    required String expenseId,
+    required String memberId,
+    required bool settled,
+    required String memo,
+    required String settlementStatus,
+  }) async {
+    try {
+      // 1. memo 및 settlement_status 업데이트
+      await _client
+          .from('expenses')
+          .update({
+            'memo': memo,
+            'settlement_status': settlementStatus,
+          })
+          .eq('id', expenseId);
+
+      // 2. participant 업데이트
+      final existing = await _client
+          .from('expense_participants')
+          .select('id')
+          .eq('expense_id', expenseId)
+          .eq('user_id', memberId)
+          .maybeSingle();
+
+      if (existing != null) {
+        await _client
+            .from('expense_participants')
+            .update({
+              'is_settled': settled,
+              'settled_at': settled ? DateTime.now().toIso8601String() : null,
+            })
+            .eq('id', existing['id'] as String);
+      }
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('수납 상태 업데이트 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('수납 상태 업데이트 중 오류 발생: $e'));
+    }
+  }
+
+  // 다수 경비 일괄 정산 완료 처리
+  Future<Result<void, Exception>> settleExpenses({
+    required List<String> expenseIds,
+  }) async {
+    try {
+      await _client
+          .from('expenses')
+          .update({'settlement_status': 'settled'})
+          .inFilter('id', expenseIds);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('정산 처리 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('정산 처리 중 오류 발생: $e'));
+    }
+  }
+
   // 장소 대표 이미지 업로드
   Future<Result<String, Exception>> uploadPlaceCoverImage({
     required String tripId,

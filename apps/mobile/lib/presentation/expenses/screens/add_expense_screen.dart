@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
+import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 
 class AddExpenseScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -84,8 +86,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
     setState(() => _isLoading = true);
 
-    final client = Supabase.instance.client;
-    final currentUserId = client.auth.currentUser?.id;
+    final currentUserId = ref.read(currentUserProvider)?.id;
     final fx = double.tryParse(_fxRateController.text.trim()) ?? 1.0;
     final payer = currentUserId ?? workspace.members.firstOrNull?.id ?? '';
     final expenseDate =
@@ -104,6 +105,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     });
 
     try {
+      final viewModel = ref.read(expensesViewModelProvider(widget.tripId).notifier);
+      final Result<void, Exception> result;
+
       if (widget.isEditMode && _existingExpense != null) {
         // 기존 memo의 paymentType만 업데이트, 나머지는 유지
         String updatedMemo = memo;
@@ -120,45 +124,44 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           } catch (_) {}
         }
 
-        await client
-            .from('expenses')
-            .update({
-              'title': title,
-              'total_amount': amount,
-              'currency': _selectedCurrency,
-              'fx_rate': fx,
-              'expense_date': expenseDate,
-              'memo': updatedMemo,
-              'usage_type':
-                  _paymentType == 'personal' ? 'shared' : _paymentType,
-            })
-            .eq('id', widget.expenseId!);
+        result = await viewModel.updateExpense(
+          expenseId: widget.expenseId!,
+          title: title,
+          totalAmount: amount,
+          currency: _selectedCurrency,
+          fxRate: fx,
+          expenseDate: expenseDate,
+          memo: updatedMemo,
+          usageType: _paymentType == 'personal' ? 'shared' : _paymentType,
+        );
       } else {
-        await client.from('expenses').insert({
-          'trip_id': widget.tripId,
-          'schedule_id': widget.scheduleId,
-          'title': title,
-          'total_amount': amount,
-          'currency': _selectedCurrency,
-          'fx_rate': fx,
-          'paid_by': payer,
-          'split_type': 'equal',
-          'expense_date': expenseDate,
-          'memo': memo,
-          'usage_type': _paymentType == 'personal' ? 'shared' : _paymentType,
-          'created_by': currentUserId,
-          'settlement_status': 'unsplit',
-        });
+        result = await viewModel.createExpense(
+          scheduleId: widget.scheduleId,
+          title: title,
+          totalAmount: amount,
+          currency: _selectedCurrency,
+          fxRate: fx,
+          paidBy: payer,
+          expenseDate: expenseDate,
+          memo: memo,
+          usageType: _paymentType == 'personal' ? 'shared' : _paymentType,
+          currentUserId: currentUserId,
+        );
       }
 
-      await ref
-          .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
-          .loadWorkspace(widget.tripId, includePhotos: false);
-
-      if (mounted) {
-        _showSnackBar(widget.isEditMode ? '경비가 수정되었습니다.' : '경비가 등록되었습니다.');
-        context.pop();
-      }
+      result.when(
+        success: (_) {
+          if (mounted) {
+            _showSnackBar(widget.isEditMode ? '경비가 수정되었습니다.' : '경비가 등록되었습니다.');
+            context.pop();
+          }
+        },
+        failure: (e) {
+          if (mounted) {
+            _showSnackBar(widget.isEditMode ? '경비 수정 실패: $e' : '경비 등록 실패: $e');
+          }
+        },
+      );
     } catch (e) {
       if (mounted) {
         _showSnackBar(widget.isEditMode ? '경비 수정 실패: $e' : '경비 등록 실패: $e');
@@ -338,7 +341,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       tripWorkspaceViewModelProvider(widget.tripId),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final currentUserId = ref.watch(currentUserProvider)?.id;
 
     return Scaffold(
       backgroundColor: AppColors.of(context).background,
