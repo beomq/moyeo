@@ -9,8 +9,11 @@ final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
 );
 
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
-  ThemeModeNotifier() : super(ThemeMode.light) {
-    _load();
+  ThemeModeNotifier({ThemeMode initialMode = ThemeMode.light})
+    : super(initialMode) {
+    if (initialMode == ThemeMode.light) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
