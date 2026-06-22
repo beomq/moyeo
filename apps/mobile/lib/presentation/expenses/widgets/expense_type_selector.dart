@@ -33,7 +33,10 @@ class ExpenseTypeSelector extends StatelessWidget {
           color: isDark ? const Color(0xFF161619) : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? AppColors.primary : Colors.grey.shade200,
+            color:
+                isSelected
+                    ? AppColors.of(context).primary
+                    : Colors.grey.shade200,
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -57,10 +60,10 @@ class ExpenseTypeSelector extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          color: AppColors.of(context).textPrimary,
                         ),
                       ),
                       if (badgeText != null) ...[
@@ -71,15 +74,17 @@ class ExpenseTypeSelector extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.1),
+                            color: AppColors.of(
+                              context,
+                            ).primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             badgeText,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              color: AppColors.of(context).primary,
                             ),
                           ),
                         ),
@@ -89,16 +94,16 @@ class ExpenseTypeSelector extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: AppColors.of(context).textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle, color: AppColors.primary)
+              Icon(Icons.check_circle, color: AppColors.of(context).primary)
             else
               Icon(Icons.radio_button_unchecked, color: Colors.grey.shade300),
           ],
@@ -118,8 +123,8 @@ class ExpenseTypeSelector extends StatelessWidget {
           title: '함께 정산할 지출',
           subtitle: '내가 먼저 내고, 나중에 동행들과 분담합니다.',
           icon: Icons.account_balance_wallet_outlined,
-          iconColor: AppColors.primary,
-          bgColor: AppColors.primary.withValues(alpha: 0.1),
+          iconColor: AppColors.of(context).primary,
+          bgColor: AppColors.of(context).primary.withValues(alpha: 0.1),
         ),
         _buildTypeCard(
           context,

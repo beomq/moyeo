@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/photos/viewmodels/photo_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
@@ -48,15 +49,15 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
 
   // 사진 촬영 또는 갤러리 선택 다일로그 모달
   void _showPickerDialog() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
     showDialog(
       context: context,
       useRootNavigator: true,
       builder:
           (dialogContext) => Dialog(
-            backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+            backgroundColor: colors.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: AppDecorations.borderXLarge,
             ),
             child: Padding(
               padding: const EdgeInsets.all(24.0),
@@ -67,118 +68,99 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         '사진 추가',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
                       GestureDetector(
                         onTap: () => Navigator.pop(dialogContext),
                         child: Container(
-                          padding: const EdgeInsets.all(4),
+                          padding: EdgeInsets.all(AppSpacing.s4),
                           decoration: BoxDecoration(
-                            color:
-                                isDark
-                                    ? const Color(0xFF1E1E24)
-                                    : const Color(0xFFF1F5F9),
+                            color: colors.catBackground,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.close,
                             size: 16,
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  Gaps.h20,
                   InkWell(
                     onTap: () {
                       Navigator.pop(dialogContext);
                       _pickAndUploadImage(ImageSource.gallery);
                     },
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: AppDecorations.borderLarge,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         vertical: 16,
                         horizontal: 16,
                       ),
                       decoration: BoxDecoration(
-                        color:
-                            isDark
-                                ? const Color(0xFF1D1D21)
-                                : const Color(0xFFF9FAFB),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color:
-                              isDark
-                                  ? const Color(0xFF2E2E38)
-                                  : Colors.grey.shade100,
-                        ),
+                        color: colors.surface,
+                        borderRadius: AppDecorations.borderLarge,
+                        border: Border.all(color: colors.border),
                       ),
                       child: Row(
-                        children: const [
+                        children: [
                           Icon(
                             Icons.photo_library_outlined,
-                            color: AppColors.primary,
+                            color: colors.primary,
                             size: 20,
                           ),
-                          SizedBox(width: 12),
+                          Gaps.w12,
                           Text(
                             '앨범에서 선택하기',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              color: colors.textPrimary,
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  Gaps.h10,
                   InkWell(
                     onTap: () {
                       Navigator.pop(dialogContext);
                       _pickAndUploadImage(ImageSource.camera);
                     },
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: AppDecorations.borderLarge,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         vertical: 16,
                         horizontal: 16,
                       ),
                       decoration: BoxDecoration(
-                        color:
-                            isDark
-                                ? const Color(0xFF1D1D21)
-                                : const Color(0xFFF9FAFB),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color:
-                              isDark
-                                  ? const Color(0xFF2E2E38)
-                                  : Colors.grey.shade100,
-                        ),
+                        color: colors.surface,
+                        borderRadius: AppDecorations.borderLarge,
+                        border: Border.all(color: colors.border),
                       ),
                       child: Row(
-                        children: const [
+                        children: [
                           Icon(
                             Icons.camera_alt_outlined,
-                            color: AppColors.primary,
+                            color: colors.primary,
                             size: 20,
                           ),
-                          SizedBox(width: 12),
+                          Gaps.w12,
                           Text(
-                            '카메라로 촬영하기',
+                            '친메라로 촬영하기',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              color: colors.textPrimary,
                             ),
                           ),
                         ],
@@ -327,7 +309,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                           ? const Color(0xFF2E2E38)
                                           : Colors.grey.shade300,
                                 ),
-                                const SizedBox(height: 12),
+                                Gaps.h12,
                                 Text(
                                   '업로드된 사진이 없습니다.\n첫 번째 추억을 공유해 보세요!',
                                   textAlign: TextAlign.center,
@@ -340,7 +322,12 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                             ),
                           )
                           : GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                            padding: EdgeInsets.fromLTRB(
+                              AppSpacing.s12,
+                              AppSpacing.s4,
+                              AppSpacing.s12,
+                              96,
+                            ),
                             gridDelegate:
                                 const SliverGridDelegateWithFixedCrossAxisCount(
                                   crossAxisCount: 3,
@@ -472,7 +459,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                 backgroundColor: colors.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 child: const Icon(Icons.add_a_photo),
               )
@@ -498,7 +485,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                   if (photo.takenAt != null)
                     Center(
                       child: Padding(
-                        padding: const EdgeInsets.only(right: 16.0),
+                        padding: EdgeInsets.only(right: AppSpacing.s16),
                         child: Text(
                           photo.takenAt!.substring(0, 10),
                           style: const TextStyle(

@@ -41,7 +41,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     }
   }
 
-  Widget _buildPlaceIconPlaceholder(String? category) {
+  Widget _buildPlaceIconPlaceholder(BuildContext context, String? category) {
     IconData iconData = Icons.place_outlined;
     if (category != null) {
       switch (category.toLowerCase()) {
@@ -70,7 +70,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     return Center(
       child: Icon(
         iconData,
-        color: AppColors.textSecondary.withValues(alpha: 0.5),
+        color: AppColors.of(context).textSecondary.withValues(alpha: 0.5),
         size: 20,
       ),
     );
@@ -83,17 +83,17 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
         "${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}";
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final todaySchedules = workspace.schedules
-        .where(
-          (item) =>
-              item.status == 'confirmed' &&
-              item.startAt.startsWith(todayStr),
-        )
-        .toList()
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final todaySchedules =
+        workspace.schedules
+            .where(
+              (item) =>
+                  item.status == 'confirmed' &&
+                  item.startAt.startsWith(todayStr),
+            )
+            .toList()
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
-    final bool isBeforeTrip =
-        todayStr.compareTo(workspace.trip.startDate) < 0;
+    final bool isBeforeTrip = todayStr.compareTo(workspace.trip.startDate) < 0;
 
     return Container(
       padding: const EdgeInsets.all(20.0),
@@ -110,12 +110,12 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
                   Icon(
                     Icons.calendar_today_outlined,
                     size: 16,
-                    color: AppColors.textPrimary,
+                    color: AppColors.of(context).textPrimary,
                   ),
                   SizedBox(width: 6),
                   Text(
@@ -123,7 +123,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      color: AppColors.of(context).textPrimary,
                     ),
                   ),
                 ],
@@ -132,20 +132,20 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                 onTap: () {
                   DefaultTabController.of(context).animateTo(1);
                 },
-                child: const Row(
+                child: Row(
                   children: [
                     Text(
                       '전체보기',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.primary,
+                        color: AppColors.of(context).primary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Icon(
                       Icons.chevron_right,
                       size: 14,
-                      color: AppColors.primary,
+                      color: AppColors.of(context).primary,
                     ),
                   ],
                 ),
@@ -158,12 +158,14 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 24),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+                color:
+                    isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF2A2A38)
-                      : const Color(0xFFF3F4F6),
+                  color:
+                      isDark
+                          ? const Color(0xFF2A2A38)
+                          : const Color(0xFFF3F4F6),
                 ),
               ),
               child: Column(
@@ -178,10 +180,10 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     isBeforeTrip ? '여행 시작 전입니다.' : '오늘 등록된 일정이 없습니다.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textSecondary,
+                      color: AppColors.of(context).textSecondary,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -189,9 +191,9 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                     isBeforeTrip
                         ? '설레는 첫 일정을 기대해 주세요!'
                         : '일정 탭에서 새로운 경로를 추가해 보세요!',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
-                      color: AppColors.textSecondary,
+                      color: AppColors.of(context).textSecondary,
                     ),
                   ),
                 ],
@@ -252,18 +254,24 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                 } catch (_) {}
 
                 final categorySuffix =
-                    place != null ? ' (${_categoryLabelKo(place.category)})' : '';
+                    place != null
+                        ? ' (${_categoryLabelKo(place.category)})'
+                        : '';
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+                    color:
+                        isDark
+                            ? const Color(0xFF1E1E24)
+                            : const Color(0xFFF9FAFB),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF2A2A38)
-                          : const Color(0xFFF3F4F6),
+                      color:
+                          isDark
+                              ? const Color(0xFF2A2A38)
+                              : const Color(0xFFF3F4F6),
                     ),
                   ),
                   child: Row(
@@ -273,18 +281,24 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                         child: Container(
                           width: 60,
                           height: 60,
-                          color: isDark ? const Color(0xFF161619) : Colors.white,
-                          child: placeImageUrl != null
-                              ? Image.network(
-                                  placeImageUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return _buildPlaceIconPlaceholder(
-                                      place?.category,
-                                    );
-                                  },
-                                )
-                              : _buildPlaceIconPlaceholder(place?.category),
+                          color:
+                              isDark ? const Color(0xFF161619) : Colors.white,
+                          child:
+                              placeImageUrl != null
+                                  ? Image.network(
+                                    placeImageUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return _buildPlaceIconPlaceholder(
+                                        context,
+                                        place?.category,
+                                      );
+                                    },
+                                  )
+                                  : _buildPlaceIconPlaceholder(
+                                    context,
+                                    place?.category,
+                                  ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -294,10 +308,10 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                           children: [
                             Text(
                               'DAY $dayNum • $timeStr',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                                color: AppColors.of(context).primary,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -305,10 +319,10 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                               '${item.title}$categorySuffix',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
+                                color: AppColors.of(context).textPrimary,
                               ),
                             ),
                           ],

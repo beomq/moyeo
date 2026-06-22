@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
 class ScheduleDateSelector extends StatelessWidget {
@@ -21,11 +22,14 @@ class ScheduleDateSelector extends StatelessWidget {
     final isWishlistSelected = selectedDate == 'wishlist';
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      padding: const EdgeInsets.all(4),
+      margin: EdgeInsets.symmetric(
+        horizontal: AppSpacing.s20,
+        vertical: AppSpacing.s8,
+      ),
+      padding: EdgeInsets.all(AppSpacing.s4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161619) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: colors.surface,
+        borderRadius: AppDecorations.borderLarge,
         border: Border.all(color: colors.border),
       ),
       child: SingleChildScrollView(
@@ -34,7 +38,7 @@ class ScheduleDateSelector extends StatelessWidget {
           children: [
             // 1. 위시리스트 (가고 싶은 곳) 칩
             Padding(
-              padding: const EdgeInsets.only(right: 4),
+              padding: EdgeInsets.only(right: AppSpacing.s4),
               child: GestureDetector(
                 onTap: () => onSelect('wishlist'),
                 child: Container(
@@ -48,7 +52,7 @@ class ScheduleDateSelector extends StatelessWidget {
                         isWishlistSelected
                             ? colors.primary
                             : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -85,7 +89,7 @@ class ScheduleDateSelector extends StatelessWidget {
               final key = dateKey(day);
               final selected = key == selectedDate;
               return Padding(
-                padding: const EdgeInsets.only(right: 4),
+                padding: EdgeInsets.only(right: AppSpacing.s4),
                 child: GestureDetector(
                   onTap: () => onSelect(key),
                   child: Container(
@@ -96,7 +100,7 @@ class ScheduleDateSelector extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: selected ? colors.primary : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppDecorations.borderMedium,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

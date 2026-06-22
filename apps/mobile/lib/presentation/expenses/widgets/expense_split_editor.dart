@@ -286,18 +286,18 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
               children: [
                 Text(
                   expense.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: AppColors.of(context).textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${expense.expenseDate.substring(0, 10)} · 결제인: ${members.where((m) => m.id == expense.paidBy).firstOrNull?.name ?? ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: AppColors.of(context).textSecondary,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -306,10 +306,10 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                     expense.totalAmount,
                     expense.currency,
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.textPrimary,
+                    color: AppColors.of(context).textPrimary,
                   ),
                 ),
               ],
@@ -342,19 +342,23 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.06),
+            color: AppColors.of(context).primary.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
             children: [
-              Icon(Icons.lightbulb_outline, size: 18, color: AppColors.primary),
+              Icon(
+                Icons.lightbulb_outline,
+                size: 18,
+                color: AppColors.of(context).primary,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '체크를 해제해서 이번 지출에 관여되지 않은 사람을 제외핸보세요.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: AppColors.of(context).textSecondary,
                     height: 1.4,
                   ),
                 ),
@@ -499,7 +503,7 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                 const SizedBox(width: 8),
                 CircleAvatar(
                   radius: 18,
-                  backgroundColor: AppColors.primary.withAlpha(20),
+                  backgroundColor: AppColors.of(context).primary.withAlpha(20),
                   backgroundImage:
                       member.avatarUrl != null &&
                               getAvatarUrl(member.avatarUrl!).isNotEmpty
@@ -512,10 +516,10 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                             member.name.isNotEmpty
                                 ? member.name.substring(0, 1)
                                 : 'M',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              color: AppColors.of(context).primary,
                             ),
                           )
                           : null,
@@ -532,15 +536,18 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                           fontWeight: FontWeight.bold,
                           color:
                               isExcluded
-                                  ? AppColors.textSecondary
-                                  : AppColors.textPrimary,
+                                  ? AppColors.of(context).textSecondary
+                                  : AppColors.of(context).textPrimary,
                         ),
                       ),
                       Text(
                         isExcluded ? '정산에서 제외' : '정산 대상',
                         style: TextStyle(
                           fontSize: 11,
-                          color: isExcluded ? Colors.grey : AppColors.primary,
+                          color:
+                              isExcluded
+                                  ? Colors.grey
+                                  : AppColors.of(context).primary,
                         ),
                       ),
                     ],
@@ -562,9 +569,9 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                                 ? const Color(0xFF1E1E24)
                                 : const Color(0xFFF9FAFB),
                         hintText: '0',
-                        hintStyle: const TextStyle(
+                        hintStyle: TextStyle(
                           fontSize: 13,
-                          color: AppColors.textSecondary,
+                          color: AppColors.of(context).textSecondary,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -592,10 +599,10 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                       _splits[member.id] ?? 0.0,
                       expense.currency,
                     ),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      color: AppColors.of(context).textPrimary,
                     ),
                   ),
               ],
@@ -614,7 +621,7 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                 onPressed:
                     (_isLoading || _remainder.abs() > 0.01) ? null : _save,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.of(context).primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
@@ -693,7 +700,7 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: AppColors.textPrimary),
+              Icon(icon, size: 18, color: AppColors.of(context).textPrimary),
               const SizedBox(width: 6),
               Text(
                 label,
@@ -702,8 +709,8 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                   color:
                       isSelected
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                          ? AppColors.of(context).textPrimary
+                          : AppColors.of(context).textSecondary,
                 ),
               ),
             ],

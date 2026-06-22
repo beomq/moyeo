@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -29,10 +31,8 @@ class AddLinkBottomSheet extends ConsumerStatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withAlpha(100),
-      builder: (context) => AddLinkBottomSheet(
-        schedule: schedule,
-        tripId: tripId,
-      ),
+      builder:
+          (context) => AddLinkBottomSheet(schedule: schedule, tripId: tripId),
     );
   }
 
@@ -61,13 +61,13 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(24),
+          top: Radius.circular(AppDecorations.radiusXLarge),
         ),
       ),
       padding: EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
+        AppSpacing.s20,
+        AppSpacing.s12,
+        AppSpacing.s20,
         MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: Column(
@@ -79,12 +79,12 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF3E3E4A) : const Color(0xFFD1D5DB),
+                color: colors.borderDark,
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          Gaps.h16,
           Text(
             '🔗 관련 공유 링크 추가',
             style: TextStyle(
@@ -93,65 +93,52 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
               color: colors.textPrimary,
             ),
           ),
-          const SizedBox(height: 20),
+          Gaps.h20,
           TextField(
             controller: _urlController,
-            style: TextStyle(
-              fontSize: 13,
-              color: colors.textPrimary,
-            ),
+            style: TextStyle(fontSize: 13, color: colors.textPrimary),
             decoration: InputDecoration(
               labelText: '링크 URL *',
-              labelStyle: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 13,
-              ),
+              labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
               filled: true,
-              fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+              fillColor: isDark ? colors.border : colors.background,
               enabledBorder: OutlineInputBorder(
                 borderSide: BorderSide(
-                  color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                  width: 1.5,
+                  color:
+                      isDark ? colors.borderDark : colors.border,
+                  width: AppBorders.widthRegular,
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppDecorations.borderLarge,
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          Gaps.h14,
           TextField(
             controller: _commentController,
-            style: TextStyle(
-              fontSize: 13,
-              color: colors.textPrimary,
-            ),
+            style: TextStyle(fontSize: 13, color: colors.textPrimary),
             decoration: InputDecoration(
               labelText: '설명 또는 메모',
-              labelStyle: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 13,
-              ),
+              labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
               filled: true,
-              fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+              fillColor: isDark ? colors.border : colors.background,
               enabledBorder: OutlineInputBorder(
                 borderSide: BorderSide(
-                  color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                  width: 1.5,
+                  color:
+                      isDark ? colors.borderDark : colors.border,
+                  width: AppBorders.widthRegular,
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppDecorations.borderLarge,
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          Gaps.h14,
           CustomDropdownFormField<String>(
             value: _selectedType,
             decoration: InputDecoration(
               labelText: '링크 타입',
-              labelStyle: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 13,
-              ),
+              labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
               filled: true,
-              fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+              fillColor: isDark ? colors.border : colors.background,
             ),
             items: const [
               DropdownMenuItem(value: 'youtube', child: Text('유튜브 영상')),
@@ -163,13 +150,13 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
               }
             },
           ),
-          const SizedBox(height: 24),
+          Gaps.h24,
           FilledButton(
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 50),
               backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppDecorations.borderMedium,
               ),
             ),
             onPressed: () async {
@@ -199,14 +186,16 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
               result.when(
                 success: (_) async {
                   await ref
-                      .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
+                      .read(
+                        tripWorkspaceViewModelProvider(widget.tripId).notifier,
+                      )
                       .loadWorkspace(widget.tripId);
                 },
                 failure: (error) {
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('링크 추가 실패: $error')),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text('링크 추가 실패: $error')));
                   }
                 },
               );
@@ -216,7 +205,7 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
-          const SizedBox(height: 12),
+          Gaps.h12,
         ],
       ),
     );

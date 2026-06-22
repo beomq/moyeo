@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../core/theme/app_borders.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
 import '../../common_widgets/custom_dropdown.dart';
@@ -111,36 +113,38 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     }
   }
 
-  Widget _buildImagePlaceholder({double height = 160}) {
+  Widget _buildImagePlaceholder(BuildContext context, {double height = 160}) {
+    final colors = AppColors.of(context);
     return Container(
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(16),
+        color: colors.catBackground,
+        borderRadius: AppDecorations.borderLarge,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.image_outlined, size: 40, color: Colors.grey.shade400),
-          const SizedBox(height: 8),
+          Icon(Icons.image_outlined, size: 40, color: colors.textLight),
+          Gaps.h8,
           Text(
             '이미지를 등록해보세요 (선택)',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            style: TextStyle(fontSize: 12, color: colors.textLight),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildImagePreview() {
+  Widget _buildImagePreview(BuildContext context) {
+    final colors = AppColors.of(context);
     final imageUrl = widget.item?.imageUrl != null && widget.item!.imageUrl!.isNotEmpty
         ? toPublicStorageUrl(widget.item!.imageUrl)
         : null;
 
     if (_selectedImage != null) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         child: Image.file(
           _selectedImage!,
           height: 160,
@@ -151,7 +155,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     }
     if (imageUrl != null && imageUrl.isNotEmpty) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         child: CachedNetworkImage(
           imageUrl: imageUrl,
           height: 160,
@@ -159,39 +163,39 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
           fit: BoxFit.cover,
           placeholder: (_, __) => Container(
             height: 160,
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.image),
+            color: colors.catBackground,
+            child: Icon(Icons.image, color: colors.textSecondary),
           ),
-          errorWidget: (_, __, ___) => _buildImagePlaceholder(),
+          errorWidget: (_, __, ___) => _buildImagePlaceholder(context),
         ),
       );
     }
-    return _buildImagePlaceholder();
+    return _buildImagePlaceholder(context);
   }
 
-  InputDecoration _inputDeco(String label, bool isDark) {
+  InputDecoration _inputDeco(String label, BuildContext context, AppColorsExtension colors, bool isDark) {
     return InputDecoration(
       filled: true,
-      fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+      fillColor: isDark ? colors.catBackground : colors.background,
       labelText: label,
-      labelStyle: const TextStyle(
-        color: AppColors.textSecondary,
+      labelStyle: TextStyle(
+        color: colors.textSecondary,
         fontSize: 13,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppDecorations.borderMedium,
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
+        borderRadius: AppDecorations.borderMedium,
+        borderSide: BorderSide(
+          color: colors.primary,
+          width: AppBorders.widthRegular,
         ),
       ),
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 12,
+        horizontal: AppSpacing.s14,
+        vertical: AppSpacing.s12,
       ),
     );
   }
@@ -199,16 +203,17 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
     final isEdit = widget.item != null;
 
     return Dialog(
-      backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppDecorations.borderXLarge,
       ),
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.all(20.0),
+          padding: AppSpacing.all20,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,34 +223,34 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                 children: [
                   Text(
                     isEdit ? '쇼핑 아이템 수정' : '새 쇼핑 아이템 추가',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF1F5F9),
+                      padding: const EdgeInsets.all(AppSpacing.s4),
+                      decoration: BoxDecoration(
+                        color: colors.catBackground,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.close,
                         size: 16,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              Gaps.h20,
 
               // 이미지 선택
-              _buildImagePreview(),
-              const SizedBox(height: 10),
+              _buildImagePreview(context),
+              Gaps.h10,
               Row(
                 children: [
                   Expanded(
@@ -260,15 +265,15 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                         style: TextStyle(fontSize: 12),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        side: BorderSide(color: Colors.grey.shade300),
+                        foregroundColor: colors.textSecondary,
+                        side: BorderSide(color: colors.border),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  Gaps.w8,
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () => _pickImage(ImageSource.gallery),
@@ -281,8 +286,8 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                         style: TextStyle(fontSize: 12),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        side: BorderSide(color: Colors.grey.shade300),
+                        foregroundColor: colors.textSecondary,
+                        side: BorderSide(color: colors.border),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -291,20 +296,20 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              Gaps.h16,
 
               TextField(
                 controller: _nameController,
-                decoration: _inputDeco('물건 이름 *', isDark),
+                decoration: _inputDeco('물건 이름 *', context, colors, isDark),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 12),
+              Gaps.h12,
               CustomDropdownFormField<String>(
                 value: _categoryName,
-                decoration: _inputDeco('카테고리', isDark),
+                decoration: _inputDeco('카테고리', context, colors, isDark),
                 items: widget.categories
                     .where((c) => c != '전체')
                     .map(
@@ -325,7 +330,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                   }
                 },
               ),
-              const SizedBox(height: 12),
+              Gaps.h12,
               Row(
                 children: [
                   Expanded(
@@ -335,15 +340,15 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: _inputDeco('예상 가격 (선택)', isDark),
+                      decoration: _inputDeco('예상 가격 (선택)', context, colors, isDark),
                       style: const TextStyle(fontSize: 14),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  Gaps.w8,
                   Expanded(
                     child: CustomDropdownFormField<String>(
                       value: _currency,
-                      decoration: _inputDeco('통화', isDark),
+                      decoration: _inputDeco('통화', context, colors, isDark),
                       items: const [
                         DropdownMenuItem(
                           value: 'JPY',
@@ -385,21 +390,21 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              Gaps.h12,
               TextField(
                 controller: _memoController,
-                decoration: _inputDeco('메모 (선택)', isDark),
+                decoration: _inputDeco('메모 (선택)', context, colors, isDark),
                 maxLines: 2,
                 style: const TextStyle(fontSize: 13),
               ),
-              const SizedBox(height: 20),
+              Gaps.h20,
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: colors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: AppSpacing.v14,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                   ),
                   elevation: 0,
                 ),

@@ -28,15 +28,15 @@ class AddExpenseBottomSheet extends ConsumerStatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withAlpha(100),
-      builder: (context) => AddExpenseBottomSheet(
-        schedule: schedule,
-        workspace: workspace,
-      ),
+      builder:
+          (context) =>
+              AddExpenseBottomSheet(schedule: schedule, workspace: workspace),
     );
   }
 
   @override
-  ConsumerState<AddExpenseBottomSheet> createState() => _AddExpenseBottomSheetState();
+  ConsumerState<AddExpenseBottomSheet> createState() =>
+      _AddExpenseBottomSheetState();
 }
 
 class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
@@ -75,9 +75,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(24),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(
         20,
@@ -95,9 +93,10 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF3E3E4A)
-                      : const Color(0xFFD1D5DB),
+                  color:
+                      isDark
+                          ? const Color(0xFF3E3E4A)
+                          : const Color(0xFFD1D5DB),
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -121,23 +120,28 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
               ),
               decoration: InputDecoration(
                 labelText: '지출 내용 *',
-                labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
+                labelStyle: TextStyle(
+                  color: colors.textSecondary,
+                  fontSize: 13,
+                ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+                fillColor:
+                    isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
+                    color:
+                        isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
                     width: 1.5,
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
+                  borderSide: BorderSide(
+                    color: AppColors.of(context).primary,
                     width: 1.8,
                   ),
                   borderRadius: BorderRadius.circular(16),
@@ -166,25 +170,27 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                         fontSize: 13,
                       ),
                       filled: true,
-                      fillColor: isDark
-                          ? const Color(0xFF1E1E24)
-                          : Colors.grey.shade50,
+                      fillColor:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : Colors.grey.shade50,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 16,
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
-                          color: isDark
-                              ? const Color(0xFF2E2E38)
-                              : Colors.grey.shade200,
+                          color:
+                              isDark
+                                  ? const Color(0xFF2E2E38)
+                                  : Colors.grey.shade200,
                           width: 1.5,
                         ),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(
-                          color: AppColors.primary,
+                        borderSide: BorderSide(
+                          color: AppColors.of(context).primary,
                           width: 1.8,
                         ),
                         borderRadius: BorderRadius.circular(16),
@@ -204,31 +210,39 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                         fontSize: 13,
                       ),
                       filled: true,
-                      fillColor: isDark
-                          ? const Color(0xFF1E1E24)
-                          : Colors.grey.shade50,
+                      fillColor:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : Colors.grey.shade50,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 8,
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
-                          color: isDark
-                              ? const Color(0xFF2E2E38)
-                              : Colors.grey.shade200,
+                          color:
+                              isDark
+                                  ? const Color(0xFF2E2E38)
+                                  : Colors.grey.shade200,
                           width: 1.5,
                         ),
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    items: const ['KRW', 'JPY', 'USD', 'EUR']
-                        .map(
-                          (c) => DropdownMenuItem(
-                            value: c,
-                            child: Text(c, style: TextStyle(color: AppColors.textPrimary)),
-                          ),
-                        )
-                        .toList(),
+                    items:
+                        const ['KRW', 'JPY', 'USD', 'EUR']
+                            .map(
+                              (c) => DropdownMenuItem(
+                                value: c,
+                                child: Text(
+                                  c,
+                                  style: TextStyle(
+                                    color: AppColors.of(context).textPrimary,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
                     onChanged: (val) {
                       if (val != null) {
                         setState(() {
@@ -247,10 +261,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: colors.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 labelText: '적용 환율 (1외화 당 원화 기준)',
                 labelStyle: TextStyle(
@@ -258,21 +269,23 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                   fontSize: 13,
                 ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+                fillColor:
+                    isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
+                    color:
+                        isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
                     width: 1.5,
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
+                  borderSide: BorderSide(
+                    color: AppColors.of(context).primary,
                     width: 1.8,
                   ),
                   borderRadius: BorderRadius.circular(16),
@@ -282,10 +295,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
             const SizedBox(height: 14),
             TextField(
               controller: _noteController,
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: colors.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 labelText: '메모',
                 labelStyle: TextStyle(
@@ -293,21 +303,23 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                   fontSize: 13,
                 ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+                fillColor:
+                    isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
+                    color:
+                        isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
                     width: 1.5,
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
+                  borderSide: BorderSide(
+                    color: AppColors.of(context).primary,
                     width: 1.8,
                   ),
                   borderRadius: BorderRadius.circular(16),
@@ -348,49 +360,51 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
               const SizedBox(height: 8),
               Text(
                 '함께 정산할 멤버 선택',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: colors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 11, color: colors.textSecondary),
               ),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
-                children: widget.workspace.members.map((m) {
-                  final isSelected = _selectedSplitMembers.contains(m.id);
-                  return FilterChip(
-                    selected: isSelected,
-                    label: Text(
-                      m.name,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isSelected ? colors.primary : colors.textPrimary,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                    selectedColor: colors.primary.withValues(
-                      alpha: 0.1,
-                    ),
-                    checkmarkColor: colors.primary,
-                    onSelected: (selected) {
-                      setState(() {
-                        if (selected) {
-                          _selectedSplitMembers.add(m.id);
-                        } else {
-                          _selectedSplitMembers.remove(m.id);
-                        }
-                      });
-                    },
-                  );
-                }).toList(),
+                children:
+                    widget.workspace.members.map((m) {
+                      final isSelected = _selectedSplitMembers.contains(m.id);
+                      return FilterChip(
+                        selected: isSelected,
+                        label: Text(
+                          m.name,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color:
+                                isSelected
+                                    ? colors.primary
+                                    : colors.textPrimary,
+                            fontWeight:
+                                isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                          ),
+                        ),
+                        selectedColor: colors.primary.withValues(alpha: 0.1),
+                        checkmarkColor: colors.primary,
+                        onSelected: (selected) {
+                          setState(() {
+                            if (selected) {
+                              _selectedSplitMembers.add(m.id);
+                            } else {
+                              _selectedSplitMembers.remove(m.id);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
               ),
             ],
             const SizedBox(height: 24),
             FilledButton(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 50),
-                backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.of(context).primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -437,18 +451,15 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                   );
                 } catch (e) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('경비 추가 실패: $e')),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text('경비 추가 실패: $e')));
                   }
                 }
               },
               child: const Text(
                 '경비 등록',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
               ),
             ),
             const SizedBox(height: 12),

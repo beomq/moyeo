@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class ShoppingPurchaseDialog extends StatefulWidget {
@@ -41,27 +42,28 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
 
     return Dialog(
-      backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppDecorations.borderXLarge,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: AppSpacing.all20,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               '${widget.item.name} 구매 완료',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
             TextField(
               controller: _priceController,
               keyboardType: const TextInputType.numberWithOptions(
@@ -70,29 +72,29 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor:
-                    isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+                    isDark ? colors.catBackground : colors.background,
                 labelText: '실제 구매 가격 (${widget.item.currency})',
-                labelStyle: const TextStyle(
-                  color: AppColors.textSecondary,
+                labelStyle: TextStyle(
+                  color: colors.textSecondary,
                   fontSize: 13,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppDecorations.borderMedium,
                   borderSide: BorderSide.none,
                 ),
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+                  horizontal: AppSpacing.s14,
+                  vertical: AppSpacing.s12,
                 ),
               ),
               style: const TextStyle(fontSize: 14),
             ),
-            const SizedBox(height: 12),
+            Gaps.h12,
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: AppSpacing.all12,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(12),
+                color: colors.primary.withValues(alpha: 0.06),
+                borderRadius: AppDecorations.borderMedium,
               ),
               child: Row(
                 children: [
@@ -104,36 +106,36 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                       });
                     },
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '이 구매를 개인 쇼핑 경비로 등록',
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            Gaps.h20,
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textSecondary,
-                      side: BorderSide(color: Colors.grey.shade300),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      foregroundColor: colors.textSecondary,
+                      side: BorderSide(color: colors.border),
+                      padding: AppSpacing.v14,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppDecorations.borderMedium,
                       ),
                     ),
                     child: const Text('취소'),
                   ),
                 ),
-                const SizedBox(width: 10),
+                Gaps.w10,
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
@@ -142,11 +144,11 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                       Navigator.pop(context);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: colors.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: AppSpacing.v14,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppDecorations.borderMedium,
                       ),
                       elevation: 0,
                     ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
@@ -65,14 +67,17 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
       labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
       hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderRadius: AppDecorations.borderLarge,
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: AppBorders.widthRegular,
+        ),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      contentPadding: AppSpacing.all16,
     );
   }
 
@@ -85,12 +90,15 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s16,
+            vertical: AppSpacing.s14,
+          ),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppDecorations.borderLarge,
             border: Border.all(
               color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade100,
             ),
@@ -102,7 +110,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                 size: 16,
                 color: AppColors.textSecondary,
               ),
-              const SizedBox(width: 8),
+              Gaps.w8,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +122,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    Gaps.h2,
                     Text(
                       dateStr,
                       style: const TextStyle(
@@ -144,6 +152,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
       initialDateRange: initialRange,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
+      locale: const Locale('ko', 'KR'),
       builder: (context, child) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         return Theme(
@@ -247,9 +256,12 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s20,
+        vertical: AppSpacing.s24,
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(24.0),
+        padding: AppSpacing.all24,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -269,7 +281,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Container(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(AppSpacing.s6),
                       decoration: BoxDecoration(
                         color:
                             isDark
@@ -286,21 +298,21 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              Gaps.h20,
               TextField(
                 controller: _titleController,
                 style: const TextStyle(fontSize: 14),
                 decoration: _inputDeco(isDark, '여행 제목 *', '예: 도쿄 맛집 탐방'),
               ),
-              const SizedBox(height: 12),
+              Gaps.h12,
               Row(
                 children: [
                   _buildDateSelector(isDark, '시작일', _startDateStr, () => _selectDateRange(context)),
-                  const SizedBox(width: 12),
+                  Gaps.w12,
                   _buildDateSelector(isDark, '종료일', _endDateStr, () => _selectDateRange(context)),
                 ],
               ),
-              const SizedBox(height: 12),
+              Gaps.h12,
               Row(
                 children: [
                   Expanded(
@@ -327,7 +339,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  Gaps.w12,
                   Expanded(
                     child: CustomDropdownFormField<String>(
                       value: _selectedCity,
@@ -350,7 +362,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              Gaps.h24,
               CustomButton(
                 text: '여행 생성하기',
                 isLoading: _isLoading,

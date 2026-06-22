@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_logo.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
@@ -43,7 +44,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const AppLogo(size: 92),
-            const SizedBox(height: 14),
+            Gaps.h14,
             Text(
               '메이트와 함께하는 스마트한 여행',
               style: TextStyle(fontSize: 14, color: colors.textSecondary),

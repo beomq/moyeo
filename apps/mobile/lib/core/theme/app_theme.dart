@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:moyeo/core/theme/app_component_themes.dart';
-
-// 테마 모드 프로바이더 정의
-final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
+export 'package:moyeo/core/theme/theme_mode_provider.dart' show themeModeProvider;
 
 // ThemeExtension 정의
 class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
@@ -20,6 +17,11 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   final Color warning;
   final Color info;
   final Color success;
+
+  final Color dangerLight;
+  final Color warningLight;
+  final Color infoLight;
+  final Color successLight;
 
   final Color borderDark;
   final Color primaryLight;
@@ -42,6 +44,10 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     required this.warning,
     required this.info,
     required this.success,
+    required this.dangerLight,
+    required this.warningLight,
+    required this.infoLight,
+    required this.successLight,
     required this.borderDark,
     required this.primaryLight,
     required this.wishBorder,
@@ -65,6 +71,10 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     Color? warning,
     Color? info,
     Color? success,
+    Color? dangerLight,
+    Color? warningLight,
+    Color? infoLight,
+    Color? successLight,
     Color? borderDark,
     Color? primaryLight,
     Color? wishBorder,
@@ -86,6 +96,10 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       warning: warning ?? this.warning,
       info: info ?? this.info,
       success: success ?? this.success,
+      dangerLight: dangerLight ?? this.dangerLight,
+      warningLight: warningLight ?? this.warningLight,
+      infoLight: infoLight ?? this.infoLight,
+      successLight: successLight ?? this.successLight,
       borderDark: borderDark ?? this.borderDark,
       primaryLight: primaryLight ?? this.primaryLight,
       wishBorder: wishBorder ?? this.wishBorder,
@@ -112,6 +126,10 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       warning: Color.lerp(warning, other.warning, t)!,
       info: Color.lerp(info, other.info, t)!,
       success: Color.lerp(success, other.success, t)!,
+      dangerLight: Color.lerp(dangerLight, other.dangerLight, t)!,
+      warningLight: Color.lerp(warningLight, other.warningLight, t)!,
+      infoLight: Color.lerp(infoLight, other.infoLight, t)!,
+      successLight: Color.lerp(successLight, other.successLight, t)!,
       borderDark: Color.lerp(borderDark, other.borderDark, t)!,
       primaryLight: Color.lerp(primaryLight, other.primaryLight, t)!,
       wishBorder: Color.lerp(wishBorder, other.wishBorder, t)!,
@@ -151,7 +169,7 @@ class AppColors {
   static AppColorsExtension of(BuildContext context) => context.colors;
 
   // 모든 테마 가변 변수들을 const ThemeColor 상수로 정의하여 const 컴파일 에러 해결!
-  static const Color primary = ThemeColor(0xFF4F46E5, 0xFF7B6EF6);
+  static const Color primary = ThemeColor(0xFF4F46E5, 0xFF6B66CC);
   static const Color secondary = ThemeColor(0xFF10B981, 0xFF10B981);
   static const Color background = ThemeColor(0xFFF9FAFB, 0xFF0D0D0F);
   static const Color surface = ThemeColor(0xFFFFFFFF, 0xFF161619);
@@ -216,10 +234,12 @@ class AppTextStyles {
 }
 
 class AppDecorations {
+  static const double radiusXLarge = 24.0; // 다이얼로그/바텀시트
   static const double radiusLarge = 16.0;
   static const double radiusMedium = 12.0;
   static const double radiusSmall = 8.0;
 
+  static BorderRadius borderXLarge = BorderRadius.circular(radiusXLarge);
   static BorderRadius borderLarge = BorderRadius.circular(radiusLarge);
   static BorderRadius borderMedium = BorderRadius.circular(radiusMedium);
   static BorderRadius borderSmall = BorderRadius.circular(radiusSmall);
@@ -274,6 +294,10 @@ final lightTheme = AppComponentThemes.apply(
         warning: Color(0xFFF59E0B),
         info: Color(0xFF3B82F6),
         success: Color(0xFF10B981),
+        dangerLight: Color(0xFFFEF2F2),
+        warningLight: Color(0xFFFFFBEB),
+        infoLight: Color(0xFFEFF6FF),
+        successLight: Color(0xFFECFDF5),
         borderDark: Color(0xFFD1D5DB),
         primaryLight: Color(0xFFEEF2F6),
         wishBorder: Color(0xFFE5E7EB),
@@ -293,7 +317,7 @@ final darkTheme = AppComponentThemes.apply(
     useMaterial3: true,
     brightness: Brightness.dark,
     fontFamily: 'SUIT',
-    primaryColor: const Color(0xFF7B6EF6),
+    primaryColor: const Color(0xFF6B66CC),
     scaffoldBackgroundColor: const Color(0xFF0D0D0F),
     cardColor: const Color(0xFF161619),
     appBarTheme: const AppBarTheme(
@@ -309,7 +333,7 @@ final darkTheme = AppComponentThemes.apply(
     ),
     extensions: const [
       AppColorsExtension(
-        primary: Color(0xFF7B6EF6),
+        primary: Color(0xFF6B66CC),
         secondary: Color(0xFF10B981),
         background: Color(0xFF0D0D0F),
         surface: Color(0xFF161619),
@@ -321,6 +345,10 @@ final darkTheme = AppComponentThemes.apply(
         warning: Color(0xFFF59E0B),
         info: Color(0xFF3B82F6),
         success: Color(0xFF10B981),
+        dangerLight: Color(0xFF2D1414),
+        warningLight: Color(0xFF2D2214),
+        infoLight: Color(0xFF14202D),
+        successLight: Color(0xFF142D20),
         borderDark: Color(0xFF2A2A38),
         primaryLight: Color(0xFFA89EFF),
         wishBorder: Color(0x337B6EF6),

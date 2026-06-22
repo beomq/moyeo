@@ -63,12 +63,13 @@ class ExpensesSettlementCard extends ConsumerWidget {
     final myNetBalance = myReceiveTotal - mySendTotal;
     final myProfile = workspace.members.firstWhere(
       (m) => m.id == currentUserId,
-      orElse: () => TripMember(
-        id: '',
-        name: '여행자',
-        role: 'viewer',
-        status: 'accepted',
-      ),
+      orElse:
+          () => TripMember(
+            id: '',
+            name: '여행자',
+            role: 'viewer',
+            status: 'accepted',
+          ),
     );
 
     final memberAccess = resolveTripMemberAccess(workspace, currentUserId);
@@ -88,15 +89,21 @@ class ExpensesSettlementCard extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+        gradient: LinearGradient(
+          colors:
+              isDark
+                  ? const [Color(0xFF1E3A8A), Color(0xFF172554)]
+                  : const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withValues(alpha: 0.25),
+            color:
+                isDark
+                    ? Colors.black.withValues(alpha: 0.4)
+                    : Colors.blue.withValues(alpha: 0.25),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -118,10 +125,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(20),
@@ -168,18 +172,16 @@ class ExpensesSettlementCard extends ConsumerWidget {
             ],
           ),
           if (myTransfers.isNotEmpty) ...[
-            Divider(
-              color: Colors.white.withValues(alpha: 0.15),
-              height: 24,
-            ),
+            Divider(color: Colors.white.withValues(alpha: 0.15), height: 24),
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: myTransfers.length,
-              separatorBuilder: (context, index) => Divider(
-                color: Colors.white.withValues(alpha: 0.08),
-                height: 12,
-              ),
+              separatorBuilder:
+                  (context, index) => Divider(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    height: 12,
+                  ),
               itemBuilder: (context, index) {
                 final t = myTransfers[index];
                 final isMeReceiver = t.toUserId == currentUserId;
@@ -201,10 +203,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      CurrencyUtil.formatAmount(
-                        t.amount,
-                        baseCurrency,
-                      ),
+                      CurrencyUtil.formatAmount(t.amount, baseCurrency),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
@@ -227,23 +226,22 @@ class ExpensesSettlementCard extends ConsumerWidget {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: onSettleAll,
-                icon: const Icon(
+                icon: Icon(
                   Icons.receipt_long_outlined,
                   size: 14,
-                  color: AppColors.primary,
+                  color: AppColors.of(context).primary,
                 ),
-                label: const Text(
+                label: Text(
                   '정산 완료 처리',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
-                    color: AppColors.primary,
+                    color: AppColors.of(context).primary,
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      isDark ? const Color(0xFF161619) : Colors.white,
-                  foregroundColor: AppColors.primary,
+                  backgroundColor: AppColors.of(context).surface,
+                  foregroundColor: AppColors.of(context).primary,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

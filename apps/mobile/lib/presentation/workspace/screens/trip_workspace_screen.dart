@@ -8,6 +8,7 @@ import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
@@ -80,6 +81,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
             body: Center(child: LoadingIndicator(message: '여행 정보를 불러오는 중...')),
           ),
       success: (workspace) {
+        final colors = AppColors.of(context);
         // 오늘 날짜 기준 D-Day 계산
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
@@ -101,7 +103,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
         );
 
         return Scaffold(
-          backgroundColor: AppColors.of(context).background,
+          backgroundColor: colors.background,
           body: NestedScrollView(
             key: PageStorageKey('trip_workspace_scroll_${widget.tripId}'),
             controller: _scrollController,
@@ -133,7 +135,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
             appBar: AppBar(title: const Text('오류')),
             body: Center(
               child: Padding(
-                padding: const EdgeInsets.all(24.0),
+                padding: AppSpacing.all24,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -143,13 +145,13 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                       size: 64,
                       color: Colors.red,
                     ),
-                    const SizedBox(height: 16),
+                    Gaps.h16,
                     Text(
                       message,
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 16, color: Colors.red),
                     ),
-                    const SizedBox(height: 24),
+                    Gaps.h24,
                     ElevatedButton.icon(
                       onPressed:
                           () => ref
@@ -165,11 +167,11 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
+                          horizontal: AppSpacing.s24,
+                          vertical: AppSpacing.s12,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppDecorations.borderSmall,
                         ),
                       ),
                     ),

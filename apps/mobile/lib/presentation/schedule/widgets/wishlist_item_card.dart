@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/config.dart';
 import '../../../../core/constants.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_borders.dart';
 import '../../../../core/util/storage_url.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
@@ -28,12 +30,11 @@ class WishlistItemCard extends StatelessWidget {
   });
 
   String _getMemberName(String userId) {
-    final member =
-        workspace.members.where((m) => m.id == userId).firstOrNull;
+    final member = workspace.members.where((m) => m.id == userId).firstOrNull;
     return member?.name ?? '알 수 없는 멤버';
   }
 
-  Widget _buildPlaceIconPlaceholder(String? category) {
+  Widget _buildPlaceIconPlaceholder(String? category, AppColorsExtension colors) {
     IconData iconData = Icons.place_outlined;
     if (category != null) {
       switch (category) {
@@ -64,14 +65,20 @@ class WishlistItemCard extends StatelessWidget {
           break;
       }
     }
-    return Center(child: Icon(iconData, color: AppColors.textLight, size: 24));
+    return Center(child: Icon(iconData, color: colors.textLight, size: 24));
   }
 
-  Widget _buildVotersAvatars(List<ScheduleVote> votes, List<TripMember> members) {
-    final votedMembers = votes
-        .map((v) => members.where((m) => m.id == v.userId).firstOrNull)
-        .whereType<TripMember>()
-        .toList();
+  Widget _buildVotersAvatars(
+    List<ScheduleVote> votes,
+    List<TripMember> members,
+    AppColorsExtension colors,
+    bool isDark,
+  ) {
+    final votedMembers =
+        votes
+            .map((v) => members.where((m) => m.id == v.userId).firstOrNull)
+            .whereType<TripMember>()
+            .toList();
 
     if (votedMembers.isEmpty) return const SizedBox.shrink();
 
@@ -80,47 +87,62 @@ class WishlistItemCard extends StatelessWidget {
       width: (votedMembers.length > 3 ? 4 : votedMembers.length) * 12.0 + 8.0,
       child: Stack(
         children: [
-          ...List.generate(
-            votedMembers.length > 3 ? 3 : votedMembers.length,
-            (index) {
-              final member = votedMembers[index];
-              final avatarUrl = member.avatarUrl;
-              return Positioned(
-                left: index * 12.0,
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                  child: CircleAvatar(
-                    radius: 9,
-                    backgroundColor: Colors.grey.shade200,
-                    backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
-                        ? CachedNetworkImageProvider(toPublicStorageUrl(avatarUrl))
-                        : null,
-                    child: avatarUrl == null || avatarUrl.isEmpty
-                        ? Text(
-                            member.name.isNotEmpty ? member.name[0] : '?',
-                            style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
-                          )
-                        : null,
+          ...List.generate(votedMembers.length > 3 ? 3 : votedMembers.length, (
+            index,
+          ) {
+            final member = votedMembers[index];
+            final avatarUrl = member.avatarUrl;
+            return Positioned(
+              left: index * 12.0,
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white,
+                    width: AppBorders.widthRegular,
                   ),
                 ),
-              );
-            },
-          ),
+                child: CircleAvatar(
+                  radius: 9,
+                  backgroundColor: colors.border,
+                  backgroundImage:
+                      avatarUrl != null && avatarUrl.isNotEmpty
+                          ? CachedNetworkImageProvider(
+                            toPublicStorageUrl(avatarUrl),
+                          )
+                          : null,
+                  child:
+                      avatarUrl == null || avatarUrl.isEmpty
+                          ? Text(
+                            member.name.isNotEmpty ? member.name[0] : '?',
+                            style: const TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          )
+                          : null,
+                ),
+              ),
+            );
+          }),
           if (votedMembers.length > 3)
             Positioned(
               left: 3 * 12.0,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s4,
+                  vertical: AppSpacing.s2,
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(8),
+                  color: isDark ? colors.borderDark : const Color(0xFFD1D5DB),
+                  borderRadius: AppDecorations.borderSmall,
                 ),
                 child: Text(
                   '+${votedMembers.length - 3}',
-                  style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 8,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -131,23 +153,25 @@ class WishlistItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final linkedPlace = schedule.placeId != null
-        ? workspace.places
-            .where((p) => p.id == schedule.placeId)
-            .firstOrNull
-        : null;
+    final colors = AppColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final linkedPlace =
+        schedule.placeId != null
+            ? workspace.places
+                .where((p) => p.id == schedule.placeId)
+                .firstOrNull
+            : null;
 
     final displayMemo = parseScheduleMeta(schedule.description).memo;
 
-    final scheduleVotes = workspace.scheduleVotes
-        .where((v) => v.scheduleId == schedule.id)
-        .toList();
+    final scheduleVotes =
+        workspace.scheduleVotes
+            .where((v) => v.scheduleId == schedule.id)
+            .toList();
     final yesVotes = scheduleVotes.where((v) => v.vote).length;
     final noVotes = scheduleVotes.where((v) => !v.vote).length;
-    final myVote = scheduleVotes
-        .where((v) => v.userId == currentUserId)
-        .firstOrNull
-        ?.vote;
+    final myVote =
+        scheduleVotes.where((v) => v.userId == currentUserId).firstOrNull?.vote;
 
     final schedulePhotos = workspace.photos.where(
       (p) => p.scheduleId == schedule.id,
@@ -156,16 +180,15 @@ class WishlistItemCard extends StatelessWidget {
 
     String? placeImageUrl;
     if (firstPhoto != null) {
-      placeImageUrl = firstPhoto.thumbnailUrl.isNotEmpty
-          ? firstPhoto.thumbnailUrl
-          : firstPhoto.displayUrl;
+      placeImageUrl =
+          firstPhoto.thumbnailUrl.isNotEmpty
+              ? firstPhoto.thumbnailUrl
+              : firstPhoto.displayUrl;
     } else if (linkedPlace != null) {
       final memo = linkedPlace.memo;
       String rawCover = '';
       if (memo.startsWith('[coverImage:')) {
-        final match = RegExp(
-          r'^\[coverImage:\s*([^\]]+)\]',
-        ).firstMatch(memo);
+        final match = RegExp(r'^\[coverImage:\s*([^\]]+)\]').firstMatch(memo);
         if (match != null) {
           rawCover = match.group(1) ?? '';
         }
@@ -173,13 +196,8 @@ class WishlistItemCard extends StatelessWidget {
 
       if (rawCover.isNotEmpty) {
         if (rawCover.startsWith('/')) {
-          final pathOnly = rawCover.replaceFirst(
-            '/api/places/photo?name=',
-            '',
-          );
-          placeImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(
-            pathOnly,
-          );
+          final pathOnly = rawCover.replaceFirst('/api/places/photo?name=', '');
+          placeImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(pathOnly);
         } else {
           placeImageUrl = toPublicStorageUrl(rawCover);
         }
@@ -188,18 +206,21 @@ class WishlistItemCard extends StatelessWidget {
       }
     }
 
-    final isOwner = workspace.members.any((m) => m.id == currentUserId && m.role == 'owner');
-    final canDelete = !isViewer && (schedule.createdBy == currentUserId || isOwner);
+    final isOwner = workspace.members.any(
+      (m) => m.id == currentUserId && m.role == 'owner',
+    );
+    final canDelete =
+        !isViewer && (schedule.createdBy == currentUserId || isOwner);
 
     return GestureDetector(
       onTap: onTap,
       child: Card(
         elevation: 0,
-        color: Colors.white,
-        margin: const EdgeInsets.only(bottom: 10),
+        color: colors.surface,
+        margin: EdgeInsets.only(bottom: AppSpacing.s10),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.grey.shade100),
+          borderRadius: AppDecorations.borderLarge,
+          side: BorderSide(color: colors.border),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12.0),
@@ -208,28 +229,30 @@ class WishlistItemCard extends StatelessWidget {
             children: [
               // 1. 좌측 썸네일 이미지 영역
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppDecorations.borderMedium,
                 child: Container(
                   width: 70,
                   height: 70,
-                  color: AppColors.background,
-                  child: placeImageUrl != null
-                      ? CachedNetworkImage(
-                          imageUrl: placeImageUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) =>
-                              Container(color: AppColors.background),
-                          errorWidget: (context, url, error) =>
-                              _buildPlaceIconPlaceholder(
-                            linkedPlace?.category,
-                          ),
-                        )
-                      : _buildPlaceIconPlaceholder(
-                          linkedPlace?.category,
-                        ),
+                  color: colors.background,
+                  child:
+                      placeImageUrl != null
+                          ? CachedNetworkImage(
+                            imageUrl: placeImageUrl,
+                            fit: BoxFit.cover,
+                            placeholder:
+                                (context, url) =>
+                                    Container(color: colors.background),
+                            errorWidget:
+                                (context, url, error) =>
+                                    _buildPlaceIconPlaceholder(
+                                      linkedPlace?.category,
+                                      colors,
+                                    ),
+                          )
+                          : _buildPlaceIconPlaceholder(linkedPlace?.category, colors),
                 ),
               ),
-              const SizedBox(width: 12),
+              Gaps.w12,
 
               // 2. 우측 텍스트 및 상세 영역
               Expanded(
@@ -245,7 +268,7 @@ class WishlistItemCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
+                              color: colors.catBackground,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -255,39 +278,39 @@ class WishlistItemCard extends StatelessWidget {
                                     orElse: () => PlaceCategory.etc,
                                   )
                                   .label,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textSecondary,
+                                color: colors.textSecondary,
                               ),
                             ),
                           ),
-                        const SizedBox(width: 8),
+                        Gaps.w8,
                         Text(
                           '추가: ${_getMemberName(schedule.createdBy)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.textLight,
+                            color: colors.textLight,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    Gaps.h6,
                     Text(
                       schedule.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     if (displayMemo.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                      Gaps.h4,
                       Text(
                         displayMemo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -296,7 +319,7 @@ class WishlistItemCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              Gaps.w12,
 
               // 3. 투표 영역 및 삭제
               Column(
@@ -311,7 +334,7 @@ class WishlistItemCard extends StatelessWidget {
                         selectedColor: AppColors.primary,
                         onTap: () => onVote(schedule.id, true),
                       ),
-                      const SizedBox(width: 6),
+                      Gaps.w6,
                       _WishlistVoteChip(
                         count: noVotes,
                         icon: Icons.thumb_down_alt_rounded,
@@ -321,29 +344,29 @@ class WishlistItemCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  Gaps.h4,
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildVotersAvatars(scheduleVotes, workspace.members),
-                      const SizedBox(width: 4),
+                      _buildVotersAvatars(scheduleVotes, workspace.members, colors, isDark),
+                      Gaps.w4,
                       Text(
                         '참여 ${scheduleVotes.length}명',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
-                          color: AppColors.textLight,
+                          color: colors.textLight,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                   if (canDelete) ...[
-                    const SizedBox(height: 8),
+                    Gaps.h8,
                     GestureDetector(
                       onTap: () => onDelete(schedule.id),
-                      child: const Icon(
+                      child: Icon(
                         Icons.delete_outline,
-                        color: Colors.grey,
+                        color: colors.textLight,
                         size: 18,
                       ),
                     ),
@@ -375,24 +398,28 @@ class _WishlistVoteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = isSelected ? selectedColor : AppColors.textSecondary;
+    final colors = AppColors.of(context);
+    final foreground = isSelected ? selectedColor : colors.textSecondary;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.s8,
+          vertical: AppSpacing.s6,
+        ),
         decoration: BoxDecoration(
-          color: isSelected ? selectedColor.withAlpha(22) : Colors.grey.shade50,
+          color: isSelected ? selectedColor.withAlpha(22) : colors.background,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: isSelected ? selectedColor : Colors.grey.shade200,
+            color: isSelected ? selectedColor : colors.border,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 14, color: foreground),
-            const SizedBox(width: 4),
+            Gaps.w4,
             Text(
               '$count',
               style: TextStyle(

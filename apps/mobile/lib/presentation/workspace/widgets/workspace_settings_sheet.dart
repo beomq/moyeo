@@ -6,6 +6,9 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/core/config.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:go_router/go_router.dart';
@@ -50,13 +53,17 @@ void showWorkspaceSettingsDialog(
 
   // Helper to get remote cover image URL
   String getCoverImageUrl(String path) {
+    if (path.startsWith('/api/places/photo')) {
+      final encodedName = Uri.parse(path).queryParameters['name'] ?? '';
+      return Config.googlePlacesPhotoUrlFromEncodedName(encodedName);
+    }
     if (path.startsWith('/api')) {
       return path;
     }
     return toPublicStorageUrl(path);
   }
 
-  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final colors = AppColors.of(context);
 
   showDialog(
     context: context,
@@ -70,30 +77,24 @@ void showWorkspaceSettingsDialog(
             InputDecoration inputDeco(String label) {
               return InputDecoration(
                 filled: true,
-                fillColor:
-                    isDark
-                        ? const Color(0xFF1E1E24)
-                        : const Color(0xFFF9FAFB),
+                fillColor: colors.surface,
                 labelText: label,
                 labelStyle: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: colors.textSecondary,
                   fontSize: 13,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                   borderSide: BorderSide.none,
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                   borderSide: BorderSide(
-                    color: AppColors.primary,
-                    width: 1.5,
+                    color: colors.primary,
+                    width: AppBorders.widthRegular,
                   ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
+                contentPadding: AppSpacing.all16,
               );
             }
 
@@ -105,33 +106,25 @@ void showWorkspaceSettingsDialog(
               return Expanded(
                 child: InkWell(
                   onTap: onTap,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 14,
                     ),
                     decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF1E1E24)
-                              : const Color(0xFFF9FAFB),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color:
-                            isDark
-                                ? const Color(0xFF2A2A38)
-                                : Colors.grey.shade200,
-                      ),
+                      color: colors.surface,
+                      borderRadius: AppDecorations.borderLarge,
+                      border: Border.all(color: colors.border),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.calendar_today_outlined,
                           size: 16,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
-                        const SizedBox(width: 8),
+                        Gaps.w8,
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,16 +133,16 @@ void showWorkspaceSettingsDialog(
                                 label,
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              Gaps.h2,
                               Text(
                                 date.toIso8601String().substring(0, 10),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                             ],
@@ -163,17 +156,16 @@ void showWorkspaceSettingsDialog(
             }
 
             return Dialog(
-              backgroundColor:
-                  isDark ? const Color(0xFF161619) : Colors.white,
+              backgroundColor: colors.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: AppDecorations.borderXLarge,
               ),
               insetPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 24,
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s24,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
+                padding: AppSpacing.all24,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -186,32 +178,32 @@ void showWorkspaceSettingsDialog(
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
+                            color: colors.textPrimary,
                           ),
                         ),
                         GestureDetector(
                           onTap: () => Navigator.pop(context),
                           child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF1F5F9),
+                            padding: const EdgeInsets.all(AppSpacing.s6),
+                            decoration: BoxDecoration(
+                              color: colors.catBackground,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               Icons.close,
                               size: 18,
-                              color: AppColors.textSecondary,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    Gaps.h20,
                     TextField(
                       controller: titleController,
                       decoration: inputDeco('여행 제목 *'),
                     ),
-                    const SizedBox(height: 12),
+                    Gaps.h12,
                     Row(
                       children: [
                         Expanded(
@@ -223,35 +215,33 @@ void showWorkspaceSettingsDialog(
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              Gaps.h6,
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
+                                  horizontal: AppSpacing.s16,
+                                  vertical: AppSpacing.s14,
                                 ),
                                 width: double.infinity,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: Colors.grey.shade200,
-                                  ),
+                                  color: colors.catBackground,
+                                  borderRadius: AppDecorations.borderLarge,
+                                  border: Border.all(color: colors.border),
                                 ),
                                 child: Text(
                                   country.isNotEmpty ? country : '없음',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: AppColors.textSecondary,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        Gaps.w12,
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,28 +251,26 @@ void showWorkspaceSettingsDialog(
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              Gaps.h6,
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
+                                  horizontal: AppSpacing.s16,
+                                  vertical: AppSpacing.s14,
                                 ),
                                 width: double.infinity,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: Colors.grey.shade200,
-                                  ),
+                                  color: colors.catBackground,
+                                  borderRadius: AppDecorations.borderLarge,
+                                  border: Border.all(color: colors.border),
                                 ),
                                 child: Text(
                                   city.isNotEmpty ? city : '없음',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: AppColors.textSecondary,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -291,7 +279,7 @@ void showWorkspaceSettingsDialog(
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    Gaps.h12,
                     Row(
                       children: [
                         buildDateSelector('시작일', startDate, () async {
@@ -300,6 +288,7 @@ void showWorkspaceSettingsDialog(
                             initialDate: startDate,
                             firstDate: DateTime(2020),
                             lastDate: DateTime(2030),
+                            locale: const Locale('ko', 'KR'),
                           );
                           if (picked != null) {
                             setModalState(() {
@@ -310,13 +299,14 @@ void showWorkspaceSettingsDialog(
                             });
                           }
                         }),
-                        const SizedBox(width: 12),
+                        Gaps.w12,
                         buildDateSelector('종료일', endDate, () async {
                           final picked = await showDatePicker(
                             context: context,
                             initialDate: endDate,
                             firstDate: startDate,
                             lastDate: DateTime(2030),
+                            locale: const Locale('ko', 'KR'),
                           );
                           if (picked != null) {
                             setModalState(() {
@@ -326,27 +316,15 @@ void showWorkspaceSettingsDialog(
                         }),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    Gaps.h12,
                     CustomDropdownFormField<String>(
                       value: baseCurrency,
                       decoration: inputDeco('대표 통화'),
                       items: const [
-                        DropdownMenuItem(
-                          value: 'KRW',
-                          child: Text('KRW (₩)'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'JPY',
-                          child: Text('JPY (¥)'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'USD',
-                          child: Text('USD (\$)'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'EUR',
-                          child: Text('EUR (€)'),
-                        ),
+                        DropdownMenuItem(value: 'KRW', child: Text('KRW (₩)')),
+                        DropdownMenuItem(value: 'JPY', child: Text('JPY (¥)')),
+                        DropdownMenuItem(value: 'USD', child: Text('USD (\$)')),
+                        DropdownMenuItem(value: 'EUR', child: Text('EUR (€)')),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -356,16 +334,16 @@ void showWorkspaceSettingsDialog(
                         }
                       },
                     ),
-                    const SizedBox(height: 16),
+                    Gaps.h16,
                     Text(
                       '커버 이미지 업로드',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    Gaps.h6,
                     GestureDetector(
                       onTap: () async {
                         try {
@@ -390,38 +368,36 @@ void showWorkspaceSettingsDialog(
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
+                          horizontal: AppSpacing.s16,
+                          vertical: AppSpacing.s14,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF9FAFB),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey.shade200),
+                          color: colors.surface,
+                          borderRadius: AppDecorations.borderLarge,
+                          border: Border.all(color: colors.border),
                         ),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
+                                horizontal: AppSpacing.s10,
+                                vertical: AppSpacing.s6,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: Colors.grey.shade300,
-                                ),
+                                color: colors.surface,
+                                borderRadius: AppDecorations.borderSmall,
+                                border: Border.all(color: colors.border),
                               ),
                               child: Text(
                                 '파일 선택',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            Gaps.w12,
                             Expanded(
                               child: Text(
                                 selectedImageName ??
@@ -430,7 +406,7 @@ void showWorkspaceSettingsDialog(
                                         : '선택한 파일 없음'),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -441,20 +417,32 @@ void showWorkspaceSettingsDialog(
                     ),
                     if (pickedImageFile != null ||
                         (hasCover && !isImageDeleted)) ...[
-                      const SizedBox(height: 12),
+                      Gaps.h12,
                       Stack(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: AppDecorations.borderMedium,
                             child: Container(
                               width: double.infinity,
                               height: 120,
-                              color: Colors.grey.shade100,
+                              color: colors.catBackground,
                               child:
                                   pickedImageFile != null
                                       ? Image.file(
                                         File(pickedImageFile!.path),
                                         fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (_, __, ___) => Container(
+                                              decoration: BoxDecoration(
+                                                color: colors.catBackground,
+                                              ),
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons.broken_image,
+                                                  color: colors.textSecondary,
+                                                ),
+                                              ),
+                                            ),
                                       )
                                       : Image.network(
                                         getCoverImageUrl(
@@ -462,10 +450,15 @@ void showWorkspaceSettingsDialog(
                                         ),
                                         fit: BoxFit.cover,
                                         errorBuilder:
-                                            (_, __, ___) => const Center(
-                                              child: Icon(
-                                                Icons.broken_image,
-                                                color: Colors.grey,
+                                            (_, __, ___) => Container(
+                                              decoration: BoxDecoration(
+                                                color: colors.catBackground,
+                                              ),
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons.broken_image,
+                                                  color: colors.textSecondary,
+                                                ),
                                               ),
                                             ),
                                       ),
@@ -485,8 +478,8 @@ void showWorkspaceSettingsDialog(
                                 });
                               },
                               child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
+                                padding: const EdgeInsets.all(AppSpacing.s4),
+                                decoration: BoxDecoration(
                                   color: Colors.black54,
                                   shape: BoxShape.circle,
                                 ),
@@ -501,31 +494,29 @@ void showWorkspaceSettingsDialog(
                         ],
                       ),
                     ],
-                    const SizedBox(height: 24),
+                    Gaps.h24,
                     Row(
                       children: [
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => Navigator.pop(context),
                             style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 14,
-                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              side: BorderSide(color: Colors.grey.shade300),
+                              side: BorderSide(color: colors.border),
                             ),
                             child: Text(
                               '취소',
                               style: TextStyle(
-                                color: AppColors.textSecondary,
+                                color: colors.textSecondary,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        Gaps.w12,
                         Expanded(
                           child: ElevatedButton(
                             onPressed: () async {
@@ -550,9 +541,10 @@ void showWorkspaceSettingsDialog(
                                     country: country,
                                     city: city,
                                     existingCoverPath: existingCoverPath,
-                                    pickedImageFile: pickedImageFile != null
-                                        ? File(pickedImageFile!.path)
-                                        : null,
+                                    pickedImageFile:
+                                        pickedImageFile != null
+                                            ? File(pickedImageFile!.path)
+                                            : null,
                                     isImageDeleted: isImageDeleted,
                                   );
 
@@ -561,9 +553,7 @@ void showWorkspaceSettingsDialog(
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text(
-                                          '여행 정보가 성공적으로 수정되었습니다.',
-                                        ),
+                                        content: Text('여행 정보가 성공적으로 수정되었습니다.'),
                                       ),
                                     );
                                   }
@@ -582,11 +572,9 @@ void showWorkspaceSettingsDialog(
                               );
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: colors.primary,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 14,
-                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -600,27 +588,31 @@ void showWorkspaceSettingsDialog(
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    const Divider(color: Color(0xFFE2E8F0), height: 1),
-                    const SizedBox(height: 20),
+                    Gaps.h20,
+                    Divider(color: colors.border, height: 1),
+                    Gaps.h20,
                     Text(
                       '여행을 삭제하면 사진, 일정, 장소, 경비 기록이 모두 함께 삭제됩니다. 삭제 후에는 되돌릴 수 없습니다.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                         height: 1.5,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    Gaps.h12,
                     ElevatedButton(
                       onPressed: () async {
-                        await deleteTripWorkspace(context, ref, workspace.trip.id);
+                        await deleteTripWorkspace(
+                          context,
+                          ref,
+                          workspace.trip.id,
+                        );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFEF2F2),
-                        foregroundColor: const Color(0xFFEF4444),
-                        side: const BorderSide(color: Color(0xFFFCA5A5)),
+                        backgroundColor: colors.dangerLight,
+                        foregroundColor: colors.danger,
+                        side: BorderSide(color: colors.danger),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -686,9 +678,7 @@ Future<void> leaveTripWorkspace(
       },
       failure: (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
                 '여행 나가기 실패: ${e.toString().replaceAll('Exception: ', '')}',
@@ -729,9 +719,10 @@ Future<void> deleteTripWorkspace(
   );
 
   if (confirm == true) {
-    final result = await ref
-        .read(tripWorkspaceViewModelProvider(tripId).notifier)
-        .deleteTrip();
+    final result =
+        await ref
+            .read(tripWorkspaceViewModelProvider(tripId).notifier)
+            .deleteTrip();
 
     result.when(
       success: (_) {
@@ -745,9 +736,7 @@ Future<void> deleteTripWorkspace(
       },
       failure: (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
                 '여행 삭제 실패: ${e.toString().replaceAll('Exception: ', '')}',

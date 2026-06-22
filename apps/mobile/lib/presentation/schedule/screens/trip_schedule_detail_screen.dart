@@ -7,6 +7,7 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
@@ -67,15 +68,21 @@ class _TripScheduleDetailScreenState
 
   String _getCategoryIcon(String category) {
     switch (category.toLowerCase()) {
-      case 'food': return '🍔';
+      case 'food':
+        return '🍔';
       case 'hotel':
-      case 'lodging': return '🏨';
+      case 'lodging':
+        return '🏨';
       case 'sightseeing':
-      case 'attraction': return '🏰';
-      case 'shopping': return '🛍️';
+      case 'attraction':
+        return '🏰';
+      case 'shopping':
+        return '🛍️';
       case 'transport':
-      case 'flight': return '✈️';
-      default: return '📍';
+      case 'flight':
+        return '✈️';
+      default:
+        return '📍';
     }
   }
 
@@ -89,9 +96,10 @@ class _TripScheduleDetailScreenState
     if (!mounted) return;
     result.when(
       success: (_) {},
-      failure: (error) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      ),
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString()))),
     );
   }
 
@@ -101,10 +109,7 @@ class _TripScheduleDetailScreenState
     if (index < 0 || index >= newLinks.length) return;
     newLinks.removeAt(index);
 
-    final newPacked = jsonEncode({
-      'memo': meta.memo,
-      'links': newLinks,
-    });
+    final newPacked = jsonEncode({'memo': meta.memo, 'links': newLinks});
 
     final tripRepo = sl<TripRepository>();
     final result = await tripRepo.updateSchedule(
@@ -120,9 +125,9 @@ class _TripScheduleDetailScreenState
       },
       failure: (error) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('링크 삭제 실패: $error')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('링크 삭제 실패: $error')));
         }
       },
     );
@@ -130,30 +135,47 @@ class _TripScheduleDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    final workspaceState = ref.watch(tripWorkspaceViewModelProvider(widget.tripId));
+    final workspaceState = ref.watch(
+      tripWorkspaceViewModelProvider(widget.tripId),
+    );
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return workspaceState.when(
-      initial: () => Scaffold(
-        backgroundColor: colors.background,
-        body: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-      ),
-      loading: () => Scaffold(
-        backgroundColor: colors.background,
-        body: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-      ),
-      error: (msg) => Scaffold(
-        backgroundColor: colors.background,
-        body: Center(child: Text(msg)),
-      ),
+      initial:
+          () => Scaffold(
+            backgroundColor: colors.background,
+            body: const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          ),
+      loading:
+          () => Scaffold(
+            backgroundColor: colors.background,
+            body: const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          ),
+      error:
+          (msg) => Scaffold(
+            backgroundColor: colors.background,
+            body: Center(child: Text(msg)),
+          ),
       success: (workspace) {
         final schedule = workspace.schedules.firstWhere(
           (s) => s.id == widget.scheduleId,
-          orElse: () => const ScheduleItem(
-            id: '', tripId: '', title: '삭제된 일정', description: '',
-            startAt: '', endAt: '', sortOrder: 0, createdBy: '', status: 'confirmed',
-          ),
+          orElse:
+              () => const ScheduleItem(
+                id: '',
+                tripId: '',
+                title: '삭제된 일정',
+                description: '',
+                startAt: '',
+                endAt: '',
+                sortOrder: 0,
+                createdBy: '',
+                status: 'confirmed',
+              ),
         );
 
         if (schedule.id.isEmpty) {
@@ -164,24 +186,39 @@ class _TripScheduleDetailScreenState
         }
 
         final isWishlist = schedule.status == 'wishlist';
-        final associatedPlace = schedule.placeId != null
-            ? workspace.places.where((p) => p.id == schedule.placeId).firstOrNull
-            : null;
-        final associatedExpenses = workspace.expenses.where((e) => e.scheduleId == schedule.id).toList();
-        final totalExpenseAmount = associatedExpenses.fold<double>(0.0, (sum, e) => sum + e.amountBase);
+        final associatedPlace =
+            schedule.placeId != null
+                ? workspace.places
+                    .where((p) => p.id == schedule.placeId)
+                    .firstOrNull
+                : null;
+        final associatedExpenses =
+            workspace.expenses
+                .where((e) => e.scheduleId == schedule.id)
+                .toList();
+        final totalExpenseAmount = associatedExpenses.fold<double>(
+          0.0,
+          (sum, e) => sum + e.amountBase,
+        );
 
-        final votes = workspace.scheduleVotes.where((v) => v.scheduleId == schedule.id).toList();
+        final votes =
+            workspace.scheduleVotes
+                .where((v) => v.scheduleId == schedule.id)
+                .toList();
         final yesVotes = votes.where((v) => v.vote).length;
         final noVotes = votes.where((v) => !v.vote).length;
 
-        final associatedPhotos = workspace.photos.where((p) => p.scheduleId == schedule.id).toList();
-        final firstSchedulePhoto = associatedPhotos.isNotEmpty ? associatedPhotos.first : null;
+        final associatedPhotos =
+            workspace.photos.where((p) => p.scheduleId == schedule.id).toList();
+        final firstSchedulePhoto =
+            associatedPhotos.isNotEmpty ? associatedPhotos.first : null;
 
         String? resolvedHeroImageUrl;
         if (firstSchedulePhoto != null) {
-          resolvedHeroImageUrl = firstSchedulePhoto.displayUrl.isNotEmpty
-              ? firstSchedulePhoto.displayUrl
-              : firstSchedulePhoto.thumbnailUrl;
+          resolvedHeroImageUrl =
+              firstSchedulePhoto.displayUrl.isNotEmpty
+                  ? firstSchedulePhoto.displayUrl
+                  : firstSchedulePhoto.thumbnailUrl;
         } else {
           String rawCover = '';
           final scheduleDesc = schedule.description;
@@ -189,11 +226,15 @@ class _TripScheduleDetailScreenState
             try {
               final parsed = jsonDecode(scheduleDesc);
               final memoStr = parsed['memo'] as String? ?? '';
-              final match = RegExp(r'^\[coverImage:\s*([^\]]+)\]').firstMatch(memoStr);
+              final match = RegExp(
+                r'^\[coverImage:\s*([^\]]+)\]',
+              ).firstMatch(memoStr);
               if (match != null) rawCover = match.group(1) ?? '';
             } catch (_) {}
           } else {
-            final match = RegExp(r'^\[coverImage:\s*([^\]]+)\]').firstMatch(scheduleDesc);
+            final match = RegExp(
+              r'^\[coverImage:\s*([^\]]+)\]',
+            ).firstMatch(scheduleDesc);
             if (match != null) rawCover = match.group(1) ?? '';
           }
 
@@ -203,20 +244,28 @@ class _TripScheduleDetailScreenState
 
           if (rawCover.isNotEmpty) {
             if (rawCover.startsWith('/')) {
-              final pathOnly = rawCover.replaceFirst('/api/places/photo?name=', '');
-              resolvedHeroImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(pathOnly);
+              final pathOnly = rawCover.replaceFirst(
+                '/api/places/photo?name=',
+                '',
+              );
+              resolvedHeroImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(
+                pathOnly,
+              );
             } else {
               resolvedHeroImageUrl = toPublicStorageUrl(rawCover);
             }
           } else if (associatedPlace != null) {
-            resolvedHeroImageUrl = Config.googlePlacesPhotoUrl(associatedPlace.name);
+            resolvedHeroImageUrl = Config.googlePlacesPhotoUrl(
+              associatedPlace.name,
+            );
           }
         }
 
         final userAccess = resolveTripMemberAccess(workspace, _currentUserId);
         final userMember = userAccess.member;
         final isViewer = userMember.role == 'viewer';
-        final bool canEditOrDelete = userMember.role == 'owner' || schedule.createdBy == _currentUserId;
+        final bool canEditOrDelete =
+            userMember.role == 'owner' || schedule.createdBy == _currentUserId;
 
         final meta = parseScheduleMeta(schedule.description);
         final dateStr = scheduleFullDateLabel(schedule);
@@ -244,7 +293,10 @@ class _TripScheduleDetailScreenState
               SliverList(
                 delegate: SliverChildListDelegate([
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 20.0,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -259,20 +311,45 @@ class _TripScheduleDetailScreenState
                           isViewer: isViewer,
                           currentUserId: _currentUserId,
                         ),
-                        const SizedBox(height: 16),
+                        Gaps.h16,
                         if (isWishlist) ...[
-                          _buildWishlistVoteCard(colors, isDark, yesVotes, noVotes, votes, workspace, schedule),
-                          const SizedBox(height: 16),
+                          _buildWishlistVoteCard(
+                            colors,
+                            isDark,
+                            yesVotes,
+                            noVotes,
+                            votes,
+                            workspace,
+                            schedule,
+                          ),
+                          Gaps.h16,
                         ],
                         if (associatedPlace != null) ...[
-                          _buildAssociatedPlaceCard(colors, associatedPlace, isViewer, workspace, isWishlist),
-                          const SizedBox(height: 16),
+                          _buildAssociatedPlaceCard(
+                            colors,
+                            associatedPlace,
+                            isViewer,
+                            workspace,
+                            isWishlist,
+                          ),
+                          Gaps.h16,
                         ],
-                        _buildShareLinksCard(colors, isDark, meta, schedule, isViewer),
-                        const SizedBox(height: 16),
+                        _buildShareLinksCard(
+                          colors,
+                          isDark,
+                          meta,
+                          schedule,
+                          isViewer,
+                        ),
+                        Gaps.h16,
                         if (!isWishlist) ...[
-                          _buildAssociatedExpensesCard(colors, associatedExpenses, workspace, totalExpenseAmount),
-                          const SizedBox(height: 16),
+                          _buildAssociatedExpensesCard(
+                            colors,
+                            associatedExpenses,
+                            workspace,
+                            totalExpenseAmount,
+                          ),
+                          Gaps.h16,
                         ],
                         PhotoUploadSection(
                           tripId: widget.tripId,
@@ -305,16 +382,37 @@ class _TripScheduleDetailScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('일정 찬반 투표', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: colors.textPrimary)),
-          const SizedBox(height: 16),
+          Text(
+            '일정 찬반 투표',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: colors.textPrimary,
+            ),
+          ),
+          Gaps.h16,
           Row(
             children: [
               Expanded(
                 child: Column(
                   children: [
-                    Text('찬성', style: TextStyle(fontSize: 13, color: colors.success, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 4),
-                    Text('$yesVotes 명', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: colors.success)),
+                    Text(
+                      '찬성',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.success,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Gaps.h4,
+                    Text(
+                      '$yesVotes 명',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: colors.success,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -322,9 +420,23 @@ class _TripScheduleDetailScreenState
               Expanded(
                 child: Column(
                   children: [
-                    Text('반대', style: TextStyle(fontSize: 13, color: colors.danger, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 4),
-                    Text('$noVotes 명', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: colors.danger)),
+                    Text(
+                      '반대',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Gaps.h4,
+                    Text(
+                      '$noVotes 명',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: colors.danger,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -336,29 +448,39 @@ class _TripScheduleDetailScreenState
               Expanded(
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF1A2D22) : AppColors.successLight,
+                    backgroundColor: colors.successLight,
                     foregroundColor: colors.success,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: AppSpacing.v12,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppDecorations.borderMedium,
+                    ),
                   ),
                   icon: const Icon(Icons.thumb_up_alt_rounded, size: 18),
-                  label: const Text('찬성', style: TextStyle(fontWeight: FontWeight.w600)),
+                  label: const Text(
+                    '찬성',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   onPressed: () => _voteOnWishlist(schedule.id, true),
                 ),
               ),
-              const SizedBox(width: 12),
+              Gaps.w12,
               Expanded(
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF2D1A1A) : AppColors.dangerLight,
+                    backgroundColor: colors.dangerLight,
                     foregroundColor: colors.danger,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: AppSpacing.v12,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppDecorations.borderMedium,
+                    ),
                   ),
                   icon: const Icon(Icons.thumb_down_alt_rounded, size: 18),
-                  label: const Text('반대', style: TextStyle(fontWeight: FontWeight.w600)),
+                  label: const Text(
+                    '반대',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   onPressed: () => _voteOnWishlist(schedule.id, false),
                 ),
               ),
@@ -366,8 +488,15 @@ class _TripScheduleDetailScreenState
           ),
           if (votes.isNotEmpty) ...[
             Divider(height: 20, thickness: 1, color: colors.border),
-            Text('참여 현황', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textSecondary)),
-            const SizedBox(height: 10),
+            Text(
+              '참여 현황',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.textSecondary,
+              ),
+            ),
+            Gaps.h10,
             ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -376,17 +505,34 @@ class _TripScheduleDetailScreenState
                 final voteItem = votes[idx];
                 final member = workspace.members.firstWhere(
                   (m) => m.id == voteItem.userId,
-                  orElse: () => TripMember(id: voteItem.userId, name: '동행자', role: 'viewer', status: 'accepted'),
+                  orElse:
+                      () => TripMember(
+                        id: voteItem.userId,
+                        name: '동행자',
+                        role: 'viewer',
+                        status: 'accepted',
+                      ),
                 );
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4.0),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(member.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                      Text(
+                        member.name,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary,
+                        ),
+                      ),
                       Text(
                         voteItem.vote ? '가고싶음' : '보류',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: voteItem.vote ? colors.primary : colors.danger),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: voteItem.vote ? colors.primary : colors.danger,
+                        ),
                       ),
                     ],
                   ),
@@ -410,12 +556,23 @@ class _TripScheduleDetailScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('연동된 여행 장소', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: colors.textPrimary)),
-          const SizedBox(height: 14),
+          Text(
+            '연동된 여행 장소',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: colors.textPrimary,
+            ),
+          ),
+          Gaps.h14,
           InkWell(
             onTap: () async {
-              final query = Uri.encodeComponent('${associatedPlace.name} ${associatedPlace.address}');
-              final url = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
+              final query = Uri.encodeComponent(
+                '${associatedPlace.name} ${associatedPlace.address}',
+              );
+              final url = Uri.parse(
+                'https://www.google.com/maps/search/?api=1&query=$query',
+              );
               if (await canLaunchUrl(url)) {
                 await launchUrl(url, mode: LaunchMode.externalApplication);
               }
@@ -426,39 +583,56 @@ class _TripScheduleDetailScreenState
               child: Row(
                 children: [
                   Container(
-                    width: 46, height: 46, alignment: Alignment.center,
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text(_getCategoryIcon(associatedPlace.category), style: const TextStyle(fontSize: 22)),
+                    child: Text(
+                      _getCategoryIcon(associatedPlace.category),
+                      style: const TextStyle(fontSize: 22),
+                    ),
                   ),
-                  const SizedBox(width: 14),
+                  Gaps.w14,
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           associatedPlace.name,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.textPrimary),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: colors.textPrimary,
+                          ),
                         ),
-                        const SizedBox(height: 4),
+                        Gaps.h4,
                         Text(
                           associatedPlace.address,
-                          style: TextStyle(fontSize: 12, color: colors.textSecondary),
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.open_in_new_rounded, size: 16, color: colors.textLight),
+                  Gaps.w8,
+                  Icon(
+                    Icons.open_in_new_rounded,
+                    size: 16,
+                    color: colors.textLight,
+                  ),
                 ],
               ),
             ),
           ),
           if (!isWishlist) ...[
-            const SizedBox(height: 16),
+            Gaps.h16,
             PlaceRatingsSection(
               place: associatedPlace,
               members: workspace.members,
@@ -485,24 +659,46 @@ class _TripScheduleDetailScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('🔗 관련 공유 링크', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: colors.textPrimary)),
+              Text(
+                '🔗 관련 공유 링크',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: colors.textPrimary,
+                ),
+              ),
               if (!isViewer)
                 InkWell(
-                  onTap: () => AddLinkBottomSheet.show(context: context, schedule: schedule, tripId: widget.tripId),
-                  borderRadius: BorderRadius.circular(8),
+                  onTap:
+                      () => AddLinkBottomSheet.show(
+                        context: context,
+                        schedule: schedule,
+                        tripId: widget.tripId,
+                      ),
+                  borderRadius: AppDecorations.borderSmall,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Text('+ 추가', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.primary)),
+                    padding: AppSpacing.chip,
+                    child: Text(
+                      '+ 추가',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
+                      ),
+                    ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 14),
+          Gaps.h14,
           if (meta.links.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: Center(
-                child: Text('등록된 유튜브 또는 블로그 링크가 없습니다.', style: TextStyle(fontSize: 12, color: colors.textSecondary)),
+                child: Text(
+                  '등록된 유튜브 또는 블로그 링크가 없습니다.',
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                ),
               ),
             )
           else
@@ -510,7 +706,8 @@ class _TripScheduleDetailScreenState
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: meta.links.length,
-              separatorBuilder: (context, idx) => Divider(color: colors.border, height: 18),
+              separatorBuilder:
+                  (context, idx) => Divider(color: colors.border, height: 18),
               itemBuilder: (context, idx) {
                 final link = meta.links[idx];
                 final type = link['type'] as String? ?? 'youtube';
@@ -521,46 +718,82 @@ class _TripScheduleDetailScreenState
                 return Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: isYoutube
-                            ? (isDark ? const Color(0xFF2D1A1A) : Colors.red.shade50)
-                            : (isDark ? const Color(0xFF1A2D22) : Colors.green.shade50),
-                        borderRadius: BorderRadius.circular(8),
+                        color:
+                            isYoutube
+                                ? (isDark
+                                    ? const Color(0xFF2D1A1A)
+                                    : Colors.red.shade50)
+                                : (isDark
+                                    ? const Color(0xFF1A2D22)
+                                    : Colors.green.shade50),
+                        borderRadius: AppDecorations.borderSmall,
                       ),
                       child: Icon(
-                        isYoutube ? Icons.play_circle_fill_rounded : Icons.article_rounded,
+                        isYoutube
+                            ? Icons.play_circle_fill_rounded
+                            : Icons.article_rounded,
                         size: 14,
-                        color: isYoutube
-                            ? (isDark ? Colors.redAccent.shade100 : Colors.red.shade700)
-                            : (isDark ? Colors.green.shade300 : Colors.green.shade700),
+                        color:
+                            isYoutube
+                                ? (isDark
+                                    ? Colors.redAccent.shade100
+                                    : Colors.red.shade700)
+                                : (isDark
+                                    ? Colors.green.shade300
+                                    : Colors.green.shade700),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    Gaps.w10,
                     Expanded(
                       child: GestureDetector(
                         onTap: () async {
                           final uri = Uri.parse(url);
                           if (await canLaunchUrl(uri)) {
-                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                            await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
                           }
                         },
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              comment.isNotEmpty ? comment : (isYoutube ? '유튜브 비디오 보기' : '블로그 리뷰 보기'),
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
+                              comment.isNotEmpty
+                                  ? comment
+                                  : (isYoutube ? '유튜브 비디오 보기' : '블로그 리뷰 보기'),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(url, style: TextStyle(fontSize: 10, color: colors.textLight), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Gaps.h2,
+                            Text(
+                              url,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: colors.textLight,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
                       ),
                     ),
                     if (!isViewer)
                       IconButton(
-                        icon: Icon(Icons.delete_outline_rounded, color: colors.textLight, size: 18),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: colors.textLight,
+                          size: 18,
+                        ),
                         onPressed: () => _removeLink(schedule, idx),
                       ),
                   ],
@@ -585,15 +818,25 @@ class _TripScheduleDetailScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('연동 경비 지출', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: colors.textPrimary)),
+              Text(
+                '연동 경비 지출',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: colors.textPrimary,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 14),
+          Gaps.h14,
           if (associatedExpenses.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: Center(
-                child: Text('이 일정과 관련된 경비 지출이 없습니다.', style: TextStyle(fontSize: 12, color: colors.textSecondary)),
+                child: Text(
+                  '이 일정과 관련된 경비 지출이 없습니다.',
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                ),
               ),
             )
           else ...[
@@ -605,7 +848,13 @@ class _TripScheduleDetailScreenState
                 final exp = associatedExpenses[idx];
                 final payer = workspace.members.firstWhere(
                   (m) => m.id == exp.paidBy,
-                  orElse: () => TripMember(id: exp.paidBy, name: '동행자', role: 'viewer', status: 'accepted'),
+                  orElse:
+                      () => TripMember(
+                        id: exp.paidBy,
+                        name: '동행자',
+                        role: 'viewer',
+                        status: 'accepted',
+                      ),
                 );
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6.0),
@@ -616,15 +865,34 @@ class _TripScheduleDetailScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(exp.title, style: TextStyle(fontSize: 13, color: colors.textPrimary, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 2),
-                            Text('결제자: ${payer.name}', style: TextStyle(fontSize: 10, color: colors.textSecondary)),
+                            Text(
+                              exp.title,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Gaps.h2,
+                            Text(
+                              '결제자: ${payer.name}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: colors.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       Text(
                         '${currencySymbol(exp.currency)} ${exp.totalAmount.toStringAsFixed(0)}',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: colors.textPrimary),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary,
+                        ),
                       ),
                     ],
                   ),
@@ -635,10 +903,21 @@ class _TripScheduleDetailScreenState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('원화 정산 기준 총합', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textSecondary)),
+                Text(
+                  '원화 정산 기준 총합',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                  ),
+                ),
                 Text(
                   '총 ${totalExpenseAmount.toStringAsFixed(0)} ${workspace.trip.baseCurrency}',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: colors.danger),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: colors.danger,
+                  ),
                 ),
               ],
             ),

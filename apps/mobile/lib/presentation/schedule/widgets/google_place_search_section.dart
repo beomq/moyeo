@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
 
 class GooglePlaceInfo {
@@ -36,10 +38,12 @@ class GooglePlaceSearchSection extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<GooglePlaceSearchSection> createState() => _GooglePlaceSearchSectionState();
+  ConsumerState<GooglePlaceSearchSection> createState() =>
+      _GooglePlaceSearchSectionState();
 }
 
-class _GooglePlaceSearchSectionState extends ConsumerState<GooglePlaceSearchSection> {
+class _GooglePlaceSearchSectionState
+    extends ConsumerState<GooglePlaceSearchSection> {
   final _googleSearchController = TextEditingController();
   List<dynamic> _searchResults = [];
   bool _isSearching = false;
@@ -51,49 +55,57 @@ class _GooglePlaceSearchSectionState extends ConsumerState<GooglePlaceSearchSect
   }
 
   InputDecoration _inputDeco(String hintText) {
+    final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InputDecoration(
       filled: true,
-      fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+      fillColor: isDark ? colors.border : colors.background,
       hintText: hintText,
-      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+      hintStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderRadius: AppDecorations.borderLarge,
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: AppBorders.widthRegular,
+        ),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.s16,
+        vertical: AppSpacing.s14,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: AppSpacing.all14,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E24) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? colors.border : colors.surface,
+        borderRadius: AppDecorations.borderLarge,
         border: Border.all(
-          color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade100,
+          color: isDark ? colors.borderDark : colors.border,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             '구글맵 장소 연동 (선택)',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
             ),
           ),
-          const SizedBox(height: 8),
+          Gaps.h8,
           Row(
             children: [
               Expanded(
@@ -103,57 +115,60 @@ class _GooglePlaceSearchSectionState extends ConsumerState<GooglePlaceSearchSect
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
-              const SizedBox(width: 8),
+              Gaps.w8,
               ElevatedButton(
-                onPressed: _isSearching
-                    ? null
-                    : () async {
-                        final query = _googleSearchController.text.trim();
-                        if (query.isEmpty) return;
+                onPressed:
+                    _isSearching
+                        ? null
+                        : () async {
+                          final query = _googleSearchController.text.trim();
+                          if (query.isEmpty) return;
 
-                        final prefix = widget.tripTitle
-                            .replaceAll(RegExp(r'\s*여행\s*$'), '')
-                            .trim();
+                          final prefix =
+                              widget.tripTitle
+                                  .replaceAll(RegExp(r'\s*여행\s*$'), '')
+                                  .trim();
 
-                        setState(() {
-                          _isSearching = true;
-                          _searchResults = [];
-                        });
+                          setState(() {
+                            _isSearching = true;
+                            _searchResults = [];
+                          });
 
-                        final searchQuery = prefix.isNotEmpty && !query.startsWith(prefix)
-                            ? '$prefix $query'
-                            : query;
+                          final searchQuery =
+                              prefix.isNotEmpty && !query.startsWith(prefix)
+                                  ? '$prefix $query'
+                                  : query;
 
-                        try {
-                          final result = await ref
-                              .read(tripRepositoryProvider)
-                              .searchGooglePlaces(searchQuery);
+                          try {
+                            final result = await ref
+                                .read(tripRepositoryProvider)
+                                .searchGooglePlaces(searchQuery);
 
-                          result.when(
-                            success: (results) {
-                              if (!mounted) return;
-                              setState(() {
-                                _searchResults = results;
-                              });
-                            },
-                            failure: (e) {
-                              throw e;
-                            },
-                          );
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('장소 검색 실패: $e')),
+                            result.when(
+                              success: (results) {
+                                if (!mounted) return;
+                                setState(() {
+                                  _searchResults = results;
+                                });
+                              },
+                              failure: (e) {
+                                throw e;
+                              },
                             );
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('장소 검색 실패: $e')),
+                              );
+                            }
+                          } finally {
+                            if (mounted) {
+                              setState(() {
+                                _isSearching = false;
+                              });
+                            }
                           }
-                        } finally {
-                          if (mounted) {
-                            setState(() {
-                              _isSearching = false;
-                            });
-                          }
-                        }
-                      },
+                        },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -162,54 +177,64 @@ class _GooglePlaceSearchSectionState extends ConsumerState<GooglePlaceSearchSect
                     vertical: 12,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                   ),
                   elevation: 0,
                 ),
-                child: _isSearching
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                child:
+                    _isSearching
+                        ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                        : const Text(
+                          '검색',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
                         ),
-                      )
-                    : const Text(
-                        '검색',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
               ),
             ],
           ),
           if (_searchResults.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            Gaps.h8,
             Container(
               constraints: const BoxConstraints(maxHeight: 150),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(12),
+                color:
+                    isDark ? colors.border : colors.background,
+                borderRadius: AppDecorations.borderMedium,
                 border: Border.all(
-                  color: isDark ? const Color(0xFF2E2E38) : const Color(0xFFE2E8F0),
+                  color:
+                      isDark
+                          ? colors.borderDark
+                          : colors.border,
                 ),
               ),
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: _searchResults.length,
-                separatorBuilder: (context, index) => Divider(
-                  height: 1,
-                  color: isDark ? const Color(0xFF2E2E38) : const Color(0xFFE2E8F0),
-                ),
+                separatorBuilder:
+                    (context, index) => Divider(
+                      height: 1,
+                      color:
+                          isDark
+                              ? colors.borderDark
+                              : colors.border,
+                    ),
                 itemBuilder: (context, index) {
                   final item = _searchResults[index];
                   final photoName = item['photoName'] as String?;
                   final coverImage = item['coverImage'] ?? '';
-                  final finalPhoto = photoName != null
-                      ? Config.googlePlacesPhotoUrl(photoName)
-                      : coverImage;
+                  final finalPhoto =
+                      photoName != null
+                          ? Config.googlePlacesPhotoUrl(photoName)
+                          : coverImage;
 
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -223,16 +248,17 @@ class _GooglePlaceSearchSectionState extends ConsumerState<GooglePlaceSearchSect
                         width: 36,
                         height: 36,
                         fit: BoxFit.cover,
-                        errorWidget: (context, url, err) => Container(
-                          width: 36,
-                          height: 36,
-                          color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade200,
-                          child: Icon(
-                            Icons.place_outlined,
-                            size: 16,
-                            color: isDark ? const Color(0xFF6B6B80) : Colors.grey,
-                          ),
-                        ),
+                        errorWidget:
+                            (context, url, err) => Container(
+                              width: 36,
+                              height: 36,
+                              color: colors.border,
+                              child: Icon(
+                                Icons.place_outlined,
+                                size: 16,
+                                color: colors.textLight,
+                              ),
+                            ),
                       ),
                     ),
                     title: Text(
@@ -244,9 +270,9 @@ class _GooglePlaceSearchSectionState extends ConsumerState<GooglePlaceSearchSect
                     ),
                     subtitle: Text(
                       item['address'] ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

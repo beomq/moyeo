@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/storage_url.dart';
@@ -107,7 +108,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                 height: 26,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
+                  border: Border.all(color: colors.background, width: 1.5),
                   color: Colors.grey[300],
                 ),
                 child: ClipOval(
@@ -139,7 +140,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.grey[200],
-                  border: Border.all(color: Colors.white, width: 1.5),
+                  border: Border.all(color: colors.background, width: 1.5),
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -190,7 +191,10 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
     final colors = AppColors.of(context);
 
     return AppCard(
-      margin: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 4.0),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s24,
+        vertical: AppSpacing.s4,
+      ),
       padding: EdgeInsets.zero,
       onTap: () => context.go('/trips/${widget.trip.id}'),
       child: ClipRRect(
@@ -294,7 +298,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      Gaps.h4,
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
@@ -309,7 +313,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                             ),
                           ),
                           if (engTitle.isNotEmpty) ...[
-                            const SizedBox(width: 8),
+                            Gaps.w8,
                             Text(
                               engTitle,
                               style: const TextStyle(
@@ -328,7 +332,10 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
               ],
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s14,
+              ),
               child: Row(
                 children: [
                   if (_mainTripMembers != null && _mainTripMembers!.isNotEmpty)
@@ -347,7 +354,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                  const SizedBox(width: 10),
+                  Gaps.w10,
                   Expanded(
                     child: Text(
                       _mainTripMembers != null
@@ -360,7 +367,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  Gaps.w8,
                   Container(
                     width: 28,
                     height: 28,

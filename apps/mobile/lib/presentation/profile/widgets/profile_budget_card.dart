@@ -1,23 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
 
 class ProfileBudgetCard extends StatelessWidget {
   final MyPageStats stats;
 
-  const ProfileBudgetCard({
-    super.key,
-    required this.stats,
-  });
+  const ProfileBudgetCard({super.key, required this.stats});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: AppSpacing.all20,
       decoration: BoxDecoration(
         color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppDecorations.borderXLarge,
         border: Border.all(
           color: AppColors.of(context).border.withValues(alpha: 0.5),
         ),
@@ -41,7 +39,7 @@ class ProfileBudgetCard extends StatelessWidget {
               letterSpacing: 0.8,
             ),
           ),
-          const SizedBox(height: 12),
+          Gaps.h12,
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -59,9 +57,9 @@ class ProfileBudgetCard extends StatelessWidget {
                 stats.isLoading
                     ? "..."
                     : CurrencyUtil.formatAmount(
-                        stats.totalSpending,
-                        stats.baseCurrency,
-                      ),
+                      stats.totalSpending,
+                      stats.baseCurrency,
+                    ),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -70,13 +68,10 @@ class ProfileBudgetCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          Gaps.h4,
           const Text(
             '등록된 모든 여행 경비의 합산(기준 통화 환산)',
-            style: TextStyle(
-              fontSize: 10,
-              color: AppColors.textLight,
-            ),
+            style: TextStyle(fontSize: 10, color: AppColors.textLight),
           ),
         ],
       ),

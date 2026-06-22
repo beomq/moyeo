@@ -11,7 +11,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     if (state.ratesLoading) {
       return Container(
         height: 146,
@@ -21,23 +21,24 @@ class DashboardFxCalculatorCard extends StatelessWidget {
           border: Border.all(
             color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
           ),
-          boxShadow: isDark
-              ? []
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+          boxShadow:
+              isDark
+                  ? []
+                  : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
         ),
-        child: const Center(
+        child: Center(
           child: SizedBox(
             width: 24,
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.primary,
+              color: AppColors.of(context).primary,
             ),
           ),
         ),
@@ -67,15 +68,16 @@ class DashboardFxCalculatorCard extends StatelessWidget {
           border: Border.all(
             color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
           ),
-          boxShadow: isDark
-              ? []
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+          boxShadow:
+              isDark
+                  ? []
+                  : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,11 +86,15 @@ class DashboardFxCalculatorCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF064E3B)
-                        : const Color(0xFFECFDF5),
+                    color:
+                        isDark
+                            ? const Color(0xFF064E3B)
+                            : const Color(0xFFECFDF5),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -96,26 +102,30 @@ class DashboardFxCalculatorCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: isDark
-                          ? const Color(0xFF34D399)
-                          : const Color(0xFF059669),
+                      color:
+                          isDark
+                              ? const Color(0xFF34D399)
+                              : const Color(0xFF059669),
                     ),
                   ),
                 ),
                 Icon(
                   Icons.calculate_outlined,
                   size: 20,
-                  color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                  color:
+                      isDark
+                          ? const Color(0xFF34D399)
+                          : const Color(0xFF059669),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             Text(
               displayText,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary,
+                color: AppColors.of(context).textPrimary,
               ),
             ),
             const Spacer(),
@@ -124,16 +134,16 @@ class DashboardFxCalculatorCard extends StatelessWidget {
               children: [
                 Text(
                   isFallback ? '오프라인 기준 환율' : '$target → $userBase 기준',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textSecondary,
+                    color: AppColors.of(context).textSecondary,
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 10,
-                  color: AppColors.textSecondary,
+                  color: AppColors.of(context).textSecondary,
                 ),
               ],
             ),
@@ -159,13 +169,16 @@ class _FxCalculatorBottomSheet extends StatefulWidget {
   const _FxCalculatorBottomSheet({required this.state});
 
   @override
-  State<_FxCalculatorBottomSheet> createState() => _FxCalculatorBottomSheetState();
+  State<_FxCalculatorBottomSheet> createState() =>
+      _FxCalculatorBottomSheetState();
 }
 
 class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
   late String _srcCurrency;
   late String _dstCurrency;
-  final TextEditingController _amountController = TextEditingController(text: "1000");
+  final TextEditingController _amountController = TextEditingController(
+    text: "1000",
+  );
   double _convertedAmount = 0.0;
 
   final Map<String, String> _currencyNames = {
@@ -187,7 +200,9 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
   }
 
   void _calculateExchange() {
-    final double? input = double.tryParse(_amountController.text.replaceAll(',', ''));
+    final double? input = double.tryParse(
+      _amountController.text.replaceAll(',', ''),
+    );
     if (input == null || widget.state.rates == null) {
       setState(() {
         _convertedAmount = 0.0;
@@ -219,8 +234,10 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
   }
 
   void _showCurrencySelector(bool isSrc) {
-    final availableCurrencies = widget.state.rates?.keys.toList() ?? ['KRW', 'JPY', 'USD', 'CNY', 'TWD', 'THB', 'EUR'];
-    
+    final availableCurrencies =
+        widget.state.rates?.keys.toList() ??
+        ['KRW', 'JPY', 'USD', 'CNY', 'TWD', 'THB', 'EUR'];
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -235,10 +252,10 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
             children: [
               Text(
                 isSrc ? '기준 통화 선택' : '환산 통화 선택',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.of(context).textPrimary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -249,17 +266,28 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                   itemBuilder: (context, index) {
                     final curr = availableCurrencies[index];
                     final name = _currencyNames[curr] ?? curr;
-                    final isSelected = isSrc ? _srcCurrency == curr : _dstCurrency == curr;
+                    final isSelected =
+                        isSrc ? _srcCurrency == curr : _dstCurrency == curr;
 
                     return ListTile(
                       title: Text(
                         name,
                         style: TextStyle(
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.normal,
+                          color:
+                              isSelected
+                                  ? AppColors.of(context).primary
+                                  : AppColors.of(context).textPrimary,
                         ),
                       ),
-                      trailing: isSelected ? const Icon(Icons.check, color: AppColors.primary) : null,
+                      trailing:
+                          isSelected
+                              ? Icon(
+                                Icons.check,
+                                color: AppColors.of(context).primary,
+                              )
+                              : null,
                       onTap: () {
                         setState(() {
                           if (isSrc) {
@@ -297,7 +325,12 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
-      margin: EdgeInsets.only(top: 80 + bottomInset > MediaQuery.of(context).size.height - 400 ? 80 : 0),
+      margin: EdgeInsets.only(
+        top:
+            80 + bottomInset > MediaQuery.of(context).size.height - 400
+                ? 80
+                : 0,
+      ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF161619) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -316,16 +349,19 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   '실시간 환율 계산기 💱',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: AppColors.of(context).textPrimary,
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                  icon: Icon(
+                    Icons.close,
+                    color: AppColors.of(context).textSecondary,
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -336,10 +372,12 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade200,
+                  color:
+                      isDark ? const Color(0xFF2A2A38) : Colors.grey.shade200,
                 ),
               ),
               child: Row(
@@ -347,7 +385,10 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                   GestureDetector(
                     onTap: () => _showCurrencySelector(true),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF161619) : Colors.white,
                         borderRadius: BorderRadius.circular(12),
@@ -369,12 +410,14 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                   Expanded(
                     child: TextField(
                       controller: _amountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.textPrimary,
+                        color: AppColors.of(context).textPrimary,
                       ),
                       decoration: InputDecoration(
                         border: InputBorder.none,
@@ -383,7 +426,10 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                         prefixStyle: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                          color:
+                              isDark
+                                  ? Colors.grey.shade400
+                                  : Colors.grey.shade600,
                         ),
                       ),
                       onChanged: (val) => _calculateExchange(),
@@ -392,14 +438,14 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                 ],
               ),
             ),
-            
+
             // Swap Button Row
             Center(
               child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 8),
                 child: FloatingActionButton.small(
                   onPressed: _swapCurrencies,
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.of(context).primary,
                   foregroundColor: Colors.white,
                   elevation: 2,
                   child: const Icon(Icons.swap_vert_rounded, size: 20),
@@ -411,10 +457,12 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade200,
+                  color:
+                      isDark ? const Color(0xFF2A2A38) : Colors.grey.shade200,
                 ),
               ),
               child: Row(
@@ -422,7 +470,10 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                   GestureDetector(
                     onTap: () => _showCurrencySelector(false),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF161619) : Colors.white,
                         borderRadius: BorderRadius.circular(12),
@@ -447,10 +498,10 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                       child: Text(
                         '${_currencySymbol(_dstCurrency)} ${_convertedAmount.toStringAsFixed(_dstCurrency == "KRW" || _dstCurrency == "JPY" ? 0 : 2)}',
                         textAlign: TextAlign.end,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.primary,
+                          color: AppColors.of(context).primary,
                         ),
                       ),
                     ),
@@ -458,7 +509,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 24),
             // Exchange Info footer
             if (widget.state.rates != null)

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
@@ -31,11 +33,12 @@ class EditScheduleBottomSheet extends ConsumerStatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withAlpha(100),
-      builder: (context) => EditScheduleBottomSheet(
-        tripId: tripId,
-        schedule: schedule,
-        places: places,
-      ),
+      builder:
+          (context) => EditScheduleBottomSheet(
+            tripId: tripId,
+            schedule: schedule,
+            places: places,
+          ),
     );
   }
 
@@ -44,7 +47,8 @@ class EditScheduleBottomSheet extends ConsumerStatefulWidget {
       _EditScheduleBottomSheetState();
 }
 
-class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomSheet> {
+class _EditScheduleBottomSheetState
+    extends ConsumerState<EditScheduleBottomSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _descController;
   String? _selectedPlaceId;
@@ -62,9 +66,10 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
     _descController = TextEditingController(text: meta.memo);
     _selectedPlaceId = widget.schedule.placeId;
     _dayStr = widget.schedule.startAt.substring(0, 10);
-    _originalTime = widget.schedule.startAt.length >= 16
-        ? widget.schedule.startAt.substring(11, 16)
-        : "00:00";
+    _originalTime =
+        widget.schedule.startAt.length >= 16
+            ? widget.schedule.startAt.substring(11, 16)
+            : "00:00";
     _timeDisplay = _originalTime;
   }
 
@@ -118,17 +123,17 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
             .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
             .loadWorkspace(widget.tripId);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('일정이 성공적으로 수정되었습니다.')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('일정이 성공적으로 수정되었습니다.')));
           Navigator.pop(context);
         }
       },
       failure: (error) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('일정 수정 실패: $error')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('일정 수정 실패: $error')));
         }
       },
     );
@@ -145,13 +150,13 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(24),
+          top: Radius.circular(AppDecorations.radiusXLarge),
         ),
       ),
       padding: EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
+        AppSpacing.s20,
+        AppSpacing.s12,
+        AppSpacing.s20,
         MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: SingleChildScrollView(
@@ -164,14 +169,12 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF3E3E4A)
-                      : const Color(0xFFD1D5DB),
+                  color: colors.borderDark,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -186,15 +189,13 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                 IconButton(
                   icon: Icon(
                     Icons.close_rounded,
-                    color: isDark
-                        ? Colors.grey.shade600
-                        : Colors.grey.shade400,
+                    color: colors.textLight,
                   ),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            Gaps.h20,
             TextField(
               controller: _titleController,
               style: TextStyle(
@@ -209,34 +210,33 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                   fontSize: 13,
                 ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+                fillColor:
+                    isDark ? colors.border : colors.background,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                    width: 1.5,
+                    color:
+                        isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderSide: const BorderSide(
                     color: AppColors.primary,
                     width: 1.8,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            Gaps.h14,
             TextField(
               controller: _descController,
-              style: TextStyle(
-                fontSize: 13,
-                color: colors.textPrimary,
-              ),
+              style: TextStyle(fontSize: 13, color: colors.textPrimary),
               decoration: InputDecoration(
                 labelText: '설명',
                 labelStyle: TextStyle(
@@ -244,28 +244,30 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                   fontSize: 13,
                 ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+                fillColor:
+                    isDark ? colors.border : colors.background,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                    width: 1.5,
+                    color:
+                        isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderSide: const BorderSide(
                     color: AppColors.primary,
                     width: 1.8,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            Gaps.h14,
             CustomDropdownFormField<String?>(
               value: _selectedPlaceId,
               decoration: InputDecoration(
@@ -275,24 +277,26 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                   fontSize: 13,
                 ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+                fillColor:
+                    isDark ? colors.border : colors.background,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 8,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                    width: 1.5,
+                    color:
+                        isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderSide: const BorderSide(
                     color: AppColors.primary,
                     width: 1.8,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
               ),
               items: [
@@ -325,7 +329,7 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                 });
               },
             ),
-            const SizedBox(height: 14),
+            Gaps.h14,
             InkWell(
               onTap: () async {
                 final time = await showTimePicker(
@@ -353,19 +357,20 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                   });
                 }
               },
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppDecorations.borderLarge,
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 16,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
+                  color: isDark ? colors.border : colors.background,
                   border: Border.all(
-                    color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                    width: 1.5,
+                    color:
+                        isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -387,50 +392,47 @@ class _EditScheduleBottomSheetState extends ConsumerState<EditScheduleBottomShee
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            Gaps.h24,
             _isSubmitting
                 ? const Center(child: CircularProgressIndicator())
                 : FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 50),
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: () async {
-                      if (_titleController.text.trim().isEmpty) return;
-                      String formattedTime = _originalTime;
-                      if (_pickedTime != null) {
-                        formattedTime =
-                            "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}";
-                      }
-
-                      // Serialize new description (keep original links, update memo)
-                      final newPackedDesc = jsonEncode({
-                        'memo': _descController.text.trim(),
-                        'links': meta.links,
-                      });
-
-                      await _updateSchedule(
-                        id: widget.schedule.id,
-                        title: _titleController.text.trim(),
-                        timeStr: formattedTime,
-                        description: newPackedDesc,
-                        dayStr: _dayStr,
-                        placeId: _selectedPlaceId,
-                      );
-                    },
-                    child: const Text(
-                      '저장하기',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 50),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppDecorations.borderMedium,
                     ),
                   ),
-            const SizedBox(height: 12),
+                  onPressed: () async {
+                    if (_titleController.text.trim().isEmpty) return;
+                    String formattedTime = _originalTime;
+                    if (_pickedTime != null) {
+                      formattedTime =
+                          "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}";
+                    }
+
+                    // Serialize new description (keep original links, update memo)
+                    final newPackedDesc = jsonEncode({
+                      'memo': _descController.text.trim(),
+                      'links': meta.links,
+                    });
+
+                    await _updateSchedule(
+                      id: widget.schedule.id,
+                      title: _titleController.text.trim(),
+                      timeStr: formattedTime,
+                      description: newPackedDesc,
+                      dayStr: _dayStr,
+                      placeId: _selectedPlaceId,
+                    );
+                  },
+                  child: const Text(
+                    '저장하기',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                  ),
+                ),
+            Gaps.h12,
           ],
         ),
       ),

@@ -32,23 +32,28 @@ class ExpenseItemCard extends StatelessWidget {
     return '개인돈 정산';
   }
 
-  Widget _buildMemberAvatar(TripMember member, {double radius = 14}) {
+  Widget _buildMemberAvatar(
+    BuildContext context,
+    TripMember member, {
+    double radius = 14,
+  }) {
     final url = member.avatarUrl != null ? getAvatarUrl(member.avatarUrl!) : '';
     final fallback = member.name.isNotEmpty ? member.name.substring(0, 1) : 'M';
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.primary.withAlpha(30),
+      backgroundColor: AppColors.of(context).primary.withAlpha(30),
       backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
-      child: url.isEmpty
-          ? Text(
-              fallback,
-              style: TextStyle(
-                fontSize: radius * 0.65,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
-              ),
-            )
-          : null,
+      child:
+          url.isEmpty
+              ? Text(
+                fallback,
+                style: TextStyle(
+                  fontSize: radius * 0.65,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.of(context).primary,
+                ),
+              )
+              : null,
     );
   }
 
@@ -90,18 +95,18 @@ class ExpenseItemCard extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
+                              Text(
                                 '정산 세부 세팅',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w900,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.of(context).textPrimary,
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.close,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.of(context).textSecondary,
                                 ),
                                 onPressed: () => Navigator.pop(context),
                               ),
@@ -140,9 +145,7 @@ class ExpenseItemCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        context.push(
-          '/trips/${workspace.trip.id}/expense/${expense.id}',
-        );
+        context.push('/trips/${workspace.trip.id}/expense/${expense.id}');
       },
       child: Card(
         elevation: 0,
@@ -188,9 +191,10 @@ class ExpenseItemCard extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: status == 'settled'
-                                    ? Colors.green.withAlpha(26)
-                                    : Colors.orange.withAlpha(26),
+                                color:
+                                    status == 'settled'
+                                        ? Colors.green.withAlpha(26)
+                                        : Colors.orange.withAlpha(26),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -198,9 +202,10 @@ class ExpenseItemCard extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: status == 'settled'
-                                      ? Colors.green
-                                      : Colors.orange,
+                                  color:
+                                      status == 'settled'
+                                          ? Colors.green
+                                          : Colors.orange,
                                 ),
                               ),
                             ),
@@ -254,9 +259,10 @@ class ExpenseItemCard extends StatelessWidget {
                 Row(
                   children: [
                     SizedBox(
-                      width: splitMemberIds.isEmpty
-                          ? 0
-                          : 24 + (splitMemberIds.length - 1) * 16,
+                      width:
+                          splitMemberIds.isEmpty
+                              ? 0
+                              : 24 + (splitMemberIds.length - 1) * 16,
                       height: 24,
                       child: Stack(
                         children: [
@@ -265,13 +271,17 @@ class ExpenseItemCard extends StatelessWidget {
                               left: i * 16,
                               child: Builder(
                                 builder: (context) {
-                                  final member = workspace.members
-                                      .where((m) => m.id == splitMemberIds[i])
-                                      .firstOrNull;
+                                  final member =
+                                      workspace.members
+                                          .where(
+                                            (m) => m.id == splitMemberIds[i],
+                                          )
+                                          .firstOrNull;
                                   if (member == null) {
                                     return const SizedBox.shrink();
                                   }
                                   return _buildMemberAvatar(
+                                    context,
                                     member,
                                     radius: 12,
                                   );
@@ -286,10 +296,10 @@ class ExpenseItemCard extends StatelessWidget {
                     if (status != 'settled')
                       IconButton(
                         onPressed: () => _showSplitEditor(context),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.edit_note,
                           size: 20,
-                          color: AppColors.primary,
+                          color: AppColors.of(context).primary,
                         ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),

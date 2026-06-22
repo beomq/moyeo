@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
@@ -75,7 +77,9 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDecorations.radiusLarge),
+        ),
       ),
       builder: (context) {
         return SafeArea(
@@ -186,14 +190,16 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
     final avatarUrl = widget.profile.avatarUrl;
-    final displayName = widget.profile.name ?? widget.profile.email.split('@').first;
+    final displayName =
+        widget.profile.name ?? widget.profile.email.split('@').first;
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: AppSpacing.all24,
       decoration: BoxDecoration(
         color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppDecorations.borderXLarge,
         border: Border.all(
           color: AppColors.of(context).border.withValues(alpha: 0.5),
         ),
@@ -213,24 +219,29 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                 CircleAvatar(
                   radius: 50,
                   backgroundColor: AppColors.of(context).background,
-                  backgroundImage: _selectedImage != null
-                      ? FileImage(_selectedImage!)
-                      : (avatarUrl != null && getAvatarUrl(avatarUrl).isNotEmpty
-                          ? NetworkImage(getAvatarUrl(avatarUrl)) as ImageProvider
-                          : null),
-                  child: _selectedImage == null &&
-                          (avatarUrl == null || getAvatarUrl(avatarUrl).isEmpty)
-                      ? Text(
-                          displayName.isNotEmpty
-                              ? displayName.substring(0, 1).toUpperCase()
-                              : 'U',
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.of(context).textPrimary,
-                          ),
-                        )
-                      : null,
+                  backgroundImage:
+                      _selectedImage != null
+                          ? FileImage(_selectedImage!)
+                          : (avatarUrl != null &&
+                                  getAvatarUrl(avatarUrl).isNotEmpty
+                              ? NetworkImage(getAvatarUrl(avatarUrl))
+                                  as ImageProvider
+                              : null),
+                  child:
+                      _selectedImage == null &&
+                              (avatarUrl == null ||
+                                  getAvatarUrl(avatarUrl).isEmpty)
+                          ? Text(
+                            displayName.isNotEmpty
+                                ? displayName.substring(0, 1).toUpperCase()
+                                : 'U',
+                            style: TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.of(context).textPrimary,
+                            ),
+                          )
+                          : null,
                 ),
                 Positioned(
                   bottom: 0,
@@ -238,7 +249,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                   child: GestureDetector(
                     onTap: _showPickerBottomSheet,
                     child: Container(
-                      padding: const EdgeInsets.all(6),
+                      padding: EdgeInsets.all(AppSpacing.s6),
                       decoration: const BoxDecoration(
                         color: Colors.black,
                         shape: BoxShape.circle,
@@ -254,7 +265,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          Gaps.h16,
           Text(
             displayName,
             style: TextStyle(
@@ -263,7 +274,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               color: AppColors.of(context).textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
+          Gaps.h4,
           Text(
             widget.profile.email,
             style: TextStyle(
@@ -271,7 +282,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               color: AppColors.of(context).textLight,
             ),
           ),
-          const SizedBox(height: 12),
+          Gaps.h12,
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -281,43 +292,40 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(8),
+                  color: colors.catBackground,
+                  borderRadius: AppDecorations.borderSmall,
                 ),
                 child: Text(
-                  '정회원',
+                  '멤버',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.of(context).textSecondary : const Color(0xFF4B5563),
+                    color: colors.textSecondary,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              Gaps.w8,
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF2D2214) : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(8),
+                  color: colors.warningLight,
+                  borderRadius: AppDecorations.borderSmall,
                 ),
                 child: Text(
                   widget.activeTripBadge,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
+                    color: colors.warning,
                   ),
                 ),
               ),
             ],
           ),
-          Divider(
-            height: 32,
-            color: AppColors.of(context).border,
-          ),
+          Divider(height: 32, color: colors.border),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -329,18 +337,16 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 6),
+              Gaps.h6,
               TextField(
                 controller: _nameController,
                 maxLength: 10,
-                style: TextStyle(
-                  color: AppColors.of(context).textPrimary,
-                ),
+                style: TextStyle(color: AppColors.of(context).textPrimary),
                 decoration: InputDecoration(
                   counterText: '',
                   hintText: '이름을 입력해 주세요',
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+                  fillColor: isDark ? colors.border : colors.background,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
@@ -350,47 +356,43 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                     color: AppColors.of(context).textLight,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                     borderSide: BorderSide.none,
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                     borderSide: BorderSide(
                       color: AppColors.of(context).primary,
-                      width: 1.5,
+                      width: AppBorders.widthRegular,
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          Gaps.h16,
           _isSaving
               ? const LoadingIndicator()
               : SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? Colors.white : Colors.black,
-                      foregroundColor: isDark ? Colors.black : Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: () => _saveProfile(widget.profile.id, avatarUrl ?? ''),
-                    child: const Text(
-                      '프로필 변경 내역 저장',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors.textPrimary,
+                    foregroundColor: colors.background,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppDecorations.borderMedium,
                     ),
                   ),
+                  onPressed:
+                      () => _saveProfile(widget.profile.id, avatarUrl ?? ''),
+                  child: const Text(
+                    '프로필 변경 내역 저장',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
                 ),
+              ),
         ],
       ),
     );

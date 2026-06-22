@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
@@ -17,7 +19,11 @@ class ProfileSettingsCard extends ConsumerWidget {
     this.onGoToTrips,
   });
 
-  void _showCurrencyPicker(BuildContext context, WidgetRef ref, String currentCurrency) {
+  void _showCurrencyPicker(
+    BuildContext context,
+    WidgetRef ref,
+    String currentCurrency,
+  ) {
     final userId = ref.read(currentUserProvider)?.id;
     if (userId == null) return;
     const currencies = ['KRW', 'JPY', 'USD', 'EUR', 'CNY', 'TWD'];
@@ -30,7 +36,12 @@ class ProfileSettingsCard extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.s20,
+                  AppSpacing.s20,
+                  AppSpacing.s20,
+                  AppSpacing.s8,
+                ),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -59,10 +70,10 @@ class ProfileSettingsCard extends ConsumerWidget {
                   trailing:
                       c == currentCurrency
                           ? Icon(
-                             Icons.check_rounded,
-                             color: colors.primary,
-                             size: 20,
-                           )
+                            Icons.check_rounded,
+                            color: colors.primary,
+                            size: 20,
+                          )
                           : null,
                   onTap: () async {
                     Navigator.pop(sheetContext);
@@ -74,7 +85,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
+              Gaps.h8,
             ],
           ),
         );
@@ -84,14 +95,13 @@ class ProfileSettingsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final colors = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.circular(24),
+        color: colors.surface,
+        borderRadius: AppDecorations.borderXLarge,
         border: Border.all(
-          color: AppColors.of(context).border.withValues(alpha: 0.5),
+          color: colors.border.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
@@ -119,8 +129,9 @@ class ProfileSettingsCard extends ConsumerWidget {
             trailing: Switch(
               value: ref.watch(themeModeProvider) == ThemeMode.dark,
               onChanged: (isDark) {
-                ref.read(themeModeProvider.notifier).state =
-                    isDark ? ThemeMode.dark : ThemeMode.light;
+                ref
+                    .read(themeModeProvider.notifier)
+                    .setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
               },
               activeTrackColor: AppColors.of(context).primary,
               activeThumbColor: Colors.white,
@@ -156,7 +167,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                     color: AppColors.of(context).primary,
                   ),
                 ),
-                const SizedBox(width: 6),
+                Gaps.w6,
                 Icon(
                   Icons.arrow_forward_rounded,
                   color: AppColors.of(context).textSecondary,
@@ -164,7 +175,8 @@ class ProfileSettingsCard extends ConsumerWidget {
                 ),
               ],
             ),
-            onTap: () => _showCurrencyPicker(context, ref, profile.baseCurrency),
+            onTap:
+                () => _showCurrencyPicker(context, ref, profile.baseCurrency),
           ),
           Divider(
             height: 1,
@@ -219,109 +231,116 @@ class ProfileSettingsCard extends ConsumerWidget {
             onTap: () async {
               final confirm = await showDialog<bool>(
                 context: context,
-                builder: (dialogContext) => Dialog(
-                  backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
-                  elevation: 8,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 28,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: const BoxDecoration(
-                            color: AppColors.dangerLight,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.logout_rounded,
-                              color: AppColors.danger,
-                              size: 28,
-                            ),
-                          ),
+                builder:
+                    (dialogContext) => Dialog(
+                      backgroundColor: AppColors.surface,
+                      elevation: 8,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 28,
                         ),
-                        const SizedBox(height: 20),
-                        const Text(
-                          '로그아웃 하시겠습니까?',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          '로그아웃하시면 현재 계정의 여행 정보 동기화가 중단되며 로그인 화면으로 이동합니다.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        Row(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () => Navigator.pop(dialogContext, false),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                  side: const BorderSide(
-                                    color: Color(0xFFE5E7EB),
-                                    width: 1.5,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  foregroundColor: AppColors.textSecondary,
-                                ),
-                                child: const Text(
-                                  '취소',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: colors.dangerLight,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  Icons.logout_rounded,
+                                  color: colors.danger,
+                                  size: 28,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: ElevatedButton(
-                                onPressed: () => Navigator.pop(dialogContext, true),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.danger,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                                child: const Text(
-                                  '로그아웃',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                            Gaps.h20,
+                            const Text(
+                              '로그아웃 하시겠습니까?',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                                letterSpacing: -0.5,
                               ),
+                            ),
+                            Gaps.h8,
+                            const Text(
+                              '로그아웃하시면 현재 계정의 여행 정보 동기화가 중단되며 로그인 화면으로 이동합니다.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed:
+                                        () =>
+                                            Navigator.pop(dialogContext, false),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: AppSpacing.v14,
+                                      side: const BorderSide(
+                                        color: Color(0xFFE5E7EB),
+                                        width: AppBorders.widthRegular,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            AppDecorations.borderLarge,
+                                      ),
+                                      foregroundColor: AppColors.textSecondary,
+                                    ),
+                                    child: const Text(
+                                      '취소',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Gaps.w12,
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed:
+                                        () =>
+                                            Navigator.pop(dialogContext, true),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.danger,
+                                      foregroundColor: Colors.white,
+                                      padding: AppSpacing.v14,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            AppDecorations.borderLarge,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      '로그아웃',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
               );
               if (confirm == true) {
                 final result = await ref.read(authRepositoryProvider).signOut();

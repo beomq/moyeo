@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
 
@@ -32,22 +33,23 @@ class ShoppingDetailDialog extends StatelessWidget {
     }
   }
 
-  Widget _buildImagePlaceholder({double height = 160}) {
+  Widget _buildImagePlaceholder(BuildContext context, {double height = 160}) {
+    final colors = AppColors.of(context);
     return Container(
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(16),
+        color: colors.catBackground,
+        borderRadius: AppDecorations.borderLarge,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.image_outlined, size: 40, color: Colors.grey.shade400),
-          const SizedBox(height: 8),
+          Icon(Icons.image_outlined, size: 40, color: colors.textLight),
+          Gaps.h8,
           Text(
             '등록된 이미지가 없습니다.',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            style: TextStyle(fontSize: 12, color: colors.textLight),
           ),
         ],
       ),
@@ -56,20 +58,20 @@ class ShoppingDetailDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
     final imageUrl =
         item.imageUrl != null && item.imageUrl!.isNotEmpty
             ? toPublicStorageUrl(item.imageUrl)
             : null;
 
     return Dialog(
-      backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppDecorations.borderXLarge,
       ),
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: AppSpacing.all20,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,32 +79,32 @@ class ShoppingDetailDialog extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     '쇼핑 아이템 상세',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF1F5F9),
+                      padding: const EdgeInsets.all(AppSpacing.s4),
+                      decoration: BoxDecoration(
+                        color: colors.catBackground,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.close,
                         size: 16,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              Gaps.h20,
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: imageUrl != null && imageUrl.isNotEmpty
@@ -113,43 +115,46 @@ class ShoppingDetailDialog extends StatelessWidget {
                         fit: BoxFit.cover,
                         placeholder: (_, __) => Container(
                           height: 220,
-                          color: Colors.grey.shade200,
-                          child: const Icon(Icons.image),
+                          color: colors.catBackground,
+                          child: Icon(
+                            Icons.image,
+                            color: colors.textSecondary,
+                          ),
                         ),
                         errorWidget: (_, __, ___) =>
-                            _buildImagePlaceholder(height: 220),
+                            _buildImagePlaceholder(context, height: 220),
                       )
-                    : _buildImagePlaceholder(height: 220),
+                    : _buildImagePlaceholder(context, height: 220),
               ),
-              const SizedBox(height: 20),
+              Gaps.h20,
               Text(
                 item.name,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: colors.textPrimary,
                 ),
               ),
               if (item.memo != null && item.memo!.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                Gaps.h10,
                 Text(
                   item.memo!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     height: 1.4,
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
+              Gaps.h16,
               Row(
                 children: [
                   Icon(
                     _getCategoryIcon(item.category),
                     size: 18,
-                    color: AppColors.primary,
+                    color: colors.primary,
                   ),
-                  const SizedBox(width: 8),
+                  Gaps.w8,
                   Text(
                     item.category == 'food'
                         ? '음식'
@@ -160,14 +165,14 @@ class ShoppingDetailDialog extends StatelessWidget {
                                 : item.category == 'souvenir'
                                     ? '기념품'
                                     : '기타',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              Gaps.h24,
               Row(
                 children: [
                   Expanded(
@@ -176,27 +181,27 @@ class ShoppingDetailDialog extends StatelessWidget {
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       label: const Text('수정'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.primary),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        foregroundColor: colors.primary,
+                        side: BorderSide(color: colors.primary),
+                        padding: AppSpacing.v12,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppDecorations.borderMedium,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  Gaps.w10,
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: onDelete,
                       icon: const Icon(Icons.delete_outline, size: 18),
                       label: const Text('삭제'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
+                        backgroundColor: colors.danger,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: AppSpacing.v12,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppDecorations.borderMedium,
                         ),
                         elevation: 0,
                       ),

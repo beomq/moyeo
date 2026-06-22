@@ -118,7 +118,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
         decoration: BoxDecoration(
           color:
               isSelected
-                  ? AppColors.primary
+                  ? AppColors.of(context).primary
                   : AppColors.of(context).catBackground,
           borderRadius: BorderRadius.circular(20),
         ),
@@ -220,62 +220,62 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
           // 4. 경비 지출 리스트 영역
           filteredExpenses.isEmpty
               ? SliverFillRemaining(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.receipt_long,
-                          size: 48,
-                          color: Colors.grey,
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.receipt_long,
+                        size: 48,
+                        color: Colors.grey,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _activeTab == 'unsplit'
+                            ? '정산 전 경비가 없습니다.'
+                            : _activeTab == 'settled'
+                            ? '정산 완료된 경비가 없습니다.'
+                            : '등록된 지출 내역이 없습니다.',
+                        style: TextStyle(
+                          color: AppColors.of(context).textSecondary,
+                          fontSize: 14,
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _activeTab == 'unsplit'
-                              ? '정산 전 경비가 없습니다.'
-                              : _activeTab == 'settled'
-                              ? '정산 완료된 경비가 없습니다.'
-                              : '등록된 지출 내역이 없습니다.',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final expense = filteredExpenses[index];
-                        return ExpenseItemCard(
-                          expense: expense,
-                          workspace: widget.workspace,
-                          userBaseCurrency: userBaseCurrency,
-                          rates: dashboardState.rates,
-                        );
-                      },
-                      childCount: filteredExpenses.length,
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+              )
+              : SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final expense = filteredExpenses[index];
+                    return ExpenseItemCard(
+                      expense: expense,
+                      workspace: widget.workspace,
+                      userBaseCurrency: userBaseCurrency,
+                      rates: dashboardState.rates,
+                    );
+                  }, childCount: filteredExpenses.length),
+                ),
+              ),
           SliverToBoxAdapter(
             child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
           ),
         ],
       ),
-      floatingActionButton: (!_isViewer)
-          ? FloatingActionButton(
-              onPressed: () {
-                GoRouter.of(context).push('/trips/${widget.workspace.trip.id}/expense/add');
-              },
-              backgroundColor: colors.primary,
-              child: const Icon(Icons.add, color: Colors.white),
-            )
-          : null,
+      floatingActionButton:
+          (!_isViewer)
+              ? FloatingActionButton(
+                onPressed: () {
+                  GoRouter.of(
+                    context,
+                  ).push('/trips/${widget.workspace.trip.id}/expense/add');
+                },
+                backgroundColor: colors.primary,
+                child: const Icon(Icons.add, color: Colors.white),
+              )
+              : null,
     );
   }
 }

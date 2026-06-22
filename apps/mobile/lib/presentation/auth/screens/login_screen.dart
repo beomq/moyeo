@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/push_notification_helper.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_logo.dart';
@@ -25,7 +26,7 @@ class LoginScreen extends ConsumerWidget {
             children: [
               const Spacer(),
               const Center(child: AppLogo(size: 96)),
-              const SizedBox(height: 14),
+              Gaps.h14,
               Center(
                 child: Text(
                   '일정, 경비, 사진을 멤버들과 실시간 공유하세요',
@@ -64,7 +65,7 @@ class LoginScreen extends ConsumerWidget {
                   );
                 },
               ),
-              const SizedBox(height: 12),
+              Gaps.h12,
               // 구글 로그인 공통 버튼
               CustomButton.google(
                 text: 'Google 계정으로 시작하기',

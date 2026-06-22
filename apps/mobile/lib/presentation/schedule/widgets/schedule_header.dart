@@ -45,7 +45,7 @@ class ScheduleHeader extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF1E1E24)
+                      ? colors.border
                       : const Color(0xFFF1F4FD),
                   borderRadius: BorderRadius.circular(10),
                 ),

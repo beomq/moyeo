@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 
@@ -27,12 +29,12 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
     final colors = AppColors.of(context);
 
     return Dialog(
-      backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+      backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppDecorations.borderXLarge,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: AppSpacing.all24,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -51,7 +53,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(AppSpacing.s6),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F5F9),
                       shape: BoxShape.circle,
@@ -65,7 +67,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
             Text(
               '공유받은 웹 초대 링크 또는 초대 코드를 입력해 주세요.',
               style: TextStyle(
@@ -74,7 +76,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                 height: 1.5,
               ),
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
             TextField(
               controller: _inviteController,
               maxLines: 1,
@@ -91,30 +93,27 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                   fontSize: 13,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                   borderSide: BorderSide.none,
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                   borderSide: const BorderSide(
                     color: AppColors.primary,
-                    width: 1.5,
+                    width: AppBorders.widthRegular,
                   ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
+                contentPadding: AppSpacing.all16,
               ),
             ),
-            const SizedBox(height: 24),
+            Gaps.h24,
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     onPressed: _isLoading ? null : () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: AppSpacing.v14,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -131,13 +130,13 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                Gaps.w12,
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: AppSpacing.v14,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
@@ -72,15 +73,15 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
           .loadWorkspace(widget.tripId);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('사진 업로드 실패: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('사진 업로드 실패: $e')));
       }
     } finally {
       setState(() {
@@ -113,7 +114,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
               if (!widget.isViewer)
                 InkWell(
                   onTap: () => _uploadPhotos(widget.schedule),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppDecorations.borderSmall,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -131,10 +132,10 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                 ),
             ],
           ),
-          const SizedBox(height: 14),
+          Gaps.h14,
           if (_uploadingPhoto && _photoUploadProgress.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
+              padding: EdgeInsets.only(bottom: AppSpacing.s12),
               child: Row(
                 children: [
                   SizedBox(
@@ -145,22 +146,17 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                       color: colors.primary,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  Gaps.w10,
                   Text(
                     _photoUploadProgress,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 12, color: colors.textSecondary),
                   ),
                 ],
               ),
             ),
           if (widget.associatedPhotos.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: 20.0,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 20.0),
               child: Center(
                 child: Column(
                   children: [
@@ -169,7 +165,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                       size: 28,
                       color: colors.textLight,
                     ),
-                    const SizedBox(height: 8),
+                    Gaps.h8,
                     Text(
                       '이 일정과 연동된 사진이 아직 없습니다',
                       style: TextStyle(
@@ -193,73 +189,83 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
               ),
               itemBuilder: (context, idx) {
                 final photo = widget.associatedPhotos[idx];
-                final imageUrl = photo.thumbnailUrl.isNotEmpty
-                    ? photo.thumbnailUrl
-                    : photo.displayUrl;
-                final fullImageUrl = photo.displayUrl.isNotEmpty
-                    ? photo.displayUrl
-                    : photo.thumbnailUrl;
+                final imageUrl =
+                    photo.thumbnailUrl.isNotEmpty
+                        ? photo.thumbnailUrl
+                        : photo.displayUrl;
+                final fullImageUrl =
+                    photo.displayUrl.isNotEmpty
+                        ? photo.displayUrl
+                        : photo.thumbnailUrl;
 
                 return GestureDetector(
                   onTap: () {
                     showDialog(
                       context: context,
-                      builder: (context) => Dialog(
-                        backgroundColor: Colors.transparent,
-                        insetPadding: const EdgeInsets.all(10),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            InteractiveViewer(
-                              child: CachedNetworkImage(
-                                imageUrl: fullImageUrl,
-                                placeholder: (context, url) => const Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                                errorWidget: (context, url, error) =>
-                                    const Icon(Icons.error),
-                              ),
-                            ),
-                            Positioned(
-                              top: 10,
-                              right: 10,
-                              child: CircleAvatar(
-                                backgroundColor: Colors.black54,
-                                child: IconButton(
-                                  icon: const Icon(
-                                    Icons.close,
-                                    color: Colors.white,
+                      builder:
+                          (context) => Dialog(
+                            backgroundColor: Colors.transparent,
+                            insetPadding: EdgeInsets.all(AppSpacing.s10),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                InteractiveViewer(
+                                  child: CachedNetworkImage(
+                                    imageUrl: fullImageUrl,
+                                    placeholder:
+                                        (context, url) => const Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                    errorWidget:
+                                        (context, url, error) =>
+                                            const Icon(Icons.error),
                                   ),
-                                  onPressed: () => Navigator.pop(context),
                                 ),
-                              ),
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: CircleAvatar(
+                                    backgroundColor: Colors.black54,
+                                    child: IconButton(
+                                      icon: const Icon(
+                                        Icons.close,
+                                        color: Colors.white,
+                                      ),
+                                      onPressed: () => Navigator.pop(context),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
                     );
                   },
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                     child: CachedNetworkImage(
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                        child: const Center(
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
+                      placeholder:
+                          (context, url) => Container(
+                            color:
+                                isDark
+                                    ? Colors.grey.shade900
+                                    : Colors.grey.shade100,
+                            child: const Center(
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        color: Colors.grey.shade300,
-                        child: const Icon(Icons.broken_image),
-                      ),
+                      errorWidget:
+                          (context, url, error) => Container(
+                            color: Colors.grey.shade300,
+                            child: const Icon(Icons.broken_image),
+                          ),
                     ),
                   ),
                 );

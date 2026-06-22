@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/config.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
@@ -31,6 +33,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final trip = workspace.trip;
+    final colors = AppColors.of(context);
     String coverUrl = "";
     Map<String, dynamic> descMap = {};
     try {
@@ -38,7 +41,10 @@ class WorkspaceSliverHeader extends ConsumerWidget {
         descMap = jsonDecode(trip.description);
         final path = descMap['coverImageUrl'] ?? "";
         if (path.isNotEmpty) {
-          if (path.startsWith('/api')) {
+          if (path.startsWith('/api/places/photo')) {
+            final encodedName = Uri.parse(path).queryParameters['name'] ?? '';
+            coverUrl = Config.googlePlacesPhotoUrlFromEncodedName(encodedName);
+          } else if (path.startsWith('/api')) {
             coverUrl = path;
           } else {
             coverUrl = toPublicStorageUrl(path);
@@ -97,8 +103,37 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                       ? Image.file(
                         File(Uri.parse(coverUrl).toFilePath()),
                         fit: BoxFit.cover,
+                        errorBuilder:
+                            (_, __, ___) => Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Color(0xFF1E3A8A),
+                                    Color(0xFF3B82F6),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                              ),
+                            ),
                       )
-                      : Image.network(coverUrl, fit: BoxFit.cover),
+                      : Image.network(
+                        coverUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder:
+                            (_, __, ___) => Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Color(0xFF1E3A8A),
+                                    Color(0xFF3B82F6),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                              ),
+                            ),
+                      ),
             )
           else
             Opacity(
@@ -161,8 +196,8 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                   // D-Day 배지
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                      horizontal: AppSpacing.s10,
+                      vertical: AppSpacing.s4,
                     ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.25),
@@ -177,7 +212,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  Gaps.h10,
                   Text(
                     trip.title,
                     style: const TextStyle(
@@ -195,7 +230,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 6),
+                  Gaps.h6,
                   Row(
                     children: [
                       const Icon(
@@ -203,7 +238,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                         size: 12,
                         color: Colors.white70,
                       ),
-                      const SizedBox(width: 6),
+                      Gaps.w6,
                       Text(
                         '${trip.startDate} — ${trip.endDate}',
                         style: const TextStyle(
@@ -265,8 +300,8 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                               ),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
+                              horizontal: AppSpacing.s12,
+                              vertical: AppSpacing.s6,
                             ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.2),
@@ -282,7 +317,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        Gaps.w8,
                         if (isOwner)
                           GestureDetector(
                             onTap:
@@ -294,8 +329,8 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                                 ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
+                                horizontal: AppSpacing.s12,
+                                vertical: AppSpacing.s6,
                               ),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.2),
@@ -309,7 +344,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                                     size: 12,
                                     color: Colors.white,
                                   ),
-                                  SizedBox(width: 4),
+                                  Gaps.w4,
                                   Text(
                                     '여행 수정',
                                     style: TextStyle(
@@ -324,11 +359,16 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                           )
                         else
                           GestureDetector(
-                            onTap: () => leaveTripWorkspace(context, ref, workspace.trip.id),
+                            onTap:
+                                () => leaveTripWorkspace(
+                                  context,
+                                  ref,
+                                  workspace.trip.id,
+                                ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
+                                horizontal: AppSpacing.s12,
+                                vertical: AppSpacing.s6,
                               ),
                               decoration: BoxDecoration(
                                 color: Colors.red.withValues(alpha: 0.8),
@@ -342,7 +382,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                                     size: 12,
                                     color: Colors.white,
                                   ),
-                                  SizedBox(width: 4),
+                                  Gaps.w4,
                                   Text(
                                     '여행 나가기',
                                     style: TextStyle(
@@ -396,7 +436,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
-                  const SizedBox(height: 2),
+                  Gaps.h2,
                   // 2층: 웅장한 볼드 타이틀
                   Text(
                     trip.title,
@@ -447,7 +487,7 @@ class WorkspaceSliverHeader extends ConsumerWidget {
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(48.0),
         child: Container(
-          color: AppColors.of(context).background, // 탭바 배경을 단색으로 채워줌
+          color: colors.background, // 탭바 배경을 단색으로 채워줌
           child: WorkspaceTabBar(
             selectedIndex: selectedIndex,
             onTabSelected: onTabSelected,

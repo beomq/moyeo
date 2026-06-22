@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/place_ratings_viewmodel.dart';
@@ -28,17 +29,19 @@ class PlaceRatingsSection extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return ratingsAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 20),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (err, stack) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Text(
-          '평점을 불러오는 중 오류가 발생했습니다: $err',
-          style: TextStyle(color: colors.textSecondary, fontSize: 12),
-        ),
-      ),
+      loading:
+          () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.s20),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+      error:
+          (err, stack) => Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.s10),
+            child: Text(
+              '평점을 불러오는 중 오류가 발생했습니다: $err',
+              style: TextStyle(color: colors.textSecondary, fontSize: 12),
+            ),
+          ),
       data: (ratings) {
         final ratingsCount = ratings.length;
         double sum = 0;
@@ -56,10 +59,10 @@ class PlaceRatingsSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.all16,
               decoration: BoxDecoration(
                 color: isDark ? AppCard.darkElevatedSurface : colors.background,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppDecorations.borderLarge,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,7 +93,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                               ),
                             ),
                             if (myRating > 0) ...[
-                              const SizedBox(height: 2),
+                              Gaps.h2,
                               Text(
                                 '내 평점 $myRating점 · 같은 별을 다시 누르면 취소',
                                 style: TextStyle(
@@ -111,45 +114,72 @@ class PlaceRatingsSection extends ConsumerWidget {
                             return GestureDetector(
                               onTap: () async {
                                 final notifier = ref.read(
-                                  placeRatingsViewModelProvider(place.id).notifier,
+                                  placeRatingsViewModelProvider(
+                                    place.id,
+                                  ).notifier,
                                 );
                                 if (myRating == starIndex) {
                                   // 삭제
                                   final result = await notifier.deleteRating();
                                   result.when(
                                     success: (_) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('평점을 취소했습니다.')),
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('평점을 취소했습니다.'),
+                                        ),
                                       );
                                     },
                                     failure: (error) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('평점 취소 실패: $error')),
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text('평점 취소 실패: $error'),
+                                        ),
                                       );
                                     },
                                   );
                                 } else {
                                   // 등록/수정
-                                  final result = await notifier.upsertRating(starIndex);
+                                  final result = await notifier.upsertRating(
+                                    starIndex,
+                                  );
                                   result.when(
                                     success: (_) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('장소에 평점 $starIndex점을 매겼습니다!')),
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            '장소에 평점 $starIndex점을 매겼습니다!',
+                                          ),
+                                        ),
                                       );
                                     },
                                     failure: (error) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('평점 저장 실패: $error')),
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text('평점 저장 실패: $error'),
+                                        ),
                                       );
                                     },
                                   );
                                 }
                               },
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 1),
+                                padding: EdgeInsets.symmetric(horizontal: 1),
                                 child: Icon(
-                                  isFilled ? Icons.star_rounded : Icons.star_border_rounded,
-                                  color: isFilled ? AppColors.warning : colors.textLight,
+                                  isFilled
+                                      ? Icons.star_rounded
+                                      : Icons.star_border_rounded,
+                                  color:
+                                      isFilled
+                                          ? AppColors.warning
+                                          : colors.textLight,
                                   size: 26,
                                 ),
                               ),
@@ -159,11 +189,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                     ],
                   ),
                   if (ratings.isNotEmpty) ...[
-                    Divider(
-                      height: 24,
-                      thickness: 1,
-                      color: colors.border,
-                    ),
+                    Divider(height: 24, thickness: 1, color: colors.border),
                     Text(
                       '동행자 평가 피드백',
                       style: TextStyle(
@@ -172,12 +198,12 @@ class PlaceRatingsSection extends ConsumerWidget {
                         color: colors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    Gaps.h10,
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: ratings.length,
-                      separatorBuilder: (context, idx) => const SizedBox(height: 10),
+                      separatorBuilder: (context, idx) => Gaps.h10,
                       itemBuilder: (context, idx) {
                         final ratingItem = ratings[idx];
                         final name = ratingItem.name;
@@ -186,16 +212,18 @@ class PlaceRatingsSection extends ConsumerWidget {
 
                         final member = members.firstWhere(
                           (m) => m.id == ratingItem.userId,
-                          orElse: () => TripMember(
-                            id: ratingItem.userId,
-                            name: name,
-                            role: 'viewer',
-                            status: 'accepted',
-                          ),
+                          orElse:
+                              () => TripMember(
+                                id: ratingItem.userId,
+                                name: name,
+                                role: 'viewer',
+                                status: 'accepted',
+                              ),
                         );
-                        final rawAvatar = avatarUrl.isNotEmpty
-                            ? avatarUrl
-                            : (member.avatarUrl ?? '');
+                        final rawAvatar =
+                            avatarUrl.isNotEmpty
+                                ? avatarUrl
+                                : (member.avatarUrl ?? '');
                         final finalAvatar = toPublicStorageUrl(
                           rawAvatar.isNotEmpty ? rawAvatar : null,
                         );
@@ -210,22 +238,28 @@ class PlaceRatingsSection extends ConsumerWidget {
                                   backgroundColor: colors.primary.withValues(
                                     alpha: 0.1,
                                   ),
-                                  backgroundImage: finalAvatar.isNotEmpty
-                                      ? CachedNetworkImageProvider(finalAvatar)
-                                      : null,
-                                  child: finalAvatar.isEmpty
-                                      ? Text(
-                                          name.isNotEmpty
-                                              ? name.substring(0, 1).toUpperCase()
-                                              : 'U',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: colors.primary,
-                                          ),
-                                        )
-                                      : null,
+                                  backgroundImage:
+                                      finalAvatar.isNotEmpty
+                                          ? CachedNetworkImageProvider(
+                                            finalAvatar,
+                                          )
+                                          : null,
+                                  child:
+                                      finalAvatar.isEmpty
+                                          ? Text(
+                                            name.isNotEmpty
+                                                ? name
+                                                    .substring(0, 1)
+                                                    .toUpperCase()
+                                                : 'U',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: colors.primary,
+                                            ),
+                                          )
+                                          : null,
                                 ),
-                                const SizedBox(width: 8),
+                                Gaps.w8,
                                 Text(
                                   name,
                                   style: TextStyle(
@@ -237,11 +271,19 @@ class PlaceRatingsSection extends ConsumerWidget {
                               ],
                             ),
                             Row(
-                              children: List.generate(5, (starIdx) => Icon(
-                                starIdx < stars ? Icons.star_rounded : Icons.star_border_rounded,
-                                color: starIdx < stars ? AppColors.warning : colors.textLight,
-                                size: 14,
-                              )),
+                              children: List.generate(
+                                5,
+                                (starIdx) => Icon(
+                                  starIdx < stars
+                                      ? Icons.star_rounded
+                                      : Icons.star_border_rounded,
+                                  color:
+                                      starIdx < stars
+                                          ? AppColors.warning
+                                          : colors.textLight,
+                                  size: 14,
+                                ),
+                              ),
                             ),
                           ],
                         );
@@ -251,7 +293,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
           ],
         );
       },

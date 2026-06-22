@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 
@@ -16,8 +17,11 @@ class NewJournalCard extends StatelessWidget {
     final colors = AppColors.of(context);
 
     return AppCard(
-      margin: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-      padding: const EdgeInsets.all(16.0),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s24,
+        vertical: AppSpacing.s8,
+      ),
+      padding: AppSpacing.all16,
       onTap: onTap,
       child: Row(
         children: [
@@ -26,7 +30,7 @@ class NewJournalCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E1E24) : Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppDecorations.borderMedium,
               border: Border.all(color: colors.border.withValues(alpha: 0.5)),
             ),
             child: Icon(
@@ -35,7 +39,7 @@ class NewJournalCard extends StatelessWidget {
               size: 20,
             ),
           ),
-          const SizedBox(width: 14),
+          Gaps.w14,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,7 +52,7 @@ class NewJournalCard extends StatelessWidget {
                     color: colors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
+                Gaps.h2,
                 Text(
                   '동행자들과 감성 지도를 그리세요',
                   style: TextStyle(

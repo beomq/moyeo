@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
@@ -83,13 +84,16 @@ class SubTripCard extends StatelessWidget {
     final colors = AppColors.of(context);
 
     return AppCard(
-      margin: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 6.0),
-      padding: const EdgeInsets.all(14.0),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s24,
+        vertical: AppSpacing.s6,
+      ),
+      padding: AppSpacing.all14,
       onTap: () => context.go('/trips/${trip.id}'),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppDecorations.borderMedium,
             child: isPast
                 ? ColorFiltered(
                     colorFilter: const ColorFilter.mode(
@@ -100,7 +104,7 @@ class SubTripCard extends StatelessWidget {
                   )
                 : _buildThumbnailImage(imageUrl),
           ),
-          const SizedBox(width: 14),
+          Gaps.w14,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,7 +119,7 @@ class SubTripCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                Gaps.h4,
                 Text(
                   '$formattedStart — $formattedEnd',
                   style: TextStyle(
@@ -127,7 +131,7 @@ class SubTripCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          Gaps.w8,
           if (isDark) const SizedBox.shrink(),
           if (isPast)
             Row(
@@ -138,23 +142,26 @@ class SubTripCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? const Color(0xFF6B6B80) : const Color(0xFF9CA3AF),
+                    color: colors.textLight,
                   ),
                 ),
-                const SizedBox(width: 2),
+                Gaps.w2,
                 Icon(
                   Icons.check,
                   size: 14,
-                  color: isDark ? const Color(0xFF6B6B80) : const Color(0xFF9CA3AF),
+                  color: colors.textLight,
                 ),
               ],
             )
           else
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s10,
+                vertical: AppSpacing.s6,
+              ),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(8),
+                color: colors.catBackground,
+                borderRadius: AppDecorations.borderSmall,
               ),
               child: Text(
                 dDayText,

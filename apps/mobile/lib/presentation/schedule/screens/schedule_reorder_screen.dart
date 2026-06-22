@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
@@ -15,8 +16,10 @@ class _ReorderListItem {
     : isHeader = true,
       schedule = null;
 
-  const _ReorderListItem.schedule({required this.schedule, required this.dayKey})
-    : isHeader = false;
+  const _ReorderListItem.schedule({
+    required this.schedule,
+    required this.dayKey,
+  }) : isHeader = false;
 }
 
 /// 일정 순서 변경 전용 화면.
@@ -159,7 +162,12 @@ class ScheduleReorderScreen extends ConsumerWidget {
                 ),
               )
               : ReorderableListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.s16,
+                  AppSpacing.s8,
+                  AppSpacing.s16,
+                  AppSpacing.s24,
+                ),
                 buildDefaultDragHandles: false,
                 itemCount: flatList.length,
                 onReorder: (oldIndex, newIndex) {
@@ -211,7 +219,6 @@ class ScheduleReorderScreen extends ConsumerWidget {
               ),
     );
   }
-
 }
 
 /// 날짜 구분 헤더: 드래그 대상이 아니다.
@@ -233,7 +240,7 @@ class _DayHeaderRow extends StatelessWidget {
 
     return IgnorePointer(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 10, 0, 8),
+        padding: EdgeInsets.fromLTRB(0, AppSpacing.s10, 0, AppSpacing.s8),
         child: Text(
           label,
           style: TextStyle(
@@ -252,11 +259,7 @@ class _ReorderRow extends StatelessWidget {
   final int index;
   final ScheduleItem item;
 
-  const _ReorderRow({
-    super.key,
-    required this.index,
-    required this.item,
-  });
+  const _ReorderRow({super.key, required this.index, required this.item});
 
   @override
   Widget build(BuildContext context) {
@@ -264,8 +267,11 @@ class _ReorderRow extends StatelessWidget {
     final time = scheduleTimeLabel(item);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: EdgeInsets.only(bottom: AppSpacing.s8),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.s14,
+        vertical: AppSpacing.s12,
+      ),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -282,13 +288,10 @@ class _ReorderRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color:
-                        time == '시간 미지정'
-                            ? colors.textLight
-                            : colors.primary,
+                    color: time == '시간 미지정' ? colors.textLight : colors.primary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                Gaps.h4,
                 Text(
                   item.title,
                   maxLines: 1,
@@ -306,7 +309,7 @@ class _ReorderRow extends StatelessWidget {
           ReorderableDragStartListener(
             index: index,
             child: Padding(
-              padding: const EdgeInsets.only(left: 8),
+              padding: EdgeInsets.only(left: AppSpacing.s8),
               child: Icon(Icons.drag_handle, color: colors.textSecondary),
             ),
           ),

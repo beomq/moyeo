@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
@@ -61,9 +62,13 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
       result.when(
         success: (newMemo) async {
           await ref
-              .read(tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier)
+              .read(
+                tripWorkspaceViewModelProvider(
+                  widget.workspace.trip.id,
+                ).notifier,
+              )
               .loadWorkspace(widget.workspace.trip.id);
-          
+
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('장소 대표 이미지가 업로드되었습니다.')),
@@ -76,9 +81,9 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('대표 이미지 업로드 실패: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('대표 이미지 업로드 실패: $e')));
       }
     } finally {
       if (mounted) {
@@ -95,14 +100,15 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
     if (!mounted) return;
     result.when(
       success: (_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('일정이 삭제되었습니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('일정이 삭제되었습니다.')));
         context.pop();
       },
-      failure: (error) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('일정 삭제 실패: $error')),
-      ),
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('일정 삭제 실패: $error'))),
     );
   }
 
@@ -122,63 +128,65 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
       actions: [
         if (widget.canEditOrDelete && !widget.isViewer) ...[
           Padding(
-            padding: const EdgeInsets.only(right: 4),
+            padding: EdgeInsets.only(right: AppSpacing.s4),
             child: _HeaderIconButton(
               icon: Icons.edit_rounded,
-              onTap: () => EditScheduleBottomSheet.show(
-                context: context,
-                tripId: widget.workspace.trip.id,
-                schedule: widget.schedule,
-                places: widget.workspace.places,
-              ),
+              onTap:
+                  () => EditScheduleBottomSheet.show(
+                    context: context,
+                    tripId: widget.workspace.trip.id,
+                    schedule: widget.schedule,
+                    places: widget.workspace.places,
+                  ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: EdgeInsets.only(right: AppSpacing.s12),
             child: _HeaderIconButton(
               icon: Icons.delete_outline_rounded,
               onTap: () {
                 showDialog(
                   context: context,
-                  builder: (context) => AlertDialog(
-                    backgroundColor: colors.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    title: Text(
-                      '일정 삭제',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    content: Text(
-                      '정말로 이 일정을 삭제하시겠습니까?',
-                      style: TextStyle(color: colors.textSecondary),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(
-                          '취소',
-                          style: TextStyle(color: colors.textSecondary),
+                  builder:
+                      (context) => AlertDialog(
+                        backgroundColor: colors.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppDecorations.borderLarge,
                         ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _deleteSchedule(widget.schedule.id);
-                        },
-                        child: Text(
-                          '삭제',
+                        title: Text(
+                          '일정 삭제',
                           style: TextStyle(
-                            color: colors.danger,
                             fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
                           ),
                         ),
+                        content: Text(
+                          '정말로 이 일정을 삭제하시겠습니까?',
+                          style: TextStyle(color: colors.textSecondary),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(
+                              '취소',
+                              style: TextStyle(color: colors.textSecondary),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              _deleteSchedule(widget.schedule.id);
+                            },
+                            child: Text(
+                              '삭제',
+                              style: TextStyle(
+                                color: colors.danger,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
                 );
               },
             ),
@@ -193,14 +201,15 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
               CachedNetworkImage(
                 imageUrl: widget.heroImageUrl!,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => Container(
-                  color: isDark
-                      ? AppCard.darkElevatedSurface
-                      : colors.background,
-                ),
-                errorWidget: (context, url, err) => Container(
-                  color: colors.primary,
-                ),
+                placeholder:
+                    (context, url) => Container(
+                      color:
+                          isDark
+                              ? AppCard.darkElevatedSurface
+                              : colors.background,
+                    ),
+                errorWidget:
+                    (context, url, err) => Container(color: colors.primary),
               )
             else
               Container(color: colors.primary),
@@ -215,10 +224,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withAlpha(120),
-                      Colors.transparent,
-                    ],
+                    colors: [Colors.black.withAlpha(120), Colors.transparent],
                   ),
                 ),
               ),
@@ -234,10 +240,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withAlpha(160),
-                    ],
+                    colors: [Colors.transparent, Colors.black.withAlpha(160)],
                   ),
                 ),
               ),
@@ -253,7 +256,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                   onTap: () => _uploadPlaceCoverImage(widget.associatedPlace!),
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: EdgeInsets.all(AppSpacing.s10),
                     decoration: BoxDecoration(
                       color: Colors.black.withAlpha(130),
                       shape: BoxShape.circle,
@@ -262,20 +265,21 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                         width: 1,
                       ),
                     ),
-                    child: _uploadingPhoto
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
+                    child:
+                        _uploadingPhoto
+                            ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                            : const Icon(
+                              Icons.camera_alt_rounded,
                               color: Colors.white,
-                              strokeWidth: 2,
+                              size: 18,
                             ),
-                          )
-                        : const Icon(
-                            Icons.camera_alt_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
                   ),
                 ),
               ),
@@ -298,7 +302,7 @@ class _HeaderIconButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: AppSpacing.all8,
         decoration: BoxDecoration(
           color: Colors.black.withAlpha(90),
           shape: BoxShape.circle,

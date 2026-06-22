@@ -187,7 +187,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     if (expense.paymentType == 'private') return Colors.amber;
     if (expense.paymentType == 'common') return Colors.orange;
     if (expense.splitType == 'unconfigured') return Colors.grey;
-    return AppColors.primary;
+    return AppColors.of(context).primary;
   }
 
   @override
@@ -204,15 +204,18 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
         backgroundColor: colors.background,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: Icon(
+            Icons.arrow_back,
+            color: AppColors.of(context).textPrimary,
+          ),
           onPressed: () => context.pop(),
         ),
-        title: const Text(
+        title: Text(
           '지출 상세 내용',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w900,
-            color: AppColors.textPrimary,
+            color: AppColors.of(context).textPrimary,
           ),
         ),
         actions: [
@@ -222,10 +225,10 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 '/trips/${widget.tripId}/expense/${widget.expenseId}/edit',
               );
             },
-            child: const Text(
+            child: Text(
               '수정',
               style: TextStyle(
-                color: AppColors.primary,
+                color: AppColors.of(context).primary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -251,12 +254,16 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
       ),
       body: workspaceState.when(
         initial:
-            () => const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
+            () => Center(
+              child: CircularProgressIndicator(
+                color: AppColors.of(context).primary,
+              ),
             ),
         loading:
-            () => const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
+            () => Center(
+              child: CircularProgressIndicator(
+                color: AppColors.of(context).primary,
+              ),
             ),
         error: (msg) => Center(child: Text(msg)),
         success: (workspace) {
@@ -307,10 +314,10 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                             Expanded(
                               child: Text(
                                 expense.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.of(context).textPrimary,
                                 ),
                               ),
                             ),
@@ -339,9 +346,9 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                         const SizedBox(height: 8),
                         Text(
                           '${expense.expenseDate.substring(0, 10)} · 결제인: ${_getMemberName(workspace.members, expense.paidBy)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppColors.of(context).textSecondary,
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -354,18 +361,18 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                 expense.totalAmount,
                                 expense.currency,
                               ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 32,
                                 fontWeight: FontWeight.w900,
-                                color: AppColors.textPrimary,
+                                color: AppColors.of(context).textPrimary,
                               ),
                             ),
                             if (expense.currency != baseCurrency)
                               Text(
                                 '≈ ${CurrencyUtil.formatAmount(expense.amountBase, baseCurrency)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.of(context).textSecondary,
                                 ),
                               ),
                           ],
@@ -379,12 +386,12 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         '지분 정산 매칭 피드',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          color: AppColors.of(context).textPrimary,
                         ),
                       ),
                       if (expense.paymentType == 'personal')
@@ -400,7 +407,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                             _isEditingSplit ? '편집 취소' : '정산 인원/금액 세부 편집',
                           ),
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primary,
+                            foregroundColor: AppColors.of(context).primary,
                             textStyle: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -429,11 +436,11 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               isDark ? const Color(0xFF161619) : Colors.white,
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
                             Icon(
                               Icons.lock_outline,
-                              color: AppColors.textSecondary,
+                              color: AppColors.of(context).textSecondary,
                             ),
                             SizedBox(height: 8),
                             Text(
@@ -441,7 +448,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
-                                color: AppColors.textSecondary,
+                                color: AppColors.of(context).textSecondary,
                               ),
                             ),
                           ],
@@ -455,7 +462,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               isDark ? const Color(0xFF161619) : Colors.white,
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
                             Icon(Icons.paid_outlined, color: Colors.orange),
                             SizedBox(height: 8),
@@ -464,7 +471,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
-                                color: AppColors.textSecondary,
+                                color: AppColors.of(context).textSecondary,
                               ),
                             ),
                           ],
@@ -480,11 +487,11 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                         ),
                         child: Column(
                           children: [
-                            const Text(
+                            Text(
                               '아직 정산 배분이 설정되지 않았습니다.',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: AppColors.textSecondary,
+                                color: AppColors.of(context).textSecondary,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -495,7 +502,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                 );
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
+                                backgroundColor: AppColors.of(context).primary,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
@@ -518,7 +525,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               member.id,
                             );
                             final canToggle =
-                                expense.paidBy == _currentUserId || member.id == _currentUserId;
+                                expense.paidBy == _currentUserId ||
+                                member.id == _currentUserId;
 
                             return ExpenseSplitMemberCard(
                               member: member,
@@ -529,12 +537,13 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               isMemberPayer: isMemberPayer,
                               isLoading: _isLoading,
                               canToggle: canToggle,
-                              onToggle: () => _toggleSettled(
-                                workspace,
-                                expense,
-                                member.id,
-                                !settled,
-                              ),
+                              onToggle:
+                                  () => _toggleSettled(
+                                    workspace,
+                                    expense,
+                                    member.id,
+                                    !settled,
+                                  ),
                             );
                           }),
                   ],
@@ -572,8 +581,6 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
       ),
     );
   }
-
-
 
   String _getMemberName(List<TripMember> members, String userId) {
     return members.where((m) => m.id == userId).firstOrNull?.name ??

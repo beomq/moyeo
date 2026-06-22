@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/config.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_borders.dart';
 import '../../../../core/constants.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -21,7 +23,8 @@ class WishlistPlacesContent extends ConsumerStatefulWidget {
   const WishlistPlacesContent({super.key, required this.workspace});
 
   @override
-  ConsumerState<WishlistPlacesContent> createState() => _WishlistPlacesContentState();
+  ConsumerState<WishlistPlacesContent> createState() =>
+      _WishlistPlacesContentState();
 }
 
 class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
@@ -53,7 +56,9 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     _requestedPhotoRefresh = true;
     Future.microtask(() {
       ref
-          .read(tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier)
+          .read(
+            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
+          )
           .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
     });
   }
@@ -69,43 +74,48 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     if (!mounted) return;
     result.when(
       success: (_) {},
-      failure: (error) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      ),
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString()))),
     );
   }
 
   Future<void> _deleteWishlistPlace(String scheduleId) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('가고싶은 장소 삭제'),
-        content: const Text('이 장소를 위시리스트에서 삭제하시겠습니까?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('가고싶은 장소 삭제'),
+            content: const Text('이 장소를 위시리스트에서 삭제하시겠습니까?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('취소'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('삭제'),
+              ),
+            ],
           ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('삭제'),
-          ),
-        ],
-      ),
     );
 
     if (confirm == true) {
       final result = await ref
-          .read(tripScheduleViewModelProvider(widget.workspace.trip.id).notifier)
+          .read(
+            tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
+          )
           .deleteSchedule(scheduleId);
 
       if (!mounted) return;
       result.when(
         success: (_) {},
-        failure: (error) => ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        ),
+        failure:
+            (error) => ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error.toString()))),
       );
     }
   }
@@ -129,447 +139,475 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     showDialog(
       context: context,
       useRootNavigator: true,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
-        insetPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 24,
-        ),
-        child: StatefulBuilder(
-          builder: (modalContext, setModalState) {
-            InputDecoration inputDeco(String label, String hint) {
-              return InputDecoration(
-                filled: true,
-                fillColor: isDark
-                    ? const Color(0xFF1E1E24)
-                    : const Color(0xFFF9FAFB),
-                labelText: label,
-                hintText: hint,
-                labelStyle: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                ),
-                hintStyle: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.5,
-                  ),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-              );
-            }
-
-            return Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          '가고싶은 장소 추가',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => Navigator.pop(modalContext),
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF1F5F9),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 18,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // 1. Google Places Search Area
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: searchController,
-                            style: const TextStyle(fontSize: 13),
-                            decoration: inputDeco(
-                              '장소 검색 (구글맵 연동)',
-                              '예: 오사카성, 야끼니꾸...',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            elevation: 0,
-                          ),
-                          onPressed: isSearchingGoogle
-                              ? null
-                              : () async {
-                                  final trimmedQuery =
-                                      searchController.text.trim();
-                                  if (trimmedQuery.isEmpty) return;
-
-                                  setModalState(() {
-                                    isSearchingGoogle = true;
-                                    googleSearchResults = [];
-                                    selectedGooglePlace = null;
-                                  });
-
-                                  final searchQuery = prefix.isNotEmpty &&
-                                          !trimmedQuery.startsWith(prefix)
-                                      ? '$prefix $trimmedQuery'
-                                      : trimmedQuery;
-
-                                  try {
-                                    final result = await ref
-                                        .read(tripRepositoryProvider)
-                                        .searchGooglePlaces(searchQuery);
-
-                                    result.when(
-                                      success: (results) {
-                                        setModalState(() {
-                                          googleSearchResults = results;
-                                        });
-                                      },
-                                      failure: (e) {
-                                        throw e;
-                                      },
-                                    );
-                                  } catch (e) {
-                                    if (modalContext.mounted) {
-                                      ScaffoldMessenger.of(modalContext)
-                                          .showSnackBar(
-                                        SnackBar(
-                                          content: Text('장소 검색 실패: $e'),
-                                        ),
-                                      );
-                                    }
-                                  } finally {
-                                    setModalState(() {
-                                      isSearchingGoogle = false;
-                                    });
-                                  }
-                                },
-                          child: isSearchingGoogle
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.search_rounded,
-                                  size: 20,
-                                ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // 2. Google Places Candidates
-                    if (googleSearchResults.isNotEmpty &&
-                        selectedGooglePlace == null) ...[
-                      Container(
-                        constraints: const BoxConstraints(maxHeight: 180),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF9FAFB),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: googleSearchResults.length,
-                          separatorBuilder: (context, idx) => const Divider(
-                            height: 1,
-                            color: Color(0xFFE2E8F0),
-                          ),
-                          itemBuilder: (context, idx) {
-                            final item = googleSearchResults[idx]
-                                as Map<String, dynamic>;
-                            final name = item['name'] ?? '';
-                            final address = item['address'] ?? '';
-                            final photoName = item['photoName'] as String?;
-                            final coverImage = item['coverImage'] ?? '';
-                            final finalPhoto = photoName != null
-                                ? Config.googlePlacesPhotoUrl(photoName)
-                                : coverImage;
-
-                            return ListTile(
-                              leading: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: CachedNetworkImage(
-                                  imageUrl: finalPhoto,
-                                  width: 40,
-                                  height: 40,
-                                  fit: BoxFit.cover,
-                                  errorWidget: (context, url, err) =>
-                                      Container(
-                                    width: 40,
-                                    height: 40,
-                                    color: Colors.grey.shade200,
-                                    child: const Icon(
-                                      Icons.place_outlined,
-                                      size: 18,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                name,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              subtitle: Text(
-                                address,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () {
-                                setModalState(() {
-                                  selectedGooglePlace = item;
-                                  nameController.text = name;
-                                  addressController.text = address;
-
-                                  final catStr = item['category'] ?? 'etc';
-                                  for (var cat in PlaceCategory.values) {
-                                    if (cat.name == catStr) {
-                                      selectedCategory = cat;
-                                      break;
-                                    }
-                                  }
-                                });
-                              },
-                            );
-                          },
+      builder:
+          (dialogContext) {
+            final colors = AppColors.of(dialogContext);
+            return Dialog(
+              backgroundColor: colors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppDecorations.borderXLarge,
+              ),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
+              child: StatefulBuilder(
+                builder: (modalContext, setModalState) {
+                  InputDecoration inputDeco(String label, String hint) {
+                    return InputDecoration(
+                      filled: true,
+                      fillColor:
+                          isDark
+                              ? colors.border
+                              : colors.background,
+                      labelText: label,
+                      hintText: hint,
+                      labelStyle: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 13,
+                      ),
+                      hintStyle: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 13,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: AppDecorations.borderLarge,
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: AppDecorations.borderLarge,
+                        borderSide: const BorderSide(
+                          color: AppColors.primary,
+                          width: AppBorders.widthRegular,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                    ],
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                    );
+                  }
 
-                    // 3. Selected Google Place Preview Card
-                    if (selectedGooglePlace != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.05),
-                          border: Border.all(
-                            color: AppColors.primary,
-                            width: 1.5,
+                  return Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '가고싶은 장소 추가',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => Navigator.pop(modalContext),
+                                child: Container(
+                                  padding: EdgeInsets.all(AppSpacing.s6),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        isDark
+                                            ? colors.border
+                                            : const Color(0xFFF1F5F9),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.close,
+                                    size: 18,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
+                        Gaps.h20,
+
+                        // 1. Google Places Search Area
+                        Row(
                           children: [
-                            const Icon(
-                              Icons.check_circle_outline_rounded,
-                              color: AppColors.primary,
-                              size: 24,
-                            ),
-                            const SizedBox(width: 10),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    selectedGooglePlace!['name'] ?? '',
+                              child: TextField(
+                                controller: searchController,
+                                style: const TextStyle(fontSize: 13),
+                                decoration: inputDeco(
+                                  '장소 검색 (구글맵 연동)',
+                                  '예: 오사카성, 야끼니꾸...',
+                                ),
+                              ),
+                            ),
+                            Gaps.w8,
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: AppDecorations.borderLarge,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                                elevation: 0,
+                              ),
+                              onPressed:
+                                  isSearchingGoogle
+                                      ? null
+                                      : () async {
+                                        final trimmedQuery =
+                                            searchController.text.trim();
+                                        if (trimmedQuery.isEmpty) return;
+
+                                        setModalState(() {
+                                          isSearchingGoogle = true;
+                                          googleSearchResults = [];
+                                          selectedGooglePlace = null;
+                                        });
+
+                                        final searchQuery =
+                                            prefix.isNotEmpty &&
+                                                    !trimmedQuery.startsWith(
+                                                      prefix,
+                                                    )
+                                                ? '$prefix $trimmedQuery'
+                                                : trimmedQuery;
+
+                                        try {
+                                          final result = await ref
+                                              .read(tripRepositoryProvider)
+                                              .searchGooglePlaces(searchQuery);
+
+                                          result.when(
+                                            success: (results) {
+                                              setModalState(() {
+                                                googleSearchResults = results;
+                                              });
+                                            },
+                                            failure: (e) {
+                                              throw e;
+                                            },
+                                          );
+                                        } catch (e) {
+                                          if (modalContext.mounted) {
+                                            ScaffoldMessenger.of(
+                                              modalContext,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text('장소 검색 실패: $e'),
+                                              ),
+                                            );
+                                          }
+                                        } finally {
+                                          setModalState(() {
+                                            isSearchingGoogle = false;
+                                          });
+                                        }
+                                      },
+                              child:
+                                  isSearchingGoogle
+                                      ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                      : const Icon(
+                                        Icons.search_rounded,
+                                        size: 20,
+                                      ),
+                            ),
+                          ],
+                        ),
+                        Gaps.h12,
+
+                        // 2. Google Places Candidates
+                        if (googleSearchResults.isNotEmpty &&
+                            selectedGooglePlace == null) ...[
+                          Container(
+                            constraints: const BoxConstraints(maxHeight: 180),
+                            decoration: BoxDecoration(
+                              color: colors.background,
+                              borderRadius: AppDecorations.borderLarge,
+                              border: Border.all(
+                                color: colors.border,
+                              ),
+                            ),
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: googleSearchResults.length,
+                              separatorBuilder:
+                                  (context, idx) => Divider(
+                                    height: 1,
+                                    color: colors.border,
+                                  ),
+                              itemBuilder: (context, idx) {
+                                final item =
+                                    googleSearchResults[idx]
+                                        as Map<String, dynamic>;
+                                final name = item['name'] ?? '';
+                                final address = item['address'] ?? '';
+                                final photoName = item['photoName'] as String?;
+                                final coverImage = item['coverImage'] ?? '';
+                                final finalPhoto =
+                                    photoName != null
+                                        ? Config.googlePlacesPhotoUrl(photoName)
+                                        : coverImage;
+
+                                return ListTile(
+                                  leading: ClipRRect(
+                                    borderRadius: AppDecorations.borderSmall,
+                                    child: CachedNetworkImage(
+                                      imageUrl: finalPhoto,
+                                      width: 40,
+                                      height: 40,
+                                      fit: BoxFit.cover,
+                                      errorWidget:
+                                          (context, url, err) => Container(
+                                            width: 40,
+                                            height: 40,
+                                            color: colors.border,
+                                            child: Icon(
+                                              Icons.place_outlined,
+                                              size: 18,
+                                              color: colors.textLight,
+                                            ),
+                                          ),
+                                    ),
+                                  ),
+                                  title: Text(
+                                    name,
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
-                                      color: AppColors.textPrimary,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    selectedGooglePlace!['address'] ?? '',
-                                    style: const TextStyle(
+                                  subtitle: Text(
+                                    address,
+                                    style: TextStyle(
                                       fontSize: 11,
-                                      color: AppColors.textSecondary,
+                                      color: colors.textSecondary,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                ],
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                setModalState(() {
-                                  selectedGooglePlace = null;
-                                });
+                                  onTap: () {
+                                    setModalState(() {
+                                      selectedGooglePlace = item;
+                                      nameController.text = name;
+                                      addressController.text = address;
+
+                                      final catStr = item['category'] ?? 'etc';
+                                      for (var cat in PlaceCategory.values) {
+                                        if (cat.name == catStr) {
+                                          selectedCategory = cat;
+                                          break;
+                                        }
+                                      }
+                                    });
+                                  },
+                                );
                               },
-                              child: const Text(
-                                '변경',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey,
+                            ),
+                          ),
+                          Gaps.h12,
+                        ],
+
+                        // 3. Selected Google Place Preview Card
+                        if (selectedGooglePlace != null) ...[
+                          Container(
+                            padding: AppSpacing.all12,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.05),
+                              border: Border.all(
+                                color: AppColors.primary,
+                                width: AppBorders.widthRegular,
+                              ),
+                              borderRadius: AppDecorations.borderLarge,
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  color: AppColors.primary,
+                                  size: 24,
                                 ),
-                              ),
+                                Gaps.w10,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        selectedGooglePlace!['name'] ?? '',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.textPrimary,
+                                        ),
+                                      ),
+                                      Gaps.h2,
+                                      Text(
+                                        selectedGooglePlace!['address'] ?? '',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colors.textSecondary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    setModalState(() {
+                                      selectedGooglePlace = null;
+                                    });
+                                  },
+                                  child: const Text(
+                                    '변경',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
+                          Gaps.h12,
+                        ],
+
+                        TextField(
+                          controller: nameController,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          decoration: inputDeco('장소 이름 *', '장소 이름을 입력하세요.'),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-
-                    TextField(
-                      controller: nameController,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      decoration: inputDeco('장소 이름 *', '장소 이름을 입력하세요.'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: addressController,
-                      style: const TextStyle(fontSize: 13),
-                      decoration: inputDeco('장소 주소 (선택)', '예: 오사카시 주오구...'),
-                    ),
-                    const SizedBox(height: 12),
-                    CustomDropdownFormField<PlaceCategory>(
-                      value: selectedCategory,
-                      decoration: inputDeco('카테고리', ''),
-                      items: PlaceCategory.values
-                          .map(
-                            (cat) => DropdownMenuItem(
-                              value: cat,
-                              child: Text(
-                                cat.label,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setModalState(() {
-                            selectedCategory = val;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: memoController,
-                      style: const TextStyle(fontSize: 13),
-                      maxLines: 2,
-                      decoration: inputDeco(
-                        '장소 상세 메모 / 링크',
-                        '메모나 관련 링크를 적어보세요...',
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 54),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                        Gaps.h12,
+                        TextField(
+                          controller: addressController,
+                          style: const TextStyle(fontSize: 13),
+                          decoration: inputDeco('장소 주소 (선택)', '예: 오사카시 주오구...'),
                         ),
-                        elevation: 0,
-                      ),
-                      onPressed: () async {
-                        final name = nameController.text.trim();
-                        if (name.isEmpty) return;
-
-                        Navigator.pop(modalContext);
-
-                        double lat = 0.0;
-                        double lng = 0.0;
-                        String finalMemo = memoController.text.trim();
-
-                        if (selectedGooglePlace != null) {
-                          lat = (selectedGooglePlace!['lat'] as num).toDouble();
-                          lng = (selectedGooglePlace!['lng'] as num).toDouble();
-
-                          final photoName =
-                              selectedGooglePlace!['photoName'] as String?;
-                          if (photoName != null && photoName.isNotEmpty) {
-                            final coverUrl =
-                                Config.googlePlacesPhotoProxyPath(photoName);
-                            finalMemo = '[coverImage: $coverUrl]\n$finalMemo';
-                          } else {
-                            final coverImage =
-                                selectedGooglePlace!['coverImage'] as String?;
-                            if (coverImage != null && coverImage.isNotEmpty) {
-                              finalMemo =
-                                  '[coverImage: $coverImage]\n$finalMemo';
+                        Gaps.h12,
+                        CustomDropdownFormField<PlaceCategory>(
+                          value: selectedCategory,
+                          decoration: inputDeco('카테고리', ''),
+                          items:
+                              PlaceCategory.values
+                                  .map(
+                                    (cat) => DropdownMenuItem(
+                                      value: cat,
+                                      child: Text(
+                                        cat.label,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setModalState(() {
+                                selectedCategory = val;
+                              });
                             }
-                          }
-                        }
-
-                        await _addWishlistPlace(
-                          name: name,
-                          address: addressController.text.trim(),
-                          category: selectedCategory,
-                          memo: finalMemo,
-                          lat: lat,
-                          lng: lng,
-                        );
-                      },
-                      child: const Text(
-                        '장소 등록 완료',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
+                          },
                         ),
-                      ),
+                        Gaps.h12,
+                        TextField(
+                          controller: memoController,
+                          style: const TextStyle(fontSize: 13),
+                          maxLines: 2,
+                          decoration: inputDeco(
+                            '장소 상세 메모 / 링크',
+                            '메모나 관련 링크를 적어보세요...',
+                          ),
+                        ),
+                        Gaps.h24,
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: AppDecorations.borderLarge,
+                            ),
+                            elevation: 0,
+                          ),
+                          onPressed: () async {
+                            final name = nameController.text.trim();
+                            if (name.isEmpty) return;
+
+                            Navigator.pop(modalContext);
+
+                            double lat = 0.0;
+                            double lng = 0.0;
+                            String finalMemo = memoController.text.trim();
+
+                            if (selectedGooglePlace != null) {
+                              lat =
+                                  (selectedGooglePlace!['lat'] as num)
+                                      .toDouble();
+                              lng =
+                                  (selectedGooglePlace!['lng'] as num)
+                                      .toDouble();
+
+                              final photoName =
+                                  selectedGooglePlace!['photoName'] as String?;
+                              if (photoName != null && photoName.isNotEmpty) {
+                                final coverUrl =
+                                    Config.googlePlacesPhotoProxyPath(
+                                      photoName,
+                                    );
+                                finalMemo =
+                                    '[coverImage: $coverUrl]\n$finalMemo';
+                              } else {
+                                final coverImage =
+                                    selectedGooglePlace!['coverImage']
+                                        as String?;
+                                if (coverImage != null &&
+                                    coverImage.isNotEmpty) {
+                                  finalMemo =
+                                      '[coverImage: $coverImage]\n$finalMemo';
+                                }
+                              }
+                            }
+
+                            await _addWishlistPlace(
+                              name: name,
+                              address: addressController.text.trim(),
+                              category: selectedCategory,
+                              memo: finalMemo,
+                              lat: lat,
+                              lng: lng,
+                            );
+                          },
+                          child: const Text(
+                            '장소 등록 완료',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
     );
   }
 
@@ -619,22 +657,26 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
   }
 
   Widget _buildEmptyWishlist(bool isTotalEmpty) {
+    final colors = AppColors.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.map_outlined, size: 64, color: Colors.grey.shade300),
-          const SizedBox(height: 12),
+          Icon(Icons.map_outlined, size: 64, color: colors.borderDark),
+          Gaps.h12,
           Text(
             isTotalEmpty ? '가고싶은 장소가 없습니다.' : '선택한 카테고리에 해당하는 장소가 없습니다.',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 14,
+            ),
           ),
-          const SizedBox(height: 6),
+          Gaps.h6,
           if (isTotalEmpty)
-            const Text(
+            Text(
               '상단 "+ 장소 추가" 버튼으로 가고싶은 장소를 추가하고\n팀원들과 좋아요 투표를 진행해 보세요!',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textLight, fontSize: 12),
+              style: TextStyle(color: colors.textLight, fontSize: 12),
             ),
         ],
       ),
@@ -643,36 +685,43 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
 
   @override
   Widget build(BuildContext context) {
-    final allWishlistSchedules = widget.workspace.schedules
-        .where((s) => s.status == 'wishlist')
-        .toList();
+    final colors = AppColors.of(context);
+    final allWishlistSchedules =
+        widget.workspace.schedules
+            .where((s) => s.status == 'wishlist')
+            .toList();
 
     var filteredSchedules = allWishlistSchedules;
     if (_selectedPlaceCategory != null) {
-      filteredSchedules = allWishlistSchedules.where((schedule) {
-        final linkedPlace = schedule.placeId != null
-            ? widget.workspace.places
-                .where((p) => p.id == schedule.placeId)
-                .firstOrNull
-            : null;
-        return linkedPlace?.category == _selectedPlaceCategory!.name;
-      }).toList();
+      filteredSchedules =
+          allWishlistSchedules.where((schedule) {
+            final linkedPlace =
+                schedule.placeId != null
+                    ? widget.workspace.places
+                        .where((p) => p.id == schedule.placeId)
+                        .firstOrNull
+                    : null;
+            return linkedPlace?.category == _selectedPlaceCategory!.name;
+          }).toList();
     }
 
     return Column(
       children: [
         if (!_isViewer)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.s20,
+              vertical: AppSpacing.s4,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   '가고싶은 장소 (${allWishlistSchedules.length}개)',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
                 TextButton.icon(
@@ -695,9 +744,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                       horizontal: 12,
                       vertical: 6,
                     ),
-                    backgroundColor: AppColors.primary.withValues(
-                      alpha: 0.08,
-                    ),
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.08),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
@@ -707,7 +754,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
             ),
           )
         else
-          const SizedBox(height: 8),
+          Gaps.h8,
         WishlistFilterChips(
           selectedCategory: _selectedPlaceCategory,
           onSelected: (cat) {
@@ -717,26 +764,28 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
           },
         ),
         Expanded(
-          child: filteredSchedules.isEmpty
-              ? _buildEmptyWishlist(allWishlistSchedules.isEmpty)
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  itemCount: filteredSchedules.length,
-                  itemBuilder: (context, index) {
-                    final schedule = filteredSchedules[index];
-                    return WishlistItemCard(
-                      schedule: schedule,
-                      workspace: widget.workspace,
-                      currentUserId: _currentUserId,
-                      isViewer: _isViewer,
-                      onVote: _voteOnWishlistPlace,
-                      onDelete: _deleteWishlistPlace,
-                      onTap: () => context.push(
-                        '/trips/${widget.workspace.trip.id}/schedule/${schedule.id}',
-                      ),
-                    );
-                  },
-                ),
+          child:
+              filteredSchedules.isEmpty
+                  ? _buildEmptyWishlist(allWishlistSchedules.isEmpty)
+                  : ListView.builder(
+                    padding: AppSpacing.listTile,
+                    itemCount: filteredSchedules.length,
+                    itemBuilder: (context, index) {
+                      final schedule = filteredSchedules[index];
+                      return WishlistItemCard(
+                        schedule: schedule,
+                        workspace: widget.workspace,
+                        currentUserId: _currentUserId,
+                        isViewer: _isViewer,
+                        onVote: _voteOnWishlistPlace,
+                        onDelete: _deleteWishlistPlace,
+                        onTap:
+                            () => context.push(
+                              '/trips/${widget.workspace.trip.id}/schedule/${schedule.id}',
+                            ),
+                      );
+                    },
+                  ),
         ),
       ],
     );

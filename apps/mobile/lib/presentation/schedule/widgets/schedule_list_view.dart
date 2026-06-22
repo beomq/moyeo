@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
 
@@ -40,34 +41,46 @@ class ScheduleListView extends StatelessWidget {
     if (isWishlistSelected) {
       return ListView.builder(
         key: PageStorageKey('wishlist_list_${workspace.trip.id}'),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        itemCount: selectedSchedules.length,
-        itemBuilder: (context, index) => ScheduleWishlistItemCard(
-          workspace: workspace,
-          item: selectedSchedules[index],
-          index: index,
-          currentUserId: currentUserId,
-          onVote: onVoteOnWishlistPlace,
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.s16,
+          AppSpacing.s16,
+          AppSpacing.s16,
+          96,
         ),
+        itemCount: selectedSchedules.length,
+        itemBuilder:
+            (context, index) => ScheduleWishlistItemCard(
+              workspace: workspace,
+              item: selectedSchedules[index],
+              index: index,
+              currentUserId: currentUserId,
+              onVote: onVoteOnWishlistPlace,
+            ),
       );
     }
 
     return ListView.builder(
       key: PageStorageKey('schedule_list_${workspace.trip.id}_$selectedDate'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: selectedSchedules.length,
-      itemBuilder: (context, index) => ScheduleTimelineItemCard(
-        workspace: workspace,
-        item: selectedSchedules[index],
-        index: index,
-        total: selectedSchedules.length,
-        day: selectedDate,
-        compact: false,
-        isViewer: isViewer,
-        allDaySchedules: selectedSchedules,
-        currentUserId: currentUserId,
-        onDelete: () => onDeleteSchedule(selectedSchedules[index]),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.s16,
+        AppSpacing.s16,
+        AppSpacing.s16,
+        96,
       ),
+      itemCount: selectedSchedules.length,
+      itemBuilder:
+          (context, index) => ScheduleTimelineItemCard(
+            workspace: workspace,
+            item: selectedSchedules[index],
+            index: index,
+            total: selectedSchedules.length,
+            day: selectedDate,
+            compact: false,
+            isViewer: isViewer,
+            allDaySchedules: selectedSchedules,
+            currentUserId: currentUserId,
+            onDelete: () => onDeleteSchedule(selectedSchedules[index]),
+          ),
     );
   }
 }
@@ -85,10 +98,11 @@ class _EmptyScheduleState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: EdgeInsets.symmetric(horizontal: AppSpacing.s24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -97,7 +111,8 @@ class _EmptyScheduleState extends StatelessWidget {
               height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F4FD),
+                color:
+                    isDark ? colors.border : const Color(0xFFF1F4FD),
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Icon(
@@ -107,21 +122,21 @@ class _EmptyScheduleState extends StatelessWidget {
                 color: AppColors.primary,
               ),
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
             Text(
               isWishlist ? '등록된 가고싶은 곳이 없습니다' : '등록된 일정이 없습니다',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
-            const SizedBox(height: 6),
+            Gaps.h6,
             Text(
               isWishlist ? '가고싶은 장소를 추가하고 투표를 시작해보세요.' : '첫 번째 일정을 추가해보세요.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
             if (canAdd) ...[
@@ -135,7 +150,7 @@ class _EmptyScheduleState extends StatelessWidget {
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                   ),
                 ),
               ),

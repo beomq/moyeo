@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/shopping/viewmodels/shopping_list_viewmodel.dart';
@@ -199,15 +200,15 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     _showPurchaseCompleteDialog(context, item);
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(String title, AppColorsExtension colors) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.bold,
-          color: AppColors.textSecondary,
+          color: colors.textSecondary,
         ),
       ),
     );
@@ -218,7 +219,6 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     final tripId = widget.workspace.trip.id;
     final shoppingItems = ref.watch(shoppingListViewModelProvider(tripId));
     final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // 카테고리 필터링 적용
     final filteredItems =
@@ -246,10 +246,10 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
               // 카테고리 필터 바
               Container(
                 height: 50,
-                color: isDark ? const Color(0xFF161619) : Colors.white,
+                color: colors.surface,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: AppSpacing.listTile,
                   itemCount: _categories.length,
                   itemBuilder: (context, index) {
                     final cat = _categories[index];
@@ -257,15 +257,15 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                     return GestureDetector(
                       onTap: () => _selectCategory(cat),
                       child: Container(
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        margin: const EdgeInsets.only(right: AppSpacing.s8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s12,
+                        ),
                         decoration: BoxDecoration(
                           color:
                               isSelected
                                   ? colors.primary
-                                  : (isDark
-                                      ? const Color(0xFF1E1E24)
-                                      : Colors.grey.shade100),
+                                  : colors.catBackground,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         alignment: Alignment.center,
@@ -294,12 +294,9 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                               Icon(
                                 Icons.shopping_cart_outlined,
                                 size: 64,
-                                color:
-                                    isDark
-                                        ? const Color(0xFF2E2E38)
-                                        : Colors.grey.shade300,
+                                color: colors.borderDark,
                               ),
-                              const SizedBox(height: 16),
+                              Gaps.h16,
                               Text(
                                 '쇼핑 목록이 비어있습니다.',
                                 style: TextStyle(
@@ -315,12 +312,17 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                             'shopping_list_${widget.workspace.trip.id}_$_selectedCategory',
                           ),
                           primary: true,
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.s16,
+                            AppSpacing.s16,
+                            AppSpacing.s16,
+                            96,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (pendingItems.isNotEmpty) ...[
-                                _buildSectionHeader('살 것 (${pendingItems.length})'),
+                                _buildSectionHeader('살 것 (${pendingItems.length})', colors),
                                 ...pendingItems.map(
                                   (item) => ShoppingItemCard(
                                     item: item,
@@ -331,9 +333,10 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                                 ),
                               ],
                               if (purchasedItems.isNotEmpty) ...[
-                                const SizedBox(height: 24),
+                                Gaps.h24,
                                 _buildSectionHeader(
                                   '구매 완료 (${purchasedItems.length})',
+                                  colors,
                                 ),
                                 ...purchasedItems.map(
                                   (item) => ShoppingItemCard(
@@ -351,13 +354,15 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
             ],
           ),
           Positioned(
-            right: 16,
-            bottom: 16,
+            right: AppSpacing.s16,
+            bottom: AppSpacing.s16,
             child: FloatingActionButton(
               onPressed: () => _showAddDialog(context),
               backgroundColor: colors.primary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppDecorations.borderLarge,
+              ),
               child: const Icon(Icons.add),
             ),
           ),

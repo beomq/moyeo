@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
@@ -61,38 +63,52 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
   }
 
   InputDecoration _inputDeco(String hintText) {
+    final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InputDecoration(
       filled: true,
-      fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+      fillColor: isDark ? colors.border : colors.background,
       hintText: hintText,
-      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+      hintStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderRadius: AppDecorations.borderLarge,
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: AppBorders.widthRegular,
+        ),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.s16,
+        vertical: AppSpacing.s14,
+      ),
     );
   }
 
   InputDecoration _timeInputDeco() {
+    final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InputDecoration(
       filled: true,
-      fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+      fillColor: isDark ? colors.border : colors.background,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppDecorations.borderMedium,
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderRadius: AppDecorations.borderMedium,
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: AppBorders.widthRegular,
+        ),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.s8,
+        vertical: AppSpacing.s10,
+      ),
     );
   }
 
@@ -134,13 +150,16 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
       _pickedMinute,
     );
 
-    final confirmedDaySchedules = isWishlist
-        ? []
-        : workspace.schedules
-            .where(
-              (s) => s.status == 'confirmed' && s.startAt.startsWith(widget.initialDay),
-            )
-            .toList();
+    final confirmedDaySchedules =
+        isWishlist
+            ? []
+            : workspace.schedules
+                .where(
+                  (s) =>
+                      s.status == 'confirmed' &&
+                      s.startAt.startsWith(widget.initialDay),
+                )
+                .toList();
 
     try {
       String? placeName;
@@ -220,34 +239,40 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final workspaceState = ref.watch(tripWorkspaceViewModelProvider(widget.tripId));
+    final workspaceState = ref.watch(
+      tripWorkspaceViewModelProvider(widget.tripId),
+    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
 
     return workspaceState.when(
-      initial: () => const Dialog(
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ),
-      loading: () => const Dialog(
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ),
-      error: (msg) => Dialog(
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Center(child: Text(msg)),
-        ),
-      ),
+      initial:
+          () => const Dialog(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+      loading:
+          () => const Dialog(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+      error:
+          (msg) => Dialog(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Center(child: Text(msg)),
+            ),
+          ),
       success: (workspace) {
         final isWishlist = widget.initialDay == 'wishlist';
         return Dialog(
-          backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+          backgroundColor: colors.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: AppDecorations.borderXLarge,
           ),
           child: SingleChildScrollView(
             child: ConstrainedBox(
@@ -271,16 +296,16 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                 color: AppColors.primary,
                                 size: 20,
                               ),
-                              const SizedBox(width: 8),
+                              Gaps.w8,
                               Expanded(
                                 child: Text(
                                   isWishlist
                                       ? '가고 싶은 곳 등록'
                                       : '일정 등록 (${widget.initialDay.substring(5)})',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w900,
-                                    color: AppColors.textPrimary,
+                                    color: colors.textPrimary,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -291,51 +316,58 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                         GestureDetector(
                           onTap: () => Navigator.pop(context),
                           child: Container(
-                            padding: const EdgeInsets.all(4),
+                            padding: EdgeInsets.all(AppSpacing.s4),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F5F9),
+                              color:
+                                  isDark
+                                      ? colors.border
+                                      : const Color(0xFFF1F5F9),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.close,
                               size: 16,
-                              color: AppColors.textSecondary,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    Gaps.h20,
                     Expanded(
                       child: SingleChildScrollView(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            Text(
                               '장소 이름 (필수)',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
+                                color: colors.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            Gaps.h8,
                             TextField(
                               controller: _titleController,
-                              decoration: _inputDeco('장소명을 직접 입력하거나 아래 검색을 이용하세요.'),
+                              decoration: _inputDeco(
+                                '장소명을 직접 입력하거나 아래 검색을 이용하세요.',
+                              ),
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            Gaps.h16,
                             GooglePlaceSearchSection(
                               tripTitle: workspace.trip.title,
                               onPlaceSelected: (place) {
                                 if (place != null) {
                                   setState(() {
                                     _titleController.text = place.name;
-                                    if (_categoryLabels.containsKey(place.category)) {
+                                    if (_categoryLabels.containsKey(
+                                      place.category,
+                                    )) {
                                       _selectedCategory = place.category;
                                     }
                                     _linkedGooglePlace = place;
@@ -343,28 +375,29 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                 }
                               },
                             ),
-                            const SizedBox(height: 16),
-                            const Text(
+                            Gaps.h16,
+                            Text(
                               '분류 카테고리',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
+                                color: colors.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            Gaps.h8,
                             CustomDropdownFormField<String>(
                               value: _selectedCategory,
                               decoration: _inputDeco(''),
-                              items: _categoryLabels.entries.map((e) {
-                                return DropdownMenuItem<String>(
-                                  value: e.key,
-                                  child: Text(
-                                    e.value,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                );
-                              }).toList(),
+                              items:
+                                  _categoryLabels.entries.map((e) {
+                                    return DropdownMenuItem<String>(
+                                      value: e.key,
+                                      child: Text(
+                                        e.value,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    );
+                                  }).toList(),
                               onChanged: (val) {
                                 if (val != null) {
                                   setState(() {
@@ -373,45 +406,55 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                 }
                               },
                             ),
-                            const SizedBox(height: 16),
+                            Gaps.h16,
                             if (!isWishlist) ...[
-                              const Text(
+                              Text(
                                 '시간 설정 (선택)',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              Gaps.h8,
                               Row(
                                 children: [
                                   Expanded(
                                     child: CustomDropdownFormField<String?>(
                                       value: _pickedAmpm,
                                       decoration: _timeInputDeco(),
-                                      buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
+                                      buttonPadding: EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.s6,
+                                      ),
                                       iconSize: 14,
-                                      items: _ampmList
-                                          .map(
-                                            (e) => DropdownMenuItem<String?>(
-                                              value: e,
-                                              child: Text(
-                                                e,
-                                                style: const TextStyle(fontSize: 11),
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onChanged: (val) => setState(() => _pickedAmpm = val),
+                                      items:
+                                          _ampmList
+                                              .map(
+                                                (e) =>
+                                                    DropdownMenuItem<String?>(
+                                                      value: e,
+                                                      child: Text(
+                                                        e,
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                        ),
+                                                      ),
+                                                    ),
+                                              )
+                                              .toList(),
+                                      onChanged:
+                                          (val) =>
+                                              setState(() => _pickedAmpm = val),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
+                                  Gaps.w6,
                                   Expanded(
                                     child: CustomDropdownFormField<String?>(
                                       value: _pickedHour,
                                       decoration: _timeInputDeco(),
-                                      buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
+                                      buttonPadding: EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.s6,
+                                      ),
                                       iconSize: 14,
                                       hint: const Text(
                                         '시',
@@ -430,20 +473,26 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                             value: e,
                                             child: Text(
                                               e,
-                                              style: const TextStyle(fontSize: 11),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ],
-                                      onChanged: (val) => setState(() => _pickedHour = val),
+                                      onChanged:
+                                          (val) =>
+                                              setState(() => _pickedHour = val),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
+                                  Gaps.w6,
                                   Expanded(
                                     child: CustomDropdownFormField<String?>(
                                       value: _pickedMinute,
                                       decoration: _timeInputDeco(),
-                                      buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
+                                      buttonPadding: EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.s6,
+                                      ),
                                       iconSize: 14,
                                       hint: const Text(
                                         '분',
@@ -462,53 +511,58 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                             value: e,
                                             child: Text(
                                               e,
-                                              style: const TextStyle(fontSize: 11),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ],
-                                      onChanged: (val) => setState(() => _pickedMinute = val),
+                                      onChanged:
+                                          (val) => setState(
+                                            () => _pickedMinute = val,
+                                          ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
-                              const Text(
+                              Gaps.h6,
+                              Text(
                                 '* 세 항목을 모두 지정하면 시간이 설정됩니다. 미지정 시 하루 일정으로 등록됩니다.',
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ),
-                              const SizedBox(height: 16),
+                              Gaps.h16,
                             ],
-                            const Text(
+                            Text(
                               '상세 메모',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
+                                color: colors.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            Gaps.h8,
                             TextField(
                               controller: _memoController,
                               maxLines: 3,
                               decoration: _inputDeco('일정에 대한 추가 메모...'),
                               style: const TextStyle(fontSize: 13),
                             ),
-                            const SizedBox(height: 24),
+                            Gaps.h24,
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    Gaps.h12,
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 50),
                         backgroundColor: AppColors.primary,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppDecorations.borderMedium,
                         ),
                         elevation: 0,
                       ),

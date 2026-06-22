@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
@@ -66,7 +67,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161619) : Colors.white,
+          color: colors.surface,
           border: Border(
             top: BorderSide(
               color: isDark ? const Color(0xFF1E1E24) : AppColors.border.withValues(alpha: 0.5),
@@ -81,9 +82,9 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
               _currentTabIndex = index;
             });
           },
-          backgroundColor: isDark ? const Color(0xFF161619) : Colors.white,
+          backgroundColor: colors.surface,
           selectedItemColor: colors.primary,
-          unselectedItemColor: isDark ? const Color(0xFF6B6B80) : colors.textLight,
+          unselectedItemColor: colors.textLight,
           selectedLabelStyle: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
@@ -234,7 +235,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 32),
+                    Gaps.h32,
                   ],
                 );
               },
@@ -247,10 +248,12 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
 
   Widget _buildHeader(BuildContext context, WidgetRef ref, int unreadCount) {
     final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s24,
+        vertical: AppSpacing.s16,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -268,7 +271,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                   letterSpacing: 0.8,
                 ),
               ),
-              const SizedBox(height: 4),
+              Gaps.h4,
               Text(
                 '나의 여정들',
                 style: TextStyle(
@@ -288,7 +291,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161619) : Colors.white,
+                    color: colors.surface,
                     shape: BoxShape.circle,
                     border: Border.all(color: colors.border),
                     boxShadow: [
@@ -306,7 +309,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              Gaps.w12,
               Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -318,7 +321,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161619) : Colors.white,
+                        color: colors.surface,
                         shape: BoxShape.circle,
                         border: Border.all(color: colors.border),
                         boxShadow: [
@@ -341,7 +344,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                       top: -2,
                       right: -2,
                       child: Container(
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(AppSpacing.s4),
                         decoration: const BoxDecoration(
                           color: Colors.red,
                           shape: BoxShape.circle,
@@ -379,10 +382,10 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     final colors = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(
-        left: 24.0,
-        right: 24.0,
-        top: 20.0,
-        bottom: 12.0,
+        left: AppSpacing.s24,
+        right: AppSpacing.s24,
+        top: AppSpacing.s20,
+        bottom: AppSpacing.s12,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -409,7 +412,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.flight_takeoff, size: 48, color: colors.textLight),
-          const SizedBox(height: 16),
+          Gaps.h16,
           Text(
             '등록된 여행이 없습니다.\n새로운 여행에 참여해 보세요!',
             textAlign: TextAlign.center,

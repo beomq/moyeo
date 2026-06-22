@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 
 class WorkspaceTabBar extends StatelessWidget {
@@ -14,12 +15,11 @@ class WorkspaceTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tabs = ['홈', '일정', '경비', '사진', '쇼핑'];
+    final colors = AppColors.of(context);
 
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: AppColors.of(context).border, width: 0.5),
-        ),
+        border: Border(bottom: BorderSide(color: colors.border, width: 0.5)),
       ),
       child: Row(
         children: List.generate(tabs.length, (index) {
@@ -29,7 +29,7 @@ class WorkspaceTabBar extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onTabSelected(index),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: AppSpacing.v12,
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
@@ -46,9 +46,7 @@ class WorkspaceTabBar extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color:
-                        isSelected
-                            ? AppColors.primary
-                            : AppColors.of(context).textSecondary,
+                        isSelected ? AppColors.primary : colors.textSecondary,
                   ),
                 ),
               ),

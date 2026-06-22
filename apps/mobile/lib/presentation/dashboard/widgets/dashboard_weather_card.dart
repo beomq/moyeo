@@ -10,7 +10,7 @@ class DashboardWeatherCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     if (state.weatherLoading) {
       return Container(
         height: 146,
@@ -20,23 +20,24 @@ class DashboardWeatherCard extends StatelessWidget {
           border: Border.all(
             color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
           ),
-          boxShadow: isDark
-              ? []
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+          boxShadow:
+              isDark
+                  ? []
+                  : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
         ),
-        child: const Center(
+        child: Center(
           child: SizedBox(
             width: 24,
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.primary,
+              color: AppColors.of(context).primary,
             ),
           ),
         ),
@@ -65,15 +66,16 @@ class DashboardWeatherCard extends StatelessWidget {
         border: Border.all(
           color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
         ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+        boxShadow:
+            isDark
+                ? []
+                : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,9 +86,10 @@ class DashboardWeatherCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFEFF6FF),
+                  color:
+                      isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -94,26 +97,28 @@ class DashboardWeatherCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: isDark
-                        ? const Color(0xFF60A5FA)
-                        : const Color(0xFF2563EB),
+                    color:
+                        isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF2563EB),
                   ),
                 ),
               ),
               Icon(
                 currentInfo.icon,
                 size: 20,
-                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                color:
+                    isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             '$currentTempStr ${currentInfo.text}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w900,
-              color: AppColors.textPrimary,
+              color: AppColors.of(context).textPrimary,
             ),
           ),
           const SizedBox(height: 4),
@@ -130,10 +135,10 @@ class DashboardWeatherCard extends StatelessWidget {
           const Spacer(),
           Text(
             '내일 $tomorrowTempStr • ${tomorrowInfo.text}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
-              color: AppColors.textSecondary,
+              color: AppColors.of(context).textSecondary,
             ),
           ),
         ],

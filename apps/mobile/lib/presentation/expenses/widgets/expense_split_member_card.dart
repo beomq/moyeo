@@ -48,24 +48,26 @@ class ExpenseSplitMemberCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: AppColors.primary.withAlpha(20),
-                backgroundImage: member.avatarUrl != null &&
-                        getAvatarUrl(member.avatarUrl!).isNotEmpty
-                    ? NetworkImage(getAvatarUrl(member.avatarUrl!))
-                    : null,
-                child: member.avatarUrl == null ||
-                        getAvatarUrl(member.avatarUrl!).isEmpty
-                    ? Text(
-                        member.name.isNotEmpty
-                            ? member.name.substring(0, 1)
-                            : 'M',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      )
-                    : null,
+                backgroundColor: AppColors.of(context).primary.withAlpha(20),
+                backgroundImage:
+                    member.avatarUrl != null &&
+                            getAvatarUrl(member.avatarUrl!).isNotEmpty
+                        ? NetworkImage(getAvatarUrl(member.avatarUrl!))
+                        : null,
+                child:
+                    member.avatarUrl == null ||
+                            getAvatarUrl(member.avatarUrl!).isEmpty
+                        ? Text(
+                          member.name.isNotEmpty
+                              ? member.name.substring(0, 1)
+                              : 'M',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.of(context).primary,
+                          ),
+                        )
+                        : null,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -76,10 +78,10 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                       children: [
                         Text(
                           member.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
+                            color: AppColors.of(context).textPrimary,
                           ),
                         ),
                         if (isMemberPayer) ...[
@@ -90,15 +92,17 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
+                              color: AppColors.of(
+                                context,
+                              ).primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               '결제인',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                                color: AppColors.of(context).primary,
                               ),
                             ),
                           ),
@@ -114,12 +118,12 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                               color: Colors.grey.shade200,
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               '대상제외',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textSecondary,
+                                color: AppColors.of(context).textSecondary,
                               ),
                             ),
                           ),
@@ -129,9 +133,9 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isExcluded ? '이 멤버는 정산에서 제외되었습니다.' : '각자 지분율',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: AppColors.of(context).textSecondary,
                       ),
                     ),
                   ],
@@ -143,16 +147,14 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                   Text(
                     isExcluded
                         ? '0원'
-                        : CurrencyUtil.formatAmount(
-                            share,
-                            expense.currency,
-                          ),
+                        : CurrencyUtil.formatAmount(share, expense.currency),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: isExcluded
-                          ? AppColors.textSecondary
-                          : AppColors.textPrimary,
+                      color:
+                          isExcluded
+                              ? AppColors.of(context).textSecondary
+                              : AppColors.of(context).textPrimary,
                     ),
                   ),
                   if (!isMemberPayer && !isExcluded)
@@ -165,9 +167,10 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: settled
-                              ? Colors.green.withValues(alpha: 0.1)
-                              : AppColors.primary,
+                          color:
+                              settled
+                                  ? Colors.green.withValues(alpha: 0.1)
+                                  : AppColors.of(context).primary,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(

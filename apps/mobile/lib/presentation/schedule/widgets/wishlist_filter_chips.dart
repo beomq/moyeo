@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 
 class WishlistFilterChips extends StatelessWidget {
   final PlaceCategory? selectedCategory;
@@ -15,13 +16,14 @@ class WishlistFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final categories = [null, ...PlaceCategory.values];
+    final colors = AppColors.of(context);
 
     return Container(
       height: 50,
-      color: Colors.white,
+      color: colors.surface,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: AppSpacing.listTile,
         itemCount: categories.length,
         itemBuilder: (context, index) {
           final cat = categories[index];
@@ -31,10 +33,10 @@ class WishlistFilterChips extends StatelessWidget {
           return GestureDetector(
             onTap: () => onSelected(cat),
             child: Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              margin: EdgeInsets.only(right: AppSpacing.s8),
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.s12),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.grey.shade100,
+                color: isSelected ? AppColors.primary : colors.catBackground,
                 borderRadius: BorderRadius.circular(20),
               ),
               alignment: Alignment.center,
@@ -43,7 +45,7 @@ class WishlistFilterChips extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? Colors.white : AppColors.textSecondary,
+                  color: isSelected ? Colors.white : colors.textSecondary,
                 ),
               ),
             ),

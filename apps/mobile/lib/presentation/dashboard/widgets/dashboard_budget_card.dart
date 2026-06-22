@@ -16,8 +16,8 @@ class DashboardBudgetCard extends ConsumerWidget {
     return currency == "JPY"
         ? "¥"
         : currency == "USD"
-            ? "\$"
-            : "₩";
+        ? "\$"
+        : "₩";
   }
 
   @override
@@ -35,18 +35,20 @@ class DashboardBudgetCard extends ConsumerWidget {
     final baseCurrency = workspace.trip.baseCurrency;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final totalBudget = expenses.where((e) {
-      if (!e.isDeposit) return false;
-      if (e.note.startsWith('{') && e.note.endsWith('}')) {
-        try {
-          final parsed = jsonDecode(e.note);
-          if (parsed['isRequest'] == true) {
-            return parsed['requestStatus'] == 'completed';
+    final totalBudget = expenses
+        .where((e) {
+          if (!e.isDeposit) return false;
+          if (e.note.startsWith('{') && e.note.endsWith('}')) {
+            try {
+              final parsed = jsonDecode(e.note);
+              if (parsed['isRequest'] == true) {
+                return parsed['requestStatus'] == 'completed';
+              }
+            } catch (_) {}
           }
-        } catch (_) {}
-      }
-      return true;
-    }).fold<double>(0.0, (sum, e) => sum + e.amountBase);
+          return true;
+        })
+        .fold<double>(0.0, (sum, e) => sum + e.amountBase);
 
     final totalSpent = expenses
         .where((e) => !e.isDeposit && e.payerType == 'shared')
@@ -75,38 +77,43 @@ class DashboardBudgetCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.account_balance_wallet_outlined,
                     size: 18,
-                    color: AppColors.textPrimary,
+                    color: AppColors.of(context).textPrimary,
                   ),
                   const SizedBox(width: 6),
-                  const Text(
+                  Text(
                     '공금 예산 현황',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      color: AppColors.of(context).textPrimary,
                     ),
                   ),
                   if (isOwner) ...[
                     const SizedBox(width: 8),
                     GestureDetector(
-                      onTap: () => showTreasurerSelectDialog(context, workspace, ref),
+                      onTap:
+                          () => showTreasurerSelectDialog(
+                            context,
+                            workspace,
+                            ref,
+                          ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withAlpha(20),
+                          color: AppColors.of(context).primary.withAlpha(20),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text(
+                        child: Text(
                           '총무 설정',
                           style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.primary,
+                            color: AppColors.of(context).primary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -118,13 +125,14 @@ class DashboardBudgetCard extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isUnpaid
-                      ? (isDark
-                          ? const Color(0xFF7F1D1D)
-                          : const Color(0xFFFEE2E2))
-                      : (isDark
-                          ? const Color(0xFF1E293B)
-                          : const Color(0xFFEFF6FF)),
+                  color:
+                      isUnpaid
+                          ? (isDark
+                              ? const Color(0xFF7F1D1D)
+                              : const Color(0xFFFEE2E2))
+                          : (isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFEFF6FF)),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -132,11 +140,12 @@ class DashboardBudgetCard extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: isUnpaid
-                        ? (isDark
-                            ? const Color(0xFFFCA5A5)
-                            : const Color(0xFFEF4444))
-                        : AppColors.primary,
+                    color:
+                        isUnpaid
+                            ? (isDark
+                                ? const Color(0xFFFCA5A5)
+                                : const Color(0xFFEF4444))
+                            : AppColors.of(context).primary,
                   ),
                 ),
               ),
@@ -155,7 +164,7 @@ class DashboardBudgetCard extends ConsumerWidget {
                     ? (isDark
                         ? const Color(0xFFFCA5A5)
                         : const Color(0xFFEF4444))
-                    : AppColors.primary,
+                    : AppColors.of(context).primary,
               ),
             ),
           ),
@@ -171,10 +180,10 @@ class DashboardBudgetCard extends ConsumerWidget {
                 TextSpan(
                   text:
                       '${_currencySymbol(baseCurrency)} ${totalSpent.toStringAsFixed(0)} ',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: AppColors.of(context).textPrimary,
                   ),
                 ),
                 TextSpan(

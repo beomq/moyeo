@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
@@ -44,15 +45,18 @@ class ScheduleTimelineItemCard extends StatelessWidget {
   }
 
   String _expenseSummary(ScheduleItem item) {
-    final expenses = workspace.expenses
-        .where((expense) => expense.scheduleId == item.id && !expense.isDeposit)
-        .toList();
+    final expenses =
+        workspace.expenses
+            .where(
+              (expense) => expense.scheduleId == item.id && !expense.isDeposit,
+            )
+            .toList();
     if (expenses.isEmpty) {
       return workspace.trip.baseCurrency == 'JPY'
           ? '0엔'
           : workspace.trip.baseCurrency == 'USD'
-              ? r'$0'
-              : '0원';
+          ? r'$0'
+          : '0원';
     }
 
     final totals = <String, double>{};
@@ -62,8 +66,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     }
 
     return totals.entries
-        .map((entry) =>
-            '${currencySymbol(entry.key)} ${entry.value.toStringAsFixed(0)}')
+        .map(
+          (entry) =>
+              '${currencySymbol(entry.key)} ${entry.value.toStringAsFixed(0)}',
+        )
         .join(' + ');
   }
 
@@ -74,7 +80,8 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     double lng2,
   ) {
     const p = 0.017453292519943295; // math.PI / 180
-    final a = 0.5 -
+    final a =
+        0.5 -
         math.cos((lat2 - lat1) * p) / 2 +
         math.cos(lat1 * p) *
             math.cos(lat2 * p) *
@@ -102,12 +109,13 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     if (isViewer) return false;
     final myMember = workspace.members.firstWhere(
       (m) => m.id == currentUserId,
-      orElse: () => const TripMember(
-        id: '',
-        name: '',
-        role: 'viewer',
-        status: 'accepted',
-      ),
+      orElse:
+          () => const TripMember(
+            id: '',
+            name: '',
+            role: 'viewer',
+            status: 'accepted',
+          ),
     );
     final isOwner = myMember.role == 'owner';
     final isEditor = myMember.role == 'editor';
@@ -130,7 +138,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        Gaps.w10,
         Row(
           children: [
             const Icon(
@@ -138,7 +146,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
               size: 14,
               color: AppColors.textSecondary,
             ),
-            const SizedBox(width: 6),
+            Gaps.w6,
             Text(
               travelText,
               style: const TextStyle(
@@ -201,9 +209,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     // 커버 이미지 파싱 및 구글 플레이스 사진 프록시 URL fallback 적용
     String? placeImageUrl;
     if (firstPhoto != null) {
-      placeImageUrl = firstPhoto.thumbnailUrl.isNotEmpty
-          ? firstPhoto.thumbnailUrl
-          : firstPhoto.displayUrl;
+      placeImageUrl =
+          firstPhoto.thumbnailUrl.isNotEmpty
+              ? firstPhoto.thumbnailUrl
+              : firstPhoto.displayUrl;
     } else {
       String rawCover = '';
 
@@ -275,9 +284,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                     Container(
                       width: 2,
                       height: 16,
-                      color: index == 0
-                          ? Colors.transparent
-                          : (isDark ? const Color(0xFF1E1E24) : colors.border),
+                      color: index == 0 ? Colors.transparent : (colors.border),
                     ),
                     Container(
                       width: 12,
@@ -285,70 +292,71 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(color: colors.primary, width: 2),
-                        color: isDark ? const Color(0xFF161619) : Colors.white,
+                        color: colors.surface,
                       ),
                     ),
                     Expanded(
                       child: Container(
                         width: 2,
-                        color: index == total - 1 && travelText == null
-                            ? Colors.transparent
-                            : (isDark
-                                ? const Color(0xFF1E1E24)
-                                : colors.border),
+                        color:
+                            index == total - 1 && travelText == null
+                                ? Colors.transparent
+                                : colors.border,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              Gaps.w10,
               Expanded(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: compact
-                      ? null
-                      : () => context.push(
+                  borderRadius: AppDecorations.borderLarge,
+                  onTap:
+                      compact
+                          ? null
+                          : () => context.push(
                             '/trips/${workspace.trip.id}/schedule/${item.id}',
                           ),
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
+                    margin: EdgeInsets.only(bottom: AppSpacing.s12),
+                    padding: AppSpacing.all16,
                     decoration: BoxDecoration(
                       color: colors.surface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppDecorations.borderLarge,
                       border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF1E1E24)
-                            : const Color(0xFFE5E7EB),
+                        color: colors.border,
                       ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppDecorations.borderMedium,
                           child: Container(
                             width: 80,
                             height: 80,
                             color: colors.background,
-                            child: placeImageUrl != null
-                                ? CachedNetworkImage(
-                                    imageUrl: placeImageUrl,
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) => Container(
-                                      color: colors.background,
-                                    ),
-                                    errorWidget: (context, url, error) =>
-                                        _buildPlaceIconPlaceholder(
+                            child:
+                                placeImageUrl != null
+                                    ? CachedNetworkImage(
+                                      imageUrl: placeImageUrl,
+                                      fit: BoxFit.cover,
+                                      placeholder:
+                                          (context, url) => Container(
+                                            color: colors.background,
+                                          ),
+                                      errorWidget:
+                                          (context, url, error) =>
+                                              _buildPlaceIconPlaceholder(
+                                                place?.category,
+                                              ),
+                                    )
+                                    : _buildPlaceIconPlaceholder(
                                       place?.category,
                                     ),
-                                  )
-                                : _buildPlaceIconPlaceholder(
-                                    place?.category,
-                                  ),
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        Gaps.w14,
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,9 +369,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold,
-                                        color: time == '시간 미정'
-                                            ? const Color(0xFF9CA3AF)
-                                            : AppColors.primary,
+                                        color:
+                                            time == '시간 미정'
+                                                ? colors.textLight
+                                                : AppColors.primary,
                                       ),
                                     ),
                                   ),
@@ -374,25 +383,24 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: isDark
-                                            ? const Color(0xFF1E1E24)
-                                            : const Color(0xFFF3F4F6),
+                                        color: colors.catBackground,
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         category,
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: isDark
-                                              ? AppColors.textSecondary
-                                              : const Color(0xFF4B5563),
+                                          color:
+                                              isDark
+                                                  ? colors.textSecondary
+                                                  : const Color(0xFF4B5563),
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
+                              Gaps.h6,
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -401,10 +409,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       item.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 15,
                                         height: 1.3,
-                                        color: AppColors.textPrimary,
+                                        color: colors.textPrimary,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -419,20 +427,20 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       onPressed: onDelete,
                                       icon: const Icon(
                                         Icons.delete_outline_rounded,
-                                        color: Color(0xFFEF4444),
+                                        color: AppColors.danger,
                                         size: 18,
                                       ),
                                     ),
                                 ],
                               ),
                               if (meta.memo.isNotEmpty) ...[
-                                const SizedBox(height: 4),
+                                Gaps.h4,
                                 Text(
                                   meta.memo,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: colors.textSecondary,
                                     fontSize: 12,
                                     height: 1.4,
                                   ),
@@ -443,11 +451,11 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                   expense != '0원' &&
                                   expense != '0엔' &&
                                   expense != r'$0') ...[
-                                const SizedBox(height: 6),
+                                Gaps.h6,
                                 Text(
                                   expense,
-                                  style: const TextStyle(
-                                    color: AppColors.textPrimary,
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -464,10 +472,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
             ],
           ),
         ),
-        if (travelText != null) ...[
-          _buildTravelTimeRow(travelText),
-          const SizedBox(height: 12),
-        ],
+        if (travelText != null) ...[_buildTravelTimeRow(travelText), Gaps.h12],
       ],
     );
   }
@@ -541,9 +546,10 @@ class ScheduleWishlistItemCard extends StatelessWidget {
 
     String? placeImageUrl;
     if (firstPhoto != null) {
-      placeImageUrl = firstPhoto.thumbnailUrl.isNotEmpty
-          ? firstPhoto.thumbnailUrl
-          : firstPhoto.displayUrl;
+      placeImageUrl =
+          firstPhoto.thumbnailUrl.isNotEmpty
+              ? firstPhoto.thumbnailUrl
+              : firstPhoto.displayUrl;
     } else {
       String rawCover = '';
       final scheduleDesc = item.description;
@@ -608,42 +614,42 @@ class ScheduleWishlistItemCard extends StatelessWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () => context.push(
-        '/trips/${workspace.trip.id}/schedule/${item.id}',
-      ),
+      borderRadius: AppDecorations.borderLarge,
+      onTap:
+          () => context.push('/trips/${workspace.trip.id}/schedule/${item.id}'),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
+        margin: EdgeInsets.only(bottom: AppSpacing.s12),
+        padding: AppSpacing.all16,
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFE5E7EB),
-          ),
+          borderRadius: AppDecorations.borderLarge,
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppDecorations.borderMedium,
               child: Container(
                 width: 80,
                 height: 80,
                 color: AppColors.background,
-                child: placeImageUrl != null
-                    ? CachedNetworkImage(
-                        imageUrl: placeImageUrl,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) =>
-                            Container(color: AppColors.background),
-                        errorWidget: (context, url, error) =>
-                            _buildPlaceIconPlaceholder(place?.category),
-                      )
-                    : _buildPlaceIconPlaceholder(place?.category),
+                child:
+                    placeImageUrl != null
+                        ? CachedNetworkImage(
+                          imageUrl: placeImageUrl,
+                          fit: BoxFit.cover,
+                          placeholder:
+                              (context, url) =>
+                                  Container(color: AppColors.background),
+                          errorWidget:
+                              (context, url, error) =>
+                                  _buildPlaceIconPlaceholder(place?.category),
+                        )
+                        : _buildPlaceIconPlaceholder(place?.category),
               ),
             ),
-            const SizedBox(width: 14),
+            Gaps.w14,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,18 +663,20 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF1E1E24)
-                                : const Color(0xFFF3F4F6),
+                            color:
+                                isDark
+                                    ? const Color(0xFF1E1E24)
+                                    : const Color(0xFFF3F4F6),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             category,
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark
-                                  ? AppColors.textSecondary
-                                  : const Color(0xFF4B5563),
+                              color:
+                                  isDark
+                                      ? AppColors.textSecondary
+                                      : const Color(0xFF4B5563),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -683,7 +691,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                             selectedColor: Colors.blue,
                             onTap: () => onVote(item.id, true),
                           ),
-                          const SizedBox(width: 6),
+                          Gaps.w6,
                           _WishlistVoteChip(
                             count: noVotes,
                             icon: Icons.thumb_down_alt_outlined,
@@ -695,7 +703,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  Gaps.h6,
                   Text(
                     item.title,
                     maxLines: 1,
@@ -707,7 +715,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                     ),
                   ),
                   if (place != null) ...[
-                    const SizedBox(height: 4),
+                    Gaps.h4,
                     Text(
                       place.address,
                       maxLines: 1,
@@ -719,7 +727,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                     ),
                   ],
                   if (meta.memo.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    Gaps.h6,
                     Text(
                       meta.memo,
                       maxLines: 2,
@@ -757,29 +765,32 @@ class _WishlistVoteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final foreground = isSelected ? selectedColor : AppColors.textSecondary;
+    final foreground = isSelected ? selectedColor : colors.textSecondary;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minWidth: 44, minHeight: 32),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: AppSpacing.chip,
         decoration: BoxDecoration(
-          color: isSelected
-              ? selectedColor.withAlpha(22)
-              : (isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50),
+          color:
+              isSelected
+                  ? selectedColor.withAlpha(22)
+                  : (isDark ? colors.border : colors.background),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: isSelected
-                ? selectedColor
-                : (isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200),
+            color:
+                isSelected
+                    ? selectedColor
+                    : (isDark ? colors.borderDark : colors.border),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 13, color: foreground),
-            const SizedBox(width: 4),
+            Gaps.w4,
             Text(
               '$count',
               style: TextStyle(
