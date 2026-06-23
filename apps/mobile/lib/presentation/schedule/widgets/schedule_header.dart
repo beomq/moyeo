@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 
 class ScheduleHeader extends StatelessWidget {
   final bool isViewer;
@@ -16,17 +17,20 @@ class ScheduleHeader extends StatelessWidget {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s20,
+        AppSpacing.s14,
+        AppSpacing.s20,
+        AppSpacing.s10,
+      ),
       color: colors.surface,
       child: Row(
         children: [
           Expanded(
             child: Text(
               '시간별 타임라인',
-              style: TextStyle(
-                fontSize: 18,
+              style: AppTextStyles.titleMedium.copyWith(
                 color: colors.textPrimary,
-                fontWeight: FontWeight.bold,
               ),
             ),
           ),
@@ -35,27 +39,21 @@ class ScheduleHeader extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: onOpenReorder,
               child: Container(
-                constraints: const BoxConstraints(
-                  minWidth: 44,
-                  minHeight: 44,
-                ),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+                  horizontal: AppSpacing.s12,
+                  vertical: AppSpacing.s8,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? colors.border
-                      : const Color(0xFFF1F4FD),
-                  borderRadius: BorderRadius.circular(10),
+                  color: isDark ? colors.border : colors.primaryLight,
+                  borderRadius: AppDecorations.borderMedium,
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   '순서 변경',
-                  style: TextStyle(
+                  style: AppTextStyles.caption.copyWith(
                     color: colors.primary,
                     fontWeight: FontWeight.bold,
-                    fontSize: 13,
                   ),
                 ),
               ),

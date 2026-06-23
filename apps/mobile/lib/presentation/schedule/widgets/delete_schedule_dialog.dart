@@ -12,7 +12,7 @@ class DeleteScheduleDialog extends StatelessWidget {
     final colors = AppColors.of(context);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 28),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderXLarge),
       child: Padding(
         padding: const EdgeInsets.all(22),
         child: Column(
@@ -22,21 +22,15 @@ class DeleteScheduleDialog extends StatelessWidget {
             Text(
               '일정 삭제',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
+              style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.w800,
-                color: colors.textPrimary,
               ),
             ),
             Gaps.h10,
             Text(
               '"$title" 일정을 삭제하시겠습니까?',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: colors.textSecondary,
-              ),
+              style: AppTextStyles.bodySmall.copyWith(height: 1.45),
             ),
             Gaps.h20,
             Row(

@@ -22,11 +22,11 @@ class ScheduleDateSelector extends StatelessWidget {
     final isWishlistSelected = selectedDate == 'wishlist';
 
     return Container(
-      margin: EdgeInsets.symmetric(
+      margin: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s20,
         vertical: AppSpacing.s8,
       ),
-      padding: EdgeInsets.all(AppSpacing.s4),
+      padding: const EdgeInsets.all(AppSpacing.s4),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: AppDecorations.borderLarge,
@@ -38,14 +38,14 @@ class ScheduleDateSelector extends StatelessWidget {
           children: [
             // 1. 위시리스트 (가고 싶은 곳) 칩
             Padding(
-              padding: EdgeInsets.only(right: AppSpacing.s4),
+              padding: const EdgeInsets.only(right: AppSpacing.s4),
               child: GestureDetector(
                 onTap: () => onSelect('wishlist'),
                 child: Container(
                   constraints: const BoxConstraints(minWidth: 78),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
+                    horizontal: AppSpacing.s10,
+                    vertical: AppSpacing.s8,
                   ),
                   decoration: BoxDecoration(
                     color:
@@ -62,20 +62,17 @@ class ScheduleDateSelector extends StatelessWidget {
                         color:
                             isWishlistSelected
                                 ? Colors.white
-                                : (isDark
-                                    ? Colors.red.shade300
-                                    : Colors.red.shade400),
+                                : (isDark ? colors.dangerLight : colors.danger),
                         size: 11,
                       ),
                       const SizedBox(height: 3),
                       Text(
                         '가고 싶은 곳',
-                        style: TextStyle(
+                        style: AppTextStyles.caption.copyWith(
                           color:
                               isWishlistSelected
                                   ? Colors.white
                                   : colors.textSecondary,
-                          fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -89,14 +86,14 @@ class ScheduleDateSelector extends StatelessWidget {
               final key = dateKey(day);
               final selected = key == selectedDate;
               return Padding(
-                padding: EdgeInsets.only(right: AppSpacing.s4),
+                padding: const EdgeInsets.only(right: AppSpacing.s4),
                 child: GestureDetector(
                   onTap: () => onSelect(key),
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 54),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+                      horizontal: AppSpacing.s10,
+                      vertical: AppSpacing.s8,
                     ),
                     decoration: BoxDecoration(
                       color: selected ? colors.primary : Colors.transparent,
@@ -107,19 +104,17 @@ class ScheduleDateSelector extends StatelessWidget {
                       children: [
                         Text(
                           weekdayKo(day),
-                          style: TextStyle(
+                          style: AppTextStyles.caption.copyWith(
                             color: selected ? Colors.white : colors.textLight,
-                            fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           '${day.day}', // 월은 뺌
-                          style: TextStyle(
+                          style: AppTextStyles.bodySmall.copyWith(
                             color:
                                 selected ? Colors.white : colors.textSecondary,
-                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
                         ),

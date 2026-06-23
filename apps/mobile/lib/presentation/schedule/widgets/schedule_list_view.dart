@@ -41,7 +41,7 @@ class ScheduleListView extends StatelessWidget {
     if (isWishlistSelected) {
       return ListView.builder(
         key: PageStorageKey('wishlist_list_${workspace.trip.id}'),
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           AppSpacing.s16,
           AppSpacing.s16,
           AppSpacing.s16,
@@ -61,7 +61,7 @@ class ScheduleListView extends StatelessWidget {
 
     return ListView.builder(
       key: PageStorageKey('schedule_list_${workspace.trip.id}_$selectedDate'),
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         AppSpacing.s16,
         AppSpacing.s16,
         AppSpacing.s16,
@@ -102,7 +102,7 @@ class _EmptyScheduleState extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.s24),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -111,8 +111,7 @@ class _EmptyScheduleState extends StatelessWidget {
               height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color:
-                    isDark ? colors.border : const Color(0xFFF1F4FD),
+                color: isDark ? colors.border : colors.primaryLight,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Icon(
@@ -125,17 +124,14 @@ class _EmptyScheduleState extends StatelessWidget {
             Gaps.h16,
             Text(
               isWishlist ? '등록된 가고싶은 곳이 없습니다' : '등록된 일정이 없습니다',
-              style: TextStyle(
-                fontSize: 15,
+              style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.w900,
-                color: colors.textPrimary,
               ),
             ),
             Gaps.h6,
             Text(
               isWishlist ? '가고싶은 장소를 추가하고 투표를 시작해보세요.' : '첫 번째 일정을 추가해보세요.',
-              style: TextStyle(
-                fontSize: 12,
+              style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,
               ),
             ),
