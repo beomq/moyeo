@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
+
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
@@ -296,7 +298,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                 color: AppColors.of(context).primary,
               ),
             ),
-        error: (msg) => Center(child: Text(msg)),
+        error:
+            (msg) => AppErrorState(
+              message: msg,
+              onRetry:
+                  () => ref
+                      .read(
+                        tripWorkspaceViewModelProvider(widget.tripId).notifier,
+                      )
+                      .loadWorkspace(widget.tripId),
+            ),
         success: (workspace) {
           if (widget.isEditMode) _initializeForEdit(workspace);
 

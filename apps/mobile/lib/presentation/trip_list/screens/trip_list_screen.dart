@@ -8,6 +8,8 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 
+import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
+
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
@@ -132,7 +134,15 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
             child: tripListState.when(
               initial: () => const Center(child: LoadingIndicator()),
               loading: () => const Center(child: LoadingIndicator()),
-              error: (message) => Center(child: Text(message)),
+              error:
+                  (message) => AppErrorState(
+                    message: message,
+                    onRetry:
+                        () =>
+                            ref
+                                .read(tripListViewModelProvider.notifier)
+                                .loadTrips(),
+                  ),
               success: (trips) {
                 if (trips.isEmpty) {
                   return SingleChildScrollView(
