@@ -7,9 +7,9 @@ import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_borders.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/util/avatar_helper.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 
 class DashboardDdayHeader extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -174,27 +174,11 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                     children: [
                       Stack(
                         children: [
-                          member.avatarUrl != null &&
-                                  getAvatarUrl(member.avatarUrl!).isNotEmpty
-                              ? CircleAvatar(
-                                radius: 22,
-                                backgroundImage: NetworkImage(
-                                  getAvatarUrl(member.avatarUrl!),
-                                ),
-                              )
-                              : CircleAvatar(
-                                radius: 22,
-                                backgroundColor: colors.primary.withAlpha(20),
-                                child: Text(
-                                  member.name.isNotEmpty
-                                      ? member.name.substring(0, 1)
-                                      : 'M',
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.primary,
-                                  ),
-                                ),
-                              ),
+                          AppAvatar(
+                            avatarUrl: member.avatarUrl,
+                            name: member.name,
+                            radius: 22,
+                          ),
                           if (isTreasurer)
                             Positioned(
                               right: 0,
@@ -568,32 +552,10 @@ void showTreasurerSelectDialog(
                               member.id,
                             );
                           },
-                          leading: CircleAvatar(
+                          leading: AppAvatar(
+                            avatarUrl: member.avatarUrl,
+                            name: member.name,
                             radius: 18,
-                            backgroundColor: colors.primary.withAlpha(20),
-                            backgroundImage:
-                                member.avatarUrl != null &&
-                                        getAvatarUrl(
-                                          member.avatarUrl!,
-                                        ).isNotEmpty
-                                    ? NetworkImage(
-                                      getAvatarUrl(member.avatarUrl!),
-                                    )
-                                    : null,
-                            child:
-                                member.avatarUrl == null ||
-                                        getAvatarUrl(member.avatarUrl!).isEmpty
-                                    ? Text(
-                                      member.name.isNotEmpty
-                                          ? member.name.substring(0, 1)
-                                          : 'M',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: colors.primary,
-                                      ),
-                                    )
-                                    : null,
                           ),
                           title: Text(
                             member.name,

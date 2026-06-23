@@ -6,6 +6,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/domain/services/image_picker_service.dart';
 import '../../../../core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/photos/viewmodels/photo_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -21,7 +23,6 @@ class TripPhotosTab extends ConsumerStatefulWidget {
 }
 
 class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
-  final ImagePicker _picker = ImagePicker();
   bool _isUploading = false;
   File? _uploadingLocalFile; // 업로드 중 즉시 보여줄 로컬 미리보기
 
@@ -166,8 +167,8 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
 
   Future<void> _pickAndUploadImage(ImageSource source) async {
     try {
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
+      final pickedFile = await sl<ImagePickerService>().pickSingleImage(
+        source,
         imageQuality: 95, // 압축 파이프라인에서 WebP 변환하므로 높은 원본 화질 유지
       );
 

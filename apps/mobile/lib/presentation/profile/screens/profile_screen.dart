@@ -7,6 +7,7 @@ import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 
 import '../widgets/profile_info_card.dart';
 import '../widgets/profile_budget_card.dart';
@@ -96,25 +97,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: LoadingIndicator(message: '프로필을 불러오는 중...'),
               ),
           error:
-              (message) => Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      message,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.danger,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Gaps.h16,
-                    ElevatedButton(
-                      onPressed: _loadInitialProfile,
-                      child: const Text('다시 시도'),
-                    ),
-                  ],
-                ),
-              ),
+              (message) =>
+                  AppErrorState(message: message, onRetry: _loadInitialProfile),
           success: (profile) {
             return RefreshIndicator(
               onRefresh: () async {

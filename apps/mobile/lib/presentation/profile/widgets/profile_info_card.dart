@@ -5,10 +5,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
-import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/domain/services/image_picker_service.dart';
 
 class ProfileInfoCard extends ConsumerStatefulWidget {
   final UserProfile profile;
@@ -25,7 +27,6 @@ class ProfileInfoCard extends ConsumerStatefulWidget {
 }
 
 class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
-  final _picker = ImagePicker();
   late final TextEditingController _nameController;
   bool _isSaving = false;
   File? _selectedImage;
@@ -52,8 +53,8 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
 
   Future<void> _pickAvatarImage(ImageSource source) async {
     try {
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
+      final pickedFile = await sl<ImagePickerService>().pickSingleImage(
+        source,
         maxWidth: 500,
         maxHeight: 500,
         imageQuality: 85,
@@ -62,7 +63,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
       if (pickedFile == null) return;
 
       setState(() {
-        _selectedImage = File(pickedFile.path);
+        _selectedImage = pickedFile;
       });
     } catch (e) {
       if (mounted) {
@@ -214,29 +215,19 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
           Center(
             child: Stack(
               children: [
-                CircleAvatar(
-                  radius: 50,
-                  backgroundColor: colors.background,
-                  backgroundImage:
-                      _selectedImage != null
-                          ? FileImage(_selectedImage!)
-                          : (avatarUrl != null &&
-                                  getAvatarUrl(avatarUrl).isNotEmpty
-                              ? NetworkImage(getAvatarUrl(avatarUrl))
-                                  as ImageProvider
-                              : null),
-                  child:
-                      _selectedImage == null &&
-                              (avatarUrl == null ||
-                                  getAvatarUrl(avatarUrl).isEmpty)
-                          ? Text(
-                            displayName.isNotEmpty
-                                ? displayName.substring(0, 1).toUpperCase()
-                                : 'U',
-                            style: AppTextStyles.titleLarge,
-                          )
-                          : null,
-                ),
+                _selectedImage != null
+                    ? CircleAvatar(
+                      radius: 50,
+                      backgroundColor: colors.background,
+                      backgroundImage: FileImage(_selectedImage!),
+                    )
+                    : AppAvatar(
+                      avatarUrl: avatarUrl,
+                      name: displayName,
+                      radius: 50,
+                      backgroundColor: colors.background,
+                      textStyle: AppTextStyles.titleLarge,
+                    ),
                 Positioned(
                   bottom: 0,
                   right: 0,

@@ -1,13 +1,12 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 
@@ -34,8 +33,9 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
   String _photoUploadProgress = '';
 
   Future<void> _uploadPhotos(ScheduleItem item) async {
-    final picker = ImagePicker();
-    final List<XFile> images = await picker.pickMultiImage(imageQuality: 85);
+    final images = await sl<ImagePickerService>().pickMultiImage(
+      imageQuality: 85,
+    );
     if (images.isEmpty) return;
 
     setState(() {
@@ -44,17 +44,15 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
     });
 
     try {
-      final tripRepo = sl<TripRepository>();
       for (int i = 0; i < images.length; i++) {
-        final image = images[i];
-        final file = File(image.path);
+        final file = images[i];
 
         setState(() {
           _photoUploadProgress =
               '${i + 1} / ${images.length} 이미지 변환 및 업로드 중...';
         });
 
-        final result = await tripRepo.uploadPhoto(
+        final result = await sl<TripRepository>().uploadPhoto(
           tripId: widget.tripId,
           file: file,
           scheduleId: item.id,

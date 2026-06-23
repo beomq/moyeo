@@ -6,6 +6,8 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
+
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
@@ -137,7 +139,11 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     child: SizedBox(
                       height: MediaQuery.of(context).size.height * 0.7,
-                      child: _buildEmptyState(context),
+                      child: const AppEmptyState(
+                        icon: Icons.flight_takeoff,
+                        title: '등록된 여행이 없습니다.',
+                        subtitle: '새로운 여행에 참여해 보세요!',
+                      ),
                     ),
                   );
                 }
@@ -410,28 +416,6 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
             ),
           ),
           if (rightWidget != null) rightWidget,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.flight_takeoff, size: 48, color: colors.textLight),
-          Gaps.h16,
-          Text(
-            '등록된 여행이 없습니다.\n새로운 여행에 참여해 보세요!',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
         ],
       ),
     );

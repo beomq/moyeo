@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:path/path.dart' as path;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/core/config.dart';
@@ -47,7 +50,7 @@ void showWorkspaceSettingsDialog(
   String city = descMap['city'] ?? '';
   String? existingCoverPath = descMap['coverImageUrl'];
 
-  XFile? pickedImageFile;
+  File? pickedImageFile;
   String? selectedImageName;
   bool isImageDeleted = false;
 
@@ -342,14 +345,12 @@ void showWorkspaceSettingsDialog(
                     GestureDetector(
                       onTap: () async {
                         try {
-                          final picker = ImagePicker();
-                          final img = await picker.pickImage(
-                            source: ImageSource.gallery,
-                          );
+                          final img =
+                              await sl<ImagePickerService>().pickFromGallery();
                           if (img != null) {
                             setModalState(() {
                               pickedImageFile = img;
-                              selectedImageName = img.name;
+                              selectedImageName = path.basename(img.path);
                               isImageDeleted = false;
                             });
                           }
@@ -424,7 +425,7 @@ void showWorkspaceSettingsDialog(
                               child:
                                   pickedImageFile != null
                                       ? Image.file(
-                                        File(pickedImageFile!.path),
+                                        pickedImageFile!,
                                         fit: BoxFit.cover,
                                         errorBuilder:
                                             (_, __, ___) => Container(
@@ -537,10 +538,7 @@ void showWorkspaceSettingsDialog(
                                     country: country,
                                     city: city,
                                     existingCoverPath: existingCoverPath,
-                                    pickedImageFile:
-                                        pickedImageFile != null
-                                            ? File(pickedImageFile!.path)
-                                            : null,
+                                    pickedImageFile: pickedImageFile,
                                     isImageDeleted: isImageDeleted,
                                   );
 

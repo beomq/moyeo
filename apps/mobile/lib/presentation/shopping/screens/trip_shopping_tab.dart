@@ -10,6 +10,8 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 // 새롭게 분리한 위젯 임포트
 import 'package:moyeo/presentation/shopping/widgets/shopping_item_card.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_detail_dialog.dart';
+import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
+
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_form_dialog.dart';
 
@@ -290,22 +292,9 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
               Expanded(
                 child:
                     filteredItems.isEmpty
-                        ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.shopping_cart_outlined,
-                                size: 64,
-                                color: colors.borderDark,
-                              ),
-                              Gaps.h16,
-                              Text(
-                                '쇼핑 목록이 비어있습니다.',
-                                style: AppTextStyles.bodySmall,
-                              ),
-                            ],
-                          ),
+                        ? const AppEmptyState(
+                          icon: Icons.shopping_cart_outlined,
+                          title: '쇼핑 목록이 비어있습니다.',
                         )
                         : SingleChildScrollView(
                           key: PageStorageKey(

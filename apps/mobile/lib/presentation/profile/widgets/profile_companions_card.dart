@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
-import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 
 class ProfileCompanionsCard extends StatelessWidget {
   final MyPageStats stats;
@@ -81,27 +81,14 @@ class ProfileCompanionsCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
+                  AppAvatar(
+                    avatarUrl: comp.avatarUrl,
+                    name: comp.name,
                     radius: 16,
                     backgroundColor: AppColors.background,
-                    backgroundImage:
-                        comp.avatarUrl != null &&
-                                getAvatarUrl(comp.avatarUrl!).isNotEmpty
-                            ? NetworkImage(getAvatarUrl(comp.avatarUrl!))
-                                as ImageProvider
-                            : null,
-                    child:
-                        comp.avatarUrl == null ||
-                                getAvatarUrl(comp.avatarUrl!).isEmpty
-                            ? Text(
-                              comp.name.isNotEmpty
-                                  ? comp.name.substring(0, 1).toUpperCase()
-                                  : 'U',
-                              style: AppTextStyles.caption.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            )
-                            : null,
+                    textStyle: AppTextStyles.caption.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   Gaps.w12,
                   Expanded(

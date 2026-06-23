@@ -1,14 +1,13 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
@@ -40,9 +39,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
   bool _uploadingPhoto = false;
 
   Future<void> _uploadPlaceCoverImage(Place place) async {
-    final picker = ImagePicker();
-    final image = await picker.pickImage(
-      source: ImageSource.gallery,
+    final image = await sl<ImagePickerService>().pickFromGallery(
       imageQuality: 85,
     );
     if (image == null) return;
@@ -50,15 +47,12 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
     setState(() => _uploadingPhoto = true);
 
     try {
-      final file = File(image.path);
-      final tripRepo = sl<TripRepository>();
-      final result = await tripRepo.uploadPlaceCoverImage(
+      final result = await sl<TripRepository>().uploadPlaceCoverImage(
         tripId: widget.workspace.trip.id,
         placeId: place.id,
-        file: file,
+        file: image,
         originalMemo: place.memo,
       );
-
       result.when(
         success: (newMemo) async {
           await ref
@@ -301,16 +295,16 @@ class _HeaderIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: Colors.black.withAlpha(90),
       borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: AppSpacing.all8,
-        decoration: BoxDecoration(
-          color: Colors.black.withAlpha(90),
-          shape: BoxShape.circle,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.s8),
+          child: Icon(icon, color: Colors.white, size: 20),
         ),
-        child: Icon(icon, color: Colors.white, size: 20),
       ),
     );
   }

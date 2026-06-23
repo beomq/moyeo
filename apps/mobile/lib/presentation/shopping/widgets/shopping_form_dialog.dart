@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_borders.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/domain/services/image_picker_service.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
@@ -106,11 +108,11 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
-    final picked = await ImagePicker().pickImage(source: source);
+    final picked = await sl<ImagePickerService>().pickSingleImage(source);
     if (!mounted) return;
     if (picked != null) {
       setState(() {
-        _selectedImage = File(picked.path);
+        _selectedImage = picked;
       });
     }
   }
