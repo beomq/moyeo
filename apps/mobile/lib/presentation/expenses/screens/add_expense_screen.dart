@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
-import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
@@ -394,35 +394,19 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                     ),
                     child: Row(
                       children: [
-                        CircleAvatar(
+                        AppAvatar(
+                          avatarUrl: currentMember.avatarUrl,
+                          name:
+                              currentMember.name.isNotEmpty
+                                  ? currentMember.name
+                                  : '나',
                           radius: 20,
                           backgroundColor: AppColors.of(
                             context,
                           ).primary.withAlpha(20),
-                          backgroundImage:
-                              currentMember.avatarUrl != null &&
-                                      getAvatarUrl(
-                                        currentMember.avatarUrl!,
-                                      ).isNotEmpty
-                                  ? NetworkImage(
-                                    getAvatarUrl(currentMember.avatarUrl!),
-                                  )
-                                  : null,
-                          child:
-                              currentMember.avatarUrl == null ||
-                                      getAvatarUrl(
-                                        currentMember.avatarUrl!,
-                                      ).isEmpty
-                                  ? Text(
-                                    currentMember.name.isNotEmpty
-                                        ? currentMember.name.substring(0, 1)
-                                        : '나',
-                                    style: AppTextStyles.caption.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.of(context).primary,
-                                    ),
-                                  )
-                                  : null,
+                          textStyle: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         Gaps.w12,
                         Expanded(

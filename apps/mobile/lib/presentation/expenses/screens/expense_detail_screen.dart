@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/navigation/app_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/currency_util.dart';
@@ -221,9 +222,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
         actions: [
           TextButton(
             onPressed: () {
-              context.push(
-                '/trips/${widget.tripId}/expense/${widget.expenseId}/edit',
-              );
+              context.pushExpenseEdit(widget.tripId, widget.expenseId);
             },
             child: Text(
               '수정',
@@ -495,8 +494,9 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                             Gaps.h12,
                             ElevatedButton(
                               onPressed: () {
-                                GoRouter.of(context).push(
-                                  '/trips/${widget.tripId}/expense/${expense.id}/split',
+                                context.pushExpenseSplit(
+                                  widget.tripId,
+                                  expense.id,
                                 );
                               },
                               style: ElevatedButton.styleFrom(

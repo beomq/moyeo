@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
-import '../../../../core/util/avatar_helper.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
+
 import '../../../../core/util/currency_util.dart';
 
 class ExpenseSplitMemberCard extends StatelessWidget {
@@ -47,27 +48,14 @@ class ExpenseSplitMemberCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
+              AppAvatar(
+                avatarUrl: member.avatarUrl,
+                name: member.name,
                 radius: 20,
                 backgroundColor: AppColors.of(context).primary.withAlpha(20),
-                backgroundImage:
-                    member.avatarUrl != null &&
-                            getAvatarUrl(member.avatarUrl!).isNotEmpty
-                        ? NetworkImage(getAvatarUrl(member.avatarUrl!))
-                        : null,
-                child:
-                    member.avatarUrl == null ||
-                            getAvatarUrl(member.avatarUrl!).isEmpty
-                        ? Text(
-                          member.name.isNotEmpty
-                              ? member.name.substring(0, 1)
-                              : 'M',
-                          style: AppTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.of(context).primary,
-                          ),
-                        )
-                        : null,
+                textStyle: AppTextStyles.caption.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               Gaps.w12,
               Expanded(

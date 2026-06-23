@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/navigation/app_router.dart';
 import '../../../../core/config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -748,8 +748,9 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                         onVote: _voteOnWishlistPlace,
                         onDelete: _deleteWishlistPlace,
                         onTap:
-                            () => context.push(
-                              '/trips/${widget.workspace.trip.id}/schedule/${schedule.id}',
+                            () => context.pushScheduleDetail(
+                              widget.workspace.trip.id,
+                              schedule.id,
                             ),
                       );
                     },

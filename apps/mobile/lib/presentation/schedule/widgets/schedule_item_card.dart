@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/navigation/app_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 
@@ -313,8 +313,9 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                   onTap:
                       compact
                           ? null
-                          : () => context.push(
-                            '/trips/${workspace.trip.id}/schedule/${item.id}',
+                          : () => context.pushScheduleDetail(
+                            workspace.trip.id,
+                            item.id,
                           ),
                   child: Container(
                     margin: EdgeInsets.only(bottom: AppSpacing.s12),
@@ -607,8 +608,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
     final colors = AppColors.of(context);
     return InkWell(
       borderRadius: AppDecorations.borderLarge,
-      onTap:
-          () => context.push('/trips/${workspace.trip.id}/schedule/${item.id}'),
+      onTap: () => context.pushScheduleDetail(workspace.trip.id, item.id),
       child: Container(
         margin: EdgeInsets.only(bottom: AppSpacing.s12),
         padding: AppSpacing.all16,

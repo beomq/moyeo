@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
-import '../../../../core/util/avatar_helper.dart';
+import 'package:moyeo/core/navigation/app_router.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import '../../../../core/util/currency_util.dart';
+
 import '../../../../core/util/settlement_helper.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 
@@ -38,23 +39,14 @@ class ExpenseItemCard extends StatelessWidget {
     TripMember member, {
     double radius = 14,
   }) {
-    final url = member.avatarUrl != null ? getAvatarUrl(member.avatarUrl!) : '';
-    final fallback = member.name.isNotEmpty ? member.name.substring(0, 1) : 'M';
-    return CircleAvatar(
+    return AppAvatar(
+      avatarUrl: member.avatarUrl,
+      name: member.name,
       radius: radius,
-      backgroundColor: AppColors.of(context).primary.withAlpha(30),
-      backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
-      child:
-          url.isEmpty
-              ? Text(
-                fallback,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontSize: radius * 0.65,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.of(context).primary,
-                ),
-              )
-              : null,
+      textStyle: AppTextStyles.bodyMedium.copyWith(
+        fontSize: radius * 0.65,
+        fontWeight: FontWeight.bold,
+      ),
     );
   }
 
@@ -154,7 +146,7 @@ class ExpenseItemCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        context.push('/trips/${workspace.trip.id}/expense/${expense.id}');
+        context.pushExpenseDetail(workspace.trip.id, expense.id);
       },
       child: Card(
         elevation: 0,

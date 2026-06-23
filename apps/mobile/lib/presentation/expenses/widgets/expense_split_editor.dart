@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
-import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
@@ -492,28 +492,15 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                   },
                 ),
                 Gaps.w8,
-                CircleAvatar(
+                AppAvatar(
+                  avatarUrl: member.avatarUrl,
+                  name: member.name,
                   radius: 18,
                   backgroundColor: AppColors.of(context).primary.withAlpha(20),
-                  backgroundImage:
-                      member.avatarUrl != null &&
-                              getAvatarUrl(member.avatarUrl!).isNotEmpty
-                          ? NetworkImage(getAvatarUrl(member.avatarUrl!))
-                          : null,
-                  child:
-                      member.avatarUrl == null ||
-                              getAvatarUrl(member.avatarUrl!).isEmpty
-                          ? Text(
-                            member.name.isNotEmpty
-                                ? member.name.substring(0, 1)
-                                : 'M',
-                            style: AppTextStyles.caption.copyWith(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.of(context).primary,
-                            ),
-                          )
-                          : null,
+                  textStyle: AppTextStyles.caption.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Gaps.w12,
                 Expanded(
