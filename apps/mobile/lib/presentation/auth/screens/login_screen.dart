@@ -19,7 +19,7 @@ class LoginScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -30,10 +30,7 @@ class LoginScreen extends ConsumerWidget {
               Center(
                 child: Text(
                   '일정, 경비, 사진을 멤버들과 실시간 공유하세요',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: context.colors.textSecondary,
-                  ),
+                  style: AppTextStyles.bodySmall,
                 ),
               ),
               const Spacer(),

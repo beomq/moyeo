@@ -60,7 +60,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
               borderRadius: AppDecorations.borderXLarge,
             ),
             child: Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: AppSpacing.all24,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,7 +70,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                     children: [
                       Text(
                         '사진 추가',
-                        style: TextStyle(
+                        style: AppTextStyles.titleMedium.copyWith(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                           color: colors.textPrimary,
@@ -101,10 +101,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                     },
                     borderRadius: AppDecorations.borderLarge,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 16,
-                        horizontal: 16,
-                      ),
+                      padding: AppSpacing.all16,
                       decoration: BoxDecoration(
                         color: colors.surface,
                         borderRadius: AppDecorations.borderLarge,
@@ -120,10 +117,8 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                           Gaps.w12,
                           Text(
                             '앨범에서 선택하기',
-                            style: TextStyle(
-                              fontSize: 14,
+                            style: AppTextStyles.bodySmall.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
                             ),
                           ),
                         ],
@@ -138,10 +133,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                     },
                     borderRadius: AppDecorations.borderLarge,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 16,
-                        horizontal: 16,
-                      ),
+                      padding: AppSpacing.all16,
                       decoration: BoxDecoration(
                         color: colors.surface,
                         borderRadius: AppDecorations.borderLarge,
@@ -157,10 +149,8 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                           Gaps.w12,
                           Text(
                             '친메라로 촬영하기',
-                            style: TextStyle(
-                              fontSize: 14,
+                            style: AppTextStyles.bodySmall.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
                             ),
                           ),
                         ],
@@ -272,8 +262,8 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
               // 상단 제어 바 (공유된 사진 정보만 표기, 추가는 FAB로 이전)
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
+                  horizontal: AppSpacing.s20,
+                  vertical: AppSpacing.s12,
                 ),
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -331,8 +321,8 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                             gridDelegate:
                                 const SliverGridDelegateWithFixedCrossAxisCount(
                                   crossAxisCount: 3,
-                                  crossAxisSpacing: 8,
-                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: AppSpacing.s8,
+                                  mainAxisSpacing: AppSpacing.s8,
                                 ),
                             itemCount:
                                 photos.length +
@@ -405,13 +395,13 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                       ),
                                       // 업로더 텍스트 오버레이
                                       Positioned(
-                                        bottom: 4,
-                                        left: 4,
-                                        right: 4,
+                                        bottom: AppSpacing.s4,
+                                        left: AppSpacing.s4,
+                                        right: AppSpacing.s4,
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                            vertical: 2,
+                                            horizontal: AppSpacing.s4,
+                                            vertical: AppSpacing.s2,
                                           ),
                                           decoration: BoxDecoration(
                                             color: Colors.black.withValues(

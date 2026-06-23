@@ -102,7 +102,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     Text(
                       message,
-                      style: const TextStyle(color: Colors.red, fontSize: 16),
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.danger,
+                        fontSize: 16,
+                      ),
                     ),
                     Gaps.h16,
                     ElevatedButton(
@@ -121,31 +124,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24.0,
-                  vertical: 16.0,
+                  horizontal: AppSpacing.s24,
+                  vertical: AppSpacing.s16,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
                           'GLOBAL PROFILES',
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textLight,
                             letterSpacing: 0.8,
                           ),
                         ),
                         Gaps.h4,
                         Text(
                           '마이페이지',
-                          style: TextStyle(
+                          style: AppTextStyles.titleLarge.copyWith(
                             fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
                             letterSpacing: -0.5,
                           ),
                         ),

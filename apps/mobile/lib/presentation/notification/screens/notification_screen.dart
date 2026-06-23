@@ -56,7 +56,7 @@ class NotificationScreen extends ConsumerWidget {
                           horizontal: AppSpacing.s20,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade400,
+                          color: colors.danger,
                           borderRadius: AppDecorations.borderMedium,
                         ),
                         child: const Icon(
@@ -102,7 +102,7 @@ class NotificationScreen extends ConsumerWidget {
                             ),
                           ),
                           child: Padding(
-                            padding: const EdgeInsets.all(14.0),
+                            padding: AppSpacing.all14,
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -136,14 +136,14 @@ class NotificationScreen extends ConsumerWidget {
                                         children: [
                                           Text(
                                             item.title,
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                              color:
-                                                  item.isRead
-                                                      ? colors.textSecondary
-                                                      : colors.textPrimary,
-                                            ),
+                                            style: AppTextStyles.bodySmall
+                                                .copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color:
+                                                      item.isRead
+                                                          ? colors.textSecondary
+                                                          : colors.textPrimary,
+                                                ),
                                           ),
                                           if (!item.isRead)
                                             Container(
@@ -159,8 +159,7 @@ class NotificationScreen extends ConsumerWidget {
                                       Gaps.h4,
                                       Text(
                                         item.body,
-                                        style: TextStyle(
-                                          fontSize: 12,
+                                        style: AppTextStyles.caption.copyWith(
                                           color:
                                               item.isRead
                                                   ? colors.textLight
@@ -170,7 +169,7 @@ class NotificationScreen extends ConsumerWidget {
                                       Gaps.h8,
                                       Text(
                                         _formatDate(item.createdAt),
-                                        style: TextStyle(
+                                        style: AppTextStyles.caption.copyWith(
                                           fontSize: 10,
                                           color: colors.textLight,
                                         ),

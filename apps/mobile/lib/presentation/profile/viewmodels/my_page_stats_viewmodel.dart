@@ -77,12 +77,16 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
   /// 사용자 기준 통화(userBase) 기준 환율 맵을 가져온다. rates[target] = 1 userBase 당 target.
   Future<Map<String, double>?> _fetchRates(String userBase) async {
     try {
-      final response = await http.get(Uri.parse('https://open.er-api.com/v6/latest/$userBase'));
+      final response = await http.get(
+        Uri.parse('https://open.er-api.com/v6/latest/$userBase'),
+      );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final ratesMap = data['rates'] as Map<String, dynamic>?;
         if (ratesMap != null) {
-          return ratesMap.map((key, value) => MapEntry(key, (value as num).toDouble()));
+          return ratesMap.map(
+            (key, value) => MapEntry(key, (value as num).toDouble()),
+          );
         }
       }
     } catch (_) {}
@@ -120,7 +124,7 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
 
     try {
       final tripsResult = await _tripRepository.listTrips();
-      
+
       if (tripsResult is Success<List<Trip>, Exception>) {
         final trips = tripsResult.value;
         final userBase = await _fetchUserBaseCurrency();
@@ -141,16 +145,23 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
         };
         final Map<String, _CompanionData> companionCounts = {};
 
-        final workspaceFutures = trips.map((t) => _tripRepository.getTripWorkspace(t.id, includePhotos: false));
+        final workspaceFutures = trips.map(
+          (t) => _tripRepository.getTripWorkspace(t.id, includePhotos: false),
+        );
         final workspacesResults = await Future.wait(workspaceFutures);
 
         for (final wsResult in workspacesResults) {
           if (wsResult is Success<TripWorkspace, Exception>) {
             final ws = wsResult.value;
             final baseCurrency = ws.trip.baseCurrency;
-            
+
             for (final exp in ws.expenses) {
-              final amountKrw = _convertToUserBase(exp.amountBase, baseCurrency, userBase, rates);
+              final amountKrw = _convertToUserBase(
+                exp.amountBase,
+                baseCurrency,
+                userBase,
+                rates,
+              );
               totalSpending += amountKrw;
 
               final title = exp.title.toLowerCase();
@@ -161,13 +172,15 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
                   title.contains('카페') ||
                   title.contains('밥') ||
                   title.contains('디저트')) {
-                categorySpending['식비'] = (categorySpending['식비'] ?? 0) + amountKrw;
+                categorySpending['식비'] =
+                    (categorySpending['식비'] ?? 0) + amountKrw;
               } else if (title.contains('쇼핑') ||
                   title.contains('돈키호테') ||
                   title.contains('마트') ||
                   title.contains('선물') ||
                   title.contains('편의점')) {
-                categorySpending['쇼핑'] = (categorySpending['쇼핑'] ?? 0) + amountKrw;
+                categorySpending['쇼핑'] =
+                    (categorySpending['쇼핑'] ?? 0) + amountKrw;
               } else if (title.contains('주유') ||
                   title.contains('차') ||
                   title.contains('렌트') ||
@@ -176,14 +189,17 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
                   title.contains('항공') ||
                   title.contains('비행기') ||
                   title.contains('버스')) {
-                categorySpending['교통'] = (categorySpending['교통'] ?? 0) + amountKrw;
+                categorySpending['교통'] =
+                    (categorySpending['교통'] ?? 0) + amountKrw;
               } else if (title.contains('호텔') ||
                   title.contains('에어비앤비') ||
                   title.contains('숙소') ||
                   title.contains('민박')) {
-                categorySpending['숙박'] = (categorySpending['숙박'] ?? 0) + amountKrw;
+                categorySpending['숙박'] =
+                    (categorySpending['숙박'] ?? 0) + amountKrw;
               } else {
-                categorySpending['기타'] = (categorySpending['기타'] ?? 0) + amountKrw;
+                categorySpending['기타'] =
+                    (categorySpending['기타'] ?? 0) + amountKrw;
               }
             }
 
@@ -195,27 +211,33 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
               }
               final name = member.name;
               if (!companionCounts.containsKey(name)) {
-                companionCounts[name] = _CompanionData(count: 0, trips: [], avatarUrl: member.avatarUrl);
+                companionCounts[name] = _CompanionData(
+                  count: 0,
+                  trips: [],
+                  avatarUrl: member.avatarUrl,
+                );
               }
               companionCounts[name]!.count += 1;
               if (!companionCounts[name]!.trips.contains(ws.trip.title)) {
                 companionCounts[name]!.trips.add(ws.trip.title);
               }
-              if (member.avatarUrl != null && companionCounts[name]!.avatarUrl == null) {
+              if (member.avatarUrl != null &&
+                  companionCounts[name]!.avatarUrl == null) {
                 companionCounts[name]!.avatarUrl = member.avatarUrl;
               }
             }
           }
         }
 
-        final companionsList = companionCounts.entries.map((e) {
-          return CompanionInfo(
-            name: e.key,
-            count: e.value.count,
-            trips: e.value.trips,
-            avatarUrl: e.value.avatarUrl,
-          );
-        }).toList();
+        final companionsList =
+            companionCounts.entries.map((e) {
+              return CompanionInfo(
+                name: e.key,
+                count: e.value.count,
+                trips: e.value.trips,
+                avatarUrl: e.value.avatarUrl,
+              );
+            }).toList();
         companionsList.sort((a, b) => b.count.compareTo(a.count));
 
         state = MyPageStats(

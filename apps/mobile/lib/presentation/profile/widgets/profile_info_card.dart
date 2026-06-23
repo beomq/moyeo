@@ -95,7 +95,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               ),
               ListTile(
                 leading: const Icon(Icons.camera_alt),
-                title: const Text('카메라로 촬영'),
+                title: const Text('친메라로 촬영'),
                 onTap: () {
                   Navigator.pop(context);
                   _pickAvatarImage(ImageSource.camera);
@@ -103,10 +103,10 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               ),
               if (_selectedImage != null)
                 ListTile(
-                  leading: const Icon(Icons.delete, color: Colors.red),
+                  leading: const Icon(Icons.delete, color: AppColors.danger),
                   title: const Text(
                     '선택한 이미지 취소',
-                    style: TextStyle(color: Colors.red),
+                    style: TextStyle(color: AppColors.danger),
                   ),
                   onTap: () {
                     Navigator.pop(context);
@@ -198,11 +198,9 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
     return Container(
       padding: AppSpacing.all24,
       decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
+        color: colors.surface,
         borderRadius: AppDecorations.borderXLarge,
-        border: Border.all(
-          color: AppColors.of(context).border.withValues(alpha: 0.5),
-        ),
+        border: Border.all(color: colors.border.withValues(alpha: 0.5)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -218,7 +216,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               children: [
                 CircleAvatar(
                   radius: 50,
-                  backgroundColor: AppColors.of(context).background,
+                  backgroundColor: colors.background,
                   backgroundImage:
                       _selectedImage != null
                           ? FileImage(_selectedImage!)
@@ -235,11 +233,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                             displayName.isNotEmpty
                                 ? displayName.substring(0, 1).toUpperCase()
                                 : 'U',
-                            style: TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.of(context).textPrimary,
-                            ),
+                            style: AppTextStyles.titleLarge,
                           )
                           : null,
                 ),
@@ -266,30 +260,17 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
             ),
           ),
           Gaps.h16,
-          Text(
-            displayName,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.of(context).textPrimary,
-            ),
-          ),
+          Text(displayName, style: AppTextStyles.titleMedium),
           Gaps.h4,
-          Text(
-            widget.profile.email,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.of(context).textLight,
-            ),
-          ),
+          Text(widget.profile.email, style: AppTextStyles.bodySmall),
           Gaps.h12,
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: AppSpacing.s10,
+                  vertical: AppSpacing.s4,
                 ),
                 decoration: BoxDecoration(
                   color: colors.catBackground,
@@ -297,8 +278,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                 ),
                 child: Text(
                   '멤버',
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.textSecondary,
                   ),
@@ -307,8 +287,8 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               Gaps.w8,
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: AppSpacing.s10,
+                  vertical: AppSpacing.s4,
                 ),
                 decoration: BoxDecoration(
                   color: colors.warningLight,
@@ -316,8 +296,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                 ),
                 child: Text(
                   widget.activeTripBadge,
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.warning,
                   ),
@@ -331,9 +310,8 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
             children: [
               Text(
                 '표시 이름 수정',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.of(context).textSecondary,
+                style: AppTextStyles.caption.copyWith(
+                  color: colors.textSecondary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -341,19 +319,19 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               TextField(
                 controller: _nameController,
                 maxLength: 10,
-                style: TextStyle(color: AppColors.of(context).textPrimary),
+                style: TextStyle(color: colors.textPrimary),
                 decoration: InputDecoration(
                   counterText: '',
                   hintText: '이름을 입력해 주세요',
                   filled: true,
                   fillColor: isDark ? colors.border : colors.background,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                    horizontal: AppSpacing.s16,
+                    vertical: AppSpacing.s12,
                   ),
                   suffixIcon: Icon(
                     Icons.people_outline,
-                    color: AppColors.of(context).textLight,
+                    color: colors.textLight,
                   ),
                   border: OutlineInputBorder(
                     borderRadius: AppDecorations.borderMedium,
@@ -362,7 +340,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: AppDecorations.borderMedium,
                     borderSide: BorderSide(
-                      color: AppColors.of(context).primary,
+                      color: colors.primary,
                       width: AppBorders.widthRegular,
                     ),
                   ),
@@ -389,7 +367,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                       () => _saveProfile(widget.profile.id, avatarUrl ?? ''),
                   child: const Text(
                     '프로필 변경 내역 저장',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                    style: AppTextStyles.bodySmall,
                   ),
                 ),
               ),

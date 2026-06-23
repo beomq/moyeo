@@ -21,7 +21,10 @@ class ProfileViewModel extends Notifier<ProfileState> {
     final result = await _tripRepository.getProfile(userId);
     state = result.when(
       success: (profile) => ProfileState.success(profile),
-      failure: (error) => ProfileState.error(error.toString().replaceAll('Exception: ', '')),
+      failure:
+          (error) => ProfileState.error(
+            error.toString().replaceAll('Exception: ', ''),
+          ),
     );
   }
 
@@ -58,6 +61,5 @@ class ProfileViewModel extends Notifier<ProfileState> {
   }
 }
 
-final profileViewModelProvider = NotifierProvider<ProfileViewModel, ProfileState>(
-  ProfileViewModel.new,
-);
+final profileViewModelProvider =
+    NotifierProvider<ProfileViewModel, ProfileState>(ProfileViewModel.new);

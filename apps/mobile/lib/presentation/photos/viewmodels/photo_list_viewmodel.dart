@@ -43,13 +43,14 @@ class PhotoListViewModel extends FamilyNotifier<List<Photo>, String> {
     final workspaceState = ref.read(tripWorkspaceViewModelProvider(tripId));
     workspaceState.whenOrNull(
       success: (workspace) {
-        ref.read(tripWorkspaceViewModelProvider(tripId).notifier).state = 
+        ref.read(tripWorkspaceViewModelProvider(tripId).notifier).state =
             TripWorkspaceState.success(workspace.copyWith(photos: state));
-      }
+      },
     );
   }
 }
 
-final photoListViewModelProvider = NotifierProvider.family<PhotoListViewModel, List<Photo>, String>(
-  PhotoListViewModel.new,
-);
+final photoListViewModelProvider =
+    NotifierProvider.family<PhotoListViewModel, List<Photo>, String>(
+      PhotoListViewModel.new,
+    );

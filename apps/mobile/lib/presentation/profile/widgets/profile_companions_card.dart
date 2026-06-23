@@ -12,14 +12,13 @@ class ProfileCompanionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Container(
       padding: AppSpacing.all20,
       decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
+        color: colors.surface,
         borderRadius: AppDecorations.borderXLarge,
-        border: Border.all(
-          color: AppColors.of(context).border.withValues(alpha: 0.5),
-        ),
+        border: Border.all(color: colors.border.withValues(alpha: 0.5)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -31,32 +30,27 @@ class ProfileCompanionsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             '함께한 동행자 목록',
-            style: TextStyle(
-              fontSize: 13,
+            style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
             ),
           ),
           Gaps.h16,
           stats.isLoading
               ? const Center(
                 child: Padding(
-                  padding: EdgeInsets.all(12.0),
+                  padding: AppSpacing.all12,
                   child: LoadingIndicator(),
                 ),
               )
               : (stats.companions.isEmpty
-                  ? const Center(
+                  ? Center(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12.0),
+                      padding: AppSpacing.v12,
                       child: Text(
                         '아직 등록된 다른 멤버가 없습니다.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
+                        style: AppTextStyles.bodySmall,
                       ),
                     ),
                   )
@@ -70,12 +64,12 @@ class ProfileCompanionsCard extends StatelessWidget {
     BuildContext context,
     List<CompanionInfo> companions,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
     return Column(
       children:
           companions.map((comp) {
             return Container(
-              padding: const EdgeInsets.symmetric(vertical: 10.0),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s10),
               decoration: const BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
@@ -103,10 +97,8 @@ class ProfileCompanionsCard extends StatelessWidget {
                               comp.name.isNotEmpty
                                   ? comp.name.substring(0, 1).toUpperCase()
                                   : 'U',
-                              style: const TextStyle(
-                                fontSize: 10,
+                              style: AppTextStyles.caption.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
                               ),
                             )
                             : null,
@@ -118,19 +110,14 @@ class ProfileCompanionsCard extends StatelessWidget {
                       children: [
                         Text(
                           comp.name,
-                          style: const TextStyle(
-                            fontSize: 14,
+                          style: AppTextStyles.bodySmall.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
                           ),
                         ),
                         Gaps.h2,
                         Text(
                           '함께한 여행: ${comp.trips.join(", ")}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textLight,
-                          ),
+                          style: AppTextStyles.caption,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -140,25 +127,18 @@ class ProfileCompanionsCard extends StatelessWidget {
                   Gaps.w8,
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                      horizontal: AppSpacing.s10,
+                      vertical: AppSpacing.s4,
                     ),
                     decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF14202D)
-                              : const Color(0xFFEFF6FF),
+                      color: colors.infoLight,
                       borderRadius: AppDecorations.borderSmall,
                     ),
                     child: Text(
                       '${comp.count}회',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.bold,
-                        color:
-                            isDark
-                                ? const Color(0xFF60A5FA)
-                                : const Color(0xFF1D4ED8),
+                        color: colors.info,
                       ),
                     ),
                   ),

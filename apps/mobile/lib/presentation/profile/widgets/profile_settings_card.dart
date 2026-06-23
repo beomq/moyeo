@@ -36,19 +36,13 @@ class ProfileSettingsCard extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.s20,
-                  AppSpacing.s20,
-                  AppSpacing.s20,
-                  AppSpacing.s8,
-                ),
+                padding: AppSpacing.all20,
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '기준 통화 선택',
-                    style: TextStyle(
+                    style: AppTextStyles.titleMedium.copyWith(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
                       color: colors.textPrimary,
                     ),
                   ),
@@ -58,8 +52,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                 (c) => ListTile(
                   title: Text(
                     c,
-                    style: TextStyle(
-                      fontSize: 15,
+                    style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight:
                           c == currentCurrency
                               ? FontWeight.bold
@@ -100,9 +93,7 @@ class ProfileSettingsCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: AppDecorations.borderXLarge,
-        border: Border.all(
-          color: colors.border.withValues(alpha: 0.5),
-        ),
+        border: Border.all(color: colors.border.withValues(alpha: 0.5)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -115,15 +106,13 @@ class ProfileSettingsCard extends ConsumerWidget {
         children: [
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 4,
+              horizontal: AppSpacing.s20,
+              vertical: AppSpacing.s4,
             ),
             title: Text(
               '다크 모드',
-              style: TextStyle(
-                fontSize: 14,
+              style: AppTextStyles.bodySmall.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.of(context).textPrimary,
               ),
             ),
             trailing: Switch(
@@ -133,27 +122,25 @@ class ProfileSettingsCard extends ConsumerWidget {
                     .read(themeModeProvider.notifier)
                     .setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
               },
-              activeTrackColor: AppColors.of(context).primary,
+              activeTrackColor: colors.primary,
               activeThumbColor: Colors.white,
             ),
           ),
           Divider(
             height: 1,
-            indent: 20,
-            endIndent: 20,
-            color: AppColors.of(context).border,
+            indent: AppSpacing.s20,
+            endIndent: AppSpacing.s20,
+            color: colors.border,
           ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 4,
+              horizontal: AppSpacing.s20,
+              vertical: AppSpacing.s4,
             ),
             title: Text(
               '기준 통화',
-              style: TextStyle(
-                fontSize: 14,
+              style: AppTextStyles.bodySmall.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.of(context).textPrimary,
               ),
             ),
             trailing: Row(
@@ -161,16 +148,15 @@ class ProfileSettingsCard extends ConsumerWidget {
               children: [
                 Text(
                   profile.baseCurrency,
-                  style: TextStyle(
-                    fontSize: 14,
+                  style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.of(context).primary,
+                    color: colors.primary,
                   ),
                 ),
                 Gaps.w6,
                 Icon(
                   Icons.arrow_forward_rounded,
-                  color: AppColors.of(context).textSecondary,
+                  color: colors.textSecondary,
                   size: 16,
                 ),
               ],
@@ -180,52 +166,48 @@ class ProfileSettingsCard extends ConsumerWidget {
           ),
           Divider(
             height: 1,
-            indent: 20,
-            endIndent: 20,
-            color: AppColors.of(context).border,
+            indent: AppSpacing.s20,
+            endIndent: AppSpacing.s20,
+            color: colors.border,
           ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 4,
+              horizontal: AppSpacing.s20,
+              vertical: AppSpacing.s4,
             ),
             title: Text(
               '메인 여정 리스트로 가기',
-              style: TextStyle(
-                fontSize: 14,
+              style: AppTextStyles.bodySmall.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.of(context).textPrimary,
               ),
             ),
             trailing: Icon(
               Icons.arrow_forward_rounded,
-              color: AppColors.of(context).textSecondary,
+              color: colors.textSecondary,
               size: 16,
             ),
             onTap: onGoToTrips,
           ),
           Divider(
             height: 1,
-            indent: 20,
-            endIndent: 20,
-            color: AppColors.of(context).border,
+            indent: AppSpacing.s20,
+            endIndent: AppSpacing.s20,
+            color: colors.border,
           ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 4,
+              horizontal: AppSpacing.s20,
+              vertical: AppSpacing.s4,
             ),
-            title: const Text(
+            title: Text(
               '로그아웃',
-              style: TextStyle(
-                fontSize: 14,
+              style: AppTextStyles.bodySmall.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
               ),
             ),
-            trailing: const Icon(
+            trailing: Icon(
               Icons.logout_rounded,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               size: 16,
             ),
             onTap: () async {
@@ -236,13 +218,10 @@ class ProfileSettingsCard extends ConsumerWidget {
                       backgroundColor: AppColors.surface,
                       elevation: 8,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: AppDecorations.borderXLarge,
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 28,
-                        ),
+                        padding: AppSpacing.all24,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -262,22 +241,15 @@ class ProfileSettingsCard extends ConsumerWidget {
                               ),
                             ),
                             Gaps.h20,
-                            const Text(
+                            Text(
                               '로그아웃 하시겠습니까?',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                                letterSpacing: -0.5,
-                              ),
+                              style: AppTextStyles.titleMedium,
                             ),
                             Gaps.h8,
-                            const Text(
+                            Text(
                               '로그아웃하시면 현재 계정의 여행 정보 동기화가 중단되며 로그인 화면으로 이동합니다.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 height: 1.5,
                               ),
                             ),
@@ -292,7 +264,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                                     style: OutlinedButton.styleFrom(
                                       padding: AppSpacing.v14,
                                       side: const BorderSide(
-                                        color: Color(0xFFE5E7EB),
+                                        color: AppColors.border,
                                         width: AppBorders.widthRegular,
                                       ),
                                       shape: RoundedRectangleBorder(
@@ -303,10 +275,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                                     ),
                                     child: const Text(
                                       '취소',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: AppTextStyles.bodySmall,
                                     ),
                                   ),
                                 ),
@@ -328,10 +297,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                                     ),
                                     child: const Text(
                                       '로그아웃',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: AppTextStyles.bodySmall,
                                     ),
                                   ),
                                 ),

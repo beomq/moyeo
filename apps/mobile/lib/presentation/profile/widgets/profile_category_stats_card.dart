@@ -31,32 +31,27 @@ class ProfileCategoryStatsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             '카테고리별 지출 통계',
-            style: TextStyle(
-              fontSize: 13,
+            style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
             ),
           ),
           Gaps.h16,
           stats.isLoading
               ? const Center(
                 child: Padding(
-                  padding: EdgeInsets.all(12.0),
+                  padding: AppSpacing.all12,
                   child: LoadingIndicator(),
                 ),
               )
               : (stats.totalSpending == 0
-                  ? const Center(
+                  ? Center(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12.0),
+                      padding: AppSpacing.v12,
                       child: Text(
                         '등록된 지출 내역이 없습니다.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
+                        style: AppTextStyles.bodySmall,
                       ),
                     ),
                   )
@@ -106,17 +101,14 @@ class ProfileCategoryStatsCard extends StatelessWidget {
                     children: [
                       Text(
                         category,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: AppTextStyles.bodySmall.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
                         ),
                       ),
                       Text(
                         '${CurrencyUtil.formatAmount(amount, stats.baseCurrency)} ($percentage%)',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
@@ -126,7 +118,7 @@ class ProfileCategoryStatsCard extends StatelessWidget {
                     height: 8,
                     decoration: BoxDecoration(
                       color: AppColors.catBackground,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: AppDecorations.borderSmall,
                       border: Border.all(
                         color: AppColors.of(
                           context,
@@ -139,7 +131,7 @@ class ProfileCategoryStatsCard extends StatelessWidget {
                       child: Container(
                         decoration: BoxDecoration(
                           color: color,
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: AppDecorations.borderSmall,
                         ),
                       ),
                     ),

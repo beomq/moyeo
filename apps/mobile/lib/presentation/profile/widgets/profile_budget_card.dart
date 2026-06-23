@@ -30,12 +30,10 @@ class ProfileBudgetCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'ACCUMULATED BUDGET',
-            style: TextStyle(
-              fontSize: 10,
+            style: AppTextStyles.caption.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.textLight,
               letterSpacing: 0.8,
             ),
           ),
@@ -43,11 +41,10 @@ class ProfileBudgetCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   '여행 누적 총 지출',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
                   ),
@@ -60,19 +57,12 @@ class ProfileBudgetCard extends StatelessWidget {
                       stats.totalSpending,
                       stats.baseCurrency,
                     ),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
+                style: AppTextStyles.titleLarge.copyWith(fontSize: 20),
               ),
             ],
           ),
           Gaps.h4,
-          const Text(
-            '등록된 모든 여행 경비의 합산(기준 통화 환산)',
-            style: TextStyle(fontSize: 10, color: AppColors.textLight),
-          ),
+          Text('등록된 모든 여행 경비의 합산(기준 통화 환산)', style: AppTextStyles.caption),
         ],
       ),
     );
