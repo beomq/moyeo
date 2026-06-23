@@ -26,7 +26,6 @@ class PlaceRatingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ratingsAsync = ref.watch(placeRatingsViewModelProvider(place.id));
     final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return ratingsAsync.when(
       loading:
@@ -36,10 +35,12 @@ class PlaceRatingsSection extends ConsumerWidget {
           ),
       error:
           (err, stack) => Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.s10),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s10),
             child: Text(
               '평점을 불러오는 중 오류가 발생했습니다: $err',
-              style: TextStyle(color: colors.textSecondary, fontSize: 12),
+              style: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
             ),
           ),
       data: (ratings) {
@@ -61,7 +62,7 @@ class PlaceRatingsSection extends ConsumerWidget {
             Container(
               padding: AppSpacing.all16,
               decoration: BoxDecoration(
-                color: isDark ? AppCard.darkElevatedSurface : colors.background,
+                color: AppCard.darkElevatedSurface,
                 borderRadius: AppDecorations.borderLarge,
               ),
               child: Column(
@@ -76,10 +77,8 @@ class PlaceRatingsSection extends ConsumerWidget {
                           children: [
                             Text(
                               '장소 평점 매기기',
-                              style: TextStyle(
-                                fontSize: 13,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: colors.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 3),
@@ -87,17 +86,15 @@ class PlaceRatingsSection extends ConsumerWidget {
                               ratingsCount > 0
                                   ? '평균 ${averageRating.toStringAsFixed(1)} · $ratingsCount명 참여'
                                   : '아직 평가가 없습니다',
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: AppTextStyles.caption.copyWith(
                                 color: colors.textSecondary,
                               ),
                             ),
                             if (myRating > 0) ...[
                               Gaps.h2,
                               Text(
-                                '내 평점 $myRating점 · 같은 별을 다시 누르면 취소',
-                                style: TextStyle(
-                                  fontSize: 11,
+                                '내 평점 $myRating점 · 같은 별을 다시 누른면 취소',
+                                style: AppTextStyles.caption.copyWith(
                                   color: colors.primary,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -171,7 +168,9 @@ class PlaceRatingsSection extends ConsumerWidget {
                                 }
                               },
                               child: Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 1),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 1,
+                                ),
                                 child: Icon(
                                   isFilled
                                       ? Icons.star_rounded
@@ -192,8 +191,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                     Divider(height: 24, thickness: 1, color: colors.border),
                     Text(
                       '동행자 평가 피드백',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colors.textSecondary,
                       ),
@@ -252,20 +250,19 @@ class PlaceRatingsSection extends ConsumerWidget {
                                                     .substring(0, 1)
                                                     .toUpperCase()
                                                 : 'U',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: colors.primary,
-                                            ),
+                                            style: AppTextStyles.caption
+                                                .copyWith(
+                                                  fontSize: 10,
+                                                  color: colors.primary,
+                                                ),
                                           )
                                           : null,
                                 ),
                                 Gaps.w8,
                                 Text(
                                   name,
-                                  style: TextStyle(
-                                    fontSize: 13,
+                                  style: AppTextStyles.bodySmall.copyWith(
                                     fontWeight: FontWeight.w600,
-                                    color: colors.textPrimary,
                                   ),
                                 ),
                               ],

@@ -129,10 +129,8 @@ class ScheduleReorderScreen extends ConsumerWidget {
         elevation: 0,
         title: Text(
           '일정 순서 변경',
-          style: TextStyle(
-            fontSize: 18,
+          style: AppTextStyles.titleMedium.copyWith(
             fontWeight: FontWeight.bold,
-            color: colors.textPrimary,
           ),
         ),
         leading: IconButton(
@@ -144,8 +142,7 @@ class ScheduleReorderScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(),
             child: Text(
               '완료',
-              style: TextStyle(
-                fontSize: 15,
+              style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colors.primary,
               ),
@@ -158,11 +155,13 @@ class ScheduleReorderScreen extends ConsumerWidget {
               ? Center(
                 child: Text(
                   '확정된 일정이 없습니다.',
-                  style: TextStyle(color: colors.textLight),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: colors.textLight,
+                  ),
                 ),
               )
               : ReorderableListView.builder(
-                padding: EdgeInsets.fromLTRB(
+                padding: const EdgeInsets.fromLTRB(
                   AppSpacing.s16,
                   AppSpacing.s8,
                   AppSpacing.s16,
@@ -240,12 +239,11 @@ class _DayHeaderRow extends StatelessWidget {
 
     return IgnorePointer(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(0, AppSpacing.s10, 0, AppSpacing.s8),
+        padding: const EdgeInsets.fromLTRB(0, AppSpacing.s10, 0, AppSpacing.s8),
         child: Text(
           label,
-          style: TextStyle(
+          style: AppTextStyles.caption.copyWith(
             color: colors.textSecondary,
-            fontSize: 12,
             fontWeight: FontWeight.w900,
           ),
         ),
@@ -268,7 +266,7 @@ class _ReorderRow extends StatelessWidget {
 
     return Container(
       margin: EdgeInsets.only(bottom: AppSpacing.s8),
-      padding: EdgeInsets.symmetric(
+      padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s14,
         vertical: AppSpacing.s12,
       ),
@@ -285,8 +283,7 @@ class _ReorderRow extends StatelessWidget {
               children: [
                 Text(
                   time,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color: time == '시간 미지정' ? colors.textLight : colors.primary,
                   ),
@@ -296,10 +293,8 @@ class _ReorderRow extends StatelessWidget {
                   item.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: colors.textPrimary,
                   ),
                 ),
               ],
@@ -309,7 +304,7 @@ class _ReorderRow extends StatelessWidget {
           ReorderableDragStartListener(
             index: index,
             child: Padding(
-              padding: EdgeInsets.only(left: AppSpacing.s8),
+              padding: const EdgeInsets.only(left: AppSpacing.s8),
               child: Icon(Icons.drag_handle, color: colors.textSecondary),
             ),
           ),

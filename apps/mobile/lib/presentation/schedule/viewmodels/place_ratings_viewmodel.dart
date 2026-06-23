@@ -5,7 +5,8 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 
-class PlaceRatingsViewModel extends FamilyAsyncNotifier<List<PlaceRating>, String> {
+class PlaceRatingsViewModel
+    extends FamilyAsyncNotifier<List<PlaceRating>, String> {
   late final TripRepository _tripRepository;
 
   @override
@@ -61,7 +62,8 @@ class PlaceRatingsViewModel extends FamilyAsyncNotifier<List<PlaceRating>, Strin
   }
 }
 
-final placeRatingsViewModelProvider =
-    AsyncNotifierProvider.family<PlaceRatingsViewModel, List<PlaceRating>, String>(
-  () => PlaceRatingsViewModel(),
-);
+final placeRatingsViewModelProvider = AsyncNotifierProvider.family<
+  PlaceRatingsViewModel,
+  List<PlaceRating>,
+  String
+>(() => PlaceRatingsViewModel());

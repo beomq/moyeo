@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -250,8 +251,8 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           ),
           if (!_isViewer)
             Positioned(
-              right: 16,
-              bottom: 16,
+              right: AppSpacing.s16,
+              bottom: AppSpacing.s16,
               child: FloatingActionButton(
                 onPressed: _showAddScheduleDialog,
                 backgroundColor: colors.primary,

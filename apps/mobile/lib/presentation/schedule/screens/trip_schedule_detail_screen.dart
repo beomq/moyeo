@@ -294,8 +294,8 @@ class _TripScheduleDetailScreenState
                 delegate: SliverChildListDelegate([
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 20.0,
+                      horizontal: AppSpacing.s16,
+                      vertical: AppSpacing.s20,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,10 +384,8 @@ class _TripScheduleDetailScreenState
         children: [
           Text(
             '일정 찬반 투표',
-            style: TextStyle(
-              fontSize: 15,
+            style: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w700,
-              color: colors.textPrimary,
             ),
           ),
           Gaps.h16,
@@ -398,8 +396,7 @@ class _TripScheduleDetailScreenState
                   children: [
                     Text(
                       '찬성',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.caption.copyWith(
                         color: colors.success,
                         fontWeight: FontWeight.w600,
                       ),
@@ -407,8 +404,7 @@ class _TripScheduleDetailScreenState
                     Gaps.h4,
                     Text(
                       '$yesVotes 명',
-                      style: TextStyle(
-                        fontSize: 22,
+                      style: AppTextStyles.titleLarge.copyWith(
                         fontWeight: FontWeight.w700,
                         color: colors.success,
                       ),
@@ -422,8 +418,7 @@ class _TripScheduleDetailScreenState
                   children: [
                     Text(
                       '반대',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.caption.copyWith(
                         color: colors.danger,
                         fontWeight: FontWeight.w600,
                       ),
@@ -431,8 +426,7 @@ class _TripScheduleDetailScreenState
                     Gaps.h4,
                     Text(
                       '$noVotes 명',
-                      style: TextStyle(
-                        fontSize: 22,
+                      style: AppTextStyles.titleLarge.copyWith(
                         fontWeight: FontWeight.w700,
                         color: colors.danger,
                       ),
@@ -457,9 +451,11 @@ class _TripScheduleDetailScreenState
                     ),
                   ),
                   icon: const Icon(Icons.thumb_up_alt_rounded, size: 18),
-                  label: const Text(
+                  label: Text(
                     '찬성',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   onPressed: () => _voteOnWishlist(schedule.id, true),
                 ),
@@ -477,9 +473,11 @@ class _TripScheduleDetailScreenState
                     ),
                   ),
                   icon: const Icon(Icons.thumb_down_alt_rounded, size: 18),
-                  label: const Text(
+                  label: Text(
                     '반대',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   onPressed: () => _voteOnWishlist(schedule.id, false),
                 ),
@@ -490,8 +488,7 @@ class _TripScheduleDetailScreenState
             Divider(height: 20, thickness: 1, color: colors.border),
             Text(
               '참여 현황',
-              style: TextStyle(
-                fontSize: 12,
+              style: AppTextStyles.caption.copyWith(
                 fontWeight: FontWeight.w600,
                 color: colors.textSecondary,
               ),
@@ -514,22 +511,19 @@ class _TripScheduleDetailScreenState
                       ),
                 );
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4.0),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         member.name,
-                        style: TextStyle(
-                          fontSize: 13,
+                        style: AppTextStyles.bodySmall.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
                         ),
                       ),
                       Text(
                         voteItem.vote ? '가고싶음' : '보류',
-                        style: TextStyle(
-                          fontSize: 13,
+                        style: AppTextStyles.bodySmall.copyWith(
                           fontWeight: FontWeight.bold,
                           color: voteItem.vote ? colors.primary : colors.danger,
                         ),
@@ -558,10 +552,8 @@ class _TripScheduleDetailScreenState
         children: [
           Text(
             '연동된 여행 장소',
-            style: TextStyle(
-              fontSize: 15,
+            style: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w700,
-              color: colors.textPrimary,
             ),
           ),
           Gaps.h14,
@@ -577,9 +569,9 @@ class _TripScheduleDetailScreenState
                 await launchUrl(url, mode: LaunchMode.externalApplication);
               }
             },
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: AppDecorations.borderLarge,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
               child: Row(
                 children: [
                   Container(
@@ -588,11 +580,11 @@ class _TripScheduleDetailScreenState
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AppDecorations.borderLarge,
                     ),
                     child: Text(
                       _getCategoryIcon(associatedPlace.category),
-                      style: const TextStyle(fontSize: 22),
+                      style: AppTextStyles.titleMedium,
                     ),
                   ),
                   Gaps.w14,
@@ -602,17 +594,14 @@ class _TripScheduleDetailScreenState
                       children: [
                         Text(
                           associatedPlace.name,
-                          style: TextStyle(
-                            fontSize: 14,
+                          style: AppTextStyles.bodyMedium.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
                           ),
                         ),
                         Gaps.h4,
                         Text(
                           associatedPlace.address,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             color: colors.textSecondary,
                           ),
                           maxLines: 1,
@@ -661,10 +650,8 @@ class _TripScheduleDetailScreenState
             children: [
               Text(
                 '🔗 관련 공유 링크',
-                style: TextStyle(
-                  fontSize: 15,
+                style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
                 ),
               ),
               if (!isViewer)
@@ -680,8 +667,7 @@ class _TripScheduleDetailScreenState
                     padding: AppSpacing.chip,
                     child: Text(
                       '+ 추가',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colors.primary,
                       ),
@@ -697,7 +683,9 @@ class _TripScheduleDetailScreenState
               child: Center(
                 child: Text(
                   '등록된 유튜브 또는 블로그 링크가 없습니다.',
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  style: AppTextStyles.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
             )
@@ -718,7 +706,7 @@ class _TripScheduleDetailScreenState
                 return Row(
                   children: [
                     Container(
-                      padding: EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.s8,
                         vertical: 3,
                       ),
@@ -726,11 +714,11 @@ class _TripScheduleDetailScreenState
                         color:
                             isYoutube
                                 ? (isDark
-                                    ? const Color(0xFF2D1A1A)
-                                    : Colors.red.shade50)
+                                    ? colors.dangerLight
+                                    : colors.dangerLight)
                                 : (isDark
-                                    ? const Color(0xFF1A2D22)
-                                    : Colors.green.shade50),
+                                    ? colors.successLight
+                                    : colors.successLight),
                         borderRadius: AppDecorations.borderSmall,
                       ),
                       child: Icon(
@@ -741,11 +729,11 @@ class _TripScheduleDetailScreenState
                         color:
                             isYoutube
                                 ? (isDark
-                                    ? Colors.redAccent.shade100
-                                    : Colors.red.shade700)
+                                    ? colors.dangerLight
+                                    : AppColors.danger)
                                 : (isDark
-                                    ? Colors.green.shade300
-                                    : Colors.green.shade700),
+                                    ? colors.successLight
+                                    : AppColors.success),
                       ),
                     ),
                     Gaps.w10,
@@ -767,17 +755,14 @@ class _TripScheduleDetailScreenState
                               comment.isNotEmpty
                                   ? comment
                                   : (isYoutube ? '유튜브 비디오 보기' : '블로그 리뷰 보기'),
-                              style: TextStyle(
-                                fontSize: 14,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: colors.textPrimary,
                               ),
                             ),
                             Gaps.h2,
                             Text(
                               url,
-                              style: TextStyle(
-                                fontSize: 10,
+                              style: AppTextStyles.caption.copyWith(
                                 color: colors.textLight,
                               ),
                               maxLines: 1,
@@ -820,10 +805,8 @@ class _TripScheduleDetailScreenState
             children: [
               Text(
                 '연동 경비 지출',
-                style: TextStyle(
-                  fontSize: 15,
+                style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
                 ),
               ),
             ],
@@ -835,7 +818,9 @@ class _TripScheduleDetailScreenState
               child: Center(
                 child: Text(
                   '이 일정과 관련된 경비 지출이 없습니다.',
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  style: AppTextStyles.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
             )
@@ -857,7 +842,7 @@ class _TripScheduleDetailScreenState
                       ),
                 );
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6.0),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s6),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -867,8 +852,7 @@ class _TripScheduleDetailScreenState
                           children: [
                             Text(
                               exp.title,
-                              style: TextStyle(
-                                fontSize: 13,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 color: colors.textPrimary,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -878,8 +862,7 @@ class _TripScheduleDetailScreenState
                             Gaps.h2,
                             Text(
                               '결제자: ${payer.name}',
-                              style: TextStyle(
-                                fontSize: 10,
+                              style: AppTextStyles.caption.copyWith(
                                 color: colors.textSecondary,
                               ),
                             ),
@@ -888,10 +871,8 @@ class _TripScheduleDetailScreenState
                       ),
                       Text(
                         '${currencySymbol(exp.currency)} ${exp.totalAmount.toStringAsFixed(0)}',
-                        style: TextStyle(
-                          fontSize: 13,
+                        style: AppTextStyles.bodySmall.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
                         ),
                       ),
                     ],
@@ -905,16 +886,14 @@ class _TripScheduleDetailScreenState
               children: [
                 Text(
                   '원화 정산 기준 총합',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colors.textSecondary,
                   ),
                 ),
                 Text(
                   '총 ${totalExpenseAmount.toStringAsFixed(0)} ${workspace.trip.baseCurrency}',
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w700,
                     color: colors.danger,
                   ),

@@ -140,6 +140,36 @@ class _EditScheduleBottomSheetState
     setState(() => _isSubmitting = false);
   }
 
+  InputDecoration _fieldDeco({String? label, Widget? suffixIcon}) {
+    final colors = AppColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InputDecoration(
+      labelText: label,
+      labelStyle: AppTextStyles.caption.copyWith(color: colors.textSecondary),
+      filled: true,
+      fillColor: isDark ? colors.border : colors.background,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s16,
+        vertical: AppSpacing.s16,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderSide: BorderSide(
+          color: isDark ? colors.borderDark : colors.border,
+          width: AppBorders.widthRegular,
+        ),
+        borderRadius: AppDecorations.borderLarge,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: AppBorders.widthRegular,
+        ),
+        borderRadius: AppDecorations.borderLarge,
+      ),
+      suffixIcon: suffixIcon,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
@@ -180,17 +210,12 @@ class _EditScheduleBottomSheetState
               children: [
                 Text(
                   '일정 정보 수정',
-                  style: TextStyle(
-                    fontSize: 17,
+                  style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w900,
-                    color: colors.textPrimary,
                   ),
                 ),
                 IconButton(
-                  icon: Icon(
-                    Icons.close_rounded,
-                    color: colors.textLight,
-                  ),
+                  icon: Icon(Icons.close_rounded, color: colors.textLight),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -198,107 +223,22 @@ class _EditScheduleBottomSheetState
             Gaps.h20,
             TextField(
               controller: _titleController,
-              style: TextStyle(
-                fontSize: 14,
+              style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colors.textPrimary,
               ),
-              decoration: InputDecoration(
-                labelText: '일정 제목 *',
-                labelStyle: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 13,
-                ),
-                filled: true,
-                fillColor:
-                    isDark ? colors.border : colors.background,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color:
-                        isDark ? colors.borderDark : colors.border,
-                    width: AppBorders.widthRegular,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.8,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-              ),
+              decoration: _fieldDeco(label: '일정 제목 *'),
             ),
             Gaps.h14,
             TextField(
               controller: _descController,
-              style: TextStyle(fontSize: 13, color: colors.textPrimary),
-              decoration: InputDecoration(
-                labelText: '설명',
-                labelStyle: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 13,
-                ),
-                filled: true,
-                fillColor:
-                    isDark ? colors.border : colors.background,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color:
-                        isDark ? colors.borderDark : colors.border,
-                    width: AppBorders.widthRegular,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.8,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-              ),
+              style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
+              decoration: _fieldDeco(label: '설명'),
             ),
             Gaps.h14,
             CustomDropdownFormField<String?>(
               value: _selectedPlaceId,
-              decoration: InputDecoration(
-                labelText: '연동할 장소 선택',
-                labelStyle: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 13,
-                ),
-                filled: true,
-                fillColor:
-                    isDark ? colors.border : colors.background,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color:
-                        isDark ? colors.borderDark : colors.border,
-                    width: AppBorders.widthRegular,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.8,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-              ),
+              decoration: _fieldDeco(label: '연동할 장소 선택'),
               items: [
                 const DropdownMenuItem<String?>(
                   value: null,
@@ -312,7 +252,9 @@ class _EditScheduleBottomSheetState
                     value: p.id,
                     child: Text(
                       p.name,
-                      style: TextStyle(color: colors.textPrimary),
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: colors.textPrimary,
+                      ),
                     ),
                   ),
                 ),
@@ -360,14 +302,13 @@ class _EditScheduleBottomSheetState
               borderRadius: AppDecorations.borderLarge,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
+                  horizontal: AppSpacing.s16,
+                  vertical: AppSpacing.s16,
                 ),
                 decoration: BoxDecoration(
                   color: isDark ? colors.border : colors.background,
                   border: Border.all(
-                    color:
-                        isDark ? colors.borderDark : colors.border,
+                    color: isDark ? colors.borderDark : colors.border,
                     width: AppBorders.widthRegular,
                   ),
                   borderRadius: AppDecorations.borderLarge,
@@ -377,9 +318,8 @@ class _EditScheduleBottomSheetState
                   children: [
                     Text(
                       _timeDisplay,
-                      style: const TextStyle(
+                      style: AppTextStyles.bodySmall.copyWith(
                         fontWeight: FontWeight.bold,
-                        fontSize: 13,
                         color: AppColors.primary,
                       ),
                     ),
@@ -427,9 +367,12 @@ class _EditScheduleBottomSheetState
                       placeId: _selectedPlaceId,
                     );
                   },
-                  child: const Text(
+                  child: Text(
                     '저장하기',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
             Gaps.h12,

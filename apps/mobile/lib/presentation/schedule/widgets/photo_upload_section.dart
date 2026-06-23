@@ -105,10 +105,8 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
             children: [
               Text(
                 '일정 사진첩',
-                style: TextStyle(
-                  fontSize: 14,
+                style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: colors.textPrimary,
                 ),
               ),
               if (!widget.isViewer)
@@ -122,8 +120,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                     ),
                     child: Text(
                       '+ 추가',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colors.primary,
                       ),
@@ -149,7 +146,9 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                   Gaps.w10,
                   Text(
                     _photoUploadProgress,
-                    style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                    style: AppTextStyles.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -168,8 +167,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                     Gaps.h8,
                     Text(
                       '이 일정과 연동된 사진이 아직 없습니다',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: colors.textSecondary,
                       ),
                     ),
@@ -249,8 +247,8 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                           (context, url) => Container(
                             color:
                                 isDark
-                                    ? Colors.grey.shade900
-                                    : Colors.grey.shade100,
+                                    ? AppCard.darkElevatedSurface
+                                    : colors.background,
                             child: const Center(
                               child: SizedBox(
                                 width: 20,
@@ -263,7 +261,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                           ),
                       errorWidget:
                           (context, url, error) => Container(
-                            color: Colors.grey.shade300,
+                            color: colors.border,
                             child: const Icon(Icons.broken_image),
                           ),
                     ),

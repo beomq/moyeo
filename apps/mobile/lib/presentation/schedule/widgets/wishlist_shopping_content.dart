@@ -111,257 +111,244 @@ class _WishlistShoppingContentState
     showDialog(
       context: context,
       useRootNavigator: true,
-      builder:
-          (dialogContext) {
-            final colors = AppColors.of(dialogContext);
-            return Dialog(
-              backgroundColor: colors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppDecorations.borderXLarge,
-              ),
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 24,
-              ),
-              child: StatefulBuilder(
-                builder: (modalContext, setModalState) {
-                  InputDecoration inputDeco(String label, String hint) {
-                    return InputDecoration(
-                      filled: true,
-                      fillColor:
-                          isDark
-                              ? colors.border
-                              : colors.background,
-                      labelText: label,
-                      hintText: hint,
-                      labelStyle: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 13,
-                      ),
-                      hintStyle: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: AppDecorations.borderLarge,
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: AppDecorations.borderLarge,
-                        borderSide: const BorderSide(
-                          color: AppColors.primary,
-                          width: AppBorders.widthRegular,
-                        ),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                    );
-                  }
-
-                  return Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '새 쇼핑 물건 추가',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () => Navigator.pop(modalContext),
-                                child: Container(
-                                  padding: EdgeInsets.all(AppSpacing.s6),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        isDark
-                                            ? colors.border
-                                            : const Color(0xFFF1F5F9),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.close,
-                                    size: 18,
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        Gaps.h20,
-                        TextField(
-                          controller: nameController,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          decoration: inputDeco(
-                            '물건 이름 *',
-                            '예: 사케, 돈키호테 과자 등...',
-                          ),
-                        ),
-                        Gaps.h12,
-                        CustomDropdownFormField<String>(
-                          value: categoryName,
-                          decoration: inputDeco('카테고리', ''),
-                          items:
-                              _shoppingCategories
-                                  .where((c) => c != '전체')
-                                  .map(
-                                    (c) => DropdownMenuItem(
-                                      value: c,
-                                      child: Text(c),
-                                    ),
-                                  )
-                                  .toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setModalState(() {
-                                categoryName = val;
-                              });
-                            }
-                          },
-                        ),
-                        Gaps.h12,
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: TextField(
-                                controller: priceController,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                style: const TextStyle(fontSize: 13),
-                                decoration: inputDeco('예산 가격', '예: 2000'),
-                              ),
-                            ),
-                            Gaps.w8,
-                            Expanded(
-                              child: CustomDropdownFormField<String>(
-                                value: currency,
-                                decoration: inputDeco('통화', ''),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: 'JPY',
-                                    child: Text('JPY'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'KRW',
-                                    child: Text('KRW'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'USD',
-                                    child: Text('USD'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'EUR',
-                                    child: Text('EUR'),
-                                  ),
-                                ],
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setModalState(() {
-                                      currency = val;
-                                    });
-                                  }
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        Gaps.h12,
-                        TextField(
-                          controller: memoController,
-                          style: const TextStyle(fontSize: 13),
-                          decoration: inputDeco('메모 (선택)', '상세 정보를 기재하세요.'),
-                        ),
-                        Gaps.h24,
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(0, 54),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: AppDecorations.borderLarge,
-                            ),
-                            elevation: 0,
-                          ),
-                          onPressed: () async {
-                            final name = nameController.text.trim();
-                            if (name.isEmpty) return;
-
-                            final targetPrice = double.tryParse(
-                              priceController.text,
-                            );
-                            final category = _getShoppingCategoryKey(
-                              categoryName,
-                            );
-                            final memo = memoController.text.trim();
-
-                            final result = await ref
-                                .read(
-                                  shoppingListViewModelProvider(
-                                    widget.workspace.trip.id,
-                                  ).notifier,
-                                )
-                                .addItem(
-                                  name: name,
-                                  category: category,
-                                  targetPrice: targetPrice,
-                                  currency: currency,
-                                  memo: memo.isEmpty ? null : memo,
-                                );
-
-                            if (context.mounted) {
-                              Navigator.pop(modalContext);
-                              result.when(
-                                success: (_) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('쇼핑 물건이 추가되었습니다.'),
-                                    ),
-                                  );
-                                },
-                                failure: (error) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '추가 실패: ${error.toString()}',
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-                            }
-                          },
-                          child: const Text(
-                            '등록하기',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                      ],
+      builder: (dialogContext) {
+        final colors = AppColors.of(dialogContext);
+        return Dialog(
+          backgroundColor: colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppDecorations.borderXLarge,
+          ),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s20,
+            vertical: AppSpacing.s24,
+          ),
+          child: StatefulBuilder(
+            builder: (modalContext, setModalState) {
+              InputDecoration inputDeco(String label, String hint) {
+                return InputDecoration(
+                  filled: true,
+                  fillColor: isDark ? colors.border : colors.background,
+                  labelText: label,
+                  hintText: hint,
+                  labelStyle: AppTextStyles.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                  hintStyle: AppTextStyles.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: AppDecorations.borderLarge,
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: AppDecorations.borderLarge,
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: AppBorders.widthRegular,
                     ),
                   ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s16,
+                    vertical: AppSpacing.s14,
+                  ),
                 );
-              },
-            ),
-          );
-        },
+              }
+
+              return Padding(
+                padding: AppSpacing.all24,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '새 쇼핑 물건 추가',
+                            style: AppTextStyles.titleMedium.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () => Navigator.pop(modalContext),
+                            child: Container(
+                              padding: EdgeInsets.all(AppSpacing.s6),
+                              decoration: BoxDecoration(
+                                color:
+                                    isDark ? colors.border : colors.background,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.close,
+                                size: 18,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Gaps.h20,
+                      TextField(
+                        controller: nameController,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                        decoration: inputDeco('물건 이름 *', '예: 사케, 돈키호테 과자 등...'),
+                      ),
+                      Gaps.h12,
+                      CustomDropdownFormField<String>(
+                        value: categoryName,
+                        decoration: inputDeco('카테고리', ''),
+                        items:
+                            _shoppingCategories
+                                .where((c) => c != '전체')
+                                .map(
+                                  (c) => DropdownMenuItem(
+                                    value: c,
+                                    child: Text(
+                                      c,
+                                      style: AppTextStyles.caption,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setModalState(() {
+                              categoryName = val;
+                            });
+                          }
+                        },
+                      ),
+                      Gaps.h12,
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextField(
+                              controller: priceController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              style: AppTextStyles.caption,
+                              decoration: inputDeco('예산 가격', '예: 2000'),
+                            ),
+                          ),
+                          Gaps.w8,
+                          Expanded(
+                            child: CustomDropdownFormField<String>(
+                              value: currency,
+                              decoration: inputDeco('통화', ''),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'JPY',
+                                  child: Text('JPY'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'KRW',
+                                  child: Text('KRW'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'USD',
+                                  child: Text('USD'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'EUR',
+                                  child: Text('EUR'),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setModalState(() {
+                                    currency = val;
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      Gaps.h12,
+                      TextField(
+                        controller: memoController,
+                        style: AppTextStyles.caption,
+                        decoration: inputDeco('메모 (선택)', '상세 정보를 기재하세요.'),
+                      ),
+                      Gaps.h24,
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 54),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppDecorations.borderLarge,
+                          ),
+                          elevation: 0,
+                        ),
+                        onPressed: () async {
+                          final name = nameController.text.trim();
+                          if (name.isEmpty) return;
+
+                          final targetPrice = double.tryParse(
+                            priceController.text,
+                          );
+                          final category = _getShoppingCategoryKey(
+                            categoryName,
+                          );
+                          final memo = memoController.text.trim();
+
+                          final result = await ref
+                              .read(
+                                shoppingListViewModelProvider(
+                                  widget.workspace.trip.id,
+                                ).notifier,
+                              )
+                              .addItem(
+                                name: name,
+                                category: category,
+                                targetPrice: targetPrice,
+                                currency: currency,
+                                memo: memo.isEmpty ? null : memo,
+                              );
+
+                          if (context.mounted) {
+                            Navigator.pop(modalContext);
+                            result.when(
+                              success: (_) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('쇼핑 물건이 추가되었습니다.'),
+                                  ),
+                                );
+                              },
+                              failure: (error) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('추가 실패: ${error.toString()}'),
+                                  ),
+                                );
+                              },
+                            );
+                          }
+                        },
+                        child: Text(
+                          '등록하기',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -388,19 +375,16 @@ class _WishlistShoppingContentState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 '구매 완료',
-                style: TextStyle(
-                  fontSize: 16,
+                style: AppTextStyles.titleMedium.copyWith(
                   fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary,
                 ),
               ),
               Gaps.h6,
               Text(
                 '${item.name} 실제 산 가격을 입력하면 기준가와 비교됩니다.',
-                style: const TextStyle(
-                  fontSize: 13,
+                style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textSecondary,
                   height: 1.4,
                 ),
@@ -526,11 +510,13 @@ class _WishlistShoppingContentState
 
   Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.s4,
+        bottom: AppSpacing.s8,
+      ),
       child: Text(
         title,
-        style: const TextStyle(
-          fontSize: 14,
+        style: AppTextStyles.bodySmall.copyWith(
           fontWeight: FontWeight.bold,
           color: AppColors.textSecondary,
         ),
@@ -567,9 +553,9 @@ class _WishlistShoppingContentState
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
         decoration: BoxDecoration(
-          color: Colors.red.shade400,
+          color: AppColors.danger,
           borderRadius: AppDecorations.borderMedium,
         ),
         child: const Icon(Icons.delete_outline, color: Colors.white),
@@ -579,14 +565,14 @@ class _WishlistShoppingContentState
       },
       child: Card(
         elevation: 0,
-        color: Colors.white,
+        color: AppColors.surface,
         margin: EdgeInsets.only(bottom: AppSpacing.s8),
         shape: RoundedRectangleBorder(
           borderRadius: AppDecorations.borderMedium,
-          side: BorderSide(color: Colors.grey.shade100),
+          side: const BorderSide(color: AppColors.border),
         ),
         child: Padding(
-          padding: EdgeInsets.symmetric(
+          padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.s8,
             vertical: AppSpacing.s12,
           ),
@@ -620,12 +606,11 @@ class _WishlistShoppingContentState
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.primary.withAlpha(20),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: AppDecorations.borderSmall,
                           ),
                           child: Text(
                             _getShoppingCategoryName(item.category),
-                            style: const TextStyle(
-                              fontSize: 10,
+                            style: AppTextStyles.caption.copyWith(
                               fontWeight: FontWeight.bold,
                               color: AppColors.primary,
                             ),
@@ -635,8 +620,7 @@ class _WishlistShoppingContentState
                         Expanded(
                           child: Text(
                             item.name,
-                            style: TextStyle(
-                              fontSize: 14,
+                            style: AppTextStyles.bodyMedium.copyWith(
                               fontWeight: FontWeight.bold,
                               color:
                                   item.isPurchased
@@ -655,11 +639,10 @@ class _WishlistShoppingContentState
                     if (item.memo != null && item.memo!.isNotEmpty) ...[
                       Gaps.h4,
                       Padding(
-                        padding: EdgeInsets.only(left: AppSpacing.s2),
+                        padding: const EdgeInsets.only(left: AppSpacing.s2),
                         child: Text(
                           item.memo!,
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: AppTextStyles.caption.copyWith(
                             color: AppColors.textSecondary,
                           ),
                           maxLines: 1,
@@ -677,8 +660,7 @@ class _WishlistShoppingContentState
                   if (item.targetPrice != null)
                     Text(
                       '예산: ${priceLabel(item.targetPrice!, item.currency)}',
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -696,14 +678,13 @@ class _WishlistShoppingContentState
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.secondary.withAlpha(25),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: AppDecorations.borderSmall,
                         ),
                         child: Text(
                           item.actualPrice != null
                               ? '구매가: ${priceLabel(item.actualPrice!, item.currency)}'
                               : '가격 입력',
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
                             color: AppColors.secondary,
                           ),
@@ -748,7 +729,7 @@ class _WishlistShoppingContentState
       children: [
         if (!_isViewer)
           Padding(
-            padding: EdgeInsets.symmetric(
+            padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.s20,
               vertical: AppSpacing.s4,
             ),
@@ -757,8 +738,7 @@ class _WishlistShoppingContentState
               children: [
                 Text(
                   '쇼핑 아이템 (${shoppingItems.length}개)',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.textSecondary,
                   ),
@@ -770,18 +750,17 @@ class _WishlistShoppingContentState
                     size: 16,
                     color: AppColors.primary,
                   ),
-                  label: const Text(
+                  label: Text(
                     '물건 추가',
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.primary,
                     ),
                   ),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                      horizontal: AppSpacing.s12,
+                      vertical: AppSpacing.s6,
                     ),
                     backgroundColor: AppColors.primary.withValues(alpha: 0.08),
                     shape: RoundedRectangleBorder(
@@ -811,8 +790,10 @@ class _WishlistShoppingContentState
                   });
                 },
                 child: Container(
-                  margin: EdgeInsets.only(right: AppSpacing.s8),
-                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+                  margin: const EdgeInsets.only(right: AppSpacing.s8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s12,
+                  ),
                   decoration: BoxDecoration(
                     color:
                         isSelected ? AppColors.primary : colors.catBackground,
@@ -821,12 +802,10 @@ class _WishlistShoppingContentState
                   alignment: Alignment.center,
                   child: Text(
                     cat,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: AppTextStyles.caption.copyWith(
                       fontWeight:
                           isSelected ? FontWeight.bold : FontWeight.normal,
-                      color:
-                          isSelected ? Colors.white : colors.textSecondary,
+                      color: isSelected ? Colors.white : colors.textSecondary,
                     ),
                   ),
                 ),
@@ -838,25 +817,24 @@ class _WishlistShoppingContentState
           child:
               filteredItems.isEmpty
                   ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.shopping_cart_outlined,
-                            size: 64,
-                            color: colors.borderDark,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.shopping_cart_outlined,
+                          size: 64,
+                          color: colors.borderDark,
+                        ),
+                        Gaps.h12,
+                        Text(
+                          '쇼핑 아이템이 없습니다.',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: colors.textSecondary,
                           ),
-                          Gaps.h12,
-                          Text(
-                            '쇼핑 아이템이 없습니다.',
-                            style: TextStyle(
-                              color: colors.textSecondary,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
+                        ),
+                      ],
+                    ),
+                  )
                   : ListView(
                     padding: AppSpacing.all16,
                     children: [

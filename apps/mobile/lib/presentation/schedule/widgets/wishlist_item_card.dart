@@ -34,7 +34,10 @@ class WishlistItemCard extends StatelessWidget {
     return member?.name ?? '알 수 없는 멤버';
   }
 
-  Widget _buildPlaceIconPlaceholder(String? category, AppColorsExtension colors) {
+  Widget _buildPlaceIconPlaceholder(
+    String? category,
+    AppColorsExtension colors,
+  ) {
     IconData iconData = Icons.place_outlined;
     if (category != null) {
       switch (category) {
@@ -115,7 +118,7 @@ class WishlistItemCard extends StatelessWidget {
                       avatarUrl == null || avatarUrl.isEmpty
                           ? Text(
                             member.name.isNotEmpty ? member.name[0] : '?',
-                            style: const TextStyle(
+                            style: AppTextStyles.caption.copyWith(
                               fontSize: 8,
                               fontWeight: FontWeight.bold,
                             ),
@@ -129,17 +132,17 @@ class WishlistItemCard extends StatelessWidget {
             Positioned(
               left: 3 * 12.0,
               child: Container(
-                padding: EdgeInsets.symmetric(
+                padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.s4,
                   vertical: AppSpacing.s2,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? colors.borderDark : const Color(0xFFD1D5DB),
+                  color: isDark ? colors.borderDark : colors.border,
                   borderRadius: AppDecorations.borderSmall,
                 ),
                 child: Text(
                   '+${votedMembers.length - 3}',
-                  style: const TextStyle(
+                  style: AppTextStyles.caption.copyWith(
                     fontSize: 8,
                     fontWeight: FontWeight.bold,
                   ),
@@ -223,7 +226,7 @@ class WishlistItemCard extends StatelessWidget {
           side: BorderSide(color: colors.border),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(12.0),
+          padding: AppSpacing.all12,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -249,7 +252,10 @@ class WishlistItemCard extends StatelessWidget {
                                       colors,
                                     ),
                           )
-                          : _buildPlaceIconPlaceholder(linkedPlace?.category, colors),
+                          : _buildPlaceIconPlaceholder(
+                            linkedPlace?.category,
+                            colors,
+                          ),
                 ),
               ),
               Gaps.w12,
@@ -269,7 +275,7 @@ class WishlistItemCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: colors.catBackground,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: AppDecorations.borderSmall,
                             ),
                             child: Text(
                               PlaceCategory.values
@@ -278,8 +284,7 @@ class WishlistItemCard extends StatelessWidget {
                                     orElse: () => PlaceCategory.etc,
                                   )
                                   .label,
-                              style: TextStyle(
-                                fontSize: 10,
+                              style: AppTextStyles.caption.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colors.textSecondary,
                               ),
@@ -288,8 +293,7 @@ class WishlistItemCard extends StatelessWidget {
                         Gaps.w8,
                         Text(
                           '추가: ${_getMemberName(schedule.createdBy)}',
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: AppTextStyles.caption.copyWith(
                             color: colors.textLight,
                           ),
                         ),
@@ -298,8 +302,7 @@ class WishlistItemCard extends StatelessWidget {
                     Gaps.h6,
                     Text(
                       schedule.title,
-                      style: TextStyle(
-                        fontSize: 14,
+                      style: AppTextStyles.bodyMedium.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colors.textPrimary,
                       ),
@@ -308,8 +311,7 @@ class WishlistItemCard extends StatelessWidget {
                       Gaps.h4,
                       Text(
                         displayMemo,
-                        style: TextStyle(
-                          fontSize: 12,
+                        style: AppTextStyles.caption.copyWith(
                           color: colors.textSecondary,
                         ),
                         maxLines: 2,
@@ -339,7 +341,7 @@ class WishlistItemCard extends StatelessWidget {
                         count: noVotes,
                         icon: Icons.thumb_down_alt_rounded,
                         isSelected: myVote == false,
-                        selectedColor: const Color(0xFFEF4444),
+                        selectedColor: AppColors.danger,
                         onTap: () => onVote(schedule.id, false),
                       ),
                     ],
@@ -348,12 +350,16 @@ class WishlistItemCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildVotersAvatars(scheduleVotes, workspace.members, colors, isDark),
+                      _buildVotersAvatars(
+                        scheduleVotes,
+                        workspace.members,
+                        colors,
+                        isDark,
+                      ),
                       Gaps.w4,
                       Text(
                         '참여 ${scheduleVotes.length}명',
-                        style: TextStyle(
-                          fontSize: 10,
+                        style: AppTextStyles.caption.copyWith(
                           color: colors.textLight,
                           fontWeight: FontWeight.w600,
                         ),
@@ -404,16 +410,14 @@ class _WishlistVoteChip extends StatelessWidget {
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
-        padding: EdgeInsets.symmetric(
+        padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.s8,
           vertical: AppSpacing.s6,
         ),
         decoration: BoxDecoration(
           color: isSelected ? selectedColor.withAlpha(22) : colors.background,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? selectedColor : colors.border,
-          ),
+          border: Border.all(color: isSelected ? selectedColor : colors.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -422,8 +426,7 @@ class _WishlistVoteChip extends StatelessWidget {
             Gaps.w4,
             Text(
               '$count',
-              style: TextStyle(
-                fontSize: 11,
+              style: AppTextStyles.caption.copyWith(
                 fontWeight: FontWeight.w800,
                 color: foreground,
               ),

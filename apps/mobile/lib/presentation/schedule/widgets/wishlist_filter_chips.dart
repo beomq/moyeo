@@ -33,8 +33,8 @@ class WishlistFilterChips extends StatelessWidget {
           return GestureDetector(
             onTap: () => onSelected(cat),
             child: Container(
-              margin: EdgeInsets.only(right: AppSpacing.s8),
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+              margin: const EdgeInsets.only(right: AppSpacing.s8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
               decoration: BoxDecoration(
                 color: isSelected ? AppColors.primary : colors.catBackground,
                 borderRadius: BorderRadius.circular(20),
@@ -42,8 +42,7 @@ class WishlistFilterChips extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 label,
-                style: TextStyle(
-                  fontSize: 12,
+                style: AppTextStyles.caption.copyWith(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                   color: isSelected ? Colors.white : colors.textSecondary,
                 ),

@@ -61,7 +61,7 @@ class _GooglePlaceSearchSectionState
       filled: true,
       fillColor: isDark ? colors.border : colors.background,
       hintText: hintText,
-      hintStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
+      hintStyle: AppTextStyles.caption.copyWith(color: colors.textSecondary),
       border: OutlineInputBorder(
         borderRadius: AppDecorations.borderLarge,
         borderSide: BorderSide.none,
@@ -73,7 +73,7 @@ class _GooglePlaceSearchSectionState
           width: AppBorders.widthRegular,
         ),
       ),
-      contentPadding: EdgeInsets.symmetric(
+      contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s16,
         vertical: AppSpacing.s14,
       ),
@@ -90,17 +90,14 @@ class _GooglePlaceSearchSectionState
       decoration: BoxDecoration(
         color: isDark ? colors.border : colors.surface,
         borderRadius: AppDecorations.borderLarge,
-        border: Border.all(
-          color: isDark ? colors.borderDark : colors.border,
-        ),
+        border: Border.all(color: isDark ? colors.borderDark : colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             '구글맵 장소 연동 (선택)',
-            style: TextStyle(
-              fontSize: 11,
+            style: AppTextStyles.caption.copyWith(
               fontWeight: FontWeight.bold,
               color: colors.textSecondary,
             ),
@@ -112,7 +109,7 @@ class _GooglePlaceSearchSectionState
                 child: TextField(
                   controller: _googleSearchController,
                   decoration: _inputDeco('예: 야끼니꾸, 온천, 신사 등...'),
-                  style: const TextStyle(fontSize: 13),
+                  style: AppTextStyles.caption,
                 ),
               ),
               Gaps.w8,
@@ -173,8 +170,8 @@ class _GooglePlaceSearchSectionState
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+                    horizontal: AppSpacing.s14,
+                    vertical: AppSpacing.s12,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppDecorations.borderMedium,
@@ -191,11 +188,11 @@ class _GooglePlaceSearchSectionState
                             color: Colors.white,
                           ),
                         )
-                        : const Text(
+                        : Text(
                           '검색',
-                          style: TextStyle(
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                            color: Colors.white,
                           ),
                         ),
               ),
@@ -206,14 +203,10 @@ class _GooglePlaceSearchSectionState
             Container(
               constraints: const BoxConstraints(maxHeight: 150),
               decoration: BoxDecoration(
-                color:
-                    isDark ? colors.border : colors.background,
+                color: isDark ? colors.border : colors.background,
                 borderRadius: AppDecorations.borderMedium,
                 border: Border.all(
-                  color:
-                      isDark
-                          ? colors.borderDark
-                          : colors.border,
+                  color: isDark ? colors.borderDark : colors.border,
                 ),
               ),
               child: ListView.separated(
@@ -222,10 +215,7 @@ class _GooglePlaceSearchSectionState
                 separatorBuilder:
                     (context, index) => Divider(
                       height: 1,
-                      color:
-                          isDark
-                              ? colors.borderDark
-                              : colors.border,
+                      color: isDark ? colors.borderDark : colors.border,
                     ),
                 itemBuilder: (context, index) {
                   final item = _searchResults[index];
@@ -238,11 +228,11 @@ class _GooglePlaceSearchSectionState
 
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
+                      horizontal: AppSpacing.s10,
+                      vertical: AppSpacing.s2,
                     ),
                     leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: AppDecorations.borderSmall,
                       child: CachedNetworkImage(
                         imageUrl: finalPhoto,
                         width: 36,
@@ -263,15 +253,13 @@ class _GooglePlaceSearchSectionState
                     ),
                     title: Text(
                       item['name'] ?? '',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     subtitle: Text(
                       item['address'] ?? '',
-                      style: TextStyle(
-                        fontSize: 10,
+                      style: AppTextStyles.caption.copyWith(
                         color: colors.textSecondary,
                       ),
                       maxLines: 1,

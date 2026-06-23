@@ -82,7 +82,10 @@ class DetailBottomActionBar extends ConsumerWidget {
         },
         child: Text(
           isWishlist ? '일정으로 확정하기 📅' : '연동 경비 추가 💰',
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+          style: AppTextStyles.bodyMedium.copyWith(
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
         ),
       ),
     );

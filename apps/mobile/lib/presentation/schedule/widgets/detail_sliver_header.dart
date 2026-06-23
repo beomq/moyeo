@@ -155,21 +155,24 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                         ),
                         title: Text(
                           '일정 삭제',
-                          style: TextStyle(
+                          style: AppTextStyles.titleMedium.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: colors.textPrimary,
                           ),
                         ),
                         content: Text(
                           '정말로 이 일정을 삭제하시겠습니까?',
-                          style: TextStyle(color: colors.textSecondary),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(context),
                             child: Text(
                               '취소',
-                              style: TextStyle(color: colors.textSecondary),
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: colors.textSecondary,
+                              ),
                             ),
                           ),
                           TextButton(
@@ -179,7 +182,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                             },
                             child: Text(
                               '삭제',
-                              style: TextStyle(
+                              style: AppTextStyles.bodySmall.copyWith(
                                 color: colors.danger,
                                 fontWeight: FontWeight.bold,
                               ),

@@ -59,36 +59,32 @@ class DetailScheduleInfoCard extends ConsumerWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
+                  horizontal: AppSpacing.s12,
+                  vertical: AppSpacing.s4,
                 ),
                 decoration: BoxDecoration(
                   color:
                       isWishlist
                           ? (isDark
-                              ? const Color(0xFF332211)
-                              : Colors.orange.shade50)
+                              ? colors.warning.withValues(alpha: 0.2)
+                              : colors.warningLight)
                           : colors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   isWishlist ? '위시리스트' : '확정 일정',
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.w700,
                     color:
                         isWishlist
-                            ? (isDark
-                                ? Colors.orange.shade300
-                                : Colors.orange.shade800)
+                            ? (isDark ? colors.warningLight : colors.warning)
                             : colors.primary,
                   ),
                 ),
               ),
               Text(
                 dateStr,
-                style: TextStyle(
-                  fontSize: 13,
+                style: AppTextStyles.bodySmall.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colors.textSecondary,
                 ),
@@ -98,8 +94,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
           Gaps.h14,
           Text(
             schedule.title,
-            style: TextStyle(
-              fontSize: 20,
+            style: AppTextStyles.titleLarge.copyWith(
               fontWeight: FontWeight.w700,
               color: colors.textPrimary,
               height: 1.3,
@@ -116,8 +111,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
               Gaps.w4,
               Text(
                 timeStr.isEmpty ? '시간 미정' : timeStr,
-                style: TextStyle(
-                  fontSize: 13,
+                style: AppTextStyles.bodySmall.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colors.textSecondary,
                 ),
@@ -128,8 +122,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
             Divider(height: 28, thickness: 1, color: colors.border),
             Text(
               meta.memo,
-              style: TextStyle(
-                fontSize: 14,
+              style: AppTextStyles.bodyMedium.copyWith(
                 color: colors.textSecondary,
                 height: 1.6,
               ),
@@ -138,8 +131,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
           Divider(height: 28, thickness: 1, color: colors.border),
           Text(
             '포털 및 추천 정보',
-            style: TextStyle(
-              fontSize: 13,
+            style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.w600,
               color: colors.textSecondary,
             ),
@@ -165,33 +157,26 @@ class DetailScheduleInfoCard extends ConsumerWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF2D1A1A)
-                              : const Color(0xFFFFECEC),
+                      color: isDark ? colors.dangerLight : colors.dangerLight,
                       border: Border.all(
-                        color:
-                            isDark
-                                ? const Color(0xFF4D1A1A)
-                                : Colors.red.shade100,
+                        color: isDark ? colors.dangerLight : colors.dangerLight,
                       ),
                       borderRadius: AppDecorations.borderMedium,
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.play_circle_fill_rounded,
-                          color: Colors.red,
+                          color: AppColors.danger,
                           size: 16,
                         ),
                         Gaps.w6,
                         Text(
                           '유튜브 검색',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: Colors.red,
+                            color: AppColors.danger,
                           ),
                         ),
                       ],
@@ -218,33 +203,27 @@ class DetailScheduleInfoCard extends ConsumerWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF1A2D22)
-                              : const Color(0xFFE8F9ED),
+                      color: isDark ? colors.successLight : colors.successLight,
                       border: Border.all(
                         color:
-                            isDark
-                                ? const Color(0xFF1D4D2F)
-                                : Colors.green.shade100,
+                            isDark ? colors.successLight : colors.successLight,
                       ),
                       borderRadius: AppDecorations.borderMedium,
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.search_rounded,
-                          color: Colors.green,
+                          color: AppColors.success,
                           size: 16,
                         ),
                         Gaps.w6,
                         Text(
                           '네이버 검색',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: Colors.green,
+                            color: AppColors.success,
                           ),
                         ),
                       ],

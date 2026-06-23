@@ -149,8 +149,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
             Gaps.w6,
             Text(
               travelText,
-              style: const TextStyle(
-                fontSize: 12,
+              style: AppTextStyles.caption.copyWith(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
@@ -323,9 +322,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: colors.surface,
                       borderRadius: AppDecorations.borderLarge,
-                      border: Border.all(
-                        color: colors.border,
-                      ),
+                      border: Border.all(color: colors.border),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,8 +363,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                   Expanded(
                                     child: Text(
                                       time,
-                                      style: TextStyle(
-                                        fontSize: 13,
+                                      style: AppTextStyles.bodySmall.copyWith(
                                         fontWeight: FontWeight.bold,
                                         color:
                                             time == '시간 미정'
@@ -384,16 +380,16 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       ),
                                       decoration: BoxDecoration(
                                         color: colors.catBackground,
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius:
+                                            AppDecorations.borderSmall,
                                       ),
                                       child: Text(
                                         category,
-                                        style: TextStyle(
-                                          fontSize: 11,
+                                        style: AppTextStyles.caption.copyWith(
                                           color:
                                               isDark
                                                   ? colors.textSecondary
-                                                  : const Color(0xFF4B5563),
+                                                  : AppColors.textSecondary,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -409,10 +405,8 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       item.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 15,
+                                      style: AppTextStyles.bodyMedium.copyWith(
                                         height: 1.3,
-                                        color: colors.textPrimary,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -439,9 +433,8 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                   meta.memo,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: AppTextStyles.caption.copyWith(
                                     color: colors.textSecondary,
-                                    fontSize: 12,
                                     height: 1.4,
                                   ),
                                 ),
@@ -454,9 +447,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                 Gaps.h6,
                                 Text(
                                   expense,
-                                  style: TextStyle(
-                                    color: colors.textPrimary,
-                                    fontSize: 11,
+                                  style: AppTextStyles.caption.copyWith(
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
@@ -613,6 +604,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
     return InkWell(
       borderRadius: AppDecorations.borderLarge,
       onTap:
@@ -663,20 +655,16 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                isDark
-                                    ? const Color(0xFF1E1E24)
-                                    : const Color(0xFFF3F4F6),
-                            borderRadius: BorderRadius.circular(6),
+                            color: colors.catBackground,
+                            borderRadius: AppDecorations.borderSmall,
                           ),
                           child: Text(
                             category,
-                            style: TextStyle(
-                              fontSize: 11,
+                            style: AppTextStyles.caption.copyWith(
                               color:
                                   isDark
                                       ? AppColors.textSecondary
-                                      : const Color(0xFF4B5563),
+                                      : AppColors.textSecondary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -688,7 +676,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                             count: yesVotes,
                             icon: Icons.thumb_up_alt_outlined,
                             isSelected: myVote == true,
-                            selectedColor: Colors.blue,
+                            selectedColor: AppColors.info,
                             onTap: () => onVote(item.id, true),
                           ),
                           Gaps.w6,
@@ -696,7 +684,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                             count: noVotes,
                             icon: Icons.thumb_down_alt_outlined,
                             isSelected: myVote == false,
-                            selectedColor: Colors.red,
+                            selectedColor: AppColors.danger,
                             onTap: () => onVote(item.id, false),
                           ),
                         ],
@@ -708,10 +696,8 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                     item.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
                     ),
                   ),
                   if (place != null) ...[
@@ -720,8 +706,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                       place.address,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -732,8 +717,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                       meta.memo,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -793,8 +777,7 @@ class _WishlistVoteChip extends StatelessWidget {
             Gaps.w4,
             Text(
               '$count',
-              style: TextStyle(
-                fontSize: 11,
+              style: AppTextStyles.caption.copyWith(
                 fontWeight: FontWeight.w800,
                 color: foreground,
               ),

@@ -165,10 +165,8 @@ class _ConfirmWishlistBottomSheetState
           Gaps.h16,
           Text(
             '일정으로 확정하기 📅',
-            style: TextStyle(
-              fontSize: 17,
+            style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.w900,
-              color: colors.textPrimary,
             ),
           ),
           Gaps.h20,
@@ -176,13 +174,14 @@ class _ConfirmWishlistBottomSheetState
             value: _selectedDate,
             decoration: InputDecoration(
               labelText: '확정할 날짜 선택',
-              labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
+              labelStyle: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
               filled: true,
               fillColor: isDark ? colors.border : colors.background,
               enabledBorder: OutlineInputBorder(
                 borderSide: BorderSide(
-                  color:
-                      isDark ? colors.borderDark : colors.border,
+                  color: isDark ? colors.borderDark : colors.border,
                   width: AppBorders.widthRegular,
                 ),
                 borderRadius: AppDecorations.borderLarge,
@@ -195,7 +194,9 @@ class _ConfirmWishlistBottomSheetState
                         value: d,
                         child: Text(
                           d,
-                          style: TextStyle(color: colors.textPrimary),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: colors.textPrimary,
+                          ),
                         ),
                       ),
                     )
@@ -240,8 +241,7 @@ class _ConfirmWishlistBottomSheetState
               decoration: BoxDecoration(
                 color: isDark ? colors.border : colors.background,
                 border: Border.all(
-                  color:
-                      isDark ? colors.borderDark : colors.border,
+                  color: isDark ? colors.borderDark : colors.border,
                   width: AppBorders.widthRegular,
                 ),
                 borderRadius: AppDecorations.borderLarge,
@@ -251,9 +251,8 @@ class _ConfirmWishlistBottomSheetState
                 children: [
                   Text(
                     _timeDisplay,
-                    style: const TextStyle(
+                    style: AppTextStyles.bodySmall.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: 13,
                       color: AppColors.primary,
                     ),
                   ),
@@ -288,9 +287,12 @@ class _ConfirmWishlistBottomSheetState
                 timeStr,
               );
             },
-            child: const Text(
+            child: Text(
               '확정 완료',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
             ),
           ),
           Gaps.h12,

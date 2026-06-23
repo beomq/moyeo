@@ -87,25 +87,24 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
           Gaps.h16,
           Text(
             '🔗 관련 공유 링크 추가',
-            style: TextStyle(
-              fontSize: 17,
+            style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.w900,
-              color: colors.textPrimary,
             ),
           ),
           Gaps.h20,
           TextField(
             controller: _urlController,
-            style: TextStyle(fontSize: 13, color: colors.textPrimary),
+            style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
             decoration: InputDecoration(
               labelText: '링크 URL *',
-              labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
+              labelStyle: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
               filled: true,
               fillColor: isDark ? colors.border : colors.background,
               enabledBorder: OutlineInputBorder(
                 borderSide: BorderSide(
-                  color:
-                      isDark ? colors.borderDark : colors.border,
+                  color: isDark ? colors.borderDark : colors.border,
                   width: AppBorders.widthRegular,
                 ),
                 borderRadius: AppDecorations.borderLarge,
@@ -115,16 +114,17 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
           Gaps.h14,
           TextField(
             controller: _commentController,
-            style: TextStyle(fontSize: 13, color: colors.textPrimary),
+            style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
             decoration: InputDecoration(
               labelText: '설명 또는 메모',
-              labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
+              labelStyle: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
               filled: true,
               fillColor: isDark ? colors.border : colors.background,
               enabledBorder: OutlineInputBorder(
                 borderSide: BorderSide(
-                  color:
-                      isDark ? colors.borderDark : colors.border,
+                  color: isDark ? colors.borderDark : colors.border,
                   width: AppBorders.widthRegular,
                 ),
                 borderRadius: AppDecorations.borderLarge,
@@ -136,7 +136,9 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
             value: _selectedType,
             decoration: InputDecoration(
               labelText: '링크 타입',
-              labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
+              labelStyle: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
               filled: true,
               fillColor: isDark ? colors.border : colors.background,
             ),
@@ -200,9 +202,12 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
                 },
               );
             },
-            child: const Text(
+            child: Text(
               '추가 완료',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: AppTextStyles.bodySmall.copyWith(
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
           ),
           Gaps.h12,

@@ -16,10 +16,11 @@ ScheduleMeta parseScheduleMeta(String description) {
       final rawLinks = parsed['links'] as List<dynamic>? ?? [];
       return ScheduleMeta(
         memo: cleanScheduleMemo(parsed['memo'] as String? ?? ''),
-        links: rawLinks
-            .whereType<Map>()
-            .map((link) => Map<String, dynamic>.from(link))
-            .toList(),
+        links:
+            rawLinks
+                .whereType<Map>()
+                .map((link) => Map<String, dynamic>.from(link))
+                .toList(),
       );
     }
   } catch (_) {
@@ -47,9 +48,11 @@ List<DateTime> getTripDays(String startDate, String endDate) {
     final end = DateTime.parse(endDate);
     final days = <DateTime>[];
 
-    for (var cursor = start;
-        !cursor.isAfter(end);
-        cursor = cursor.add(const Duration(days: 1))) {
+    for (
+      var cursor = start;
+      !cursor.isAfter(end);
+      cursor = cursor.add(const Duration(days: 1))
+    ) {
       days.add(cursor);
       if (days.length >= 366) break;
     }
@@ -91,9 +94,11 @@ String scheduleTimeLabel(ScheduleItem schedule) {
   if (schedule.startAt.isEmpty) return '시간 미지정';
   try {
     final parsed = DateTime.parse(schedule.startAt);
-    
+
     // ISO 8601 형식 문자열에 타임존 표시(Z 또는 +/-)가 없다면 그대로 시간 추출
-    if (!schedule.startAt.contains('Z') && !schedule.startAt.contains('+') && schedule.startAt.split('-').length < 4) {
+    if (!schedule.startAt.contains('Z') &&
+        !schedule.startAt.contains('+') &&
+        schedule.startAt.split('-').length < 4) {
       final tIndex = schedule.startAt.indexOf('T');
       if (tIndex >= 0 && schedule.startAt.length >= tIndex + 6) {
         final timePart = schedule.startAt.substring(tIndex + 1, tIndex + 6);
