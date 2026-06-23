@@ -109,8 +109,9 @@ void showWorkspaceSettingsDialog(
                   borderRadius: AppDecorations.borderLarge,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
+                      horizontal: AppSpacing.s16,
+
+                      vertical: AppSpacing.s14,
                     ),
                     decoration: BoxDecoration(
                       color: colors.surface,
@@ -232,10 +233,7 @@ void showWorkspaceSettingsDialog(
                                 ),
                                 child: Text(
                                   country.isNotEmpty ? country : '없음',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: colors.textSecondary,
-                                  ),
+                                  style: AppTextStyles.bodySmall,
                                 ),
                               ),
                             ],
@@ -268,10 +266,7 @@ void showWorkspaceSettingsDialog(
                                 ),
                                 child: Text(
                                   city.isNotEmpty ? city : '없음',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: colors.textSecondary,
-                                  ),
+                                  style: AppTextStyles.bodySmall,
                                 ),
                               ),
                             ],
@@ -501,7 +496,8 @@ void showWorkspaceSettingsDialog(
                           child: OutlinedButton(
                             onPressed: () => Navigator.pop(context),
                             style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: AppSpacing.v14,
+
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -574,7 +570,8 @@ void showWorkspaceSettingsDialog(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: colors.primary,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: AppSpacing.v14,
+
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -613,7 +610,7 @@ void showWorkspaceSettingsDialog(
                         backgroundColor: colors.dangerLight,
                         foregroundColor: colors.danger,
                         side: BorderSide(color: colors.danger),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: AppSpacing.v14,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -653,7 +650,8 @@ Future<void> leaveTripWorkspace(
               child: const Text('취소'),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+
               onPressed: () => Navigator.pop(context, true),
               child: const Text('나가기'),
             ),
@@ -710,7 +708,7 @@ Future<void> deleteTripWorkspace(
               child: const Text('취소'),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
               onPressed: () => Navigator.pop(context, true),
               child: const Text('삭제'),
             ),

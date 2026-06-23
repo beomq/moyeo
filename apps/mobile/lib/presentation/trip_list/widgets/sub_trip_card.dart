@@ -30,29 +30,30 @@ class SubTripCard extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
       ),
-      child: imageUrl != null && imageUrl.isNotEmpty
-          ? Image.network(
-              imageUrl,
-              width: 60,
-              height: 60,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return const Center(
-                  child: Icon(
-                    Icons.flight_takeoff,
-                    size: 20,
-                    color: Colors.white,
-                  ),
-                );
-              },
-            )
-          : const Center(
-              child: Icon(
-                Icons.flight_takeoff,
-                size: 20,
-                color: Colors.white,
+      child:
+          imageUrl != null && imageUrl.isNotEmpty
+              ? Image.network(
+                imageUrl,
+                width: 60,
+                height: 60,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Center(
+                    child: Icon(
+                      Icons.flight_takeoff,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  );
+                },
+              )
+              : const Center(
+                child: Icon(
+                  Icons.flight_takeoff,
+                  size: 20,
+                  color: Colors.white,
+                ),
               ),
-            ),
     );
   }
 
@@ -94,15 +95,16 @@ class SubTripCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: AppDecorations.borderMedium,
-            child: isPast
-                ? ColorFiltered(
-                    colorFilter: const ColorFilter.mode(
-                      Colors.grey,
-                      BlendMode.saturation,
-                    ),
-                    child: _buildThumbnailImage(imageUrl),
-                  )
-                : _buildThumbnailImage(imageUrl),
+            child:
+                isPast
+                    ? ColorFiltered(
+                      colorFilter: const ColorFilter.mode(
+                        Colors.grey,
+                        BlendMode.saturation,
+                      ),
+                      child: _buildThumbnailImage(imageUrl),
+                    )
+                    : _buildThumbnailImage(imageUrl),
           ),
           Gaps.w14,
           Expanded(
@@ -111,8 +113,7 @@ class SubTripCard extends StatelessWidget {
               children: [
                 Text(
                   trip.title,
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.bold,
                     color: isPast ? colors.textSecondary : colors.textPrimary,
                   ),
@@ -139,18 +140,13 @@ class SubTripCard extends StatelessWidget {
               children: [
                 Text(
                   '완료됨',
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.textLight,
                   ),
                 ),
                 Gaps.w2,
-                Icon(
-                  Icons.check,
-                  size: 14,
-                  color: colors.textLight,
-                ),
+                Icon(Icons.check, size: 14, color: colors.textLight),
               ],
             )
           else
@@ -168,7 +164,8 @@ class SubTripCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? colors.textSecondary : const Color(0xFF4B5563),
+                  color:
+                      isDark ? colors.textSecondary : const Color(0xFF4B5563),
                 ),
               ),
             ),

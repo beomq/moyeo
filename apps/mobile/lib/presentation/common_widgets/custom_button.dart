@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 
 enum ButtonType { primary, outlined, kakao, google }
 
@@ -103,14 +104,21 @@ class CustomButton extends StatelessWidget {
       case ButtonType.kakao:
         backgroundColor = AppColors.kakaoYellow;
         foregroundColor = AppColors.kakaoText;
-        iconWidget =
-            const Icon(Icons.chat_bubble, size: 18, color: AppColors.kakaoText);
+        iconWidget = const Icon(
+          Icons.chat_bubble,
+          size: 18,
+          color: AppColors.kakaoText,
+        );
         break;
       case ButtonType.google:
         backgroundColor = isDark ? colors.surface : Colors.white;
         foregroundColor = colors.textPrimary;
         borderSide = BorderSide(color: colors.border);
-        iconWidget = Icon(Icons.g_mobiledata, size: 24, color: colors.textPrimary);
+        iconWidget = Icon(
+          Icons.g_mobiledata,
+          size: 24,
+          color: colors.textPrimary,
+        );
         break;
     }
 
@@ -118,38 +126,38 @@ class CustomButton extends StatelessWidget {
     final disabledFg = isDark ? _disabledFgDark : _disabledFgLight;
     final effectiveOnPressed = (enabled && !isLoading) ? onPressed : null;
 
-    final Widget content = isLoading
-        ? SizedBox(
-            width: size.fontSize + 4,
-            height: size.fontSize + 4,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: enabled ? foregroundColor : disabledFg,
-            ),
-          )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (iconWidget != null) ...[
-                iconWidget,
-                const SizedBox(width: 8),
-              ],
-              Text(
-                text,
-                style: TextStyle(
-                  fontSize: size.fontSize,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                ),
+    final Widget content =
+        isLoading
+            ? SizedBox(
+              width: size.fontSize + 4,
+              height: size.fontSize + 4,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: enabled ? foregroundColor : disabledFg,
               ),
-            ],
-          );
+            )
+            : Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (iconWidget != null) ...[iconWidget, Gaps.w8],
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: size.fontSize,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ],
+            );
 
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppDecorations.radiusMedium),
     );
-    final padding = EdgeInsets.symmetric(horizontal: size.height >= 52 ? 24 : 16);
+    final padding = EdgeInsets.symmetric(
+      horizontal: size.height >= 52 ? AppSpacing.s24 : AppSpacing.s16,
+    );
 
     final Widget button;
     if (type == ButtonType.outlined || type == ButtonType.google) {

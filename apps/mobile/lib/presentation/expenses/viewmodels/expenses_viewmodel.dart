@@ -179,8 +179,7 @@ class ExpensesViewModel
 }
 
 final expensesViewModelProvider = NotifierProvider.family<
-    ExpensesViewModel,
-    AsyncValue<List<Expense>>,
-    String>(
-  ExpensesViewModel.new,
-);
+  ExpensesViewModel,
+  AsyncValue<List<Expense>>,
+  String
+>(ExpensesViewModel.new);

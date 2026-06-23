@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import '../../../../core/util/avatar_helper.dart';
 import '../../../../core/util/currency_util.dart';
 
@@ -32,10 +33,10 @@ class ExpenseSplitMemberCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+      padding: AppSpacing.all16,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161619) : Colors.white,
+        color: AppColors.of(context).surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
@@ -61,15 +62,14 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                           member.name.isNotEmpty
                               ? member.name.substring(0, 1)
                               : 'M',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
                             color: AppColors.of(context).primary,
                           ),
                         )
                         : null,
               ),
-              const SizedBox(width: 12),
+              Gaps.w12,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,18 +78,17 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                       children: [
                         Text(
                           member.name,
-                          style: TextStyle(
-                            fontSize: 15,
+                          style: AppTextStyles.bodyMedium.copyWith(
                             fontWeight: FontWeight.bold,
                             color: AppColors.of(context).textPrimary,
                           ),
                         ),
                         if (isMemberPayer) ...[
-                          const SizedBox(width: 6),
+                          Gaps.w6,
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+                              horizontal: AppSpacing.s6,
+                              vertical: AppSpacing.s2,
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.of(
@@ -99,7 +98,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                             ),
                             child: Text(
                               '결제인',
-                              style: TextStyle(
+                              style: AppTextStyles.caption.copyWith(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.of(context).primary,
@@ -108,11 +107,11 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                           ),
                         ],
                         if (isExcluded) ...[
-                          const SizedBox(width: 6),
+                          Gaps.w6,
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+                              horizontal: AppSpacing.s6,
+                              vertical: AppSpacing.s2,
                             ),
                             decoration: BoxDecoration(
                               color: Colors.grey.shade200,
@@ -120,7 +119,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                             ),
                             child: Text(
                               '대상제외',
-                              style: TextStyle(
+                              style: AppTextStyles.caption.copyWith(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.of(context).textSecondary,
@@ -130,10 +129,10 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    Gaps.h2,
                     Text(
                       isExcluded ? '이 멤버는 정산에서 제외되었습니다.' : '각자 지분율',
-                      style: TextStyle(
+                      style: AppTextStyles.caption.copyWith(
                         fontSize: 11,
                         color: AppColors.of(context).textSecondary,
                       ),
@@ -148,7 +147,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                     isExcluded
                         ? '0원'
                         : CurrencyUtil.formatAmount(share, expense.currency),
-                    style: TextStyle(
+                    style: AppTextStyles.bodyMedium.copyWith(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color:
@@ -161,9 +160,9 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                     GestureDetector(
                       onTap: canToggle && !isLoading ? onToggle : null,
                       child: Container(
-                        margin: const EdgeInsets.only(top: 6),
+                        margin: const EdgeInsets.only(top: AppSpacing.s6),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
+                          horizontal: AppSpacing.s10,
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
@@ -175,7 +174,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                         ),
                         child: Text(
                           settled ? '완료 취소' : '정산 완료',
-                          style: TextStyle(
+                          style: AppTextStyles.caption.copyWith(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: settled ? Colors.green : Colors.white,

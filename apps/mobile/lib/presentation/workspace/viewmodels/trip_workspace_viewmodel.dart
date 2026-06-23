@@ -24,8 +24,10 @@ class TripWorkspaceViewModel
   String get tripId => arg;
 
   // 워크스페이스 로드 비즈니스 로직 (Stale-While-Revalidate 오프라인 캐시 동기화)
-  Future<Result<TripWorkspace, Exception>> loadWorkspace(String targetTripId,
-      {bool includePhotos = true}) async {
+  Future<Result<TripWorkspace, Exception>> loadWorkspace(
+    String targetTripId, {
+    bool includePhotos = true,
+  }) async {
     // 이미 success 상태로 데이터가 화면에 표시되고 있다면, 이전 로컬 캐시로 다시 덮어써서 튕기는 현상 방지
     final hasCurrentSuccess = state.maybeWhen(
       success: (_) => true,
@@ -33,8 +35,9 @@ class TripWorkspaceViewModel
     );
 
     // 1. 먼저 로컬 캐시 조회 시도 (Offline-First)
-    final cachedWorkspace =
-        await LocalCacheHelper.readWorkspaceCache(targetTripId);
+    final cachedWorkspace = await LocalCacheHelper.readWorkspaceCache(
+      targetTripId,
+    );
 
     if (!hasCurrentSuccess) {
       if (cachedWorkspace != null) {
@@ -47,8 +50,10 @@ class TripWorkspaceViewModel
     }
 
     // 2. 백그라운드에서 Supabase 원격 데이터 동기화
-    final result = await _tripRepository.getTripWorkspace(targetTripId,
-        includePhotos: includePhotos);
+    final result = await _tripRepository.getTripWorkspace(
+      targetTripId,
+      includePhotos: includePhotos,
+    );
 
     return result.when(
       success: (workspace) {
@@ -70,7 +75,8 @@ class TripWorkspaceViewModel
         if (cachedWorkspace == null) {
           // 캐시조차 없다면 에러 화면 노출
           state = TripWorkspaceState.error(
-              error.toString().replaceAll('Exception: ', ''));
+            error.toString().replaceAll('Exception: ', ''),
+          );
         }
         // 캐시가 이미 떠있는 상태라면 에러 화면으로 덮어쓰지 않고, UI에서 경고 토스트를 띄울 수 있도록 실패 결과 리턴
         return Result.failure(error);
@@ -90,9 +96,10 @@ class TripWorkspaceViewModel
     final currentPhotos = state.whenOrNull(
       success: (currentWorkspace) => currentWorkspace.photos,
     );
-    final preservedPhotos = currentPhotos?.isNotEmpty == true
-        ? currentPhotos!
-        : cachedWorkspace?.photos ?? const <Photo>[];
+    final preservedPhotos =
+        currentPhotos?.isNotEmpty == true
+            ? currentPhotos!
+            : cachedWorkspace?.photos ?? const <Photo>[];
 
     if (preservedPhotos.isEmpty) {
       return workspace;
@@ -184,10 +191,7 @@ class TripWorkspaceViewModel
   Future<Result<String, Exception>> createTripInvite({
     required String role,
   }) async {
-    return await _tripRepository.createTripInvite(
-      tripId: tripId,
-      role: role,
-    );
+    return await _tripRepository.createTripInvite(tripId: tripId, role: role);
   }
 
   // 총무 지정 및 워크스페이스 업데이트
@@ -240,5 +244,5 @@ class TripWorkspaceViewModel
 // Riverpod NotifierProvider.family 정의
 final tripWorkspaceViewModelProvider =
     NotifierProvider.family<TripWorkspaceViewModel, TripWorkspaceState, String>(
-  TripWorkspaceViewModel.new,
-);
+      TripWorkspaceViewModel.new,
+    );

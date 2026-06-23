@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 
 /// 공통 카드 컨테이너.
 /// 라이트: 은은한 이중 그림자 / 다크: 밝은 surface 단계 + 보더로 깊이 표현.
@@ -21,7 +22,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = AppSpacing.all20,
     this.margin,
     this.radius = defaultRadius,
     this.color,
@@ -30,20 +31,21 @@ class AppCard extends StatelessWidget {
   });
 
   /// 라이트 모드 전용 이중 그림자. 다크 모드는 그림자 대신 surface 명도+보더.
-  static List<BoxShadow> shadows(bool isDark) => isDark
-      ? const []
-      : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ];
+  static List<BoxShadow> shadows(bool isDark) =>
+      isDark
+          ? const []
+          : [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ];
 
   @override
   Widget build(BuildContext context) {

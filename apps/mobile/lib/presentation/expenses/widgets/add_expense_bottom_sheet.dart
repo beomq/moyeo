@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -75,12 +77,14 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDecorations.radiusXLarge),
+        ),
       ),
       padding: EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
+        AppSpacing.s20,
+        AppSpacing.s12,
+        AppSpacing.s20,
         MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: SingleChildScrollView(
@@ -101,54 +105,53 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
             Text(
               '연동 경비 추가',
-              style: TextStyle(
+              style: AppTextStyles.bodyMedium.copyWith(
                 fontSize: 17,
                 fontWeight: FontWeight.w900,
                 color: colors.textPrimary,
               ),
             ),
-            const SizedBox(height: 20),
+            Gaps.h20,
             TextField(
               controller: _titleController,
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 14,
+              style: AppTextStyles.bodySmall.copyWith(
                 fontWeight: FontWeight.bold,
+                color: colors.textPrimary,
               ),
               decoration: InputDecoration(
                 labelText: '지출 내용 *',
-                labelStyle: TextStyle(
-                  color: colors.textSecondary,
+                labelStyle: AppTextStyles.caption.copyWith(
                   fontSize: 13,
+                  color: colors.textSecondary,
                 ),
                 filled: true,
                 fillColor:
                     isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
+                  horizontal: AppSpacing.s16,
+                  vertical: AppSpacing.s16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                     color:
                         isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                    width: 1.5,
+                    width: AppBorders.widthRegular,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                     color: AppColors.of(context).primary,
                     width: 1.8,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            Gaps.h14,
             Row(
               children: [
                 Expanded(
@@ -158,16 +161,15 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontSize: 14,
+                    style: AppTextStyles.bodySmall.copyWith(
                       fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
                     ),
                     decoration: InputDecoration(
                       labelText: '금액 *',
-                      labelStyle: TextStyle(
-                        color: colors.textSecondary,
+                      labelStyle: AppTextStyles.caption.copyWith(
                         fontSize: 13,
+                        color: colors.textSecondary,
                       ),
                       filled: true,
                       fillColor:
@@ -175,8 +177,8 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                               ? const Color(0xFF1E1E24)
                               : Colors.grey.shade50,
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 16,
+                        horizontal: AppSpacing.s16,
+                        vertical: AppSpacing.s16,
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
@@ -184,30 +186,30 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                               isDark
                                   ? const Color(0xFF2E2E38)
                                   : Colors.grey.shade200,
-                          width: 1.5,
+                          width: AppBorders.widthRegular,
                         ),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: AppDecorations.borderLarge,
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderSide: BorderSide(
                           color: AppColors.of(context).primary,
                           width: 1.8,
                         ),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: AppDecorations.borderLarge,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                Gaps.w10,
                 Expanded(
                   flex: 2,
                   child: CustomDropdownFormField<String>(
                     value: _selectedCurrency,
                     decoration: InputDecoration(
                       labelText: '통화',
-                      labelStyle: TextStyle(
-                        color: colors.textSecondary,
+                      labelStyle: AppTextStyles.caption.copyWith(
                         fontSize: 13,
+                        color: colors.textSecondary,
                       ),
                       filled: true,
                       fillColor:
@@ -215,8 +217,8 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                               ? const Color(0xFF1E1E24)
                               : Colors.grey.shade50,
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: AppSpacing.s12,
+                        vertical: AppSpacing.s8,
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderSide: BorderSide(
@@ -224,9 +226,9 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                               isDark
                                   ? const Color(0xFF2E2E38)
                                   : Colors.grey.shade200,
-                          width: 1.5,
+                          width: AppBorders.widthRegular,
                         ),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: AppDecorations.borderLarge,
                       ),
                     ),
                     items:
@@ -236,7 +238,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                                 value: c,
                                 child: Text(
                                   c,
-                                  style: TextStyle(
+                                  style: AppTextStyles.bodyMedium.copyWith(
                                     color: AppColors.of(context).textPrimary,
                                   ),
                                 ),
@@ -255,84 +257,90 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            Gaps.h14,
             TextField(
               controller: _fxRateController,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              style: TextStyle(color: colors.textPrimary, fontSize: 13),
+              style: AppTextStyles.caption.copyWith(
+                fontSize: 13,
+                color: colors.textPrimary,
+              ),
               decoration: InputDecoration(
                 labelText: '적용 환율 (1외화 당 원화 기준)',
-                labelStyle: TextStyle(
-                  color: colors.textSecondary,
+                labelStyle: AppTextStyles.caption.copyWith(
                   fontSize: 13,
+                  color: colors.textSecondary,
                 ),
                 filled: true,
                 fillColor:
                     isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
+                  horizontal: AppSpacing.s16,
+                  vertical: AppSpacing.s16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                     color:
                         isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                    width: 1.5,
+                    width: AppBorders.widthRegular,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                     color: AppColors.of(context).primary,
                     width: 1.8,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            Gaps.h14,
             TextField(
               controller: _noteController,
-              style: TextStyle(color: colors.textPrimary, fontSize: 13),
+              style: AppTextStyles.caption.copyWith(
+                fontSize: 13,
+                color: colors.textPrimary,
+              ),
               decoration: InputDecoration(
                 labelText: '메모',
-                labelStyle: TextStyle(
-                  color: colors.textSecondary,
+                labelStyle: AppTextStyles.caption.copyWith(
                   fontSize: 13,
+                  color: colors.textSecondary,
                 ),
                 filled: true,
                 fillColor:
                     isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
+                  horizontal: AppSpacing.s16,
+                  vertical: AppSpacing.s16,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                     color:
                         isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
-                    width: 1.5,
+                    width: AppBorders.widthRegular,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                     color: AppColors.of(context).primary,
                     width: 1.8,
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppDecorations.borderLarge,
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   '공동 지출 (정산 대상)',
-                  style: TextStyle(
+                  style: AppTextStyles.caption.copyWith(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: colors.textPrimary,
@@ -357,12 +365,15 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
               ],
             ),
             if (_isShared) ...[
-              const SizedBox(height: 8),
+              Gaps.h8,
               Text(
                 '함께 정산할 멤버 선택',
-                style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                style: AppTextStyles.caption.copyWith(
+                  fontSize: 11,
+                  color: colors.textSecondary,
+                ),
               ),
-              const SizedBox(height: 6),
+              Gaps.h6,
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
@@ -373,16 +384,15 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                         selected: isSelected,
                         label: Text(
                           m.name,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                isSelected
-                                    ? colors.primary
-                                    : colors.textPrimary,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight:
                                 isSelected
                                     ? FontWeight.bold
                                     : FontWeight.normal,
+                            color:
+                                isSelected
+                                    ? colors.primary
+                                    : colors.textPrimary,
                           ),
                         ),
                         selectedColor: colors.primary.withValues(alpha: 0.1),
@@ -400,14 +410,14 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                     }).toList(),
               ),
             ],
-            const SizedBox(height: 24),
+            Gaps.h24,
             FilledButton(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 50),
                 backgroundColor: AppColors.of(context).primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppDecorations.borderMedium,
                 ),
               ),
               onPressed: () async {
@@ -457,12 +467,14 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                   }
                 }
               },
-              child: const Text(
+              child: Text(
                 '경비 등록',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
-            const SizedBox(height: 12),
+            Gaps.h12,
           ],
         ),
       ),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
-import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 
 /// 앱 공통 드롭다운. dropdown_button2 기반으로 다크모드·라운드·부드러운
 /// 펼침 메뉴를 일관되게 제공한다. raw [DropdownButtonFormField] 대체용.
@@ -59,7 +60,10 @@ class CustomDropdownFormField<T> extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(r),
-          borderSide: BorderSide(color: colors.primary, width: AppBorders.widthRegular),
+          borderSide: BorderSide(
+            color: colors.primary,
+            width: AppBorders.widthRegular,
+          ),
         ),
         filled: true,
         fillColor: effectiveDecoration.fillColor ?? fillColor,
@@ -69,22 +73,21 @@ class CustomDropdownFormField<T> extends StatelessWidget {
         fontWeight: FontWeight.w500,
         color: colors.textPrimary,
       ),
-      hint: hint ??
+      hint:
+          hint ??
           (hintText != null
-              ? Text(
-                  hintText!,
-                  style: TextStyle(color: colors.textSecondary, fontSize: 14),
-                )
+              ? Text(hintText!, style: AppTextStyles.bodySmall)
               : null),
       items: items,
       onChanged: onChanged,
       validator: validator,
       buttonStyleData: ButtonStyleData(
         height: buttonHeight ?? 52,
-        padding: buttonPadding ?? const EdgeInsets.symmetric(horizontal: 16),
+        padding: buttonPadding ?? AppSpacing.h16,
       ),
       iconStyleData: IconStyleData(
-        icon: icon ??
+        icon:
+            icon ??
             Icon(
               Icons.keyboard_arrow_down_rounded,
               color: colors.textSecondary,
@@ -110,12 +113,13 @@ class CustomDropdownFormField<T> extends StatelessWidget {
       ),
       menuItemStyleData: MenuItemStyleData(
         height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        selectedMenuItemBuilder: (context, child) => Container(
-          color: colors.primary.withValues(alpha: isDark ? 0.18 : 0.10),
-          alignment: AlignmentDirectional.centerStart,
-          child: child,
-        ),
+        padding: AppSpacing.h16,
+        selectedMenuItemBuilder:
+            (context, child) => Container(
+              color: colors.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+              alignment: AlignmentDirectional.centerStart,
+              child: child,
+            ),
       ),
     );
   }

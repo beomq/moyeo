@@ -18,9 +18,10 @@ class AppLogo extends StatelessWidget {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final gradientColors = isDark
-        ? const [Color(0xFF7B6EF6), Color(0xFFA89EFF)]
-        : const [Color(0xFF4F46E5), Color(0xFF7C73F0)];
+    final gradientColors =
+        isDark
+            ? const [Color(0xFF7B6EF6), Color(0xFFA89EFF)]
+            : const [Color(0xFF4F46E5), Color(0xFF7C73F0)];
 
     return Column(
       mainAxisSize: MainAxisSize.min,

@@ -20,7 +20,8 @@ class ShoppingFormDialog extends StatefulWidget {
     String currency,
     String memo,
     File? imageFile,
-  ) onSave;
+  )
+  onSave;
 
   const ShoppingFormDialog({
     super.key,
@@ -87,9 +88,10 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     _nameController = TextEditingController(text: widget.item?.name ?? '');
     _memoController = TextEditingController(text: widget.item?.memo ?? '');
     _priceController = TextEditingController(
-      text: widget.item?.targetPrice != null
-          ? widget.item!.targetPrice!.toStringAsFixed(0)
-          : '',
+      text:
+          widget.item?.targetPrice != null
+              ? widget.item!.targetPrice!.toStringAsFixed(0)
+              : '',
     );
     _categoryName = _getCategoryName(widget.item?.category ?? 'etc');
     _currency = widget.item?.currency ?? widget.tripBaseCurrency;
@@ -127,10 +129,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
         children: [
           Icon(Icons.image_outlined, size: 40, color: colors.textLight),
           Gaps.h8,
-          Text(
-            '이미지를 등록해보세요 (선택)',
-            style: TextStyle(fontSize: 12, color: colors.textLight),
-          ),
+          Text('이미지를 등록해보세요 (선택)', style: AppTextStyles.caption),
         ],
       ),
     );
@@ -138,9 +137,10 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
 
   Widget _buildImagePreview(BuildContext context) {
     final colors = AppColors.of(context);
-    final imageUrl = widget.item?.imageUrl != null && widget.item!.imageUrl!.isNotEmpty
-        ? toPublicStorageUrl(widget.item!.imageUrl)
-        : null;
+    final imageUrl =
+        widget.item?.imageUrl != null && widget.item!.imageUrl!.isNotEmpty
+            ? toPublicStorageUrl(widget.item!.imageUrl)
+            : null;
 
     if (_selectedImage != null) {
       return ClipRRect(
@@ -161,11 +161,12 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
           height: 160,
           width: double.infinity,
           fit: BoxFit.cover,
-          placeholder: (_, __) => Container(
-            height: 160,
-            color: colors.catBackground,
-            child: Icon(Icons.image, color: colors.textSecondary),
-          ),
+          placeholder:
+              (_, __) => Container(
+                height: 160,
+                color: colors.catBackground,
+                child: Icon(Icons.image, color: colors.textSecondary),
+              ),
           errorWidget: (_, __, ___) => _buildImagePlaceholder(context),
         ),
       );
@@ -173,15 +174,17 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     return _buildImagePlaceholder(context);
   }
 
-  InputDecoration _inputDeco(String label, BuildContext context, AppColorsExtension colors, bool isDark) {
+  InputDecoration _inputDeco(
+    String label,
+    BuildContext context,
+    AppColorsExtension colors,
+    bool isDark,
+  ) {
     return InputDecoration(
       filled: true,
       fillColor: isDark ? colors.catBackground : colors.background,
       labelText: label,
-      labelStyle: TextStyle(
-        color: colors.textSecondary,
-        fontSize: 13,
-      ),
+      labelStyle: TextStyle(color: colors.textSecondary, fontSize: 13),
       border: OutlineInputBorder(
         borderRadius: AppDecorations.borderMedium,
         borderSide: BorderSide.none,
@@ -208,9 +211,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
 
     return Dialog(
       backgroundColor: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppDecorations.borderXLarge,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderXLarge),
       child: SingleChildScrollView(
         child: Padding(
           padding: AppSpacing.all20,
@@ -256,14 +257,8 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () => _pickImage(ImageSource.camera),
-                      icon: const Icon(
-                        Icons.camera_alt_outlined,
-                        size: 18,
-                      ),
-                      label: const Text(
-                        '촬영',
-                        style: TextStyle(fontSize: 12),
-                      ),
+                      icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                      label: const Text('촬영', style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: colors.textSecondary,
                         side: BorderSide(color: colors.border),
@@ -277,14 +272,8 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () => _pickImage(ImageSource.gallery),
-                      icon: const Icon(
-                        Icons.photo_library_outlined,
-                        size: 18,
-                      ),
-                      label: const Text(
-                        '갤러리',
-                        style: TextStyle(fontSize: 12),
-                      ),
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
+                      label: const Text('갤러리', style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: colors.textSecondary,
                         side: BorderSide(color: colors.border),
@@ -310,18 +299,19 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
               CustomDropdownFormField<String>(
                 value: _categoryName,
                 decoration: _inputDeco('카테고리', context, colors, isDark),
-                items: widget.categories
-                    .where((c) => c != '전체')
-                    .map(
-                      (c) => DropdownMenuItem(
-                        value: c,
-                        child: Text(
-                          c,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    )
-                    .toList(),
+                items:
+                    widget.categories
+                        .where((c) => c != '전체')
+                        .map(
+                          (c) => DropdownMenuItem(
+                            value: c,
+                            child: Text(
+                              c,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        )
+                        .toList(),
                 onChanged: (val) {
                   if (val != null) {
                     setState(() {
@@ -340,7 +330,12 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: _inputDeco('예상 가격 (선택)', context, colors, isDark),
+                      decoration: _inputDeco(
+                        '예상 가격 (선택)',
+                        context,
+                        colors,
+                        isDark,
+                      ),
                       style: const TextStyle(fontSize: 14),
                     ),
                   ),
@@ -352,31 +347,19 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                       items: const [
                         DropdownMenuItem(
                           value: 'JPY',
-                          child: Text(
-                            'JPY',
-                            style: TextStyle(fontSize: 12),
-                          ),
+                          child: Text('JPY', style: TextStyle(fontSize: 12)),
                         ),
                         DropdownMenuItem(
                           value: 'KRW',
-                          child: Text(
-                            'KRW',
-                            style: TextStyle(fontSize: 12),
-                          ),
+                          child: Text('KRW', style: TextStyle(fontSize: 12)),
                         ),
                         DropdownMenuItem(
                           value: 'USD',
-                          child: Text(
-                            'USD',
-                            style: TextStyle(fontSize: 12),
-                          ),
+                          child: Text('USD', style: TextStyle(fontSize: 12)),
                         ),
                         DropdownMenuItem(
                           value: 'EUR',
-                          child: Text(
-                            'EUR',
-                            style: TextStyle(fontSize: 12),
-                          ),
+                          child: Text('EUR', style: TextStyle(fontSize: 12)),
                         ),
                       ],
                       onChanged: (val) {

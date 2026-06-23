@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 
 class WorkspaceTabBar extends StatelessWidget {
   final int selectedIndex;
@@ -35,7 +36,7 @@ class WorkspaceTabBar extends StatelessWidget {
                     bottom: BorderSide(
                       color:
                           isSelected ? AppColors.primary : Colors.transparent,
-                      width: 2.0,
+                      width: AppBorders.widthThick,
                     ),
                   ),
                 ),

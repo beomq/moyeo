@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import '../../../../core/util/settlement_helper.dart';
 import '../../../../core/util/currency_util.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
@@ -97,7 +98,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppDecorations.borderXLarge,
         boxShadow: [
           BoxShadow(
             color:
@@ -109,7 +110,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(20),
+      padding: AppSpacing.all20,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -118,30 +119,33 @@ class ExpensesSettlementCard extends ConsumerWidget {
             children: [
               Text(
                 '${myProfile.name}님의 실시간 정산 현황',
-                style: TextStyle(
+                style: AppTextStyles.bodyMedium.copyWith(
                   color: Colors.white.withValues(alpha: 0.85),
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s8,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
+                child: Text(
                   '실시간 환율 적용됨',
-                  style: TextStyle(
-                    color: Colors.white,
+                  style: AppTextStyles.caption.copyWith(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          Gaps.h10,
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -152,17 +156,17 @@ class ExpensesSettlementCard extends ConsumerWidget {
                     : myNetBalance < 0
                     ? '보낼 금액: ${_currencySymbol(baseCurrency)} ${(-myNetBalance).toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
                     : '정산할 내역이 없습니다',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: AppTextStyles.titleLarge.copyWith(
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
+                  color: Colors.white,
                 ),
               ),
               if (krwEquivalentStr.isNotEmpty && myNetBalance != 0) ...[
-                const SizedBox(width: 8),
+                Gaps.w8,
                 Text(
                   krwEquivalentStr,
-                  style: TextStyle(
+                  style: AppTextStyles.bodyMedium.copyWith(
                     color: Colors.white.withValues(alpha: 0.8),
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -196,18 +200,18 @@ class ExpensesSettlementCard extends ConsumerWidget {
                       isMeReceiver
                           ? 'From. $otherMemberName (받기)'
                           : 'To. $otherMemberName (보내기)',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: AppTextStyles.caption.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                     ),
                     Text(
                       CurrencyUtil.formatAmount(t.amount, baseCurrency),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: AppTextStyles.caption.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -221,7 +225,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
                     !e.isDeposit &&
                     (e.settlementStatus ?? 'unsplit') != 'settled',
               )) ...[
-            const SizedBox(height: 16),
+            Gaps.h16,
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -233,18 +237,17 @@ class ExpensesSettlementCard extends ConsumerWidget {
                 ),
                 label: Text(
                   '정산 완료 처리',
-                  style: TextStyle(
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
-                    fontSize: 12,
                     color: AppColors.of(context).primary,
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.of(context).surface,
                   foregroundColor: AppColors.of(context).primary,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s10),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppDecorations.borderMedium,
                   ),
                   elevation: 0,
                 ),

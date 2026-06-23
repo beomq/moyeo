@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 
@@ -10,12 +11,13 @@ class DashboardWeatherCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
 
     if (state.weatherLoading) {
       return Container(
         height: 146,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161619) : Colors.white,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
@@ -37,7 +39,7 @@ class DashboardWeatherCard extends StatelessWidget {
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.of(context).primary,
+              color: colors.primary,
             ),
           ),
         ),
@@ -59,9 +61,9 @@ class DashboardWeatherCard extends StatelessWidget {
 
     return Container(
       height: 146,
-      padding: const EdgeInsets.all(16.0),
+      padding: AppSpacing.all16,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161619) : Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
@@ -94,8 +96,7 @@ class DashboardWeatherCard extends StatelessWidget {
                 ),
                 child: Text(
                   cityName,
-                  style: TextStyle(
-                    fontSize: 10,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color:
                         isDark
@@ -112,21 +113,20 @@ class DashboardWeatherCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          Gaps.h12,
           Text(
             '$currentTempStr ${currentInfo.text}',
-            style: TextStyle(
+            style: AppTextStyles.titleMedium.copyWith(
               fontSize: 20,
               fontWeight: FontWeight.w900,
-              color: AppColors.of(context).textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
+          Gaps.h4,
           Text(
             currentInfo.recommendation,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: AppTextStyles.caption.copyWith(
               fontSize: 9,
               color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
               fontWeight: FontWeight.w500,
@@ -135,10 +135,9 @@ class DashboardWeatherCard extends StatelessWidget {
           const Spacer(),
           Text(
             '내일 $tomorrowTempStr • ${tomorrowInfo.text}',
-            style: TextStyle(
-              fontSize: 11,
+            style: AppTextStyles.caption.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppColors.of(context).textSecondary,
+              color: colors.textSecondary,
             ),
           ),
         ],

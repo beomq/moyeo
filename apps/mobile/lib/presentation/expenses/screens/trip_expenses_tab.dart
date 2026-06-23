@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
@@ -55,18 +56,18 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
         context: context,
         builder:
             (context) => AlertDialog(
-              title: const Text('정산 완료 처리'),
+              title: Text('정산 완료 처리'),
               content: Text(
                 '아직 정산되지 않은 경비 ${unsplitExpenses.length}건을 정산 완료로 처리하시겠습니까?\n실제 송금은 완료된 후 눌러주세요.',
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('취소'),
+                  child: Text('취소'),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('확인'),
+                  child: Text('확인'),
                 ),
               ],
             ),
@@ -113,8 +114,8 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
         });
       },
       child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        margin: const EdgeInsets.only(right: AppSpacing.s8),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s14),
         decoration: BoxDecoration(
           color:
               isSelected
@@ -125,8 +126,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
         alignment: Alignment.center,
         child: Text(
           label,
-          style: TextStyle(
-            fontSize: 12,
+          style: AppTextStyles.caption.copyWith(
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             color:
                 isSelected ? Colors.white : AppColors.of(context).textSecondary,
@@ -138,7 +138,6 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final expenses = widget.workspace.expenses;
 
     // 탭 필터링 적용된 경비 목록
@@ -156,20 +155,23 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     final colors = AppColors.of(context);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0D0D0F) : colors.background,
+      backgroundColor: colors.background,
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           // 1. 상단 제어 바
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s12,
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     '경비 지출 내역',
-                    style: TextStyle(
+                    style: AppTextStyles.caption.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: colors.textSecondary,
@@ -183,7 +185,12 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
           // 1.5 프리미엄 실시간 정산 현황판 카드 (별도 위젯으로 추출)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s16,
+                0,
+                AppSpacing.s16,
+                AppSpacing.s12,
+              ),
               child: ExpensesSettlementCard(
                 workspace: widget.workspace,
                 onSettleAll: _settleAllExpenses,
@@ -195,12 +202,12 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
           SliverToBoxAdapter(
             child: Container(
               height: 48,
-              margin: const EdgeInsets.only(bottom: 8),
+              margin: const EdgeInsets.only(bottom: AppSpacing.s8),
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                  horizontal: AppSpacing.s16,
+                  vertical: AppSpacing.s8,
                 ),
                 children: [
                   _buildTabChip('all', '전체 (${expenses.length})'),
@@ -229,14 +236,14 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                         size: 48,
                         color: Colors.grey,
                       ),
-                      const SizedBox(height: 12),
+                      Gaps.h12,
                       Text(
                         _activeTab == 'unsplit'
                             ? '정산 전 경비가 없습니다.'
                             : _activeTab == 'settled'
                             ? '정산 완료된 경비가 없습니다.'
                             : '등록된 지출 내역이 없습니다.',
-                        style: TextStyle(
+                        style: AppTextStyles.bodyMedium.copyWith(
                           color: AppColors.of(context).textSecondary,
                           fontSize: 14,
                         ),
@@ -246,7 +253,12 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                 ),
               )
               : SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s16,
+                  AppSpacing.s8,
+                  AppSpacing.s16,
+                  0,
+                ),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final expense = filteredExpenses[index];
@@ -260,7 +272,9 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                 ),
               ),
           SliverToBoxAdapter(
-            child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
+            child: SizedBox(
+              height: MediaQuery.paddingOf(context).bottom + AppSpacing.s12,
+            ),
           ),
         ],
       ),

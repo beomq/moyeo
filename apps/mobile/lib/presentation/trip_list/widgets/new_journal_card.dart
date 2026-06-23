@@ -6,10 +6,7 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 class NewJournalCard extends StatelessWidget {
   final VoidCallback onTap;
 
-  const NewJournalCard({
-    super.key,
-    required this.onTap,
-  });
+  const NewJournalCard({super.key, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +43,7 @@ class NewJournalCard extends StatelessWidget {
               children: [
                 Text(
                   '새로운 로컬 저널 작성',
-                  style: TextStyle(
-                    fontSize: 14,
+                  style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.textPrimary,
                   ),

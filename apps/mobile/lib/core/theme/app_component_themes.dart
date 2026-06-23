@@ -127,7 +127,8 @@ class AppComponentThemes {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark ? const Color(0xFF25252D) : const Color(0xFF111827),
+        backgroundColor:
+            dark ? const Color(0xFF25252D) : const Color(0xFF111827),
         contentTextStyle: const TextStyle(
           fontFamily: 'SUIT',
           fontSize: 14,
@@ -144,7 +145,9 @@ class AppComponentThemes {
         dragHandleColor: p.border,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusSheet)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(radiusSheet),
+          ),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(

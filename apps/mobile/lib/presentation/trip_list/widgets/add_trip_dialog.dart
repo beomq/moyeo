@@ -144,7 +144,9 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
   Future<void> _selectDateRange(BuildContext context) async {
     final initialRange = DateTimeRange(
       start: DateTime.tryParse(_startDateStr) ?? DateTime.now(),
-      end: DateTime.tryParse(_endDateStr) ?? DateTime.now().add(const Duration(days: 3)),
+      end:
+          DateTime.tryParse(_endDateStr) ??
+          DateTime.now().add(const Duration(days: 3)),
     );
 
     final picked = await showDateRangePicker(
@@ -158,28 +160,28 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
         return Theme(
           data: Theme.of(context).copyWith(
             appBarTheme: AppBarTheme(
-              backgroundColor: isDark ? const Color(0xFF1E1E24) : AppColors.primary,
+              backgroundColor:
+                  isDark ? const Color(0xFF1E1E24) : AppColors.primary,
               foregroundColor: Colors.white,
               elevation: 0,
             ),
-            colorScheme: isDark
-                ? const ColorScheme.dark(
-                    primary: AppColors.primary,
-                    onPrimary: Colors.white,
-                    surface: Color(0xFF1E1E24),
-                    onSurface: Colors.white,
-                    secondary: AppColors.primary,
-                  )
-                : const ColorScheme.light(
-                    primary: AppColors.primary,
-                    onPrimary: Colors.white,
-                    surface: Colors.white,
-                    onSurface: AppColors.textPrimary,
-                    secondary: AppColors.primary,
-                  ),
-            textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: 'SUIT',
-            ),
+            colorScheme:
+                isDark
+                    ? const ColorScheme.dark(
+                      primary: AppColors.primary,
+                      onPrimary: Colors.white,
+                      surface: Color(0xFF1E1E24),
+                      onSurface: Colors.white,
+                      secondary: AppColors.primary,
+                    )
+                    : const ColorScheme.light(
+                      primary: AppColors.primary,
+                      onPrimary: Colors.white,
+                      surface: Colors.white,
+                      onSurface: AppColors.textPrimary,
+                      secondary: AppColors.primary,
+                    ),
+            textTheme: Theme.of(context).textTheme.apply(fontFamily: 'SUIT'),
           ),
           child: child!,
         );
@@ -270,14 +272,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    '새 여행 만들기',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+                  const Text('새 여행 만들기', style: AppTextStyles.titleMedium),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Container(
@@ -307,9 +302,19 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
               Gaps.h12,
               Row(
                 children: [
-                  _buildDateSelector(isDark, '시작일', _startDateStr, () => _selectDateRange(context)),
+                  _buildDateSelector(
+                    isDark,
+                    '시작일',
+                    _startDateStr,
+                    () => _selectDateRange(context),
+                  ),
                   Gaps.w12,
-                  _buildDateSelector(isDark, '종료일', _endDateStr, () => _selectDateRange(context)),
+                  _buildDateSelector(
+                    isDark,
+                    '종료일',
+                    _endDateStr,
+                    () => _selectDateRange(context),
+                  ),
                 ],
               ),
               Gaps.h12,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 
 class ExpenseTypeSelector extends StatelessWidget {
   final String selectedType;
@@ -22,15 +23,14 @@ class ExpenseTypeSelector extends StatelessWidget {
     String? badgeText,
   }) {
     final isSelected = selectedType == value;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: () => onTypeChanged(value),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+        padding: AppSpacing.all16,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161619) : Colors.white,
+          color: AppColors.of(context).surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color:
@@ -51,7 +51,7 @@ class ExpenseTypeSelector extends StatelessWidget {
               ),
               child: Icon(icon, color: iconColor, size: 24),
             ),
-            const SizedBox(width: 14),
+            Gaps.w14,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,18 +60,17 @@ class ExpenseTypeSelector extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: TextStyle(
-                          fontSize: 15,
+                        style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.of(context).textPrimary,
                         ),
                       ),
                       if (badgeText != null) ...[
-                        const SizedBox(width: 8),
+                        Gaps.w8,
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                            horizontal: AppSpacing.s6,
+                            vertical: AppSpacing.s2,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.of(
@@ -81,7 +80,7 @@ class ExpenseTypeSelector extends StatelessWidget {
                           ),
                           child: Text(
                             badgeText,
-                            style: TextStyle(
+                            style: AppTextStyles.caption.copyWith(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                               color: AppColors.of(context).primary,
@@ -91,11 +90,10 @@ class ExpenseTypeSelector extends StatelessWidget {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  Gaps.h4,
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: AppTextStyles.caption.copyWith(
                       color: AppColors.of(context).textSecondary,
                     ),
                   ),

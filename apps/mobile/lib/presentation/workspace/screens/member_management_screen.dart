@@ -70,14 +70,7 @@ class _MemberManagementScreenState
             ),
           ),
         ),
-        title: Text(
-          '멤버 관리',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colors.textPrimary,
-          ),
-        ),
+        title: Text('멤버 관리', style: AppTextStyles.titleMedium),
         centerTitle: true,
       ),
       body: workspaceState.when(
@@ -91,11 +84,11 @@ class _MemberManagementScreenState
                 children: [
                   Container(
                     padding: AppSpacing.all20,
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: AppDecorations.borderXLarge,
-                          border: Border.all(color: colors.border),
-                        ),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: AppDecorations.borderXLarge,
+                      border: Border.all(color: colors.border),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -169,10 +162,8 @@ class _MemberManagementScreenState
                                   children: [
                                     Text(
                                       member.name + (isMe ? ' (나)' : ''),
-                                      style: TextStyle(
-                                        fontSize: 15,
+                                      style: AppTextStyles.bodyMedium.copyWith(
                                         fontWeight: FontWeight.bold,
-                                        color: colors.textPrimary,
                                       ),
                                     ),
                                     Gaps.h4,
@@ -268,39 +259,39 @@ class _MemberManagementScreenState
                                   },
                                 ),
                               )
-                              else
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.s12,
-                                    vertical: AppSpacing.s6,
-                                  ),
-                                  decoration: BoxDecoration(
+                            else
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.s12,
+                                  vertical: AppSpacing.s6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      isMemberOwner
+                                          ? colors.warningLight
+                                          : (member.role == 'editor'
+                                              ? colors.infoLight
+                                              : colors.catBackground),
+                                  borderRadius: AppDecorations.borderSmall,
+                                ),
+                                child: Text(
+                                  isMemberOwner
+                                      ? '여행장'
+                                      : (member.role == 'editor'
+                                          ? '메이트'
+                                          : '게스트'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
                                     color:
                                         isMemberOwner
-                                            ? colors.warningLight
+                                            ? colors.warning
                                             : (member.role == 'editor'
-                                                ? colors.infoLight
-                                                : colors.catBackground),
-                                    borderRadius: AppDecorations.borderSmall,
-                                  ),
-                                  child: Text(
-                                    isMemberOwner
-                                        ? '여행장'
-                                        : (member.role == 'editor'
-                                            ? '메이트'
-                                            : '게스트'),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color:
-                                          isMemberOwner
-                                              ? colors.warning
-                                              : (member.role == 'editor'
-                                                  ? colors.info
-                                                  : colors.textSecondary),
-                                    ),
+                                                ? colors.info
+                                                : colors.textSecondary),
                                   ),
                                 ),
+                              ),
                           ],
                         ),
                       );
@@ -313,7 +304,7 @@ class _MemberManagementScreenState
             (msg) => Center(
               child: Text(
                 '에러 발생: $msg',
-                style: const TextStyle(color: Colors.red),
+                style: TextStyle(color: colors.danger),
               ),
             ),
       ),

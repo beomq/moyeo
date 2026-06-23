@@ -92,9 +92,7 @@ class ShoppingItemCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.s10),
       shape: RoundedRectangleBorder(
         borderRadius: AppDecorations.borderMedium,
-        side: BorderSide(
-          color: colors.border,
-        ),
+        side: BorderSide(color: colors.border),
       ),
       child: Padding(
         padding: AppSpacing.all12,
@@ -111,24 +109,27 @@ class ShoppingItemCard extends StatelessWidget {
                     // 이미지 또는 카테고리 아이콘
                     ClipRRect(
                       borderRadius: AppDecorations.borderMedium,
-                      child: imageUrl != null && imageUrl.isNotEmpty
-                          ? CachedNetworkImage(
-                              imageUrl: imageUrl,
-                              width: 64,
-                              height: 64,
-                              fit: BoxFit.cover,
-                              placeholder: (_, __) => Container(
+                      child:
+                          imageUrl != null && imageUrl.isNotEmpty
+                              ? CachedNetworkImage(
+                                imageUrl: imageUrl,
                                 width: 64,
                                 height: 64,
-                                color: colors.catBackground,
-                                child: Icon(
-                                  Icons.image,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                              errorWidget: (_, __, ___) => _buildCategoryIcon(context),
-                            )
-                          : _buildCategoryIcon(context),
+                                fit: BoxFit.cover,
+                                placeholder:
+                                    (_, __) => Container(
+                                      width: 64,
+                                      height: 64,
+                                      color: colors.catBackground,
+                                      child: Icon(
+                                        Icons.image,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                errorWidget:
+                                    (_, __, ___) => _buildCategoryIcon(context),
+                              )
+                              : _buildCategoryIcon(context),
                     ),
                     Gaps.w12,
                     Expanded(
@@ -137,15 +138,16 @@ class ShoppingItemCard extends StatelessWidget {
                         children: [
                           Text(
                             item.name,
-                            style: TextStyle(
-                              fontSize: 15,
+                            style: AppTextStyles.bodyMedium.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: item.isPurchased
-                                  ? colors.textLight
-                                  : colors.textPrimary,
-                              decoration: item.isPurchased
-                                  ? TextDecoration.lineThrough
-                                  : null,
+                              color:
+                                  item.isPurchased
+                                      ? colors.textLight
+                                      : colors.textPrimary,
+                              decoration:
+                                  item.isPurchased
+                                      ? TextDecoration.lineThrough
+                                      : null,
                             ),
                           ),
                           if (item.memo != null && item.memo!.isNotEmpty) ...[
@@ -165,16 +167,14 @@ class ShoppingItemCard extends StatelessWidget {
                           if (item.targetPrice != null)
                             Text(
                               '참고가 약 ${CurrencyUtil.formatAmount(item.targetPrice!, item.currency)}대',
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: AppTextStyles.caption.copyWith(
                                 color: colors.textSecondary,
                               ),
                             ),
                           if (item.isPurchased && item.actualPrice != null)
                             Text(
                               '구매가: ${CurrencyUtil.formatAmount(item.actualPrice!, item.currency)}',
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: AppTextStyles.caption.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colors.primary,
                               ),

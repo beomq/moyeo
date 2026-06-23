@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
+import '../../../../core/theme/app_borders.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/avatar_helper.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -87,7 +89,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
 
     // Members Panel Card
     return Container(
-      padding: const EdgeInsets.all(20.0),
+      padding: AppSpacing.all20,
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(20),
@@ -101,16 +103,16 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
             children: [
               RichText(
                 text: TextSpan(
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.of(context).textPrimary,
                   ),
                   children: [
                     const TextSpan(text: '여행 멤버 '),
                     TextSpan(
                       text: '${widget.workspace.members.length}명',
-                      style: TextStyle(color: AppColors.of(context).primary),
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: colors.primary,
+                      ),
                     ),
                   ],
                 ),
@@ -120,7 +122,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                   onTap: () => _showInviteDialog(context),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
+                      horizontal: AppSpacing.s12,
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
@@ -137,11 +139,10 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                           size: 14,
                           color: colors.primary,
                         ),
-                        const SizedBox(width: 4),
+                        Gaps.w4,
                         Text(
                           '멤버 초대',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colors.primary,
                           ),
@@ -152,7 +153,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          Gaps.h16,
           SizedBox(
             height: 90,
             child: ListView.builder(
@@ -183,17 +184,14 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                               )
                               : CircleAvatar(
                                 radius: 22,
-                                backgroundColor: AppColors.of(
-                                  context,
-                                ).primary.withAlpha(20),
+                                backgroundColor: colors.primary.withAlpha(20),
                                 child: Text(
                                   member.name.isNotEmpty
                                       ? member.name.substring(0, 1)
                                       : 'M',
-                                  style: TextStyle(
-                                    fontSize: 14,
+                                  style: AppTextStyles.bodySmall.copyWith(
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.of(context).primary,
+                                    color: colors.primary,
                                   ),
                                 ),
                               ),
@@ -233,37 +231,34 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      Gaps.h6,
                       Text(
                         member.name,
-                        style: TextStyle(
+                        style: AppTextStyles.caption.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.of(context).textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      Gaps.h4,
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
+                          horizontal: AppSpacing.s6,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color:
-                              isDark
-                                  ? const Color(0xFF1E1E24)
-                                  : const Color(0xFFF3F4F6),
+                          color: colors.catBackground,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           roleText,
-                          style: TextStyle(
+                          style: AppTextStyles.caption.copyWith(
                             fontSize: 9,
+                            fontWeight: FontWeight.bold,
                             color:
                                 isDark
                                     ? colors.textSecondary
                                     : const Color(0xFF6B7280),
-                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
@@ -281,6 +276,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
   void _showInviteDialog(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     String selectedRole = 'editor';
+    final colors = AppColors.of(context);
     showDialog(
       context: context,
       builder:
@@ -299,8 +295,8 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                     });
                   },
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+                    padding: AppSpacing.all16,
                     decoration: BoxDecoration(
                       color:
                           isSelected
@@ -308,13 +304,13 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                                 context,
                               ).primary.withValues(alpha: 0.08)
                               : AppColors.of(context).surface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppDecorations.borderLarge,
                       border: Border.all(
                         color:
                             isSelected
                                 ? AppColors.of(context).primary
                                 : AppColors.of(context).border,
-                        width: isSelected ? 2.0 : 1.0,
+                        width: isSelected ? AppBorders.widthThick : 1.0,
                       ),
                     ),
                     child: Row(
@@ -325,35 +321,34 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                             children: [
                               Text(
                                 title,
-                                style: TextStyle(
-                                  fontSize: 15,
+                                style: AppTextStyles.bodyMedium.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color:
                                       isSelected
-                                          ? AppColors.of(context).primary
-                                          : AppColors.of(context).textPrimary,
+                                          ? colors.primary
+                                          : colors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              Gaps.h6,
                               Text(
                                 desc,
-                                style: TextStyle(
+                                style: AppTextStyles.caption.copyWith(
                                   fontSize: 11,
-                                  color: AppColors.of(context).textSecondary,
+                                  color: colors.textSecondary,
                                   height: 1.45,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        Gaps.w12,
                         Icon(
                           isSelected
                               ? Icons.radio_button_checked
                               : Icons.radio_button_off,
                           color:
                               isSelected
-                                  ? AppColors.of(context).primary
+                                  ? colors.primary
                                   : (isDark
                                       ? Colors.grey.shade700
                                       : Colors.grey.shade300),
@@ -368,11 +363,12 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),
-                backgroundColor:
-                    isDark ? const Color(0xFF161619) : Colors.white,
-                insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+                backgroundColor: colors.surface,
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s24,
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.all(24.0),
+                  padding: AppSpacing.all24,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -387,14 +383,10 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                                 color: AppColors.of(context).primary,
                                 size: 24,
                               ),
-                              SizedBox(width: 8),
+                              Gaps.w8,
                               Text(
                                 '여행 메이트 초대',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.of(context).textPrimary,
-                                ),
+                                style: AppTextStyles.titleMedium,
                               ),
                             ],
                           ),
@@ -402,21 +394,20 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                             onTap: () => Navigator.pop(dialogContext),
                             child: Icon(
                               Icons.close,
-                              color: AppColors.of(context).textSecondary,
+                              color: colors.textSecondary,
                               size: 20,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      Gaps.h8,
                       Text(
                         '초대할 링크의 권한을 선택해 주세요.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.of(context).textSecondary,
+                        style: AppTextStyles.caption.copyWith(
+                          color: colors.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      Gaps.h20,
                       buildRoleOption(
                         role: 'editor',
                         title: '메이트 (편집 권한)',
@@ -427,16 +418,14 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                         title: '게스트 (조회 권한)',
                         desc: '일정을 조회하고 사진을 볼 수 있으나, 추가/삭제 및 다운로드는 제한됩니다.',
                       ),
-                      const SizedBox(height: 20),
+                      Gaps.h20,
                       Row(
                         children: [
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => Navigator.pop(dialogContext),
                               style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
+                                padding: AppSpacing.v14,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -444,14 +433,14 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                               ),
                               child: Text(
                                 '취소',
-                                style: TextStyle(
-                                  color: AppColors.of(context).textSecondary,
+                                style: AppTextStyles.bodySmall.copyWith(
                                   fontWeight: FontWeight.bold,
+                                  color: colors.textSecondary,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          Gaps.w12,
                           Expanded(
                             child: ElevatedButton(
                               onPressed: () {
@@ -459,19 +448,19 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                                 _handleInviteShare(selectedRole);
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.of(context).primary,
+                                backgroundColor: colors.primary,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
+                                padding: AppSpacing.v14,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 elevation: 0,
                               ),
-                              child: const Text(
+                              child: Text(
                                 '초대 링크 복사',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),

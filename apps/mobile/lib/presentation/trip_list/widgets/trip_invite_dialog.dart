@@ -30,9 +30,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
 
     return Dialog(
       backgroundColor: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppDecorations.borderXLarge,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderXLarge),
       child: SingleChildScrollView(
         padding: AppSpacing.all24,
         child: Column(
@@ -42,20 +40,16 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '초대 코드로 여행 참가 🔗',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: colors.textPrimary,
-                  ),
-                ),
+                Text('초대 코드로 여행 참가 🔗', style: AppTextStyles.titleMedium),
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: Container(
                     padding: const EdgeInsets.all(AppSpacing.s6),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F5F9),
+                      color:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : const Color(0xFFF1F5F9),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -70,8 +64,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
             Gaps.h16,
             Text(
               '공유받은 웹 초대 링크 또는 초대 코드를 입력해 주세요.',
-              style: TextStyle(
-                fontSize: 12,
+              style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,
                 height: 1.5,
               ),
@@ -86,7 +79,8 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
               ),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+                fillColor:
+                    isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
                 hintText: 'https://.../invite/토큰 또는 토큰값 입력',
                 hintStyle: TextStyle(
                   color: isDark ? Colors.white38 : colors.textSecondary,
@@ -118,7 +112,10 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       side: BorderSide(
-                        color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade300,
+                        color:
+                            isDark
+                                ? const Color(0xFF2A2A38)
+                                : Colors.grey.shade300,
                       ),
                     ),
                     child: Text(
@@ -142,71 +139,73 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                       ),
                       elevation: 0,
                     ),
-                    onPressed: _isLoading
-                        ? null
-                        : () async {
-                            final input = _inviteController.text.trim();
-                            if (input.isEmpty) return;
+                    onPressed:
+                        _isLoading
+                            ? null
+                            : () async {
+                              final input = _inviteController.text.trim();
+                              if (input.isEmpty) return;
 
-                            setState(() {
-                              _isLoading = true;
-                            });
-
-                            final result = await ref
-                                .read(tripListViewModelProvider.notifier)
-                                .acceptTripInvite(input);
-
-                            if (!mounted || !context.mounted) return;
-
-                            result.when(
-                              success: (newTripId) async {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('여행 초대를 수락하고 참여하였습니다!'),
-                                  ),
-                                );
-                                await ref.read(tripListViewModelProvider.notifier).loadTrips();
-
-                                if (!mounted || !context.mounted) return;
-
-                                if (Navigator.canPop(context)) {
-                                  Navigator.pop(context);
-                                }
-
-                                context.push('/trips/$newTripId');
-                              },
-                              failure: (error) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      '참가 실패: ${error.toString().replaceAll('Exception: ', '')}',
-                                    ),
-                                  ),
-                                );
-                              },
-                            );
-
-                            if (mounted) {
                               setState(() {
-                                _isLoading = false;
+                                _isLoading = true;
                               });
-                            }
-                          },
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+
+                              final result = await ref
+                                  .read(tripListViewModelProvider.notifier)
+                                  .acceptTripInvite(input);
+
+                              if (!mounted || !context.mounted) return;
+
+                              result.when(
+                                success: (newTripId) async {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('여행 초대를 수락하고 참여하였습니다!'),
+                                    ),
+                                  );
+                                  await ref
+                                      .read(tripListViewModelProvider.notifier)
+                                      .loadTrips();
+
+                                  if (!mounted || !context.mounted) return;
+
+                                  if (Navigator.canPop(context)) {
+                                    Navigator.pop(context);
+                                  }
+
+                                  context.push('/trips/$newTripId');
+                                },
+                                failure: (error) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '참가 실패: ${error.toString().replaceAll('Exception: ', '')}',
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+
+                              if (mounted) {
+                                setState(() {
+                                  _isLoading = false;
+                                });
+                              }
+                            },
+                    child:
+                        _isLoading
+                            ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                            : const Text(
+                              '참가하기',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
-                          )
-                        : const Text(
-                            '참가하기',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
                   ),
                 ),
               ],

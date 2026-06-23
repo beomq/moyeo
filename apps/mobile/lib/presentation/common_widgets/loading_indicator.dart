@@ -4,10 +4,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 class LoadingIndicator extends StatelessWidget {
   final String? message;
 
-  const LoadingIndicator({
-    super.key,
-    this.message,
-  });
+  const LoadingIndicator({super.key, this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -21,10 +18,7 @@ class LoadingIndicator extends StatelessWidget {
           ),
           if (message != null) ...[
             const SizedBox(height: 16),
-            Text(
-              message!,
-              style: AppTextStyles.bodySmall,
-            ),
+            Text(message!, style: AppTextStyles.bodySmall),
           ],
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
@@ -47,7 +48,9 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
     if (_loadedTripId == tripId) return;
     _loadedTripId = tripId;
 
-    final result = await ref.read(tripListViewModelProvider.notifier).loadTripMembers(tripId);
+    final result = await ref
+        .read(tripListViewModelProvider.notifier)
+        .loadTripMembers(tripId);
 
     result.when(
       success: (members) {
@@ -97,9 +100,10 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
         children: [
           ...List.generate(displayMembers.length, (index) {
             final member = displayMembers[index];
-            final initials = member.name.isNotEmpty
-                ? member.name.substring(0, 1).toUpperCase()
-                : 'U';
+            final initials =
+                member.name.isNotEmpty
+                    ? member.name.substring(0, 1).toUpperCase()
+                    : 'U';
 
             return Positioned(
               left: index * 16.0,
@@ -108,25 +112,29 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                 height: 26,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: colors.background, width: 1.5),
+                  border: Border.all(
+                    color: colors.background,
+                    width: AppBorders.widthRegular,
+                  ),
                   color: Colors.grey[300],
                 ),
                 child: ClipOval(
-                  child: member.avatarUrl != null && member.avatarUrl!.isNotEmpty
-                      ? Image.network(
-                          getAvatarUrl(member.avatarUrl),
-                          fit: BoxFit.cover,
-                        )
-                      : Center(
-                          child: Text(
-                            initials,
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
+                  child:
+                      member.avatarUrl != null && member.avatarUrl!.isNotEmpty
+                          ? Image.network(
+                            getAvatarUrl(member.avatarUrl),
+                            fit: BoxFit.cover,
+                          )
+                          : Center(
+                            child: Text(
+                              initials,
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
                 ),
               ),
             );
@@ -140,7 +148,10 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.grey[200],
-                  border: Border.all(color: colors.background, width: 1.5),
+                  border: Border.all(
+                    color: colors.background,
+                    width: AppBorders.widthRegular,
+                  ),
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -170,13 +181,16 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
       }
     } catch (_) {}
 
-    final start = DateTime.tryParse(widget.trip.startDate) ?? widget.todayMidnight;
+    final start =
+        DateTime.tryParse(widget.trip.startDate) ?? widget.todayMidnight;
     final end = DateTime.tryParse(widget.trip.endDate) ?? widget.todayMidnight;
 
     bool isLive = false;
     String dDayText = '';
-    if ((widget.todayMidnight.isAfter(start) || widget.todayMidnight.isAtSameMomentAs(start)) &&
-        (widget.todayMidnight.isBefore(end) || widget.todayMidnight.isAtSameMomentAs(end))) {
+    if ((widget.todayMidnight.isAfter(start) ||
+            widget.todayMidnight.isAtSameMomentAs(start)) &&
+        (widget.todayMidnight.isBefore(end) ||
+            widget.todayMidnight.isAtSameMomentAs(end))) {
       isLive = true;
       dDayText = 'LIVE NOW';
     } else {
@@ -216,29 +230,30 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       end: Alignment.bottomRight,
                     ),
                   ),
-                  child: imageUrl != null && imageUrl.isNotEmpty
-                      ? Image.network(
-                          imageUrl,
-                          width: double.infinity,
-                          height: 220,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return const Center(
-                              child: Icon(
-                                Icons.flight_takeoff,
-                                size: 48,
-                                color: Colors.white,
-                              ),
-                            );
-                          },
-                        )
-                      : const Center(
-                          child: Icon(
-                            Icons.flight_takeoff,
-                            size: 48,
-                            color: Colors.white,
+                  child:
+                      imageUrl != null && imageUrl.isNotEmpty
+                          ? Image.network(
+                            imageUrl,
+                            width: double.infinity,
+                            height: 220,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Center(
+                                child: Icon(
+                                  Icons.flight_takeoff,
+                                  size: 48,
+                                  color: Colors.white,
+                                ),
+                              );
+                            },
+                          )
+                          : const Center(
+                            child: Icon(
+                              Icons.flight_takeoff,
+                              size: 48,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
                 ),
                 Positioned.fill(
                   child: Container(
@@ -267,7 +282,8 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       borderRadius: BorderRadius.circular(999),
                       boxShadow: [
                         BoxShadow(
-                          color: (isLive ? AppColors.live : AppColors.upcoming).withValues(alpha: 0.3),
+                          color: (isLive ? AppColors.live : AppColors.upcoming)
+                              .withValues(alpha: 0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -345,7 +361,8 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       width: 26,
                       height: 26,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E1E24) : Colors.grey[200],
+                        color:
+                            isDark ? const Color(0xFF1E1E24) : Colors.grey[200],
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(

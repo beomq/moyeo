@@ -143,13 +143,13 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                     const Icon(
                       Icons.error_outline,
                       size: 64,
-                      color: Colors.red,
+                      color: AppColors.danger,
                     ),
                     Gaps.h16,
                     Text(
                       message,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 16, color: Colors.red),
+                      style: TextStyle(fontSize: 16, color: AppColors.danger),
                     ),
                     Gaps.h24,
                     ElevatedButton.icon(

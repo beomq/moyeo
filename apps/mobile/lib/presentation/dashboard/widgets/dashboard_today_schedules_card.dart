@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/config.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
 import '../../../../data/models/trip_models.dart';
@@ -82,6 +83,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     final todayStr =
         "${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}";
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
 
     final todaySchedules =
         workspace.schedules
@@ -96,13 +98,11 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     final bool isBeforeTrip = todayStr.compareTo(workspace.trip.startDate) < 0;
 
     return Container(
-      padding: const EdgeInsets.all(20.0),
+      padding: AppSpacing.all20,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161619) : Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFE5E7EB),
-        ),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,15 +115,13 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                   Icon(
                     Icons.calendar_today_outlined,
                     size: 16,
-                    color: AppColors.of(context).textPrimary,
+                    color: colors.textPrimary,
                   ),
-                  SizedBox(width: 6),
+                  Gaps.w6,
                   Text(
                     '오늘의 일정 리스트',
-                    style: TextStyle(
-                      fontSize: 15,
+                    style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).textPrimary,
                     ),
                   ),
                 ],
@@ -136,23 +134,18 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                   children: [
                     Text(
                       '전체보기',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.of(context).primary,
+                      style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.bold,
+                        color: colors.primary,
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 14,
-                      color: AppColors.of(context).primary,
-                    ),
+                    Icon(Icons.chevron_right, size: 14, color: colors.primary),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          Gaps.h16,
           if (todaySchedules.isEmpty)
             Container(
               width: double.infinity,
@@ -160,7 +153,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color:
                     isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppDecorations.borderLarge,
                 border: Border.all(
                   color:
                       isDark
@@ -177,23 +170,22 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                     size: 32,
                     color: Colors.grey.shade400,
                   ),
-                  const SizedBox(height: 8),
+                  Gaps.h8,
                   Text(
                     isBeforeTrip ? '여행 시작 전입니다.' : '오늘 등록된 일정이 없습니다.',
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  Gaps.h4,
                   Text(
                     isBeforeTrip
                         ? '설레는 첫 일정을 기대해 주세요!'
                         : '일정 탭에서 새로운 경로를 추가해 보세요!',
-                    style: TextStyle(
+                    style: AppTextStyles.caption.copyWith(
                       fontSize: 10,
-                      color: AppColors.of(context).textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ],
@@ -260,13 +252,13 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
+                  padding: AppSpacing.all12,
                   decoration: BoxDecoration(
                     color:
                         isDark
                             ? const Color(0xFF1E1E24)
                             : const Color(0xFFF9FAFB),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: AppDecorations.borderLarge,
                     border: Border.all(
                       color:
                           isDark
@@ -277,12 +269,11 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                   child: Row(
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppDecorations.borderMedium,
                         child: Container(
                           width: 60,
                           height: 60,
-                          color:
-                              isDark ? const Color(0xFF161619) : Colors.white,
+                          color: colors.surface,
                           child:
                               placeImageUrl != null
                                   ? Image.network(
@@ -301,28 +292,26 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                                   ),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      Gaps.w14,
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'DAY $dayNum • $timeStr',
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: AppTextStyles.caption.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.of(context).primary,
+                                color: colors.primary,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            Gaps.h4,
                             Text(
                               '${item.title}$categorySuffix',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.of(context).textPrimary,
+                                color: colors.textPrimary,
                               ),
                             ),
                           ],

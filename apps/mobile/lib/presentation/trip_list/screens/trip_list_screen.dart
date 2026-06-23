@@ -70,7 +70,8 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
           color: colors.surface,
           border: Border(
             top: BorderSide(
-              color: isDark ? const Color(0xFF1E1E24) : AppColors.border.withValues(alpha: 0.5),
+              color:
+                  isDark ? colors.border : colors.border.withValues(alpha: 0.5),
               width: 0.5,
             ),
           ),
@@ -124,7 +125,8 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         _buildHeader(context, ref, unreadCount),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: () => ref.read(tripListViewModelProvider.notifier).loadTrips(),
+            onRefresh:
+                () => ref.read(tripListViewModelProvider.notifier).loadTrips(),
             child: tripListState.when(
               initial: () => const Center(child: LoadingIndicator()),
               loading: () => const Center(child: LoadingIndicator()),
@@ -141,27 +143,38 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                 }
 
                 final today = DateTime.now();
-                final todayMidnight = DateTime(today.year, today.month, today.day);
+                final todayMidnight = DateTime(
+                  today.year,
+                  today.month,
+                  today.day,
+                );
 
                 // 메인 여행 탐색: 진행 중이거나 가장 가까운 여정
                 Trip? mainTrip;
-                final liveTrips = trips.where((t) {
-                  final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-                  final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
-                  return (todayMidnight.isAfter(s) || todayMidnight.isAtSameMomentAs(s)) &&
-                      (todayMidnight.isBefore(e) || todayMidnight.isAtSameMomentAs(e));
-                }).toList();
+                final liveTrips =
+                    trips.where((t) {
+                      final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
+                      final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
+                      return (todayMidnight.isAfter(s) ||
+                              todayMidnight.isAtSameMomentAs(s)) &&
+                          (todayMidnight.isBefore(e) ||
+                              todayMidnight.isAtSameMomentAs(e));
+                    }).toList();
 
                 if (liveTrips.isNotEmpty) {
                   mainTrip = liveTrips.first;
                 } else {
-                  final upcomingTrips = trips.where((t) {
-                    final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-                    return s.isAfter(todayMidnight);
-                  }).toList();
+                  final upcomingTrips =
+                      trips.where((t) {
+                        final s =
+                            DateTime.tryParse(t.startDate) ?? todayMidnight;
+                        return s.isAfter(todayMidnight);
+                      }).toList();
 
                   if (upcomingTrips.isNotEmpty) {
-                    upcomingTrips.sort((a, b) => a.startDate.compareTo(b.startDate));
+                    upcomingTrips.sort(
+                      (a, b) => a.startDate.compareTo(b.startDate),
+                    );
                     mainTrip = upcomingTrips.first;
                   }
                 }
@@ -169,19 +182,21 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                 mainTrip ??= trips.first;
 
                 // 다가오는 여정
-                final upcomingList = trips.where((t) {
-                  if (t.id == mainTrip?.id) return false;
-                  final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-                  return s.isAfter(todayMidnight);
-                }).toList();
+                final upcomingList =
+                    trips.where((t) {
+                      if (t.id == mainTrip?.id) return false;
+                      final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
+                      return s.isAfter(todayMidnight);
+                    }).toList();
                 upcomingList.sort((a, b) => a.startDate.compareTo(b.startDate));
 
                 // 지난 여정
-                final pastList = trips.where((t) {
-                  if (t.id == mainTrip?.id) return false;
-                  final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
-                  return e.isBefore(todayMidnight);
-                }).toList();
+                final pastList =
+                    trips.where((t) {
+                      if (t.id == mainTrip?.id) return false;
+                      final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
+                      return e.isBefore(todayMidnight);
+                    }).toList();
                 pastList.sort((a, b) => b.endDate.compareTo(a.endDate));
 
                 return ListView(
@@ -200,13 +215,8 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                         ),
                       ),
                     ),
-                    MainTripCard(
-                      trip: mainTrip,
-                      todayMidnight: todayMidnight,
-                    ),
-                    NewJournalCard(
-                      onTap: _showAddTripDialog,
-                    ),
+                    MainTripCard(trip: mainTrip, todayMidnight: todayMidnight),
+                    NewJournalCard(onTap: _showAddTripDialog),
                     if (upcomingList.isNotEmpty) ...[
                       _buildSectionHeader(
                         context,

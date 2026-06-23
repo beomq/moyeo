@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -33,7 +34,7 @@ class DashboardBudgetCard extends ConsumerWidget {
 
     final expenses = workspace.expenses;
     final baseCurrency = workspace.trip.baseCurrency;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
 
     final totalBudget = expenses
         .where((e) {
@@ -61,13 +62,11 @@ class DashboardBudgetCard extends ConsumerWidget {
     final isUnpaid = totalBudget == 0;
 
     return Container(
-      padding: const EdgeInsets.all(20.0),
+      padding: AppSpacing.all20,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161619) : Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFE5E7EB),
-        ),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,19 +79,17 @@ class DashboardBudgetCard extends ConsumerWidget {
                   Icon(
                     Icons.account_balance_wallet_outlined,
                     size: 18,
-                    color: AppColors.of(context).textPrimary,
+                    color: colors.textPrimary,
                   ),
-                  const SizedBox(width: 6),
+                  Gaps.w6,
                   Text(
                     '공금 예산 현황',
-                    style: TextStyle(
-                      fontSize: 15,
+                    style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).textPrimary,
                     ),
                   ),
                   if (isOwner) ...[
-                    const SizedBox(width: 8),
+                    Gaps.w8,
                     GestureDetector(
                       onTap:
                           () => showTreasurerSelectDialog(
@@ -106,15 +103,14 @@ class DashboardBudgetCard extends ConsumerWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.of(context).primary.withAlpha(20),
+                          color: colors.primary.withAlpha(20),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           '총무 설정',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: AppColors.of(context).primary,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
+                            color: colors.primary,
                           ),
                         ),
                       ),
@@ -123,73 +119,70 @@ class DashboardBudgetCard extends ConsumerWidget {
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: AppSpacing.chip,
                 decoration: BoxDecoration(
                   color:
                       isUnpaid
-                          ? (isDark
+                          ? (Theme.of(context).brightness == Brightness.dark
                               ? const Color(0xFF7F1D1D)
                               : const Color(0xFFFEE2E2))
-                          : (isDark
+                          : (Theme.of(context).brightness == Brightness.dark
                               ? const Color(0xFF1E293B)
                               : const Color(0xFFEFF6FF)),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   isUnpaid ? '회비 미입금' : '$usagePercentage% 사용됨',
-                  style: TextStyle(
+                  style: AppTextStyles.caption.copyWith(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color:
                         isUnpaid
-                            ? (isDark
+                            ? (Theme.of(context).brightness == Brightness.dark
                                 ? const Color(0xFFFCA5A5)
                                 : const Color(0xFFEF4444))
-                            : AppColors.of(context).primary,
+                            : colors.primary,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          Gaps.h16,
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: percent,
               minHeight: 8,
-              backgroundColor:
-                  isDark ? const Color(0xFF1E1E24) : const Color(0xFFF3F4F6),
+              backgroundColor: colors.catBackground,
               valueColor: AlwaysStoppedAnimation<Color>(
                 usagePercentage > 85
-                    ? (isDark
+                    ? (Theme.of(context).brightness == Brightness.dark
                         ? const Color(0xFFFCA5A5)
                         : const Color(0xFFEF4444))
-                    : AppColors.of(context).primary,
+                    : colors.primary,
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          Gaps.h14,
           RichText(
             text: TextSpan(
-              style: TextStyle(
-                color:
-                    isDark ? const Color(0xFF6B6B80) : const Color(0xFF9CA3AF),
-                fontSize: 13,
-              ),
+              style: AppTextStyles.bodySmall.copyWith(color: colors.textLight),
               children: [
                 TextSpan(
                   text:
                       '${_currencySymbol(baseCurrency)} ${totalSpent.toStringAsFixed(0)} ',
-                  style: TextStyle(
+                  style: AppTextStyles.titleMedium.copyWith(
                     fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.of(context).textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
                 TextSpan(
                   text:
                       '/ 걷은 공금: ${_currencySymbol(baseCurrency)} ${totalBudget.toStringAsFixed(0)}',
-                  style: const TextStyle(fontWeight: FontWeight.w500),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: colors.textLight,
+                  ),
                 ),
               ],
             ),

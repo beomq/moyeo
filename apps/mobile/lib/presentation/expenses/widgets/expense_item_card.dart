@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import '../../../../core/util/avatar_helper.dart';
 import '../../../../core/util/currency_util.dart';
 import '../../../../core/util/settlement_helper.dart';
@@ -47,7 +48,7 @@ class ExpenseItemCard extends StatelessWidget {
           url.isEmpty
               ? Text(
                 fallback,
-                style: TextStyle(
+                style: AppTextStyles.bodyMedium.copyWith(
                   fontSize: radius * 0.65,
                   fontWeight: FontWeight.bold,
                   color: AppColors.of(context).primary,
@@ -62,7 +63,9 @@ class ExpenseItemCard extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDecorations.radiusXLarge),
+        ),
       ),
       builder: (context) {
         return DraggableScrollableSheet(
@@ -73,7 +76,12 @@ class ExpenseItemCard extends StatelessWidget {
           builder: (context, scrollController) {
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s20,
+                  AppSpacing.s12,
+                  AppSpacing.s20,
+                  AppSpacing.s20,
+                ),
                 child: CustomScrollView(
                   controller: scrollController,
                   slivers: [
@@ -85,7 +93,9 @@ class ExpenseItemCard extends StatelessWidget {
                             child: Container(
                               width: 40,
                               height: 4,
-                              margin: const EdgeInsets.only(bottom: 16),
+                              margin: const EdgeInsets.only(
+                                bottom: AppSpacing.s16,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.grey.shade300,
                                 borderRadius: BorderRadius.circular(2),
@@ -97,8 +107,7 @@ class ExpenseItemCard extends StatelessWidget {
                             children: [
                               Text(
                                 '정산 세부 세팅',
-                                style: TextStyle(
-                                  fontSize: 18,
+                                style: AppTextStyles.titleMedium.copyWith(
                                   fontWeight: FontWeight.w900,
                                   color: AppColors.of(context).textPrimary,
                                 ),
@@ -112,7 +121,7 @@ class ExpenseItemCard extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
+                          Gaps.h16,
                           ExpenseSplitEditor(
                             expense: expense,
                             workspace: workspace,
@@ -149,16 +158,16 @@ class ExpenseItemCard extends StatelessWidget {
       },
       child: Card(
         elevation: 0,
-        color: isDark ? const Color(0xFF161619) : Colors.white,
-        margin: const EdgeInsets.only(bottom: 12),
+        color: AppColors.of(context).surface,
+        margin: const EdgeInsets.only(bottom: AppSpacing.s12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppDecorations.borderLarge,
           side: BorderSide(
             color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: AppSpacing.all16,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -175,8 +184,7 @@ class ExpenseItemCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 expense.title,
-                                style: TextStyle(
-                                  fontSize: 15,
+                                style: AppTextStyles.bodyMedium.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colors.textPrimary,
                                 ),
@@ -184,11 +192,11 @@ class ExpenseItemCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            Gaps.w6,
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
+                                horizontal: AppSpacing.s6,
+                                vertical: AppSpacing.s2,
                               ),
                               decoration: BoxDecoration(
                                 color:
@@ -199,7 +207,7 @@ class ExpenseItemCard extends StatelessWidget {
                               ),
                               child: Text(
                                 status == 'settled' ? '정산 완료' : '정산 전',
-                                style: TextStyle(
+                                style: AppTextStyles.caption.copyWith(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
                                   color:
@@ -211,10 +219,10 @@ class ExpenseItemCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        Gaps.h4,
                         Text(
                           '${expense.expenseDate.substring(0, 10)} · ${_getMemberName(expense.paidBy)} · ${_paymentTypeLabel(expense)}',
-                          style: TextStyle(
+                          style: AppTextStyles.caption.copyWith(
                             fontSize: 11,
                             color: colors.textSecondary,
                           ),
@@ -224,7 +232,7 @@ class ExpenseItemCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  Gaps.w12,
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -233,7 +241,7 @@ class ExpenseItemCard extends StatelessWidget {
                           expense.totalAmount,
                           expense.currency,
                         ),
-                        style: TextStyle(
+                        style: AppTextStyles.bodyMedium.copyWith(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                           color: colors.textPrimary,
@@ -242,7 +250,7 @@ class ExpenseItemCard extends StatelessWidget {
                       if (expense.currency != userBaseCurrency && rates != null)
                         Text(
                           '≈ ${CurrencyUtil.formatAmount(CurrencyUtil.convertToBase(amount: expense.totalAmount, fromCurrency: expense.currency, base: userBaseCurrency, rates: rates), userBaseCurrency)}',
-                          style: TextStyle(
+                          style: AppTextStyles.caption.copyWith(
                             fontSize: 11,
                             color: colors.textSecondary,
                           ),
@@ -253,9 +261,9 @@ class ExpenseItemCard extends StatelessWidget {
               ),
               // 참여 멤버 아바타 + 설정 아이콘
               if (expense.paymentType == 'personal') ...[
-                const SizedBox(height: 10),
+                Gaps.h10,
                 const Divider(height: 1),
-                const SizedBox(height: 10),
+                Gaps.h10,
                 Row(
                   children: [
                     SizedBox(

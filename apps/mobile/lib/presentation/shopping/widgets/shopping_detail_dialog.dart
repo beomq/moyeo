@@ -47,10 +47,7 @@ class ShoppingDetailDialog extends StatelessWidget {
         children: [
           Icon(Icons.image_outlined, size: 40, color: colors.textLight),
           Gaps.h8,
-          Text(
-            '등록된 이미지가 없습니다.',
-            style: TextStyle(fontSize: 12, color: colors.textLight),
-          ),
+          Text('등록된 이미지가 없습니다.', style: AppTextStyles.caption),
         ],
       ),
     );
@@ -66,9 +63,7 @@ class ShoppingDetailDialog extends StatelessWidget {
 
     return Dialog(
       backgroundColor: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppDecorations.borderXLarge,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderXLarge),
       child: SingleChildScrollView(
         child: Padding(
           padding: AppSpacing.all20,
@@ -107,24 +102,27 @@ class ShoppingDetailDialog extends StatelessWidget {
               Gaps.h20,
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
-                child: imageUrl != null && imageUrl.isNotEmpty
-                    ? CachedNetworkImage(
-                        imageUrl: imageUrl,
-                        height: 220,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => Container(
+                child:
+                    imageUrl != null && imageUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                          imageUrl: imageUrl,
                           height: 220,
-                          color: colors.catBackground,
-                          child: Icon(
-                            Icons.image,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        errorWidget: (_, __, ___) =>
-                            _buildImagePlaceholder(context, height: 220),
-                      )
-                    : _buildImagePlaceholder(context, height: 220),
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          placeholder:
+                              (_, __) => Container(
+                                height: 220,
+                                color: colors.catBackground,
+                                child: Icon(
+                                  Icons.image,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                          errorWidget:
+                              (_, __, ___) =>
+                                  _buildImagePlaceholder(context, height: 220),
+                        )
+                        : _buildImagePlaceholder(context, height: 220),
               ),
               Gaps.h20,
               Text(
@@ -139,11 +137,7 @@ class ShoppingDetailDialog extends StatelessWidget {
                 Gaps.h10,
                 Text(
                   item.memo!,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: colors.textSecondary,
-                    height: 1.4,
-                  ),
+                  style: AppTextStyles.bodySmall.copyWith(height: 1.4),
                 ),
               ],
               Gaps.h16,
@@ -159,16 +153,13 @@ class ShoppingDetailDialog extends StatelessWidget {
                     item.category == 'food'
                         ? '음식'
                         : item.category == 'gift'
-                            ? '선물'
-                            : item.category == 'cosmetics'
-                                ? '화장품'
-                                : item.category == 'souvenir'
-                                    ? '기념품'
-                                    : '기타',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: colors.textSecondary,
-                    ),
+                        ? '선물'
+                        : item.category == 'cosmetics'
+                        ? '화장품'
+                        : item.category == 'souvenir'
+                        ? '기념품'
+                        : '기타',
+                    style: AppTextStyles.bodySmall,
                   ),
                 ],
               ),

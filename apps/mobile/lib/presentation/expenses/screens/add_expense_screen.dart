@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
@@ -216,22 +218,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       filled: true,
       fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
       hintText: hintText,
-      hintStyle: TextStyle(
+      hintStyle: AppTextStyles.bodyMedium.copyWith(
         color: AppColors.of(context).textSecondary,
         fontSize: 14,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppDecorations.borderLarge,
         borderSide: BorderSide(
           color: AppColors.of(context).primary,
-          width: 1.5,
+          width: AppBorders.widthRegular,
         ),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s16,
+        vertical: AppSpacing.s16,
+      ),
       prefix: prefix,
     );
   }
@@ -272,8 +277,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         ),
         title: Text(
           widget.isEditMode ? '지출 수정' : '지출 기록',
-          style: TextStyle(
-            fontSize: 18,
+          style: AppTextStyles.titleMedium.copyWith(
             fontWeight: FontWeight.w900,
             color: AppColors.of(context).textPrimary,
           ),
@@ -325,18 +329,21 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
           return SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s10,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // 안내 배너
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: AppSpacing.all16,
                     decoration: BoxDecoration(
                       color: AppColors.of(
                         context,
                       ).primary.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppDecorations.borderLarge,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -348,10 +355,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                               size: 18,
                               color: AppColors.of(context).primary,
                             ),
-                            const SizedBox(width: 8),
+                            Gaps.w8,
                             Text(
                               '본인 결제 및 정산 유형 완전 분화',
-                              style: TextStyle(
+                              style: AppTextStyles.caption.copyWith(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.of(context).primary,
@@ -359,11 +366,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        Gaps.h6,
                         Text(
                           '다른 동행인에게 공유하지 않고, 나만의 개인 여행 예산 가계부로 남기고 싶은 쇼핑 내역은 세 번째 버튼을 골라보세요!',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             color: AppColors.of(context).textSecondary,
                             height: 1.4,
                           ),
@@ -371,13 +377,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  Gaps.h20,
 
                   // 결제자 (본인 고정)
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: AppSpacing.all16,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF161619) : Colors.white,
+                      color: AppColors.of(context).surface,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color:
@@ -411,31 +417,28 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                     currentMember.name.isNotEmpty
                                         ? currentMember.name.substring(0, 1)
                                         : '나',
-                                    style: TextStyle(
-                                      fontSize: 12,
+                                    style: AppTextStyles.caption.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.of(context).primary,
                                     ),
                                   )
                                   : null,
                         ),
-                        const SizedBox(width: 12),
+                        Gaps.w12,
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 '결제인 (본인 자동 고정)',
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: AppTextStyles.caption.copyWith(
                                   color: AppColors.of(context).textSecondary,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              Gaps.h2,
                               Text(
                                 currentMember.name,
-                                style: TextStyle(
-                                  fontSize: 15,
+                                style: AppTextStyles.bodyMedium.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.of(context).textPrimary,
                                 ),
@@ -445,19 +448,18 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
+                            horizontal: AppSpacing.s10,
+                            vertical: AppSpacing.s4,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.of(
                               context,
                             ).primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: AppDecorations.borderMedium,
                           ),
                           child: Text(
                             '범석',
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: AppTextStyles.caption.copyWith(
                               fontWeight: FontWeight.bold,
                               color: AppColors.of(context).primary,
                             ),
@@ -466,33 +468,32 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  Gaps.h24,
 
                   // 지출 성격 선택
                   Text(
                     '지출 성격 선택',
-                    style: TextStyle(
-                      fontSize: 14,
+                    style: AppTextStyles.bodySmall.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.of(context).textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  Gaps.h12,
                   ExpenseTypeSelector(
                     selectedType: _paymentType,
                     onTypeChanged: (val) => setState(() => _paymentType = val),
                   ),
-                  const SizedBox(height: 24),
+                  Gaps.h24,
 
                   // 선택된 유형 설명
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: AppSpacing.all14,
                     decoration: BoxDecoration(
                       color:
                           isDark
                               ? const Color(0xFF1E1E24)
                               : const Color(0xFFF9FAFB),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppDecorations.borderLarge,
                     ),
                     child: Row(
                       children: [
@@ -501,12 +502,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           size: 18,
                           color: AppColors.of(context).textSecondary,
                         ),
-                        const SizedBox(width: 8),
+                        Gaps.w8,
                         Expanded(
                           child: Text(
                             _typeDescription(_paymentType),
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: AppTextStyles.caption.copyWith(
                               color: AppColors.of(context).textSecondary,
                             ),
                           ),
@@ -514,27 +514,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  Gaps.h24,
 
                   // 지출 내용
                   Text(
                     '지출 내용',
-                    style: TextStyle(
-                      fontSize: 14,
+                    style: AppTextStyles.bodySmall.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.of(context).textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  Gaps.h10,
                   TextField(
                     controller: _titleController,
                     decoration: _inputDeco('예: 홍대지 저녁 식사, 택시비'),
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  Gaps.h20,
 
                   // 금액 및 통화
                   Row(
@@ -546,13 +544,12 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           children: [
                             Text(
                               '지출 금액',
-                              style: TextStyle(
-                                fontSize: 14,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.of(context).textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            Gaps.h10,
                             TextField(
                               controller: _amountController,
                               keyboardType:
@@ -560,7 +557,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                     decimal: true,
                                   ),
                               decoration: _inputDeco('금액을 입력하세요'),
-                              style: const TextStyle(
+                              style: AppTextStyles.bodyMedium.copyWith(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -568,7 +565,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      Gaps.w12,
                       Expanded(
                         flex: 1,
                         child: Column(
@@ -576,13 +573,12 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           children: [
                             Text(
                               '통화',
-                              style: TextStyle(
-                                fontSize: 14,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.of(context).textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            Gaps.h10,
                             CustomDropdownFormField<String>(
                               value: _selectedCurrency,
                               decoration: _inputDeco(''),
@@ -597,9 +593,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                                 : c == 'JPY'
                                                 ? 'JPY (¥)'
                                                 : c,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                            ),
+                                            style: AppTextStyles.caption
+                                                .copyWith(fontSize: 13),
                                           ),
                                         ),
                                       )
@@ -627,19 +622,18 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  Gaps.h16,
 
                   // 환율
                   if (_selectedCurrency != workspace.trip.baseCurrency) ...[
                     Text(
                       '원화 환산 환율',
-                      style: TextStyle(
-                        fontSize: 14,
+                      style: AppTextStyles.bodySmall.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppColors.of(context).textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    Gaps.h10,
                     TextField(
                       controller: _fxRateController,
                       keyboardType: const TextInputType.numberWithOptions(
@@ -648,21 +642,20 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       decoration: _inputDeco(
                         '1 $_selectedCurrency = ? ${workspace.trip.baseCurrency}',
                       ),
-                      style: const TextStyle(fontSize: 15),
+                      style: AppTextStyles.bodyMedium,
                     ),
-                    const SizedBox(height: 16),
+                    Gaps.h16,
                   ],
 
                   // 결제일
                   Text(
                     '결제 일자',
-                    style: TextStyle(
-                      fontSize: 14,
+                    style: AppTextStyles.bodySmall.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.of(context).textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  Gaps.h10,
                   CustomDropdownFormField<String>(
                     value: _selectedDateKey,
                     decoration: _inputDeco(''),
@@ -674,7 +667,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             value: _dateKey(d),
                             child: Text(
                               label,
-                              style: const TextStyle(fontSize: 13),
+                              style: AppTextStyles.caption.copyWith(
+                                fontSize: 13,
+                              ),
                             ),
                           );
                         }).toList(),
@@ -684,17 +679,17 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       }
                     },
                   ),
-                  const SizedBox(height: 24),
+                  Gaps.h24,
 
                   // 하단 안내
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: AppSpacing.all14,
                     decoration: BoxDecoration(
                       color:
                           isDark
                               ? const Color(0xFF1E1E24)
                               : const Color(0xFFF9FAFB),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppDecorations.borderLarge,
                     ),
                     child: Row(
                       children: [
@@ -703,13 +698,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           size: 16,
                           color: AppColors.of(context).textSecondary,
                         ),
-                        const SizedBox(width: 8),
+                        Gaps.w8,
                         Expanded(
                           child: Text(
                             _paymentType == 'private'
                                 ? '정밀 보안: 이 경비는 동행인에게 노출되지 않으며, 나의 개인 여행 예산 가계부에만 기록됩니다.'
                                 : '균등 1/N로 우선 등록되며, 세부 개별 정산 및 멤버 제외는 등록 후 리스트 상세페이지에서 변경할 수 있습니다.',
-                            style: TextStyle(
+                            style: AppTextStyles.caption.copyWith(
                               fontSize: 11,
                               color: AppColors.of(context).textSecondary,
                               height: 1.4,
@@ -719,7 +714,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  Gaps.h24,
 
                   // 저장 버튼
                   FilledButton(
@@ -727,7 +722,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       minimumSize: const Size(0, 56),
                       backgroundColor: AppColors.of(context).primary,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: AppDecorations.borderLarge,
                       ),
                     ),
                     onPressed:
@@ -744,14 +739,14 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             )
                             : Text(
                               widget.isEditMode ? '수정 완료' : '등록 완료',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                              style: AppTextStyles.bodyMedium.copyWith(
                                 fontSize: 16,
+                                fontWeight: FontWeight.w900,
                                 color: Colors.white,
                               ),
                             ),
                   ),
-                  const SizedBox(height: 24),
+                  Gaps.h24,
                 ],
               ),
             ),

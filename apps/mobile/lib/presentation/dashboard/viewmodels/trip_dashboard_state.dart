@@ -15,7 +15,8 @@ abstract class TripDashboardState with _$TripDashboardState {
     int? tomorrowWeatherCode,
     double? exchangeRate, // baseCurrency -> targetCurrency 환율
     @Default('KRW') String userBaseCurrency, // 사용자 기준 통화
-    Map<String, double>? rates, // userBaseCurrency 1단위당 각 통화 (open.er-api latest/{base})
+    Map<String, double>?
+    rates, // userBaseCurrency 1단위당 각 통화 (open.er-api latest/{base})
     String? errorMessage,
   }) = _TripDashboardState;
 }

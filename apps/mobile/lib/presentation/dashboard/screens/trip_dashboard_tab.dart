@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
@@ -67,7 +68,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: AppSpacing.all16,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -78,21 +79,21 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                     Expanded(
                       child: DashboardWeatherCard(state: dashboardState),
                     ),
-                    const SizedBox(width: 12),
+                    Gaps.w12,
                     Expanded(
                       child: DashboardFxCalculatorCard(state: dashboardState),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                Gaps.h16,
 
                 // Members list panel (previously DashboardDdayHeader)
                 DashboardDdayHeader(workspace: widget.workspace),
-                const SizedBox(height: 16),
+                Gaps.h16,
 
                 // Public budget settlement card
                 DashboardBudgetCard(workspace: widget.workspace),
-                const SizedBox(height: 16),
+                Gaps.h16,
 
                 // Today scheduled paths preview list
                 DashboardTodaySchedulesCard(workspace: widget.workspace),

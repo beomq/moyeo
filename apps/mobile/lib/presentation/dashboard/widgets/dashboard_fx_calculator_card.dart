@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/currency_util.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
@@ -11,12 +12,13 @@ class DashboardFxCalculatorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
 
     if (state.ratesLoading) {
       return Container(
         height: 146,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161619) : Colors.white,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
@@ -38,7 +40,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.of(context).primary,
+              color: colors.primary,
             ),
           ),
         ),
@@ -61,9 +63,9 @@ class DashboardFxCalculatorCard extends StatelessWidget {
       onTap: () => _showCalculatorBottomSheet(context),
       child: Container(
         height: 146,
-        padding: const EdgeInsets.all(16.0),
+        padding: AppSpacing.all16,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161619) : Colors.white,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
@@ -99,8 +101,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
                   ),
                   child: Text(
                     currencyTitle,
-                    style: TextStyle(
-                      fontSize: 10,
+                    style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.bold,
                       color:
                           isDark
@@ -119,13 +120,11 @@ class DashboardFxCalculatorCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            Gaps.h12,
             Text(
               displayText,
-              style: TextStyle(
-                fontSize: 16,
+              style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.w900,
-                color: AppColors.of(context).textPrimary,
               ),
             ),
             const Spacer(),
@@ -134,16 +133,15 @@ class DashboardFxCalculatorCard extends StatelessWidget {
               children: [
                 Text(
                   isFallback ? '오프라인 기준 환율' : '$target → $userBase 기준',
-                  style: TextStyle(
-                    fontSize: 10,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.of(context).textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
                 Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 10,
-                  color: AppColors.of(context).textSecondary,
+                  color: colors.textSecondary,
                 ),
               ],
             ),
@@ -234,6 +232,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
   }
 
   void _showCurrencySelector(bool isSrc) {
+    final colors = AppColors.of(context);
     final availableCurrencies =
         widget.state.rates?.keys.toList() ??
         ['KRW', 'JPY', 'USD', 'CNY', 'TWD', 'THB', 'EUR'];
@@ -245,20 +244,16 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
       ),
       builder: (context) {
         return Container(
-          padding: const EdgeInsets.all(24),
+          padding: AppSpacing.all24,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 isSrc ? '기준 통화 선택' : '환산 통화 선택',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.of(context).textPrimary,
-                ),
+                style: AppTextStyles.titleMedium,
               ),
-              const SizedBox(height: 16),
+              Gaps.h16,
               Expanded(
                 child: ListView.builder(
                   shrinkWrap: true,
@@ -272,21 +267,16 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                     return ListTile(
                       title: Text(
                         name,
-                        style: TextStyle(
+                        style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight:
                               isSelected ? FontWeight.bold : FontWeight.normal,
                           color:
-                              isSelected
-                                  ? AppColors.of(context).primary
-                                  : AppColors.of(context).textPrimary,
+                              isSelected ? colors.primary : colors.textPrimary,
                         ),
                       ),
                       trailing:
                           isSelected
-                              ? Icon(
-                                Icons.check,
-                                color: AppColors.of(context).primary,
-                              )
+                              ? Icon(Icons.check, color: colors.primary)
                               : null,
                       onTap: () {
                         setState(() {
@@ -323,6 +313,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final colors = AppColors.of(context);
 
     return Container(
       margin: EdgeInsets.only(
@@ -332,13 +323,13 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                 : 0,
       ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161619) : Colors.white,
+        color: colors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
+        left: AppSpacing.s24,
+        right: AppSpacing.s24,
+        top: AppSpacing.s24,
         bottom: 24 + bottomInset,
       ),
       child: SingleChildScrollView(
@@ -349,28 +340,18 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '실시간 환율 계산기 💱',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.of(context).textPrimary,
-                  ),
-                ),
+                Text('실시간 환율 계산기 💱', style: AppTextStyles.titleMedium),
                 IconButton(
-                  icon: Icon(
-                    Icons.close,
-                    color: AppColors.of(context).textSecondary,
-                  ),
+                  icon: Icon(Icons.close, color: colors.textSecondary),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            Gaps.h16,
 
             // Base Currency (Source) Input Box
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.all16,
               decoration: BoxDecoration(
                 color:
                     isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8FAFC),
@@ -386,27 +367,29 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                     onTap: () => _showCurrencySelector(true),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: AppSpacing.s12,
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161619) : Colors.white,
-                        borderRadius: BorderRadius.circular(12),
+                        color: colors.surface,
+                        borderRadius: AppDecorations.borderMedium,
                         border: Border.all(color: Colors.grey.shade300),
                       ),
                       child: Row(
                         children: [
                           Text(
                             _srcCurrency,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                          const SizedBox(width: 4),
+                          Gaps.w4,
                           const Icon(Icons.arrow_drop_down, size: 18),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  Gaps.w16,
                   Expanded(
                     child: TextField(
                       controller: _amountController,
@@ -414,17 +397,15 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                         decimal: true,
                       ),
                       textAlign: TextAlign.end,
-                      style: TextStyle(
+                      style: AppTextStyles.titleMedium.copyWith(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.of(context).textPrimary,
                       ),
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         hintText: "0.0",
                         prefixText: '${_currencySymbol(_srcCurrency)} ',
-                        prefixStyle: TextStyle(
-                          fontSize: 18,
+                        prefixStyle: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.bold,
                           color:
                               isDark
@@ -445,7 +426,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                 margin: const EdgeInsets.symmetric(vertical: 8),
                 child: FloatingActionButton.small(
                   onPressed: _swapCurrencies,
-                  backgroundColor: AppColors.of(context).primary,
+                  backgroundColor: colors.primary,
                   foregroundColor: Colors.white,
                   elevation: 2,
                   child: const Icon(Icons.swap_vert_rounded, size: 20),
@@ -455,7 +436,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
 
             // Target Currency (Destination) Display Box
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.all16,
               decoration: BoxDecoration(
                 color:
                     isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8FAFC),
@@ -471,37 +452,39 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                     onTap: () => _showCurrencySelector(false),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: AppSpacing.s12,
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161619) : Colors.white,
-                        borderRadius: BorderRadius.circular(12),
+                        color: colors.surface,
+                        borderRadius: AppDecorations.borderMedium,
                         border: Border.all(color: Colors.grey.shade300),
                       ),
                       child: Row(
                         children: [
                           Text(
                             _dstCurrency,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                          const SizedBox(width: 4),
+                          Gaps.w4,
                           const Icon(Icons.arrow_drop_down, size: 18),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  Gaps.w16,
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12.0),
+                      padding: AppSpacing.v12,
                       child: Text(
                         '${_currencySymbol(_dstCurrency)} ${_convertedAmount.toStringAsFixed(_dstCurrency == "KRW" || _dstCurrency == "JPY" ? 0 : 2)}',
                         textAlign: TextAlign.end,
-                        style: TextStyle(
+                        style: AppTextStyles.titleMedium.copyWith(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.of(context).primary,
+                          color: colors.primary,
                         ),
                       ),
                     ),
@@ -510,20 +493,19 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
               ),
             ),
 
-            const SizedBox(height: 24),
+            Gaps.h24,
             // Exchange Info footer
             if (widget.state.rates != null)
               Center(
                 child: Text(
                   '현재 환율: 1 ${_currencySymbol(_srcCurrency)} ≈ ${(widget.state.rates![_dstCurrency]! / widget.state.rates![_srcCurrency]!).toStringAsFixed(4)} $_dstCurrency',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
+                  style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.w500,
+                    color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
+            Gaps.h12,
           ],
         ),
       ),

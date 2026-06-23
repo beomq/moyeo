@@ -25,11 +25,12 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
   void initState() {
     super.initState();
     _priceController = TextEditingController(
-      text: widget.item.actualPrice != null
-          ? widget.item.actualPrice!.toStringAsFixed(0)
-          : (widget.item.targetPrice != null
-              ? widget.item.targetPrice!.toStringAsFixed(0)
-              : ''),
+      text:
+          widget.item.actualPrice != null
+              ? widget.item.actualPrice!.toStringAsFixed(0)
+              : (widget.item.targetPrice != null
+                  ? widget.item.targetPrice!.toStringAsFixed(0)
+                  : ''),
     );
   }
 
@@ -46,9 +47,7 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
 
     return Dialog(
       backgroundColor: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppDecorations.borderXLarge,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderXLarge),
       child: Padding(
         padding: AppSpacing.all20,
         child: Column(
@@ -71,8 +70,7 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
               ),
               decoration: InputDecoration(
                 filled: true,
-                fillColor:
-                    isDark ? colors.catBackground : colors.background,
+                fillColor: isDark ? colors.catBackground : colors.background,
                 labelText: '실제 구매 가격 (${widget.item.currency})',
                 labelStyle: TextStyle(
                   color: colors.textSecondary,
@@ -109,10 +107,7 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                   Expanded(
                     child: Text(
                       '이 구매를 개인 쇼핑 경비로 등록',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colors.textPrimary,
-                      ),
+                      style: TextStyle(fontSize: 13, color: colors.textPrimary),
                     ),
                   ),
                 ],

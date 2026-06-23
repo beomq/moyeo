@@ -202,14 +202,13 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
 
   Widget _buildSectionHeader(String title, AppColorsExtension colors) {
     return Padding(
-      padding: const EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.s4,
+        bottom: AppSpacing.s8,
+      ),
       child: Text(
         title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: colors.textSecondary,
-        ),
+        style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -271,11 +270,15 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                         alignment: Alignment.center,
                         child: Text(
                           cat,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight:
-                                isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected ? Colors.white : colors.textSecondary,
+                                isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                            color:
+                                isSelected
+                                    ? Colors.white
+                                    : colors.textSecondary,
                           ),
                         ),
                       ),
@@ -299,10 +302,7 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                               Gaps.h16,
                               Text(
                                 '쇼핑 목록이 비어있습니다.',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: colors.textSecondary,
-                                ),
+                                style: AppTextStyles.bodySmall,
                               ),
                             ],
                           ),
@@ -322,11 +322,15 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (pendingItems.isNotEmpty) ...[
-                                _buildSectionHeader('살 것 (${pendingItems.length})', colors),
+                                _buildSectionHeader(
+                                  '살 것 (${pendingItems.length})',
+                                  colors,
+                                ),
                                 ...pendingItems.map(
                                   (item) => ShoppingItemCard(
                                     item: item,
-                                    onTap: () => _showDetailDialog(context, item),
+                                    onTap:
+                                        () => _showDetailDialog(context, item),
                                     onPurchasedToggle:
                                         () => _onPurchasedToggle(item),
                                   ),
@@ -341,7 +345,8 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                                 ...purchasedItems.map(
                                   (item) => ShoppingItemCard(
                                     item: item,
-                                    onTap: () => _showDetailDialog(context, item),
+                                    onTap:
+                                        () => _showDetailDialog(context, item),
                                     onPurchasedToggle:
                                         () => _onPurchasedToggle(item),
                                   ),
