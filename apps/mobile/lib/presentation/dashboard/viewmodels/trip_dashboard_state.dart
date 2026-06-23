@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'daily_weather.dart';
 
 part 'trip_dashboard_state.freezed.dart';
 
@@ -10,6 +11,7 @@ abstract class TripDashboardState with _$TripDashboardState {
     @Default("JPY") String targetCurrency,
     @Default(true) bool weatherLoading,
     @Default(true) bool ratesLoading,
+    @Default([]) List<DailyWeather> dailyWeather,
     double? currentTemp,
     int? currentWeatherCode,
     int? tomorrowWeatherCode,

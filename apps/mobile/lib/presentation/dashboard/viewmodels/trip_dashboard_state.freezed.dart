@@ -22,6 +22,7 @@ mixin _$TripDashboardState {
   String get targetCurrency => throw _privateConstructorUsedError;
   bool get weatherLoading => throw _privateConstructorUsedError;
   bool get ratesLoading => throw _privateConstructorUsedError;
+  List<DailyWeather> get dailyWeather => throw _privateConstructorUsedError;
   double? get currentTemp => throw _privateConstructorUsedError;
   int? get currentWeatherCode => throw _privateConstructorUsedError;
   int? get tomorrowWeatherCode => throw _privateConstructorUsedError;
@@ -53,6 +54,7 @@ abstract class $TripDashboardStateCopyWith<$Res> {
     String targetCurrency,
     bool weatherLoading,
     bool ratesLoading,
+    List<DailyWeather> dailyWeather,
     double? currentTemp,
     int? currentWeatherCode,
     int? tomorrowWeatherCode,
@@ -83,6 +85,7 @@ class _$TripDashboardStateCopyWithImpl<$Res, $Val extends TripDashboardState>
     Object? targetCurrency = null,
     Object? weatherLoading = null,
     Object? ratesLoading = null,
+    Object? dailyWeather = null,
     Object? currentTemp = freezed,
     Object? currentWeatherCode = freezed,
     Object? tomorrowWeatherCode = freezed,
@@ -118,6 +121,11 @@ class _$TripDashboardStateCopyWithImpl<$Res, $Val extends TripDashboardState>
                     ? _value.ratesLoading
                     : ratesLoading // ignore: cast_nullable_to_non_nullable
                         as bool,
+            dailyWeather:
+                null == dailyWeather
+                    ? _value.dailyWeather
+                    : dailyWeather // ignore: cast_nullable_to_non_nullable
+                        as List<DailyWeather>,
             currentTemp:
                 freezed == currentTemp
                     ? _value.currentTemp
@@ -174,6 +182,7 @@ abstract class _$$TripDashboardStateImplCopyWith<$Res>
     String targetCurrency,
     bool weatherLoading,
     bool ratesLoading,
+    List<DailyWeather> dailyWeather,
     double? currentTemp,
     int? currentWeatherCode,
     int? tomorrowWeatherCode,
@@ -203,6 +212,7 @@ class __$$TripDashboardStateImplCopyWithImpl<$Res>
     Object? targetCurrency = null,
     Object? weatherLoading = null,
     Object? ratesLoading = null,
+    Object? dailyWeather = null,
     Object? currentTemp = freezed,
     Object? currentWeatherCode = freezed,
     Object? tomorrowWeatherCode = freezed,
@@ -238,6 +248,11 @@ class __$$TripDashboardStateImplCopyWithImpl<$Res>
                 ? _value.ratesLoading
                 : ratesLoading // ignore: cast_nullable_to_non_nullable
                     as bool,
+        dailyWeather:
+            null == dailyWeather
+                ? _value._dailyWeather
+                : dailyWeather // ignore: cast_nullable_to_non_nullable
+                    as List<DailyWeather>,
         currentTemp:
             freezed == currentTemp
                 ? _value.currentTemp
@@ -287,6 +302,7 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
     this.targetCurrency = "JPY",
     this.weatherLoading = true,
     this.ratesLoading = true,
+    final List<DailyWeather> dailyWeather = const [],
     this.currentTemp,
     this.currentWeatherCode,
     this.tomorrowWeatherCode,
@@ -294,7 +310,8 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
     this.userBaseCurrency = 'KRW',
     final Map<String, double>? rates,
     this.errorMessage,
-  }) : _rates = rates;
+  }) : _dailyWeather = dailyWeather,
+       _rates = rates;
 
   @override
   @JsonKey()
@@ -311,6 +328,15 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
   @override
   @JsonKey()
   final bool ratesLoading;
+  final List<DailyWeather> _dailyWeather;
+  @override
+  @JsonKey()
+  List<DailyWeather> get dailyWeather {
+    if (_dailyWeather is EqualUnmodifiableListView) return _dailyWeather;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_dailyWeather);
+  }
+
   @override
   final double? currentTemp;
   @override
@@ -341,7 +367,7 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
 
   @override
   String toString() {
-    return 'TripDashboardState(cityName: $cityName, countryName: $countryName, targetCurrency: $targetCurrency, weatherLoading: $weatherLoading, ratesLoading: $ratesLoading, currentTemp: $currentTemp, currentWeatherCode: $currentWeatherCode, tomorrowWeatherCode: $tomorrowWeatherCode, exchangeRate: $exchangeRate, userBaseCurrency: $userBaseCurrency, rates: $rates, errorMessage: $errorMessage)';
+    return 'TripDashboardState(cityName: $cityName, countryName: $countryName, targetCurrency: $targetCurrency, weatherLoading: $weatherLoading, ratesLoading: $ratesLoading, dailyWeather: $dailyWeather, currentTemp: $currentTemp, currentWeatherCode: $currentWeatherCode, tomorrowWeatherCode: $tomorrowWeatherCode, exchangeRate: $exchangeRate, userBaseCurrency: $userBaseCurrency, rates: $rates, errorMessage: $errorMessage)';
   }
 
   @override
@@ -359,6 +385,10 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
                 other.weatherLoading == weatherLoading) &&
             (identical(other.ratesLoading, ratesLoading) ||
                 other.ratesLoading == ratesLoading) &&
+            const DeepCollectionEquality().equals(
+              other._dailyWeather,
+              _dailyWeather,
+            ) &&
             (identical(other.currentTemp, currentTemp) ||
                 other.currentTemp == currentTemp) &&
             (identical(other.currentWeatherCode, currentWeatherCode) ||
@@ -382,6 +412,7 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
     targetCurrency,
     weatherLoading,
     ratesLoading,
+    const DeepCollectionEquality().hash(_dailyWeather),
     currentTemp,
     currentWeatherCode,
     tomorrowWeatherCode,
@@ -410,6 +441,7 @@ abstract class _TripDashboardState implements TripDashboardState {
     final String targetCurrency,
     final bool weatherLoading,
     final bool ratesLoading,
+    final List<DailyWeather> dailyWeather,
     final double? currentTemp,
     final int? currentWeatherCode,
     final int? tomorrowWeatherCode,
@@ -429,6 +461,8 @@ abstract class _TripDashboardState implements TripDashboardState {
   bool get weatherLoading;
   @override
   bool get ratesLoading;
+  @override
+  List<DailyWeather> get dailyWeather;
   @override
   double? get currentTemp;
   @override

@@ -54,7 +54,14 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
   Widget _buildTabContent(TripWorkspace workspace) {
     switch (_selectedIndex) {
       case 0:
-        return TripDashboardTab(workspace: workspace);
+        return TripDashboardTab(
+          workspace: workspace,
+          onViewAllSchedules: () {
+            setState(() {
+              _selectedIndex = 1;
+            });
+          },
+        );
       case 1:
         return TripScheduleTab(workspace: workspace);
       case 2:

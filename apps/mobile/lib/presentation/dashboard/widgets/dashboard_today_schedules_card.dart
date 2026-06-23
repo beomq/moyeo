@@ -7,8 +7,13 @@ import '../../../../data/models/trip_models.dart';
 
 class DashboardTodaySchedulesCard extends StatelessWidget {
   final TripWorkspace workspace;
+  final VoidCallback? onViewAllSchedules;
 
-  const DashboardTodaySchedulesCard({super.key, required this.workspace});
+  const DashboardTodaySchedulesCard({
+    super.key,
+    required this.workspace,
+    this.onViewAllSchedules,
+  });
 
   Place? _placeFor(ScheduleItem item) {
     if (item.placeId == null) return null;
@@ -127,9 +132,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                 ],
               ),
               GestureDetector(
-                onTap: () {
-                  DefaultTabController.of(context).animateTo(1);
-                },
+                onTap: onViewAllSchedules,
                 child: Row(
                   children: [
                     Text(

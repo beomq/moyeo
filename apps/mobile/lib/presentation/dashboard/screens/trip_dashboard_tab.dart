@@ -13,8 +13,13 @@ import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart
 
 class TripDashboardTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
+  final VoidCallback? onViewAllSchedules;
 
-  const TripDashboardTab({super.key, required this.workspace});
+  const TripDashboardTab({
+    super.key,
+    required this.workspace,
+    this.onViewAllSchedules,
+  });
 
   @override
   ConsumerState<TripDashboardTab> createState() => _TripDashboardTabState();
@@ -77,7 +82,10 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: DashboardWeatherCard(state: dashboardState),
+                      child: DashboardWeatherCard(
+                        state: dashboardState,
+                        trip: widget.workspace.trip,
+                      ),
                     ),
                     Gaps.w12,
                     Expanded(
@@ -96,7 +104,10 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                 Gaps.h16,
 
                 // Today scheduled paths preview list
-                DashboardTodaySchedulesCard(workspace: widget.workspace),
+                DashboardTodaySchedulesCard(
+                  workspace: widget.workspace,
+                  onViewAllSchedules: widget.onViewAllSchedules,
+                ),
               ],
             ),
           ),

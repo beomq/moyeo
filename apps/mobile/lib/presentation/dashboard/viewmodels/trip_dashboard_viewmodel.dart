@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'daily_weather.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
@@ -16,9 +17,11 @@ class TripDashboardViewModel
   }
 
   String get tripId => arg;
+  TripWorkspace? _workspace;
 
   // 대시보드 초기 데이터 구성 및 비동기 API 호출 시작
   void initialize(TripWorkspace workspace) {
+    _workspace = workspace;
     // 1) 도시/국가 파싱 또는 추정
     String countryName = "일본";
     String cityName = "가고시마";
@@ -71,12 +74,17 @@ class TripDashboardViewModel
   Future<void> _fetchWeather(String city) async {
     final coords = _getCityCoords(city);
     try {
-      final tomorrow = DateTime.now().add(const Duration(days: 1));
-      final tomorrowStr =
-          "${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}";
+      final now = DateTime.now();
+      final tomorrow = now.add(const Duration(days: 1));
+      final tomorrowStr = _formatDate(tomorrow);
+
+      final start = DateTime.tryParse(_workspace!.trip.startDate) ?? now;
+      final end = DateTime.tryParse(_workspace!.trip.endDate) ?? tomorrow;
+      final startStr = _formatDate(start);
+      final endStr = _formatDate(end);
 
       final url =
-          'https://api.open-meteo.com/v1/forecast?latitude=${coords['lat']}&longitude=${coords['lng']}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&start_date=$tomorrowStr&end_date=$tomorrowStr';
+          'https://api.open-meteo.com/v1/forecast?latitude=${coords['lat']}&longitude=${coords['lng']}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&start_date=$startStr&end_date=$endStr';
 
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
@@ -84,6 +92,7 @@ class TripDashboardViewModel
         double? currentTemp;
         int? currentWeatherCode;
         int? tomorrowWeatherCode;
+        List<DailyWeather> dailyWeather = [];
 
         if (data['current_weather'] != null) {
           currentTemp =
@@ -91,16 +100,44 @@ class TripDashboardViewModel
           currentWeatherCode = data['current_weather']['weathercode'] as int;
         }
 
-        if (data['daily'] != null &&
-            data['daily']['weathercode'] != null &&
-            (data['daily']['weathercode'] as List).isNotEmpty) {
-          tomorrowWeatherCode = data['daily']['weathercode'][0] as int;
+        final daily = data['daily'];
+        if (daily != null) {
+          final times = daily['time'] as List?;
+          final codes = daily['weathercode'] as List?;
+          final maxTemps = daily['temperature_2m_max'] as List?;
+          final minTemps = daily['temperature_2m_min'] as List?;
+
+          if (times != null && codes != null) {
+            for (int i = 0; i < times.length; i++) {
+              final date = DateTime.tryParse(times[i] as String);
+              if (date == null) continue;
+              dailyWeather.add(
+                DailyWeather(
+                  date: date,
+                  weatherCode: (codes[i] as num).toInt(),
+                  maxTemp:
+                      maxTemps != null && i < maxTemps.length
+                          ? (maxTemps[i] as num?)?.toDouble()
+                          : null,
+                  minTemp:
+                      minTemps != null && i < minTemps.length
+                          ? (minTemps[i] as num?)?.toDouble()
+                          : null,
+                ),
+              );
+
+              if (_formatDate(date) == tomorrowStr) {
+                tomorrowWeatherCode = (codes[i] as num).toInt();
+              }
+            }
+          }
         }
 
         state = state.copyWith(
           currentTemp: currentTemp,
           currentWeatherCode: currentWeatherCode,
           tomorrowWeatherCode: tomorrowWeatherCode,
+          dailyWeather: dailyWeather,
           weatherLoading: false,
         );
       } else {
@@ -109,6 +146,10 @@ class TripDashboardViewModel
     } catch (_) {
       state = state.copyWith(weatherLoading: false);
     }
+  }
+
+  String _formatDate(DateTime date) {
+    return "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
   }
 
   // 환율 API 호출. 사용자 기준 통화(userBase) 기준으로 rates 맵을 가져온다.

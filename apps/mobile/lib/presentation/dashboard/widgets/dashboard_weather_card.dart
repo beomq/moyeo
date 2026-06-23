@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'dashboard_weather_detail_sheet.dart';
+import '../../../../data/models/trip_models.dart';
+
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 
 class DashboardWeatherCard extends StatelessWidget {
   final TripDashboardState state;
+  final Trip trip;
 
-  const DashboardWeatherCard({super.key, required this.state});
+  const DashboardWeatherCard({
+    super.key,
+    required this.state,
+    required this.trip,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -59,89 +67,112 @@ class DashboardWeatherCard extends StatelessWidget {
             : '21°';
     final String cityName = state.cityName.isNotEmpty ? state.cityName : '여행지';
 
-    return Container(
-      height: 146,
-      padding: AppSpacing.all16,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
+    return GestureDetector(
+      onTap: () => _showWeatherDetail(context),
+      child: Container(
+        height: 146,
+        padding: AppSpacing.all16,
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
+          ),
+          boxShadow:
+              isDark
+                  ? []
+                  : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
         ),
-        boxShadow:
-            isDark
-                ? []
-                : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
                   ),
-                ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color:
-                      isDark
-                          ? const Color(0xFF1E293B)
-                          : const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  cityName,
-                  style: AppTextStyles.caption.copyWith(
-                    fontWeight: FontWeight.bold,
+                  decoration: BoxDecoration(
                     color:
                         isDark
-                            ? const Color(0xFF60A5FA)
-                            : const Color(0xFF2563EB),
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    cityName,
+                    style: AppTextStyles.caption.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color:
+                          isDark
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF2563EB),
+                    ),
                   ),
                 ),
+                Icon(
+                  currentInfo.icon,
+                  size: 20,
+                  color:
+                      isDark
+                          ? const Color(0xFF60A5FA)
+                          : const Color(0xFF2563EB),
+                ),
+              ],
+            ),
+            Gaps.h12,
+            Text(
+              '$currentTempStr ${currentInfo.text}',
+              style: AppTextStyles.titleMedium.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
               ),
-              Icon(
-                currentInfo.icon,
-                size: 20,
-                color:
-                    isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+            ),
+            Gaps.h4,
+            Text(
+              currentInfo.recommendation,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(
+                fontSize: 9,
+                color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
+                fontWeight: FontWeight.w500,
               ),
-            ],
-          ),
-          Gaps.h12,
-          Text(
-            '$currentTempStr ${currentInfo.text}',
-            style: AppTextStyles.titleMedium.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
             ),
-          ),
-          Gaps.h4,
-          Text(
-            currentInfo.recommendation,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.caption.copyWith(
-              fontSize: 9,
-              color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
+            const Spacer(),
+            Text(
+              '내일 $tomorrowTempStr • ${tomorrowInfo.text}',
+              style: AppTextStyles.caption.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colors.textSecondary,
+              ),
             ),
-          ),
-          const Spacer(),
-          Text(
-            '내일 $tomorrowTempStr • ${tomorrowInfo.text}',
-            style: AppTextStyles.caption.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colors.textSecondary,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  void _showWeatherDetail(BuildContext context) {
+    if (state.dailyWeather.isEmpty || state.weatherLoading) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder:
+          (context) => DashboardWeatherDetailSheet(
+            dailyWeather: state.dailyWeather,
+            cityName: state.cityName.isNotEmpty ? state.cityName : '여행지',
+          ),
     );
   }
 
