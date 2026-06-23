@@ -3,7 +3,7 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
-import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar_stack.dart';
 import '../../../../core/util/currency_util.dart';
 
 import '../../../../core/util/settlement_helper.dart';
@@ -32,22 +32,6 @@ class ExpenseItemCard extends StatelessWidget {
     if (exp.paymentType == 'common') return '공금';
     if (exp.paymentType == 'private') return '나만 보기';
     return '개인돈 정산';
-  }
-
-  Widget _buildMemberAvatar(
-    BuildContext context,
-    TripMember member, {
-    double radius = 14,
-  }) {
-    return AppAvatar(
-      avatarUrl: member.avatarUrl,
-      name: member.name,
-      radius: radius,
-      textStyle: AppTextStyles.bodyMedium.copyWith(
-        fontSize: radius * 0.65,
-        fontWeight: FontWeight.bold,
-      ),
-    );
   }
 
   void _showSplitEditor(BuildContext context) {
@@ -258,39 +242,25 @@ class ExpenseItemCard extends StatelessWidget {
                 Gaps.h10,
                 Row(
                   children: [
-                    SizedBox(
-                      width:
-                          splitMemberIds.isEmpty
-                              ? 0
-                              : 24 + (splitMemberIds.length - 1) * 16,
-                      height: 24,
-                      child: Stack(
-                        children: [
-                          for (var i = 0; i < splitMemberIds.length; i++) ...[
-                            Positioned(
-                              left: i * 16,
-                              child: Builder(
-                                builder: (context) {
-                                  final member =
-                                      workspace.members
-                                          .where(
-                                            (m) => m.id == splitMemberIds[i],
-                                          )
-                                          .firstOrNull;
-                                  if (member == null) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return _buildMemberAvatar(
-                                    context,
-                                    member,
-                                    radius: 12,
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                    AppAvatarStack(
+                      items:
+                          splitMemberIds
+                              .map(
+                                (id) =>
+                                    workspace.members
+                                        .where((m) => m.id == id)
+                                        .firstOrNull,
+                              )
+                              .where((m) => m != null)
+                              .map(
+                                (m) => AppAvatarItem(
+                                  avatarUrl: m!.avatarUrl,
+                                  name: m.name,
+                                ),
+                              )
+                              .toList(),
+                      radius: 12,
+                      overlap: 10,
                     ),
                     const Spacer(),
                     if (status != 'settled')

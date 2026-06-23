@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar_stack.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
-import 'package:moyeo/core/util/avatar_helper.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
@@ -90,82 +90,23 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
     if (members.isEmpty) return const SizedBox.shrink();
     final colors = AppColors.of(context);
 
-    final displayMembers = members.take(3).toList();
-    final remainingCount = members.length - 3;
-
-    return SizedBox(
-      height: 28,
-      width: (displayMembers.length * 18.0) + (remainingCount > 0 ? 24.0 : 0.0),
-      child: Stack(
-        children: [
-          ...List.generate(displayMembers.length, (index) {
-            final member = displayMembers[index];
-            final initials =
-                member.name.isNotEmpty
-                    ? member.name.substring(0, 1).toUpperCase()
-                    : 'U';
-
-            return Positioned(
-              left: index * 16.0,
-              child: Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colors.background,
-                    width: AppBorders.widthRegular,
-                  ),
-                  color: Colors.grey[300],
+    return AppAvatarStack(
+      items:
+          members
+              .map(
+                (member) => AppAvatarItem(
+                  avatarUrl: member.avatarUrl,
+                  name: member.name,
                 ),
-                child: ClipOval(
-                  child:
-                      member.avatarUrl != null && member.avatarUrl!.isNotEmpty
-                          ? Image.network(
-                            getAvatarUrl(member.avatarUrl),
-                            fit: BoxFit.cover,
-                          )
-                          : Center(
-                            child: Text(
-                              initials,
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                          ),
-                ),
-              ),
-            );
-          }),
-          if (remainingCount > 0)
-            Positioned(
-              left: displayMembers.length * 16.0,
-              child: Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.grey[200],
-                  border: Border.all(
-                    color: colors.background,
-                    width: AppBorders.widthRegular,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '+$remainingCount',
-                  style: TextStyle(
-                    fontSize: 8,
-                    fontWeight: FontWeight.bold,
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+              )
+              .toList(),
+      radius: 13,
+      overlap: 12,
+      badgeSize: 26,
+      borderWidth: AppBorders.widthRegular,
+      borderColor: colors.background,
+      badgeBackgroundColor: colors.textSecondary,
+      badgeTextColor: colors.background,
     );
   }
 
