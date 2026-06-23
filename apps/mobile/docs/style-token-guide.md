@@ -122,3 +122,115 @@ done
 - 보더/모서리 값을 토큰화하면서 두께·곡률을 바꿔 시각 변화 유발
 - `.freezed.dart` / `.g.dart` 수정
 - 빌드·실행 (사용자가 수행)
+
+---
+
+## 새 페이지/화면 작성 시 참고사항
+
+신규 화면이나 위젯을 만들 때는 아래 컨벤션을 기본으로 따른다. 기존 코드를 복사-붙여넣기 하기 전에 먼저 이 체크리스트를 확인하면 하드코딩이나 중복 위젯을 만들 가능성이 줄어든다.
+
+### 1. 스타일은 토큰부터
+
+새 파일 최상단에 `app_theme.dart`, 필요하면 `app_spacing.dart`, `app_borders.dart`를 import 한다.
+
+```dart
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+```
+
+- 색상: `AppColors.of(context).textPrimary`, `.surface`, `.border` 등을 사용. `isDark ? A : B` 분기는 금지.
+- 간격: `Gaps.h16`, `AppSpacing.all16` 등 프리셋을 먼저 찾는다. 프리셋이 없으면 `AppSpacing.sN` 스칼라를 조합.
+- 모서리: `AppDecorations.borderLarge` 등 프리셋을 사용. pill(999)이나 14px 같은 특수값만 직접 `BorderRadius.circular` 사용.
+- 볼더 width: `AppBorders.widthRegular`(1.5) / `widthThin`(1) / `widthThick`(2). `Border.all` 기본 width(1)과 혼동하지 않도록 주의.
+
+### 2. 공통 위젯 우선 사용
+
+아래 위젯들이 이미 존재한다. 비슷한 UI를 새로 만들기 전에 먼저 사용 가능한지 확인한다.
+
+| 위젯 | 파일 | 사용처 |
+|---|---|---|
+| `AppCard` | `common_widgets/app_card.dart` | 카드 컨테이너. 그림자·radius·padding 통일 |
+| `AppLogo` | `common_widgets/app_logo.dart` | 로고 이미지/텍스트 |
+| `CustomButton` | `common_widgets/custom_button.dart` | 주요 버튼 |
+| `LoadingIndicator` | `common_widgets/loading_indicator.dart` | 로딩 인디케이터 |
+| `CustomDropdown` | `common_widgets/custom_dropdown.dart` | 드롭다운 |
+| `AppAvatar` | `common_widgets/app_avatar.dart` | 단일 아바타 (URL/이니셜/썸네일) |
+| `AppAvatarStack` | `common_widgets/app_avatar_stack.dart` | 겹쳐진 아바타 그룹 + '+N' 배지 |
+| `AppSectionHeader` | `common_widgets/app_section_header.dart` | 섹션 타이틀/캡션/탭 헤더 |
+| `AppEmptyState` | `common_widgets/app_empty_state.dart` | 빈 상태 메시지 + 아이콘 |
+| `AppErrorState` | `common_widgets/app_error_state.dart` | 에러 메시지 + 재시도 버튼 |
+
+**금지**: 위 위젯과 90% 이상 겹치는 위젯을 feature 폴터에 다시 만들지 않는다. 기존 위젯에 필요한 variant가 없으면 해당 위젯을 확장하거나 파라미터를 추가한다.
+
+### 3. 이미지 선택은 `ImagePickerService`로
+
+UI 코드에서 `ImagePicker`를 직접 인스턴스화하지 않는다.
+
+```dart
+final picker = getIt<ImagePickerService>();
+final image = await picker.pickImage(source: ImageSource.gallery);
+```
+
+- 등록 위치: `lib/core/di/injection_container.dart`
+- 추상체: `lib/domain/services/image_picker_service.dart`
+- 이유: 테스트/mock 교체, 권한/압축 정책 중앙 관리
+
+### 4. 네비게이션은 `AppRouteNavigator`로
+
+`GoRouter.of(context).go('/some/path')` 같은 문자열 라우트는 사용하지 않는다.
+
+```dart
+context.goToTrips();
+context.goToExpenseDetail(tripId, expenseId);
+context.goToScheduleDetail(tripId, scheduleId);
+```
+
+- 상수/확장 정의: `lib/core/navigation/app_router.dart`
+- 신규 라우트 추가 시 `AppRoutes` 상수와 `AppRouteNavigator` 확장 메서드를 함께 추가한다.
+
+### 5. 상태/비즈니스 로직 분리
+
+화면(`Screen`)은 다음만 담당한다.
+
+- 위젯 조합
+- 임시 UI 상태 (텍스트필드 포커스, 탭 인덱스, 체크박스 등)
+- `ConsumerWidget`/`ConsumerStatefulWidget`으로 ViewModel 구독
+
+데이터 fetch, mutation, 낙관적 업데이트, 에러/로딩 상태는 **Riverpod Notifier (ViewModel)**에 둔다. `setState`로 비즈니스 상태를 관리하지 않는다.
+
+### 6. `AsyncValue` vs `Result` 패턴
+
+- `AsyncValue<T>`를 직접 다루는 경우: `AppAsyncValueWidget` 사용을 검토한다.
+- 대부분의 feature는 `Result<T>`나 커스텀 state 클래스를 쓴다. 이때는 `AppEmptyState` / `AppErrorState`를 조합해서 직접 그린다.
+- 에러 상태에는 반드시 재시도 콜백을 연결한다. ViewModel에 refresh 메서드가 없으면 `loadWorkspace(tripId)` 등 적절한 메서드를 호출한다.
+
+### 7. 섹션 헤더/아바타 스택은 공통화
+
+아래 패턴이 보이면 공통 위젯으로 대체한다.
+
+- `Row` + `Text('제목')` + `Text('더보기')` → `AppSectionHeader`
+- 여러 `CircleAvatar`를 `Stack` + `Positioned`로 겹쳐서 그림 → `AppAvatarStack`
+- 단일 아바타/썸네일 + 이름 이니셜 평백 → `AppAvatar`
+
+### 8. 복사-붙여넣기 금지 항목
+
+기존 파일에서 그대로 가져오지 말아야 할 대표적인 중복/레거시 패턴:
+
+- `isDark ? Color(0xFF...) : Color(0xFF...)` 색상 분기
+- `Stack` + `Positioned`로 직접 만든 아바타 overlap
+- `ImagePicker().pickImage(...)` 직접 호출
+- 문자열 기반 `go('/path')`
+- ViewModel 없이 `setState`로 서버 데이터 변이
+
+### 9. 신규 파일 작성 후 체크리스트
+
+```text
+□ 모든 색상이 토큰 또는 의도된 고정색(one-off)인가?
+□ 모든 간격이 AppSpacing/Gaps 토큰인가?
+□ 공통 위젯과 중복되는 위젯이 있는가?
+□ ImagePicker를 직접 쓰지 않았는가?
+□ 네비게이션이 AppRouteNavigator를 쓰는가?
+□ 비즈니스 로직이 ViewModel/Repository에 있는가?
+□ fvm flutter analyze 통과
+□ fvm dart format 적용
+```
