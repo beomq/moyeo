@@ -10,6 +10,7 @@ import 'package:moyeo/presentation/shopping/viewmodels/shopping_list_viewmodel.d
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
 
 class WishlistShoppingContent extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -508,22 +509,6 @@ class _WishlistShoppingContentState
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpacing.s4,
-        bottom: AppSpacing.s8,
-      ),
-      child: Text(
-        title,
-        style: AppTextStyles.bodySmall.copyWith(
-          fontWeight: FontWeight.bold,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    );
-  }
-
   Widget _buildShoppingCard(ShoppingItem item) {
     final viewModel = ref.read(
       shoppingListViewModelProvider(widget.workspace.trip.id).notifier,
@@ -839,12 +824,26 @@ class _WishlistShoppingContentState
                     padding: AppSpacing.all16,
                     children: [
                       if (pendingItems.isNotEmpty) ...[
-                        _buildSectionHeader('사야 할 물건 (${pendingItems.length})'),
+                        AppSectionHeader(
+                          title: '사야 할 물건 (${pendingItems.length})',
+                          style: AppSectionHeaderStyle.caption,
+                          padding: const EdgeInsets.only(
+                            left: AppSpacing.s4,
+                            bottom: AppSpacing.s8,
+                          ),
+                        ),
                         ...pendingItems.map((item) => _buildShoppingCard(item)),
                       ],
                       if (purchasedItems.isNotEmpty) ...[
                         Gaps.h24,
-                        _buildSectionHeader('구매 완료 (${purchasedItems.length})'),
+                        AppSectionHeader(
+                          title: '구매 완료 (${purchasedItems.length})',
+                          style: AppSectionHeaderStyle.caption,
+                          padding: const EdgeInsets.only(
+                            left: AppSpacing.s4,
+                            bottom: AppSpacing.s8,
+                          ),
+                        ),
                         ...purchasedItems.map(
                           (item) => _buildShoppingCard(item),
                         ),

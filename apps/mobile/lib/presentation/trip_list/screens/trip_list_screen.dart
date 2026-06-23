@@ -7,8 +7,8 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
-
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
+import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
 
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
@@ -122,7 +122,6 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     int unreadCount,
   ) {
     final tripListState = ref.watch(tripListViewModelProvider);
-    final colors = AppColors.of(context);
 
     return Column(
       children: [
@@ -218,46 +217,70 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                 return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    _buildSectionHeader(
-                      context,
+                    AppSectionHeader(
                       title: '진행 중 / 가장 가까운 여정',
+                      style: AppSectionHeaderStyle.tab,
                       isActive: true,
-                      rightWidget: Text(
-                        '총 ${trips.length}개 계획',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textLight,
-                        ),
+                      padding: const EdgeInsets.only(
+                        left: AppSpacing.s24,
+                        right: AppSpacing.s24,
+                        top: AppSpacing.s20,
+                        bottom: AppSpacing.s12,
                       ),
                     ),
                     MainTripCard(trip: mainTrip, todayMidnight: todayMidnight),
                     NewJournalCard(onTap: _showAddTripDialog),
                     if (upcomingList.isNotEmpty) ...[
-                      _buildSectionHeader(
-                        context,
-                        title: '다가오는 여정 계획',
+                      AppSectionHeader(
+                        title: '다가오는 여정 (${upcomingList.length})',
+                        style: AppSectionHeaderStyle.tab,
                         isActive: false,
+                        padding: const EdgeInsets.only(
+                          left: AppSpacing.s24,
+                          right: AppSpacing.s24,
+                          top: AppSpacing.s20,
+                          bottom: AppSpacing.s12,
+                        ),
                       ),
                       ...upcomingList.map(
-                        (trip) => SubTripCard(
-                          trip: trip,
-                          todayMidnight: todayMidnight,
-                          isPast: false,
+                        (trip) => Padding(
+                          padding: const EdgeInsets.only(
+                            left: AppSpacing.s24,
+                            right: AppSpacing.s24,
+                            bottom: AppSpacing.s16,
+                          ),
+                          child: SubTripCard(
+                            trip: trip,
+                            todayMidnight: todayMidnight,
+                            isPast: false,
+                          ),
                         ),
                       ),
                     ],
                     if (pastList.isNotEmpty) ...[
-                      _buildSectionHeader(
-                        context,
-                        title: '지난 여행 히스토리',
+                      AppSectionHeader(
+                        title: '지난 여정 (${pastList.length})',
+                        style: AppSectionHeaderStyle.tab,
                         isActive: false,
+                        padding: const EdgeInsets.only(
+                          left: AppSpacing.s24,
+                          right: AppSpacing.s24,
+                          top: AppSpacing.s20,
+                          bottom: AppSpacing.s12,
+                        ),
                       ),
                       ...pastList.map(
-                        (trip) => SubTripCard(
-                          trip: trip,
-                          todayMidnight: todayMidnight,
-                          isPast: true,
+                        (trip) => Padding(
+                          padding: const EdgeInsets.only(
+                            left: AppSpacing.s24,
+                            right: AppSpacing.s24,
+                            bottom: AppSpacing.s16,
+                          ),
+                          child: SubTripCard(
+                            trip: trip,
+                            todayMidnight: todayMidnight,
+                            isPast: true,
+                          ),
                         ),
                       ),
                     ],
@@ -359,7 +382,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                         ],
                       ),
                       child: Icon(
-                        Icons.notifications_none_outlined,
+                        Icons.notifications_none,
                         size: 20,
                         color: colors.textPrimary,
                       ),
@@ -367,26 +390,26 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                   ),
                   if (unreadCount > 0)
                     Positioned(
-                      top: -2,
-                      right: -2,
+                      right: -4,
+                      top: -4,
                       child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.s4),
+                        padding: const EdgeInsets.all(4),
                         decoration: const BoxDecoration(
-                          color: Colors.red,
+                          color: AppColors.danger,
                           shape: BoxShape.circle,
                         ),
                         constraints: const BoxConstraints(
-                          minWidth: 16,
-                          minHeight: 16,
+                          minWidth: 18,
+                          minHeight: 18,
                         ),
                         child: Text(
-                          unreadCount > 9 ? '9+' : '$unreadCount',
+                          unreadCount > 99 ? '99+' : '$unreadCount',
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
+                            fontSize: 10,
                             color: Colors.white,
-                            fontSize: 8,
                             fontWeight: FontWeight.bold,
                           ),
-                          textAlign: TextAlign.center,
                         ),
                       ),
                     ),
@@ -394,38 +417,6 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(
-    BuildContext context, {
-    required String title,
-    required bool isActive,
-    Widget? rightWidget,
-  }) {
-    final colors = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpacing.s24,
-        right: AppSpacing.s24,
-        top: AppSpacing.s20,
-        bottom: AppSpacing.s12,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: isActive ? colors.primary : colors.textSecondary,
-              letterSpacing: -0.2,
-            ),
-          ),
-          if (rightWidget != null) rightWidget,
         ],
       ),
     );

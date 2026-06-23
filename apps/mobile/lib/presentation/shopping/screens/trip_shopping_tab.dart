@@ -12,6 +12,7 @@ import 'package:moyeo/presentation/shopping/widgets/shopping_item_card.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_detail_dialog.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 
+import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_form_dialog.dart';
 
@@ -202,19 +203,6 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     _showPurchaseCompleteDialog(context, item);
   }
 
-  Widget _buildSectionHeader(String title, AppColorsExtension colors) {
-    return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpacing.s4,
-        bottom: AppSpacing.s8,
-      ),
-      child: Text(
-        title,
-        style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final tripId = widget.workspace.trip.id;
@@ -311,9 +299,13 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (pendingItems.isNotEmpty) ...[
-                                _buildSectionHeader(
-                                  '살 것 (${pendingItems.length})',
-                                  colors,
+                                AppSectionHeader(
+                                  title: '살 것 (${pendingItems.length})',
+                                  style: AppSectionHeaderStyle.caption,
+                                  padding: const EdgeInsets.only(
+                                    left: AppSpacing.s4,
+                                    bottom: AppSpacing.s8,
+                                  ),
                                 ),
                                 ...pendingItems.map(
                                   (item) => ShoppingItemCard(
@@ -327,9 +319,13 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                               ],
                               if (purchasedItems.isNotEmpty) ...[
                                 Gaps.h24,
-                                _buildSectionHeader(
-                                  '구매 완료 (${purchasedItems.length})',
-                                  colors,
+                                AppSectionHeader(
+                                  title: '구매 완료 (${purchasedItems.length})',
+                                  style: AppSectionHeaderStyle.caption,
+                                  padding: const EdgeInsets.only(
+                                    left: AppSpacing.s4,
+                                    bottom: AppSpacing.s8,
+                                  ),
                                 ),
                                 ...purchasedItems.map(
                                   (item) => ShoppingItemCard(
