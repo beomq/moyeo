@@ -279,17 +279,10 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
       offset++;
       if (index < offset + upcomingList.length) {
         final trip = upcomingList[index - offset];
-        return Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpacing.s24,
-            right: AppSpacing.s24,
-            bottom: AppSpacing.s16,
-          ),
-          child: SubTripCard(
-            trip: trip,
-            todayMidnight: todayMidnight,
-            isPast: false,
-          ),
+        return SubTripCard(
+          trip: trip,
+          todayMidnight: todayMidnight,
+          isPast: false,
         );
       }
       offset += upcomingList.length;
@@ -311,17 +304,10 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
       offset++;
       if (index < offset + pastList.length) {
         final trip = pastList[index - offset];
-        return Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpacing.s24,
-            right: AppSpacing.s24,
-            bottom: AppSpacing.s16,
-          ),
-          child: SubTripCard(
-            trip: trip,
-            todayMidnight: todayMidnight,
-            isPast: true,
-          ),
+        return SubTripCard(
+          trip: trip,
+          todayMidnight: todayMidnight,
+          isPast: true,
         );
       }
       offset += pastList.length;

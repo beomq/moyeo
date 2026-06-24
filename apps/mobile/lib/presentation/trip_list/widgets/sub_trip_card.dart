@@ -86,7 +86,7 @@ class SubTripCard extends StatelessWidget {
     return AppCard(
       margin: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s24,
-        vertical: AppSpacing.s6,
+        vertical: AppSpacing.s8,
       ),
       padding: AppSpacing.all14,
       onTap: () => context.go('/trips/${trip.id}'),
