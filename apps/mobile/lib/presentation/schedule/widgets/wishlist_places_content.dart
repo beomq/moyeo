@@ -6,7 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_borders.dart';
 import '../../../../core/constants.dart';
-import '../../../../data/models/trip_models.dart';
+
 import '../../../../data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
@@ -16,11 +16,12 @@ import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_filter_chips.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_item_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class WishlistPlacesContent extends ConsumerStatefulWidget {
-  final TripWorkspace workspace;
+  final WorkspaceMemo memo;
 
-  const WishlistPlacesContent({super.key, required this.workspace});
+  const WishlistPlacesContent({super.key, required this.memo});
 
   @override
   ConsumerState<WishlistPlacesContent> createState() =>
@@ -34,7 +35,10 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
   String? get _currentUserId => ref.read(currentUserProvider)?.id;
 
   bool get _isViewer {
-    return resolveTripMemberAccess(widget.workspace, _currentUserId).isViewer;
+    return resolveTripMemberAccess(
+      widget.memo.workspace,
+      _currentUserId,
+    ).isViewer;
   }
 
   @override
@@ -46,20 +50,24 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
   @override
   void didUpdateWidget(covariant WishlistPlacesContent oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.workspace != widget.workspace) {
+    if (oldWidget.memo.workspace != widget.memo.workspace) {
       _ensurePhotosLoaded();
     }
   }
 
   void _ensurePhotosLoaded() {
-    if (_requestedPhotoRefresh || widget.workspace.photos.isNotEmpty) return;
+    if (_requestedPhotoRefresh || widget.memo.workspace.photos.isNotEmpty) {
+      return;
+    }
     _requestedPhotoRefresh = true;
     Future.microtask(() {
       ref
           .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
+            tripWorkspaceViewModelProvider(
+              widget.memo.workspace.trip.id,
+            ).notifier,
           )
-          .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
+          .loadWorkspace(widget.memo.workspace.trip.id, includePhotos: true);
     });
   }
 
@@ -68,7 +76,9 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     if (userId == null) return;
 
     final result = await ref
-        .read(tripScheduleViewModelProvider(widget.workspace.trip.id).notifier)
+        .read(
+          tripScheduleViewModelProvider(widget.memo.workspace.trip.id).notifier,
+        )
         .setWishlistVote(scheduleId: scheduleId, userId: userId, vote: vote);
 
     if (!mounted) return;
@@ -105,7 +115,9 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     if (confirm == true) {
       final result = await ref
           .read(
-            tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
+            tripScheduleViewModelProvider(
+              widget.memo.workspace.trip.id,
+            ).notifier,
           )
           .deleteSchedule(scheduleId);
 
@@ -132,7 +144,9 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     Map<String, dynamic>? selectedGooglePlace;
 
     final prefix =
-        widget.workspace.trip.title.replaceAll(RegExp(r'\s*여행\s*$'), '').trim();
+        widget.memo.workspace.trip.title
+            .replaceAll(RegExp(r'\s*여행\s*$'), '')
+            .trim();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -589,7 +603,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     required double lat,
     required double lng,
   }) async {
-    final tripId = widget.workspace.trip.id;
+    final tripId = widget.memo.workspace.trip.id;
     final userId = _currentUserId;
     if (userId == null) return;
 
@@ -654,22 +668,16 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
 
   @override
   Widget build(BuildContext context) {
+    final memo = widget.memo;
     final colors = AppColors.of(context);
     final allWishlistSchedules =
-        widget.workspace.schedules
-            .where((s) => s.status == 'wishlist')
-            .toList();
+        memo.workspace.schedules.where((s) => s.status == 'wishlist').toList();
 
     var filteredSchedules = allWishlistSchedules;
     if (_selectedPlaceCategory != null) {
       filteredSchedules =
           allWishlistSchedules.where((schedule) {
-            final linkedPlace =
-                schedule.placeId != null
-                    ? widget.workspace.places
-                        .where((p) => p.id == schedule.placeId)
-                        .firstOrNull
-                    : null;
+            final linkedPlace = memo.placeFor(schedule.placeId);
             return linkedPlace?.category == _selectedPlaceCategory!.name;
           }).toList();
     }
@@ -741,14 +749,14 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                       final schedule = filteredSchedules[index];
                       return WishlistItemCard(
                         schedule: schedule,
-                        workspace: widget.workspace,
+                        memo: memo,
                         currentUserId: _currentUserId,
                         isViewer: _isViewer,
                         onVote: _voteOnWishlistPlace,
                         onDelete: _deleteWishlistPlace,
                         onTap:
                             () => context.pushScheduleDetail(
-                              widget.workspace.trip.id,
+                              memo.workspace.trip.id,
                               schedule.id,
                             ),
                       );

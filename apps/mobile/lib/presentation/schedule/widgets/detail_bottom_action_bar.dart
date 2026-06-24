@@ -5,6 +5,8 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/expenses/widgets/add_expense_bottom_sheet.dart';
 import 'package:moyeo/presentation/schedule/widgets/confirm_wishlist_bottom_sheet.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class DetailBottomActionBar extends ConsumerWidget {
   final ScheduleItem schedule;
@@ -27,17 +29,9 @@ class DetailBottomActionBar extends ConsumerWidget {
     if (isViewer) return const SizedBox.shrink();
 
     final colors = AppColors.of(context);
-
-    final userMember = workspace.members.firstWhere(
-      (m) => m.id == currentUserId,
-      orElse:
-          () => TripMember(
-            id: currentUserId ?? '',
-            name: '동행자',
-            role: 'viewer',
-            status: 'accepted',
-          ),
-    );
+    final memo = ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
+        WorkspaceMemo(workspace);
+    final userMember = memo.memberOrViewer(currentUserId);
     final bool canConfirm =
         userMember.role == 'owner' || schedule.createdBy == currentUserId;
 

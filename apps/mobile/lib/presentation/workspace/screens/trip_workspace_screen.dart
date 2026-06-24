@@ -13,6 +13,7 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class TripWorkspaceScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -106,9 +107,10 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
         }
 
         final currentUserId = ref.watch(currentUserProvider)?.id;
-        final isOwner = workspace.members.any(
-          (m) => m.id == currentUserId && m.role == 'owner',
-        );
+        final memo =
+            ref.watch(workspaceMemoProvider(widget.tripId)) ??
+            WorkspaceMemo(workspace);
+        final isOwner = memo.isOwner(currentUserId);
 
         return Scaffold(
           backgroundColor: colors.background,

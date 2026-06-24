@@ -9,10 +9,11 @@ import '../../../../core/util/storage_url.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class WishlistItemCard extends StatelessWidget {
   final ScheduleItem schedule;
-  final TripWorkspace workspace;
+  final WorkspaceMemo memo;
   final String? currentUserId;
   final bool isViewer;
   final Future<void> Function(String scheduleId, bool vote) onVote;
@@ -22,18 +23,13 @@ class WishlistItemCard extends StatelessWidget {
   WishlistItemCard({
     super.key,
     required this.schedule,
-    required this.workspace,
+    required this.memo,
     required this.currentUserId,
     required this.isViewer,
     required this.onVote,
     required this.onDelete,
     required this.onTap,
   });
-
-  String _getMemberName(String userId) {
-    final member = workspace.members.where((m) => m.id == userId).firstOrNull;
-    return member?.name ?? '알 수 없는 멤버';
-  }
 
   Widget _buildPlaceIconPlaceholder(
     String? category,
@@ -73,17 +69,10 @@ class WishlistItemCard extends StatelessWidget {
   }
 
   Widget _buildVotersAvatars(
-    List<ScheduleVote> votes,
-    List<TripMember> members,
+    List<TripMember> votedMembers,
     AppColorsExtension colors,
     bool isDark,
   ) {
-    final votedMembers =
-        votes
-            .map((v) => members.where((m) => m.id == v.userId).firstOrNull)
-            .whereType<TripMember>()
-            .toList();
-
     if (votedMembers.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
@@ -160,28 +149,20 @@ class WishlistItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final linkedPlace =
-        schedule.placeId != null
-            ? workspace.places
-                .where((p) => p.id == schedule.placeId)
-                .firstOrNull
-            : null;
+    final linkedPlace = memo.placeFor(schedule.placeId);
 
     final displayMemo = parseScheduleMeta(schedule.description).memo;
 
-    final scheduleVotes =
-        workspace.scheduleVotes
-            .where((v) => v.scheduleId == schedule.id)
-            .toList();
-    final yesVotes = scheduleVotes.where((v) => v.vote).length;
-    final noVotes = scheduleVotes.where((v) => !v.vote).length;
+    final voteInfo = memo.wishlistVotes(schedule.id);
+    final yesVotes = voteInfo.yesCount;
+    final noVotes = voteInfo.noCount;
     final myVote =
-        scheduleVotes.where((v) => v.userId == currentUserId).firstOrNull?.vote;
+        voteInfo.votes
+            .where((v) => v.userId == currentUserId)
+            .firstOrNull
+            ?.vote;
 
-    final schedulePhotos = workspace.photos.where(
-      (p) => p.scheduleId == schedule.id,
-    );
-    final firstPhoto = schedulePhotos.isEmpty ? null : schedulePhotos.first;
+    final firstPhoto = memo.firstPhotoForSchedule(schedule.id);
 
     String? placeImageUrl;
     if (firstPhoto != null) {
@@ -190,10 +171,12 @@ class WishlistItemCard extends StatelessWidget {
               ? firstPhoto.thumbnailUrl
               : firstPhoto.displayUrl;
     } else if (linkedPlace != null) {
-      final memo = linkedPlace.memo;
+      final placeMemo = linkedPlace.memo;
       String rawCover = '';
-      if (memo.startsWith('[coverImage:')) {
-        final match = RegExp(r'^\[coverImage:\s*([^\]]+)\]').firstMatch(memo);
+      if (placeMemo.startsWith('[coverImage:')) {
+        final match = RegExp(
+          r'^\[coverImage:\s*([^\]]+)\]',
+        ).firstMatch(placeMemo);
         if (match != null) {
           rawCover = match.group(1) ?? '';
         }
@@ -211,11 +194,12 @@ class WishlistItemCard extends StatelessWidget {
       }
     }
 
-    final isOwner = workspace.members.any(
-      (m) => m.id == currentUserId && m.role == 'owner',
+    final currentMember = memo.memberOrViewer(currentUserId);
+    final canDelete = memo.canDeleteTimelineItem(
+      isViewer: isViewer,
+      currentUserId: currentUserId,
+      createdBy: schedule.createdBy,
     );
-    final canDelete =
-        !isViewer && (schedule.createdBy == currentUserId || isOwner);
 
     return RepaintBoundary(
       child: GestureDetector(
@@ -293,7 +277,7 @@ class WishlistItemCard extends StatelessWidget {
                             ),
                           Gaps.w8,
                           Text(
-                            '추가: ${_getMemberName(schedule.createdBy)}',
+                            '추가: ${memo.memberName(schedule.createdBy)}',
                             style: AppTextStyles.caption.copyWith(
                               color: colors.textLight,
                             ),
@@ -335,7 +319,10 @@ class WishlistItemCard extends StatelessWidget {
                           icon: Icons.thumb_up_alt_rounded,
                           isSelected: myVote == true,
                           selectedColor: AppColors.primary,
-                          onTap: () => onVote(schedule.id, true),
+                          onTap:
+                              currentMember.role == 'viewer'
+                                  ? null
+                                  : () => onVote(schedule.id, true),
                         ),
                         Gaps.w6,
                         _WishlistVoteChip(
@@ -343,7 +330,10 @@ class WishlistItemCard extends StatelessWidget {
                           icon: Icons.thumb_down_alt_rounded,
                           isSelected: myVote == false,
                           selectedColor: AppColors.danger,
-                          onTap: () => onVote(schedule.id, false),
+                          onTap:
+                              currentMember.role == 'viewer'
+                                  ? null
+                                  : () => onVote(schedule.id, false),
                         ),
                       ],
                     ),
@@ -352,14 +342,13 @@ class WishlistItemCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _buildVotersAvatars(
-                          scheduleVotes,
-                          workspace.members,
+                          voteInfo.votedMembers,
                           colors,
                           isDark,
                         ),
                         Gaps.w4,
                         Text(
-                          '참여 ${scheduleVotes.length}명',
+                          '참여 ${voteInfo.votes.length}명',
                           style: AppTextStyles.caption.copyWith(
                             color: colors.textLight,
                             fontWeight: FontWeight.w600,
@@ -394,7 +383,7 @@ class _WishlistVoteChip extends StatelessWidget {
   final IconData icon;
   final bool isSelected;
   final Color selectedColor;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   _WishlistVoteChip({
     required this.count,

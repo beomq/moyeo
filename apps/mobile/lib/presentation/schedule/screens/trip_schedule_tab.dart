@@ -15,6 +15,7 @@ import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart'
 import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';
 import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class TripScheduleTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -127,18 +128,11 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   }
 
   bool get _isViewer {
-    final member = widget.workspace.members.firstWhere(
-      (item) => item.id == _currentUserId,
-      orElse:
-          () => TripMember(
-            id: _currentUserId ?? '',
-            name: '사용자',
-            role: 'viewer',
-            status: 'accepted',
-          ),
-    );
-    return member.role == 'viewer';
+    return _memo.memberOrViewer(_currentUserId).role == 'viewer';
   }
+
+  WorkspaceMemo get _memo => WorkspaceMemo(widget.workspace);
+
 
   Future<void> _voteOnWishlistPlace(String scheduleId, bool vote) async {
     if (_currentUserId == null) return;
@@ -217,6 +211,9 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                 "${widget.workspace.trip.id}_$_selectedDate",
               ),
             );
+    final memo =
+        ref.watch(workspaceMemoProvider(widget.workspace.trip.id)) ??
+        WorkspaceMemo(widget.workspace);
 
     return Material(
       color: colors.background,
@@ -236,7 +233,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
               ),
               Expanded(
                 child: ScheduleListView(
-                  workspace: widget.workspace,
+                  memo: memo,
                   selectedSchedules: selectedSchedules,
                   isWishlistSelected: isWishlistSelected,
                   selectedDate: _selectedDate,
@@ -264,3 +261,5 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     );
   }
 }
+
+

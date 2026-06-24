@@ -3,9 +3,10 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class ScheduleListView extends StatelessWidget {
-  final TripWorkspace workspace;
+  final WorkspaceMemo memo;
   final List<ScheduleItem> selectedSchedules;
   final bool isWishlistSelected;
   final String selectedDate;
@@ -17,7 +18,7 @@ class ScheduleListView extends StatelessWidget {
 
   const ScheduleListView({
     super.key,
-    required this.workspace,
+    required this.memo,
     required this.selectedSchedules,
     required this.isWishlistSelected,
     required this.selectedDate,
@@ -40,7 +41,7 @@ class ScheduleListView extends StatelessWidget {
 
     if (isWishlistSelected) {
       return ListView.builder(
-        key: PageStorageKey('wishlist_list_${workspace.trip.id}'),
+        key: PageStorageKey('wishlist_list_${memo.workspace.trip.id}'),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.s16,
           AppSpacing.s16,
@@ -50,7 +51,7 @@ class ScheduleListView extends StatelessWidget {
         itemCount: selectedSchedules.length,
         itemBuilder:
             (context, index) => ScheduleWishlistItemCard(
-              workspace: workspace,
+              memo: memo,
               item: selectedSchedules[index],
               index: index,
               currentUserId: currentUserId,
@@ -60,7 +61,9 @@ class ScheduleListView extends StatelessWidget {
     }
 
     return ListView.builder(
-      key: PageStorageKey('schedule_list_${workspace.trip.id}_$selectedDate'),
+      key: PageStorageKey(
+        'schedule_list_${memo.workspace.trip.id}_$selectedDate',
+      ),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.s16,
         AppSpacing.s16,
@@ -70,7 +73,7 @@ class ScheduleListView extends StatelessWidget {
       itemCount: selectedSchedules.length,
       itemBuilder:
           (context, index) => ScheduleTimelineItemCard(
-            workspace: workspace,
+            memo: memo,
             item: selectedSchedules[index],
             index: index,
             total: selectedSchedules.length,

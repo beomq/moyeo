@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class TripMemberAccess {
   final String? currentUserId;
@@ -17,16 +18,8 @@ TripMemberAccess resolveTripMemberAccess(
   TripWorkspace workspace,
   String? currentUserId,
 ) {
-  final member = workspace.members.firstWhere(
-    (item) => item.id == currentUserId,
-    orElse:
-        () => TripMember(
-          id: currentUserId ?? '',
-          name: '사용자',
-          role: 'viewer',
-          status: 'accepted',
-        ),
-  );
+  final memo = WorkspaceMemo(workspace);
+  final member = memo.memberOrViewer(currentUserId);
 
   return TripMemberAccess(currentUserId: currentUserId, member: member);
 }
@@ -42,18 +35,9 @@ String resolveTripTreasurerId(TripWorkspace workspace) {
     }
   } catch (_) {}
 
-  final owner = workspace.members.firstWhere(
-    (member) => member.role == 'owner',
-    orElse:
-        () =>
-            workspace.members.isNotEmpty
-                ? workspace.members.first
-                : const TripMember(
-                  id: '',
-                  name: '',
-                  role: 'owner',
-                  status: 'accepted',
-                ),
-  );
-  return owner.id;
+  final memo = WorkspaceMemo(workspace);
+  final owner =
+      memo.owner ??
+      (workspace.members.isNotEmpty ? workspace.members.first : null);
+  return owner?.id ?? '';
 }

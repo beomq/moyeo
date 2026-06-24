@@ -6,6 +6,7 @@ import '../../../../core/util/local_cache_helper.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class TripWorkspaceViewModel
     extends FamilyNotifier<TripWorkspaceState, String> {
@@ -242,6 +243,16 @@ class TripWorkspaceViewModel
 }
 
 // Riverpod NotifierProvider.family 정의
+/// Lifecycle-bound memo derived from the current workspace state.
+final workspaceMemoProvider = Provider.family.autoDispose<WorkspaceMemo?, String>((
+  ref,
+  tripId,
+) {
+  return ref
+      .watch(tripWorkspaceViewModelProvider(tripId))
+      .whenOrNull(success: (workspace) => WorkspaceMemo(workspace));
+});
+
 final tripWorkspaceViewModelProvider =
     NotifierProvider.family<TripWorkspaceViewModel, TripWorkspaceState, String>(
       TripWorkspaceViewModel.new,

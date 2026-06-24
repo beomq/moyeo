@@ -1,6 +1,6 @@
 // ignore_for_file: prefer_const_constructors_in_immutables
 import 'dart:convert';
-import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
 import 'package:moyeo/core/util/storage_url.dart';
@@ -10,9 +10,10 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class ScheduleTimelineItemCard extends StatelessWidget {
-  final TripWorkspace workspace;
+  final WorkspaceMemo memo;
   final ScheduleItem item;
   final int index;
   final int total;
@@ -25,7 +26,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
 
   ScheduleTimelineItemCard({
     super.key,
-    required this.workspace,
+    required this.memo,
     required this.item,
     required this.index,
     required this.total,
@@ -37,35 +38,14 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     required this.onDelete,
   });
 
-  Place? _placeFor(ScheduleItem item) {
-    if (item.placeId == null) return null;
-    for (final place in workspace.places) {
-      if (place.id == item.placeId) return place;
+  String _formatExpenseTotals(Map<String, double> totals, String baseCurrency) {
+    if (totals.isEmpty) {
+      return switch (baseCurrency) {
+        'JPY' => '0엔',
+        'USD' => r'$0',
+        _ => '0원',
+      };
     }
-    return null;
-  }
-
-  String _expenseSummary(ScheduleItem item) {
-    final expenses =
-        workspace.expenses
-            .where(
-              (expense) => expense.scheduleId == item.id && !expense.isDeposit,
-            )
-            .toList();
-    if (expenses.isEmpty) {
-      return workspace.trip.baseCurrency == 'JPY'
-          ? '0엔'
-          : workspace.trip.baseCurrency == 'USD'
-          ? r'$0'
-          : '0원';
-    }
-
-    final totals = <String, double>{};
-    for (final expense in expenses) {
-      totals[expense.currency] =
-          (totals[expense.currency] ?? 0) + expense.totalAmount;
-    }
-
     return totals.entries
         .map(
           (entry) =>
@@ -74,53 +54,11 @@ class ScheduleTimelineItemCard extends StatelessWidget {
         .join(' + ');
   }
 
-  double _calculateDistance(
-    double lat1,
-    double lng1,
-    double lat2,
-    double lng2,
-  ) {
-    const p = 0.017453292519943295; // math.PI / 180
-    final a =
-        0.5 -
-        math.cos((lat2 - lat1) * p) / 2 +
-        math.cos(lat1 * p) *
-            math.cos(lat2 * p) *
-            (1 - math.cos((lng2 - lng1) * p)) /
-            2;
-    return 12742 * math.asin(math.sqrt(a)); // km 반환
-  }
-
-  String? _getTravelText(Place? p1, Place? p2) {
-    if (p1 == null || p2 == null) return null;
-    if (p1.lat == 0 && p1.lng == 0) return null;
-    if (p2.lat == 0 && p2.lng == 0) return null;
-
-    final dist = _calculateDistance(p1.lat, p1.lng, p2.lat, p2.lng);
-    if (dist < 0.05) return null; // 50m 미만은 표시하지 않음
-
-    // 평균 시속 45km/h 가정: 분 = 거리 * 1.33
-    int minutes = (dist * 1.33).round();
+  String? _formatTravelText(double? distanceKm) {
+    if (distanceKm == null) return null;
+    var minutes = (distanceKm * 1.33).round();
     if (minutes < 1) minutes = 1;
-
-    return '차로 $minutes분 이동 (${dist.toStringAsFixed(1)}km)';
-  }
-
-  bool get _canDelete {
-    if (isViewer) return false;
-    final myMember = workspace.members.firstWhere(
-      (m) => m.id == currentUserId,
-      orElse:
-          () => const TripMember(
-            id: '',
-            name: '',
-            role: 'viewer',
-            status: 'accepted',
-          ),
-    );
-    final isOwner = myMember.role == 'owner';
-    final isEditor = myMember.role == 'editor';
-    return isOwner || (isEditor && item.createdBy == currentUserId);
+    return '차로 $minutes분 이동 (${distanceKm.toStringAsFixed(1)}km)';
   }
 
   Widget _buildTravelTimeRow(String travelText) {
@@ -197,16 +135,18 @@ class ScheduleTimelineItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final time = scheduleTimeLabel(item);
     final meta = parseScheduleMeta(item.description);
-    final place = _placeFor(item);
+    final place = memo.placeFor(item.placeId);
     final category = place == null ? '' : placeCategoryLabel(place.category);
-    final expense = _expenseSummary(item);
+    final expenseTotals = memo.expenseTotals(item.id);
+    final expenseText = _formatExpenseTotals(
+      expenseTotals,
+      memo.workspace.trip.baseCurrency,
+    );
 
     // 업로드된 사진 중 이 일정에 연결된 첫 번째 사진 사용
-    final schedulePhotos =
-        workspace.photos.where((p) => p.scheduleId == item.id).toList();
-    final firstPhoto = schedulePhotos.isNotEmpty ? schedulePhotos.first : null;
+    final firstPhoto = memo.firstPhotoForSchedule(item.id);
 
-    // 커버 이미지 파싱 및 구글 플레이스 사진 프록시 URL fallback 적용
+    // 커버 이미지 파싱 및 구글 플레스 사진 프록시 URL fallback 적용
     String? placeImageUrl;
     if (firstPhoto != null) {
       placeImageUrl =
@@ -266,9 +206,9 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
     final nextItem = (index < total - 1) ? allDaySchedules[index + 1] : null;
-    final place1 = place;
-    final place2 = nextItem != null ? _placeFor(nextItem) : null;
-    final travelText = _getTravelText(place1, place2);
+    final p1 = memo.placeFor(item.placeId);
+    final p2 = nextItem == null ? null : memo.placeFor(nextItem.placeId);
+    final travelText = _formatTravelText(memo.travelDistanceKm(p1, p2));
 
     return RepaintBoundary(
       child: Column(
@@ -317,9 +257,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                         compact
                             ? null
                             : () => context.pushScheduleDetail(
-                              workspace.trip.id,
+                              memo.workspace.trip.id,
                               item.id,
                             ),
+
                     child: Container(
                       margin: EdgeInsets.only(bottom: AppSpacing.s12),
                       padding: AppSpacing.all16,
@@ -415,7 +356,12 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                             ),
                                       ),
                                     ),
-                                    if (!compact && _canDelete)
+                                    if (!compact &&
+                                        memo.canDeleteTimelineItem(
+                                          isViewer: isViewer,
+                                          currentUserId: currentUserId,
+                                          createdBy: item.createdBy,
+                                        ))
                                       IconButton(
                                         constraints: const BoxConstraints(
                                           minWidth: 36,
@@ -443,14 +389,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                     ),
                                   ),
                                 ],
-                                if (!compact &&
-                                    expense.isNotEmpty &&
-                                    expense != '0원' &&
-                                    expense != '0엔' &&
-                                    expense != r'$0') ...[
+                                if (!compact && expenseTotals.isNotEmpty) ...[
                                   Gaps.h6,
                                   Text(
-                                    expense,
+                                    expenseText,
                                     style: AppTextStyles.caption.copyWith(
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -478,7 +420,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
 }
 
 class ScheduleWishlistItemCard extends StatelessWidget {
-  final TripWorkspace workspace;
+  final WorkspaceMemo memo;
   final ScheduleItem item;
   final int index;
   final String? currentUserId;
@@ -486,20 +428,12 @@ class ScheduleWishlistItemCard extends StatelessWidget {
 
   ScheduleWishlistItemCard({
     super.key,
-    required this.workspace,
+    required this.memo,
     required this.item,
     required this.index,
     required this.currentUserId,
     required this.onVote,
   });
-
-  Place? _placeFor(ScheduleItem item) {
-    if (item.placeId == null) return null;
-    for (final place in workspace.places) {
-      if (place.id == item.placeId) return place;
-    }
-    return null;
-  }
 
   Widget _buildPlaceIconPlaceholder(String? category) {
     IconData iconData = Icons.place_outlined;
@@ -536,12 +470,10 @@ class ScheduleWishlistItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final meta = parseScheduleMeta(item.description);
-    final place = _placeFor(item);
+    final place = memo.placeFor(item.placeId);
     final category = place == null ? '' : placeCategoryLabel(place.category);
 
-    final schedulePhotos =
-        workspace.photos.where((p) => p.scheduleId == item.id).toList();
-    final firstPhoto = schedulePhotos.isNotEmpty ? schedulePhotos.first : null;
+    final firstPhoto = memo.firstPhotoForSchedule(item.id);
 
     String? placeImageUrl;
     if (firstPhoto != null) {
@@ -598,13 +530,12 @@ class ScheduleWishlistItemCard extends StatelessWidget {
       }
     }
 
-    final scheduleVotes =
-        workspace.scheduleVotes.where((v) => v.scheduleId == item.id).toList();
-    final yesVotes = scheduleVotes.where((v) => v.vote).length;
-    final noVotes = scheduleVotes.where((v) => !v.vote).length;
+    final voteInfo = memo.wishlistVotes(item.id);
+    final yesVotes = voteInfo.yesCount;
+    final noVotes = voteInfo.noCount;
 
     bool? myVote;
-    for (final v in scheduleVotes) {
+    for (final v in voteInfo.votes) {
       if (v.userId == currentUserId) {
         myVote = v.vote;
         break;
@@ -616,7 +547,8 @@ class ScheduleWishlistItemCard extends StatelessWidget {
     return RepaintBoundary(
       child: InkWell(
         borderRadius: AppDecorations.borderLarge,
-        onTap: () => context.pushScheduleDetail(workspace.trip.id, item.id),
+        onTap:
+            () => context.pushScheduleDetail(memo.workspace.trip.id, item.id),
         child: Container(
           margin: EdgeInsets.only(bottom: AppSpacing.s12),
           padding: AppSpacing.all16,

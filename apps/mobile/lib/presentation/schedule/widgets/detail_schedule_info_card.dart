@@ -8,6 +8,8 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/schedule/widgets/confirm_wishlist_bottom_sheet.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class DetailScheduleInfoCard extends ConsumerWidget {
   final ScheduleItem schedule;
@@ -38,17 +40,10 @@ class DetailScheduleInfoCard extends ConsumerWidget {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Check if current user has 'owner' role in the trip workspace
-    final userMember = workspace.members.firstWhere(
-      (m) => m.id == currentUserId,
-      orElse:
-          () => TripMember(
-            id: currentUserId ?? '',
-            name: '동행자',
-            role: 'viewer',
-            status: 'accepted',
-          ),
-    );
+    // Resolve current user membership via lifecycle-bound memo.
+    final memo = ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
+        WorkspaceMemo(workspace);
+    final userMember = memo.memberOrViewer(currentUserId);
 
     return AppCard(
       child: Column(
