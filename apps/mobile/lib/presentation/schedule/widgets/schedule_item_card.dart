@@ -435,7 +435,10 @@ class ScheduleWishlistItemCard extends StatelessWidget {
     required this.onVote,
   });
 
-  Widget _buildPlaceIconPlaceholder(String? category) {
+  Widget _buildPlaceIconPlaceholder(
+    String? category,
+    AppColorsExtension colors,
+  ) {
     IconData iconData = Icons.place_outlined;
     if (category != null) {
       switch (category) {
@@ -461,7 +464,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
     return Center(
       child: Icon(
         iconData,
-        color: AppColors.textSecondary.withValues(alpha: 0.5),
+        color: colors.textSecondary.withValues(alpha: 0.5),
         size: 24,
       ),
     );
@@ -542,7 +545,6 @@ class ScheduleWishlistItemCard extends StatelessWidget {
       }
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
     return RepaintBoundary(
       child: InkWell(
@@ -553,9 +555,9 @@ class ScheduleWishlistItemCard extends StatelessWidget {
           margin: EdgeInsets.only(bottom: AppSpacing.s12),
           padding: AppSpacing.all16,
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: colors.surface,
             borderRadius: AppDecorations.borderLarge,
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: colors.border),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +567,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                 child: Container(
                   width: 80,
                   height: 80,
-                  color: AppColors.background,
+                  color: colors.background,
                   child:
                       placeImageUrl != null
                           ? AppNetworkImage(
@@ -573,12 +575,13 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                             width: 80,
                             height: 80,
                             fit: BoxFit.cover,
-                            placeholder: Container(color: AppColors.background),
+                            placeholder: Container(color: colors.background),
                             errorWidget: _buildPlaceIconPlaceholder(
                               place?.category,
+                              colors,
                             ),
                           )
-                          : _buildPlaceIconPlaceholder(place?.category),
+                          : _buildPlaceIconPlaceholder(place?.category, colors),
                 ),
               ),
               Gaps.w14,
@@ -601,10 +604,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                             child: Text(
                               category,
                               style: AppTextStyles.caption.copyWith(
-                                color:
-                                    isDark
-                                        ? AppColors.textSecondary
-                                        : AppColors.textSecondary,
+                                color: colors.textSecondary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -647,7 +647,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ],
@@ -658,7 +658,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ],

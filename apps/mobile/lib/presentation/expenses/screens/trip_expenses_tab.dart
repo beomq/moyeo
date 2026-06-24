@@ -281,6 +281,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
       floatingActionButton:
           (!_isViewer)
               ? FloatingActionButton(
+                heroTag: 'expenses_fab_${widget.workspace.trip.id}',
                 onPressed: () {
                   GoRouter.of(
                     context,

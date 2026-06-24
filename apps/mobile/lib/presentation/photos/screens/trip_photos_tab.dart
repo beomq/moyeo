@@ -462,6 +462,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
       floatingActionButton:
           (!isViewer && !_isUploading)
               ? FloatingActionButton(
+                heroTag: 'photos_fab_${widget.workspace.trip.id}',
                 onPressed: _showPickerDialog,
                 backgroundColor: colors.primary,
                 foregroundColor: Colors.white,
