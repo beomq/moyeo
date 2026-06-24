@@ -307,44 +307,48 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    if (time.isNotEmpty)
-                                      Expanded(
-                                        child: Text(
-                                          time,
-                                          style: AppTextStyles.bodySmall
-                                              .copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.primary,
-                                              ),
-                                        ),
-                                      ),
-                                    if (category.isNotEmpty)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: colors.catBackground,
-                                          borderRadius:
-                                              AppDecorations.borderSmall,
-                                        ),
-                                        child: Text(
-                                          category,
-                                          style: AppTextStyles.caption.copyWith(
-                                            color:
-                                                isDark
-                                                    ? colors.textSecondary
-                                                    : AppColors.textSecondary,
-                                            fontWeight: FontWeight.w600,
+                                if (time.isNotEmpty || category.isNotEmpty) ...[
+                                  Row(
+                                    children: [
+                                      if (time.isNotEmpty)
+                                        Expanded(
+                                          child: Text(
+                                            time,
+                                            style: AppTextStyles.bodySmall
+                                                .copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppColors.primary,
+                                                ),
                                           ),
                                         ),
-                                      ),
-                                  ],
-                                ),
-                                Gaps.h6,
+                                      if (category.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colors.catBackground,
+                                            borderRadius:
+                                                AppDecorations.borderSmall,
+                                          ),
+                                          child: Text(
+                                            category,
+                                            style: AppTextStyles.caption
+                                                .copyWith(
+                                                  color:
+                                                      isDark
+                                                          ? colors.textSecondary
+                                                          : AppColors
+                                                              .textSecondary,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  Gaps.h6,
+                                ],
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [

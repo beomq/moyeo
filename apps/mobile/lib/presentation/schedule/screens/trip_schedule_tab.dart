@@ -242,7 +242,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           if (!_isViewer)
             Positioned(
               right: AppSpacing.s16,
-              bottom: AppSpacing.s24,
+              bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom,
               child: FloatingActionButton(
                 heroTag: 'schedule_fab_${widget.workspace.trip.id}',
                 onPressed: _showAddScheduleDialog,
