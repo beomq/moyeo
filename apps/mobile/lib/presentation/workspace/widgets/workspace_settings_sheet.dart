@@ -33,7 +33,11 @@ void showWorkspaceSettingsDialog(
   }
 
   final titleController = TextEditingController(text: workspace.trip.title);
-  String baseCurrency = workspace.trip.baseCurrency;
+  const supportedCurrencies = ['KRW', 'JPY', 'USD', 'EUR'];
+  String baseCurrency =
+      supportedCurrencies.contains(workspace.trip.baseCurrency)
+          ? workspace.trip.baseCurrency
+          : supportedCurrencies.first;
   DateTime startDate =
       DateTime.tryParse(workspace.trip.startDate) ?? DateTime.now();
   DateTime endDate =

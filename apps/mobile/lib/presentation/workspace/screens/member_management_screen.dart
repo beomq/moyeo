@@ -195,9 +195,9 @@ class _MemberManagementScreenState
                                 ),
                                 child: CustomDropdownFormField<String>(
                                   value:
-                                      member.role == 'owner'
-                                          ? 'editor'
-                                          : member.role,
+                                      member.role == 'viewer'
+                                          ? 'viewer'
+                                          : 'editor',
                                   decoration: const InputDecoration(
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,

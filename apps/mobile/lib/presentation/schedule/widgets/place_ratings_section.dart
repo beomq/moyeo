@@ -5,7 +5,6 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/place_ratings_viewmodel.dart';
-import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class PlaceRatingsSection extends ConsumerWidget {
@@ -62,7 +61,7 @@ class PlaceRatingsSection extends ConsumerWidget {
             Container(
               padding: AppSpacing.all16,
               decoration: BoxDecoration(
-                color: AppCard.darkElevatedSurface,
+                color: colors.surface,
                 borderRadius: AppDecorations.borderLarge,
               ),
               child: Column(

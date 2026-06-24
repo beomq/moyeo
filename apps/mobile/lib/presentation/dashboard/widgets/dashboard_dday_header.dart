@@ -47,21 +47,27 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
           if (mounted) {
             showDialog(
               context: context,
-              builder:
-                  (context) => AlertDialog(
-                    title: const Text('초대 링크 복사 완료 🔗'),
-                    content: Text(
-                      '동행 친구에게 초대 링크가 복사되었습니다.\n\n'
-                      '웹 링크:\n$webInviteLink\n\n'
-                      '앱 딥링크:\n$inviteLink',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('확인'),
-                      ),
-                    ],
+              builder: (context) {
+                final dialogColors = AppColors.of(context);
+                return AlertDialog(
+                  backgroundColor: dialogColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppDecorations.borderLarge,
                   ),
+                  title: const Text('초대 링크 복사 완료 🔗'),
+                  content: Text(
+                    '동행 친구에게 초대 링크가 복사되었습니다.\n\n'
+                    '웹 링크:\n$webInviteLink\n\n'
+                    '앱 딥링크:\n$inviteLink',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('확인'),
+                    ),
+                  ],
+                );
+              },
             );
           }
         },
