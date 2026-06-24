@@ -4,9 +4,14 @@ import 'package:moyeo/data/models/trip_models.dart';
 
 class ScheduleMeta {
   final String memo;
+  final String category;
   final List<Map<String, dynamic>> links;
 
-  const ScheduleMeta({required this.memo, required this.links});
+  const ScheduleMeta({
+    required this.memo,
+    this.category = '',
+    required this.links,
+  });
 }
 
 ScheduleMeta parseScheduleMeta(String description) {
@@ -16,6 +21,7 @@ ScheduleMeta parseScheduleMeta(String description) {
       final rawLinks = parsed['links'] as List<dynamic>? ?? [];
       return ScheduleMeta(
         memo: cleanScheduleMemo(parsed['memo'] as String? ?? ''),
+        category: parsed['category'] as String? ?? '',
         links:
             rawLinks
                 .whereType<Map>()

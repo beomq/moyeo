@@ -65,11 +65,23 @@ class _EditScheduleBottomSheetState
     _titleController = TextEditingController(text: widget.schedule.title);
     _descController = TextEditingController(text: meta.memo);
     _selectedPlaceId = widget.schedule.placeId;
-    _dayStr = widget.schedule.startAt.substring(0, 10);
-    _originalTime =
-        widget.schedule.startAt.length >= 16
-            ? widget.schedule.startAt.substring(11, 16)
-            : "00:00";
+    try {
+      final kst = DateTime.parse(
+        widget.schedule.startAt,
+      ).toUtc().add(const Duration(hours: 9));
+      final year = kst.year.toString();
+      final month = kst.month.toString().padLeft(2, '0');
+      final day = kst.day.toString().padLeft(2, '0');
+      _dayStr = '$year-$month-$day';
+      _originalTime =
+          '${kst.hour.toString().padLeft(2, '0')}:${kst.minute.toString().padLeft(2, '0')}';
+    } catch (_) {
+      _dayStr = widget.schedule.startAt.substring(0, 10);
+      _originalTime =
+          widget.schedule.startAt.length >= 16
+              ? widget.schedule.startAt.substring(11, 16)
+              : '00:00';
+    }
     _timeDisplay = _originalTime;
   }
 

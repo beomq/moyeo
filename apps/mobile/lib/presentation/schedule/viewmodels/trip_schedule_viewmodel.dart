@@ -323,7 +323,6 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     return result;
   }
 
-  // 일정 및 연동 장소 추가 비즈니스 로직
   Future<Result<void, Exception>> addSchedule({
     required String title,
     required String memo,
@@ -336,6 +335,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     double? placeLng,
     String? placeCategory,
     String? placeMemo,
+    String category = '',
   }) async {
     try {
       String? placeId;
@@ -363,7 +363,11 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
       final result = await _tripRepository.createSchedule(
         tripId: tripId,
         title: title,
-        description: jsonEncode({'memo': memo, 'links': []}),
+        description: jsonEncode({
+          'memo': memo,
+          'links': [],
+          'category': category,
+        }),
         startAt: startAt,
         sortOrder: sortOrder,
         status: status,

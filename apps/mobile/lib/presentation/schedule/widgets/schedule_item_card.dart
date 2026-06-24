@@ -139,7 +139,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     final time = scheduleTimeLabel(item);
     final meta = parseScheduleMeta(item.description);
     final place = memo.placeFor(item.placeId);
-    final category = place == null ? '' : placeCategoryLabel(place.category);
+    final category =
+        place == null
+            ? placeCategoryLabel(meta.category)
+            : placeCategoryLabel(place.category);
     final expenseTotals = memo.expenseTotals(item.id);
     final expenseText = _formatExpenseTotals(
       expenseTotals,
@@ -478,7 +481,10 @@ class ScheduleWishlistItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final meta = parseScheduleMeta(item.description);
     final place = memo.placeFor(item.placeId);
-    final category = place == null ? '' : placeCategoryLabel(place.category);
+    final category =
+        place == null
+            ? placeCategoryLabel(meta.category)
+            : placeCategoryLabel(place.category);
 
     final firstPhoto = memo.firstPhotoForSchedule(item.id);
 

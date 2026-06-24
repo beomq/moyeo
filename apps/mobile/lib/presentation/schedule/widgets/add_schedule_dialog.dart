@@ -202,6 +202,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
             placeLng: placeLng,
             placeCategory: placeCategory,
             placeMemo: placeMemo,
+            category: _selectedCategory,
           );
 
       result.when(
