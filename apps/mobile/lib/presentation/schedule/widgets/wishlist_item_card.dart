@@ -91,7 +91,7 @@ class WishlistItemCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white,
+                    color: colors.background,
                     width: AppBorders.widthRegular,
                   ),
                 ),
