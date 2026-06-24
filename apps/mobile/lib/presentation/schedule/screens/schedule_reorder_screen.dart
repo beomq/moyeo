@@ -280,15 +280,18 @@ class _ReorderRow extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  time,
-                  style: AppTextStyles.caption.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: time == '시간 미지정' ? colors.textLight : colors.primary,
+                if (time.isNotEmpty) ...[
+                  Text(
+                    time,
+                    style: AppTextStyles.caption.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colors.primary,
+                    ),
                   ),
-                ),
-                Gaps.h4,
+                  Gaps.h4,
+                ],
                 Text(
                   item.title,
                   maxLines: 1,
