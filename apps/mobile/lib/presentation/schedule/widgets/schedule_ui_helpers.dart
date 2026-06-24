@@ -91,7 +91,7 @@ String scheduleDateKey(ScheduleItem schedule, String fallbackDate) {
 }
 
 String scheduleTimeLabel(ScheduleItem schedule) {
-  if (schedule.startAt.isEmpty) return '시간 미지정';
+  if (schedule.startAt.isEmpty) return '';
   try {
     final parsed = DateTime.parse(schedule.startAt);
 
@@ -102,21 +102,21 @@ String scheduleTimeLabel(ScheduleItem schedule) {
       final tIndex = schedule.startAt.indexOf('T');
       if (tIndex >= 0 && schedule.startAt.length >= tIndex + 6) {
         final timePart = schedule.startAt.substring(tIndex + 1, tIndex + 6);
-        if (timePart == '00:00') return '시간 미지정';
+        if (timePart == '00:00') return '';
         return timePart;
       }
-      return '시간 미지정';
+      return '';
     }
 
     final kst = parsed.toUtc().add(const Duration(hours: 9));
     if (kst.hour == 0 && kst.minute == 0) {
-      return '시간 미지정';
+      return '';
     }
     final hour = kst.hour.toString().padLeft(2, '0');
     final minute = kst.minute.toString().padLeft(2, '0');
     return '$hour:$minute';
   } catch (_) {}
-  return '시간 미지정';
+  return '';
 }
 
 String scheduleFullDateLabel(ScheduleItem schedule) {

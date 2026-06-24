@@ -460,7 +460,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
           if (!isViewer && !_isUploading)
             Positioned(
               right: AppSpacing.s16,
-              bottom: AppSpacing.s16,
+              bottom: AppSpacing.s24,
               child: FloatingActionButton(
                 heroTag: 'photos_fab_${widget.workspace.trip.id}',
                 onPressed: _showPickerDialog,

@@ -381,7 +381,7 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
           ),
           Positioned(
             right: AppSpacing.s16,
-            bottom: AppSpacing.s16,
+            bottom: AppSpacing.s24,
             child: FloatingActionButton(
               heroTag: 'shopping_fab_${widget.workspace.trip.id}',
               onPressed: () => _showAddDialog(context),

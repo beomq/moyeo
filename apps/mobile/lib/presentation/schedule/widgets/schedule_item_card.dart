@@ -61,7 +61,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     return '차로 $minutes분 이동 (${distanceKm.toStringAsFixed(1)}km)';
   }
 
-  Widget _buildTravelTimeRow(String travelText) {
+  Widget _buildTravelTimeRow(String travelText, AppColorsExtension colors) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -80,16 +80,16 @@ class ScheduleTimelineItemCard extends StatelessWidget {
         Gaps.w10,
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.directions_car_outlined,
               size: 14,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
             ),
             Gaps.w6,
             Text(
               travelText,
               style: AppTextStyles.caption.copyWith(
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -99,7 +99,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     );
   }
 
-  Widget _buildPlaceIconPlaceholder(String? category) {
+  Widget _buildPlaceIconPlaceholder(
+    String? category,
+    AppColorsExtension colors,
+  ) {
     IconData iconData = Icons.place_outlined;
     if (category != null) {
       switch (category) {
@@ -125,7 +128,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     return Center(
       child: Icon(
         iconData,
-        color: AppColors.textSecondary.withValues(alpha: 0.5),
+        color: colors.textSecondary.withValues(alpha: 0.5),
         size: 24,
       ),
     );
@@ -290,10 +293,12 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                         ),
                                         errorWidget: _buildPlaceIconPlaceholder(
                                           place?.category,
+                                          colors,
                                         ),
                                       )
                                       : _buildPlaceIconPlaceholder(
                                         place?.category,
+                                        colors,
                                       ),
                             ),
                           ),
@@ -304,18 +309,17 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                               children: [
                                 Row(
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        time,
-                                        style: AppTextStyles.bodySmall.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color:
-                                              time == '시간 미정'
-                                                  ? colors.textLight
-                                                  : AppColors.primary,
+                                    if (time.isNotEmpty)
+                                      Expanded(
+                                        child: Text(
+                                          time,
+                                          style: AppTextStyles.bodySmall
+                                              .copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.primary,
+                                              ),
                                         ),
                                       ),
-                                    ),
                                     if (category.isNotEmpty)
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -410,7 +414,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
             ),
           ),
           if (travelText != null) ...[
-            _buildTravelTimeRow(travelText),
+            _buildTravelTimeRow(travelText, colors),
             Gaps.h12,
           ],
         ],

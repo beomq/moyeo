@@ -283,7 +283,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
           if (!_isViewer)
             Positioned(
               right: AppSpacing.s16,
-              bottom: AppSpacing.s16,
+              bottom: AppSpacing.s24,
               child: FloatingActionButton(
                 heroTag: 'expenses_fab_${widget.workspace.trip.id}',
                 onPressed: () {
