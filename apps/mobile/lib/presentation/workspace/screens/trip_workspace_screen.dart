@@ -43,27 +43,29 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
   }
 
   Widget _buildTabContent(TripWorkspace workspace) {
-    switch (_selectedIndex) {
-      case 0:
-        return TripDashboardTab(
+    if (_selectedIndex == 3) {
+      return TripPhotosTab(workspace: workspace);
+    }
+    if (_selectedIndex == 4) {
+      return TripShoppingTab(workspace: workspace);
+    }
+    return IndexedStack(
+      index: _selectedIndex,
+      children: [
+        TripDashboardTab(
           workspace: workspace,
           onViewAllSchedules: () {
             setState(() {
               _selectedIndex = 1;
             });
           },
-        );
-      case 1:
-        return TripScheduleTab(workspace: workspace);
-      case 2:
-        return TripExpensesTab(workspace: workspace);
-      case 3:
-        return TripPhotosTab(workspace: workspace);
-      case 4:
-        return TripShoppingTab(workspace: workspace);
-      default:
-        return TripScheduleTab(workspace: workspace);
-    }
+        ),
+        TripScheduleTab(workspace: workspace),
+        TripExpensesTab(workspace: workspace),
+        const SizedBox.shrink(),
+        const SizedBox.shrink(),
+      ],
+    );
   }
 
   @override
