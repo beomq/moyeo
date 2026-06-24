@@ -26,7 +26,7 @@ class TripWorkspaceScreen extends ConsumerStatefulWidget {
 }
 
 class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
-  int _selectedIndex = 1; // 기본선택: '일정' 탭 (시안 이미지 기준)
+  int _selectedIndex = 0; // 기본선택: '홈' 탭
   late ScrollController _scrollController;
   bool _didPreWarmDashboard = false;
 

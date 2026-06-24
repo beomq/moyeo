@@ -264,6 +264,7 @@ class ExpenseItemCard extends StatelessWidget {
                                 .toList(),
                         radius: 12,
                         overlap: 10,
+                        borderColor: colors.background,
                       ),
                       const Spacer(),
                       if (status != 'settled')
