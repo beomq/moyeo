@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -207,42 +208,48 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         ref.watch(workspaceMemoProvider(widget.workspace.trip.id)) ??
         WorkspaceMemo(widget.workspace);
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      floatingActionButton:
-          !_isViewer
-              ? FloatingActionButton(
+    return Material(
+      color: colors.background,
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScheduleHeader(
+                isViewer: _isViewer,
+                onOpenReorder: _openReorderScreen,
+              ),
+              ScheduleDateSelector(
+                days: days,
+                selectedDate: _selectedDate,
+                onSelect: (day) => setState(() => _selectedDate = day),
+              ),
+              Expanded(
+                child: ScheduleListView(
+                  memo: memo,
+                  selectedSchedules: selectedSchedules,
+                  isWishlistSelected: isWishlistSelected,
+                  selectedDate: _selectedDate,
+                  isViewer: _isViewer,
+                  currentUserId: _currentUserId,
+                  onAddSchedule: _showAddScheduleDialog,
+                  onDeleteSchedule: _deleteSchedule,
+                  onVoteOnWishlistPlace: _voteOnWishlistPlace,
+                ),
+              ),
+            ],
+          ),
+          if (!_isViewer)
+            Positioned(
+              right: AppSpacing.s16,
+              bottom: AppSpacing.s16,
+              child: FloatingActionButton(
                 heroTag: 'schedule_fab_${widget.workspace.trip.id}',
                 onPressed: _showAddScheduleDialog,
                 backgroundColor: colors.primary,
                 child: const Icon(Icons.add, color: Colors.white),
-              )
-              : null,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ScheduleHeader(
-            isViewer: _isViewer,
-            onOpenReorder: _openReorderScreen,
-          ),
-          ScheduleDateSelector(
-            days: days,
-            selectedDate: _selectedDate,
-            onSelect: (day) => setState(() => _selectedDate = day),
-          ),
-          Expanded(
-            child: ScheduleListView(
-              memo: memo,
-              selectedSchedules: selectedSchedules,
-              isWishlistSelected: isWishlistSelected,
-              selectedDate: _selectedDate,
-              isViewer: _isViewer,
-              currentUserId: _currentUserId,
-              onAddSchedule: _showAddScheduleDialog,
-              onDeleteSchedule: _deleteSchedule,
-              onVoteOnWishlistPlace: _voteOnWishlistPlace,
+              ),
             ),
-          ),
         ],
       ),
     );
