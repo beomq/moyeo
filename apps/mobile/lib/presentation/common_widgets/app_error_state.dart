@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -10,7 +11,7 @@ class AppErrorState extends StatelessWidget {
   final VoidCallback? onRetry;
   final String retryLabel;
 
-  const AppErrorState({
+  AppErrorState({
     super.key,
     required this.message,
     this.onRetry,

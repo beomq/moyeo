@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -12,7 +13,7 @@ class AppEmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  const AppEmptyState({
+  AppEmptyState({
     super.key,
     required this.icon,
     required this.title,

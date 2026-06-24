@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -13,7 +14,7 @@ class AppAvatar extends StatelessWidget {
   final Color? backgroundColor;
   final TextStyle? textStyle;
 
-  const AppAvatar({
+  AppAvatar({
     super.key,
     this.avatarUrl,
     required this.name,

@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -15,7 +16,7 @@ class ExpenseItemCard extends StatelessWidget {
   final String userBaseCurrency;
   final Map<String, double>? rates;
 
-  const ExpenseItemCard({
+  ExpenseItemCard({
     super.key,
     required this.expense,
     required this.workspace,
@@ -128,157 +129,160 @@ class ExpenseItemCard extends StatelessWidget {
     );
     final splitMemberIds = splitResult.splits.keys.toList();
 
-    return GestureDetector(
-      onTap: () {
-        context.pushExpenseDetail(workspace.trip.id, expense.id);
-      },
-      child: Card(
-        elevation: 0,
-        color: AppColors.of(context).surface,
-        margin: const EdgeInsets.only(bottom: AppSpacing.s12),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppDecorations.borderLarge,
-          side: BorderSide(
-            color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
+    return RepaintBoundary(
+      child: GestureDetector(
+        onTap: () {
+          context.pushExpenseDetail(workspace.trip.id, expense.id);
+        },
+        child: Card(
+          elevation: 0,
+          color: AppColors.of(context).surface,
+          margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+          shape: RoundedRectangleBorder(
+            borderRadius: AppDecorations.borderLarge,
+            side: BorderSide(
+              color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
+            ),
           ),
-        ),
-        child: Padding(
-          padding: AppSpacing.all16,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 제목 + 뱃지 | 원래 통화 금액
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                expense.title,
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.textPrimary,
+          child: Padding(
+            padding: AppSpacing.all16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 제목 + 뱃지 | 원래 통화 금액
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  expense.title,
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colors.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            Gaps.w6,
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s6,
-                                vertical: AppSpacing.s2,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    status == 'settled'
-                                        ? Colors.green.withAlpha(26)
-                                        : Colors.orange.withAlpha(26),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                status == 'settled' ? '정산 완료' : '정산 전',
-                                style: AppTextStyles.caption.copyWith(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
+                              Gaps.w6,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.s6,
+                                  vertical: AppSpacing.s2,
+                                ),
+                                decoration: BoxDecoration(
                                   color:
                                       status == 'settled'
-                                          ? Colors.green
-                                          : Colors.orange,
+                                          ? Colors.green.withAlpha(26)
+                                          : Colors.orange.withAlpha(26),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  status == 'settled' ? '정산 완료' : '정산 전',
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        status == 'settled'
+                                            ? Colors.green
+                                            : Colors.orange,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        Gaps.h4,
-                        Text(
-                          '${expense.expenseDate.substring(0, 10)} · ${_getMemberName(expense.paidBy)} · ${_paymentTypeLabel(expense)}',
-                          style: AppTextStyles.caption.copyWith(
-                            fontSize: 11,
-                            color: colors.textSecondary,
+                            ],
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          Gaps.h4,
+                          Text(
+                            '${expense.expenseDate.substring(0, 10)} · ${_getMemberName(expense.paidBy)} · ${_paymentTypeLabel(expense)}',
+                            style: AppTextStyles.caption.copyWith(
+                              fontSize: 11,
+                              color: colors.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Gaps.w12,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          CurrencyUtil.formatAmount(
+                            expense.totalAmount,
+                            expense.currency,
+                          ),
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: colors.textPrimary,
+                          ),
                         ),
+                        if (expense.currency != userBaseCurrency &&
+                            rates != null)
+                          Text(
+                            '≈ ${CurrencyUtil.formatAmount(CurrencyUtil.convertToBase(amount: expense.totalAmount, fromCurrency: expense.currency, base: userBaseCurrency, rates: rates), userBaseCurrency)}',
+                            style: AppTextStyles.caption.copyWith(
+                              fontSize: 11,
+                              color: colors.textSecondary,
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                  Gaps.w12,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  ],
+                ),
+                // 참여 멤버 아바타 + 설정 아이콘
+                if (expense.paymentType == 'personal') ...[
+                  Gaps.h10,
+                  const Divider(height: 1),
+                  Gaps.h10,
+                  Row(
                     children: [
-                      Text(
-                        CurrencyUtil.formatAmount(
-                          expense.totalAmount,
-                          expense.currency,
-                        ),
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: colors.textPrimary,
-                        ),
+                      AppAvatarStack(
+                        items:
+                            splitMemberIds
+                                .map(
+                                  (id) =>
+                                      workspace.members
+                                          .where((m) => m.id == id)
+                                          .firstOrNull,
+                                )
+                                .where((m) => m != null)
+                                .map(
+                                  (m) => AppAvatarItem(
+                                    avatarUrl: m!.avatarUrl,
+                                    name: m.name,
+                                  ),
+                                )
+                                .toList(),
+                        radius: 12,
+                        overlap: 10,
                       ),
-                      if (expense.currency != userBaseCurrency && rates != null)
-                        Text(
-                          '≈ ${CurrencyUtil.formatAmount(CurrencyUtil.convertToBase(amount: expense.totalAmount, fromCurrency: expense.currency, base: userBaseCurrency, rates: rates), userBaseCurrency)}',
-                          style: AppTextStyles.caption.copyWith(
-                            fontSize: 11,
-                            color: colors.textSecondary,
+                      const Spacer(),
+                      if (status != 'settled')
+                        IconButton(
+                          onPressed: () => _showSplitEditor(context),
+                          icon: Icon(
+                            Icons.edit_note,
+                            size: 20,
+                            color: AppColors.of(context).primary,
                           ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          visualDensity: VisualDensity.compact,
                         ),
                     ],
                   ),
                 ],
-              ),
-              // 참여 멤버 아바타 + 설정 아이콘
-              if (expense.paymentType == 'personal') ...[
-                Gaps.h10,
-                const Divider(height: 1),
-                Gaps.h10,
-                Row(
-                  children: [
-                    AppAvatarStack(
-                      items:
-                          splitMemberIds
-                              .map(
-                                (id) =>
-                                    workspace.members
-                                        .where((m) => m.id == id)
-                                        .firstOrNull,
-                              )
-                              .where((m) => m != null)
-                              .map(
-                                (m) => AppAvatarItem(
-                                  avatarUrl: m!.avatarUrl,
-                                  name: m.name,
-                                ),
-                              )
-                              .toList(),
-                      radius: 12,
-                      overlap: 10,
-                    ),
-                    const Spacer(),
-                    if (status != 'settled')
-                      IconButton(
-                        onPressed: () => _showSplitEditor(context),
-                        icon: Icon(
-                          Icons.edit_note,
-                          size: 20,
-                          color: AppColors.of(context).primary,
-                        ),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                  ],
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),

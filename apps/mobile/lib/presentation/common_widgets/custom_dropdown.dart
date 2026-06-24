@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
@@ -20,7 +21,7 @@ class CustomDropdownFormField<T> extends StatelessWidget {
   final double? iconSize;
   final double? borderRadius;
 
-  const CustomDropdownFormField({
+  CustomDropdownFormField({
     super.key,
     this.value,
     this.hintText,

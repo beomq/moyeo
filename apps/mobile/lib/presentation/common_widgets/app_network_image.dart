@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'dart:io';
 import 'dart:ui';
 
@@ -19,7 +20,7 @@ class AppNetworkImage extends StatelessWidget {
   final Widget? errorWidget;
   final bool fullRes;
 
-  const AppNetworkImage({
+  AppNetworkImage({
     super.key,
     required this.imageUrl,
     this.width,
@@ -32,7 +33,7 @@ class AppNetworkImage extends StatelessWidget {
   });
 
   /// 풀 해상도 이미지가 필요한 경우(예: 전체 화면 확대/축소 뷰어) 사용한다.
-  const AppNetworkImage.fullRes({
+  AppNetworkImage.fullRes({
     super.key,
     required this.imageUrl,
     this.width,

@@ -43,7 +43,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const AppLogo(size: 92),
+            AppLogo(size: 92),
             Gaps.h14,
             Text(
               '메이트와 함께하는 스마트한 여행',

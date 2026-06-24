@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -22,7 +23,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
   final String? currentUserId;
   final VoidCallback onDelete;
 
-  const ScheduleTimelineItemCard({
+  ScheduleTimelineItemCard({
     super.key,
     required this.workspace,
     required this.item,
@@ -269,202 +270,209 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     final place2 = nextItem != null ? _placeFor(nextItem) : null;
     final travelText = _getTravelText(place1, place2);
 
-    return Column(
-      key: ValueKey(item.id),
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: 36,
-                child: Column(
-                  children: [
-                    Container(
-                      width: 2,
-                      height: 16,
-                      color: index == 0 ? Colors.transparent : (colors.border),
-                    ),
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.primary, width: 2),
-                        color: colors.surface,
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(
+    return RepaintBoundary(
+      child: Column(
+        key: ValueKey(item.id),
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 36,
+                  child: Column(
+                    children: [
+                      Container(
                         width: 2,
+                        height: 16,
                         color:
-                            index == total - 1 && travelText == null
-                                ? Colors.transparent
-                                : colors.border,
+                            index == 0 ? Colors.transparent : (colors.border),
                       ),
-                    ),
-                  ],
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.primary, width: 2),
+                          color: colors.surface,
+                        ),
+                      ),
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          color:
+                              index == total - 1 && travelText == null
+                                  ? Colors.transparent
+                                  : colors.border,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Gaps.w10,
-              Expanded(
-                child: InkWell(
-                  borderRadius: AppDecorations.borderLarge,
-                  onTap:
-                      compact
-                          ? null
-                          : () => context.pushScheduleDetail(
-                            workspace.trip.id,
-                            item.id,
-                          ),
-                  child: Container(
-                    margin: EdgeInsets.only(bottom: AppSpacing.s12),
-                    padding: AppSpacing.all16,
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: AppDecorations.borderLarge,
-                      border: Border.all(color: colors.border),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: AppDecorations.borderMedium,
-                          child: Container(
-                            width: 80,
-                            height: 80,
-                            color: colors.background,
-                            child:
-                                placeImageUrl != null
-                                    ? AppNetworkImage(
-                                      imageUrl: placeImageUrl,
-                                      width: 80,
-                                      height: 80,
-                                      fit: BoxFit.cover,
-                                      placeholder: Container(
-                                        color: colors.background,
-                                      ),
-                                      errorWidget: _buildPlaceIconPlaceholder(
+                Gaps.w10,
+                Expanded(
+                  child: InkWell(
+                    borderRadius: AppDecorations.borderLarge,
+                    onTap:
+                        compact
+                            ? null
+                            : () => context.pushScheduleDetail(
+                              workspace.trip.id,
+                              item.id,
+                            ),
+                    child: Container(
+                      margin: EdgeInsets.only(bottom: AppSpacing.s12),
+                      padding: AppSpacing.all16,
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: AppDecorations.borderLarge,
+                        border: Border.all(color: colors.border),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: AppDecorations.borderMedium,
+                            child: Container(
+                              width: 80,
+                              height: 80,
+                              color: colors.background,
+                              child:
+                                  placeImageUrl != null
+                                      ? AppNetworkImage(
+                                        imageUrl: placeImageUrl,
+                                        width: 80,
+                                        height: 80,
+                                        fit: BoxFit.cover,
+                                        placeholder: Container(
+                                          color: colors.background,
+                                        ),
+                                        errorWidget: _buildPlaceIconPlaceholder(
+                                          place?.category,
+                                        ),
+                                      )
+                                      : _buildPlaceIconPlaceholder(
                                         place?.category,
                                       ),
-                                    )
-                                    : _buildPlaceIconPlaceholder(
-                                      place?.category,
-                                    ),
+                            ),
                           ),
-                        ),
-                        Gaps.w14,
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      time,
-                                      style: AppTextStyles.bodySmall.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color:
-                                            time == '시간 미정'
-                                                ? colors.textLight
-                                                : AppColors.primary,
-                                      ),
-                                    ),
-                                  ),
-                                  if (category.isNotEmpty)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: colors.catBackground,
-                                        borderRadius:
-                                            AppDecorations.borderSmall,
-                                      ),
+                          Gaps.w14,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
                                       child: Text(
-                                        category,
-                                        style: AppTextStyles.caption.copyWith(
+                                        time,
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          fontWeight: FontWeight.bold,
                                           color:
-                                              isDark
-                                                  ? colors.textSecondary
-                                                  : AppColors.textSecondary,
-                                          fontWeight: FontWeight.w600,
+                                              time == '시간 미정'
+                                                  ? colors.textLight
+                                                  : AppColors.primary,
                                         ),
                                       ),
                                     ),
-                                ],
-                              ),
-                              Gaps.h6,
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      item.title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodyMedium.copyWith(
-                                        height: 1.3,
-                                        fontWeight: FontWeight.bold,
+                                    if (category.isNotEmpty)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: colors.catBackground,
+                                          borderRadius:
+                                              AppDecorations.borderSmall,
+                                        ),
+                                        child: Text(
+                                          category,
+                                          style: AppTextStyles.caption.copyWith(
+                                            color:
+                                                isDark
+                                                    ? colors.textSecondary
+                                                    : AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                  if (!compact && _canDelete)
-                                    IconButton(
-                                      constraints: const BoxConstraints(
-                                        minWidth: 36,
-                                        minHeight: 36,
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                      onPressed: onDelete,
-                                      icon: const Icon(
-                                        Icons.delete_outline_rounded,
-                                        color: AppColors.danger,
-                                        size: 18,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              if (meta.memo.isNotEmpty) ...[
-                                Gaps.h4,
-                                Text(
-                                  meta.memo,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.caption.copyWith(
-                                    color: colors.textSecondary,
-                                    height: 1.4,
-                                  ),
+                                  ],
                                 ),
-                              ],
-                              if (!compact &&
-                                  expense.isNotEmpty &&
-                                  expense != '0원' &&
-                                  expense != '0엔' &&
-                                  expense != r'$0') ...[
                                 Gaps.h6,
-                                Text(
-                                  expense,
-                                  style: AppTextStyles.caption.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.bodyMedium
+                                            .copyWith(
+                                              height: 1.3,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                    ),
+                                    if (!compact && _canDelete)
+                                      IconButton(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 36,
+                                          minHeight: 36,
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        onPressed: onDelete,
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: AppColors.danger,
+                                          size: 18,
+                                        ),
+                                      ),
+                                  ],
                                 ),
+                                if (meta.memo.isNotEmpty) ...[
+                                  Gaps.h4,
+                                  Text(
+                                    meta.memo,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: colors.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                                if (!compact &&
+                                    expense.isNotEmpty &&
+                                    expense != '0원' &&
+                                    expense != '0엔' &&
+                                    expense != r'$0') ...[
+                                  Gaps.h6,
+                                  Text(
+                                    expense,
+                                    style: AppTextStyles.caption.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        if (travelText != null) ...[_buildTravelTimeRow(travelText), Gaps.h12],
-      ],
+          if (travelText != null) ...[
+            _buildTravelTimeRow(travelText),
+            Gaps.h12,
+          ],
+        ],
+      ),
     );
   }
 }
@@ -476,7 +484,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
   final String? currentUserId;
   final Future<void> Function(String scheduleId, bool vote) onVote;
 
-  const ScheduleWishlistItemCard({
+  ScheduleWishlistItemCard({
     super.key,
     required this.workspace,
     required this.item,
@@ -605,126 +613,128 @@ class ScheduleWishlistItemCard extends StatelessWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
-    return InkWell(
-      borderRadius: AppDecorations.borderLarge,
-      onTap: () => context.pushScheduleDetail(workspace.trip.id, item.id),
-      child: Container(
-        margin: EdgeInsets.only(bottom: AppSpacing.s12),
-        padding: AppSpacing.all16,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppDecorations.borderLarge,
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: AppDecorations.borderMedium,
-              child: Container(
-                width: 80,
-                height: 80,
-                color: AppColors.background,
-                child:
-                    placeImageUrl != null
-                        ? AppNetworkImage(
-                          imageUrl: placeImageUrl,
-                          width: 80,
-                          height: 80,
-                          fit: BoxFit.cover,
-                          placeholder: Container(color: AppColors.background),
-                          errorWidget: _buildPlaceIconPlaceholder(
-                            place?.category,
-                          ),
-                        )
-                        : _buildPlaceIconPlaceholder(place?.category),
+    return RepaintBoundary(
+      child: InkWell(
+        borderRadius: AppDecorations.borderLarge,
+        onTap: () => context.pushScheduleDetail(workspace.trip.id, item.id),
+        child: Container(
+          margin: EdgeInsets.only(bottom: AppSpacing.s12),
+          padding: AppSpacing.all16,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppDecorations.borderLarge,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: AppDecorations.borderMedium,
+                child: Container(
+                  width: 80,
+                  height: 80,
+                  color: AppColors.background,
+                  child:
+                      placeImageUrl != null
+                          ? AppNetworkImage(
+                            imageUrl: placeImageUrl,
+                            width: 80,
+                            height: 80,
+                            fit: BoxFit.cover,
+                            placeholder: Container(color: AppColors.background),
+                            errorWidget: _buildPlaceIconPlaceholder(
+                              place?.category,
+                            ),
+                          )
+                          : _buildPlaceIconPlaceholder(place?.category),
+                ),
               ),
-            ),
-            Gaps.w14,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (category.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.catBackground,
-                            borderRadius: AppDecorations.borderSmall,
-                          ),
-                          child: Text(
-                            category,
-                            style: AppTextStyles.caption.copyWith(
-                              color:
-                                  isDark
-                                      ? AppColors.textSecondary
-                                      : AppColors.textSecondary,
-                              fontWeight: FontWeight.w600,
+              Gaps.w14,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (category.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.catBackground,
+                              borderRadius: AppDecorations.borderSmall,
+                            ),
+                            child: Text(
+                              category,
+                              style: AppTextStyles.caption.copyWith(
+                                color:
+                                    isDark
+                                        ? AppColors.textSecondary
+                                        : AppColors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            _WishlistVoteChip(
+                              count: yesVotes,
+                              icon: Icons.thumb_up_alt_outlined,
+                              isSelected: myVote == true,
+                              selectedColor: AppColors.info,
+                              onTap: () => onVote(item.id, true),
+                            ),
+                            Gaps.w6,
+                            _WishlistVoteChip(
+                              count: noVotes,
+                              icon: Icons.thumb_down_alt_outlined,
+                              isSelected: myVote == false,
+                              selectedColor: AppColors.danger,
+                              onTap: () => onVote(item.id, false),
+                            ),
+                          ],
                         ),
-                      const Spacer(),
-                      Row(
-                        children: [
-                          _WishlistVoteChip(
-                            count: yesVotes,
-                            icon: Icons.thumb_up_alt_outlined,
-                            isSelected: myVote == true,
-                            selectedColor: AppColors.info,
-                            onTap: () => onVote(item.id, true),
-                          ),
-                          Gaps.w6,
-                          _WishlistVoteChip(
-                            count: noVotes,
-                            icon: Icons.thumb_down_alt_outlined,
-                            isSelected: myVote == false,
-                            selectedColor: AppColors.danger,
-                            onTap: () => onVote(item.id, false),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Gaps.h6,
-                  Text(
-                    item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.bold,
+                      ],
                     ),
-                  ),
-                  if (place != null) ...[
-                    Gaps.h4,
-                    Text(
-                      place.address,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                  if (meta.memo.isNotEmpty) ...[
                     Gaps.h6,
                     Text(
-                      meta.memo,
-                      maxLines: 2,
+                      item.title,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
+                    if (place != null) ...[
+                      Gaps.h4,
+                      Text(
+                        place.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if (meta.memo.isNotEmpty) ...[
+                      Gaps.h6,
+                      Text(
+                        meta.memo,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -738,7 +748,7 @@ class _WishlistVoteChip extends StatelessWidget {
   final Color selectedColor;
   final VoidCallback onTap;
 
-  const _WishlistVoteChip({
+  _WishlistVoteChip({
     required this.count,
     required this.icon,
     required this.isSelected,

@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -25,7 +26,7 @@ class AppSectionHeader extends StatelessWidget {
   final AppSectionHeaderStyle style;
   final bool? isActive;
 
-  const AppSectionHeader({
+  AppSectionHeader({
     super.key,
     required this.title,
     this.actionLabel,

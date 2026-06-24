@@ -280,7 +280,7 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
               Expanded(
                 child:
                     filteredItems.isEmpty
-                        ? const AppEmptyState(
+                        ? AppEmptyState(
                           icon: Icons.shopping_cart_outlined,
                           title: '쇼핑 목록이 비어있습니다.',
                         )

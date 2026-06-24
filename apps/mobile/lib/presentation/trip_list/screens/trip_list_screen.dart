@@ -148,7 +148,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     child: SizedBox(
                       height: MediaQuery.of(context).size.height * 0.7,
-                      child: const AppEmptyState(
+                      child: AppEmptyState(
                         icon: Icons.flight_takeoff,
                         title: '등록된 여행이 없습니다.',
                         subtitle: '새로운 여행에 참여해 보세요!',

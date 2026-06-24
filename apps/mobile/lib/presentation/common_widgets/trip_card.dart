@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -9,7 +10,7 @@ class TripCard extends StatelessWidget {
   final Trip trip;
   final VoidCallback onTap;
 
-  const TripCard({super.key, required this.trip, required this.onTap});
+  TripCard({super.key, required this.trip, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -19,7 +20,7 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-  const AppCard({
+  AppCard({
     super.key,
     required this.child,
     this.padding = AppSpacing.all20,

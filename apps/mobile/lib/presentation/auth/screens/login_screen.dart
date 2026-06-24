@@ -25,7 +25,7 @@ class LoginScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(),
-              const Center(child: AppLogo(size: 96)),
+              Center(child: AppLogo(size: 96)),
               Gaps.h14,
               Center(
                 child: Text(

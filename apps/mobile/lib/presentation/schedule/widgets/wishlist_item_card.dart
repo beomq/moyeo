@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 import '../../../../core/config.dart';
 import '../../../../core/constants.dart';
@@ -18,7 +19,7 @@ class WishlistItemCard extends StatelessWidget {
   final Future<void> Function(String scheduleId) onDelete;
   final VoidCallback onTap;
 
-  const WishlistItemCard({
+  WishlistItemCard({
     super.key,
     required this.schedule,
     required this.workspace,
@@ -216,169 +217,171 @@ class WishlistItemCard extends StatelessWidget {
     final canDelete =
         !isViewer && (schedule.createdBy == currentUserId || isOwner);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Card(
-        elevation: 0,
-        color: colors.surface,
-        margin: EdgeInsets.only(bottom: AppSpacing.s10),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppDecorations.borderLarge,
-          side: BorderSide(color: colors.border),
-        ),
-        child: Padding(
-          padding: AppSpacing.all12,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. 좌측 썸네일 이미지 영역
-              ClipRRect(
-                borderRadius: AppDecorations.borderMedium,
-                child: Container(
-                  width: 70,
-                  height: 70,
-                  color: colors.background,
-                  child:
-                      placeImageUrl != null
-                          ? AppNetworkImage(
-                            imageUrl: placeImageUrl,
-                            width: 70,
-                            height: 70,
-                            fit: BoxFit.cover,
-                            placeholder: Container(color: colors.background),
-                            errorWidget: _buildPlaceIconPlaceholder(
+    return RepaintBoundary(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Card(
+          elevation: 0,
+          color: colors.surface,
+          margin: EdgeInsets.only(bottom: AppSpacing.s10),
+          shape: RoundedRectangleBorder(
+            borderRadius: AppDecorations.borderLarge,
+            side: BorderSide(color: colors.border),
+          ),
+          child: Padding(
+            padding: AppSpacing.all12,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. 좌측 썸네일 이미지 영역
+                ClipRRect(
+                  borderRadius: AppDecorations.borderMedium,
+                  child: Container(
+                    width: 70,
+                    height: 70,
+                    color: colors.background,
+                    child:
+                        placeImageUrl != null
+                            ? AppNetworkImage(
+                              imageUrl: placeImageUrl,
+                              width: 70,
+                              height: 70,
+                              fit: BoxFit.cover,
+                              placeholder: Container(color: colors.background),
+                              errorWidget: _buildPlaceIconPlaceholder(
+                                linkedPlace?.category,
+                                colors,
+                              ),
+                            )
+                            : _buildPlaceIconPlaceholder(
                               linkedPlace?.category,
                               colors,
                             ),
-                          )
-                          : _buildPlaceIconPlaceholder(
-                            linkedPlace?.category,
-                            colors,
-                          ),
+                  ),
                 ),
-              ),
-              Gaps.w12,
+                Gaps.w12,
 
-              // 2. 우측 텍스트 및 상세 영역
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        if (linkedPlace != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.catBackground,
-                              borderRadius: AppDecorations.borderSmall,
-                            ),
-                            child: Text(
-                              PlaceCategory.values
-                                  .firstWhere(
-                                    (c) => c.name == linkedPlace.category,
-                                    orElse: () => PlaceCategory.etc,
-                                  )
-                                  .label,
-                              style: AppTextStyles.caption.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colors.textSecondary,
+                // 2. 우측 텍스트 및 상세 영역
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (linkedPlace != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.catBackground,
+                                borderRadius: AppDecorations.borderSmall,
+                              ),
+                              child: Text(
+                                PlaceCategory.values
+                                    .firstWhere(
+                                      (c) => c.name == linkedPlace.category,
+                                      orElse: () => PlaceCategory.etc,
+                                    )
+                                    .label,
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.textSecondary,
+                                ),
                               ),
                             ),
+                          Gaps.w8,
+                          Text(
+                            '추가: ${_getMemberName(schedule.createdBy)}',
+                            style: AppTextStyles.caption.copyWith(
+                              color: colors.textLight,
+                            ),
                           ),
-                        Gaps.w8,
+                        ],
+                      ),
+                      Gaps.h6,
+                      Text(
+                        schedule.title,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      if (displayMemo.isNotEmpty) ...[
+                        Gaps.h4,
                         Text(
-                          '추가: ${_getMemberName(schedule.createdBy)}',
+                          displayMemo,
+                          style: AppTextStyles.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Gaps.w12,
+
+                // 3. 투표 영역 및 삭제
+                Column(
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _WishlistVoteChip(
+                          count: yesVotes,
+                          icon: Icons.thumb_up_alt_rounded,
+                          isSelected: myVote == true,
+                          selectedColor: AppColors.primary,
+                          onTap: () => onVote(schedule.id, true),
+                        ),
+                        Gaps.w6,
+                        _WishlistVoteChip(
+                          count: noVotes,
+                          icon: Icons.thumb_down_alt_rounded,
+                          isSelected: myVote == false,
+                          selectedColor: AppColors.danger,
+                          onTap: () => onVote(schedule.id, false),
+                        ),
+                      ],
+                    ),
+                    Gaps.h4,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildVotersAvatars(
+                          scheduleVotes,
+                          workspace.members,
+                          colors,
+                          isDark,
+                        ),
+                        Gaps.w4,
+                        Text(
+                          '참여 ${scheduleVotes.length}명',
                           style: AppTextStyles.caption.copyWith(
                             color: colors.textLight,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
-                    Gaps.h6,
-                    Text(
-                      schedule.title,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    if (displayMemo.isNotEmpty) ...[
-                      Gaps.h4,
-                      Text(
-                        displayMemo,
-                        style: AppTextStyles.caption.copyWith(
-                          color: colors.textSecondary,
+                    if (canDelete) ...[
+                      Gaps.h8,
+                      GestureDetector(
+                        onTap: () => onDelete(schedule.id),
+                        child: Icon(
+                          Icons.delete_outline,
+                          color: colors.textLight,
+                          size: 18,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ],
                 ),
-              ),
-              Gaps.w12,
-
-              // 3. 투표 영역 및 삭제
-              Column(
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _WishlistVoteChip(
-                        count: yesVotes,
-                        icon: Icons.thumb_up_alt_rounded,
-                        isSelected: myVote == true,
-                        selectedColor: AppColors.primary,
-                        onTap: () => onVote(schedule.id, true),
-                      ),
-                      Gaps.w6,
-                      _WishlistVoteChip(
-                        count: noVotes,
-                        icon: Icons.thumb_down_alt_rounded,
-                        isSelected: myVote == false,
-                        selectedColor: AppColors.danger,
-                        onTap: () => onVote(schedule.id, false),
-                      ),
-                    ],
-                  ),
-                  Gaps.h4,
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildVotersAvatars(
-                        scheduleVotes,
-                        workspace.members,
-                        colors,
-                        isDark,
-                      ),
-                      Gaps.w4,
-                      Text(
-                        '참여 ${scheduleVotes.length}명',
-                        style: AppTextStyles.caption.copyWith(
-                          color: colors.textLight,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (canDelete) ...[
-                    Gaps.h8,
-                    GestureDetector(
-                      onTap: () => onDelete(schedule.id),
-                      child: Icon(
-                        Icons.delete_outline,
-                        color: colors.textLight,
-                        size: 18,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -393,7 +396,7 @@ class _WishlistVoteChip extends StatelessWidget {
   final Color selectedColor;
   final VoidCallback onTap;
 
-  const _WishlistVoteChip({
+  _WishlistVoteChip({
     required this.count,
     required this.icon,
     required this.isSelected,

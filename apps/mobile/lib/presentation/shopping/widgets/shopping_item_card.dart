@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import '../../../../data/models/trip_models.dart';
@@ -11,7 +12,7 @@ class ShoppingItemCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onPurchasedToggle;
 
-  const ShoppingItemCard({
+  ShoppingItemCard({
     super.key,
     required this.item,
     required this.onTap,
@@ -86,107 +87,109 @@ class ShoppingItemCard extends StatelessWidget {
             ? toPublicStorageUrl(rawImageUrl)
             : null;
 
-    return Card(
-      elevation: 0,
-      color: colors.surface,
-      margin: const EdgeInsets.only(bottom: AppSpacing.s10),
-      shape: RoundedRectangleBorder(
-        borderRadius: AppDecorations.borderMedium,
-        side: BorderSide(color: colors.border),
-      ),
-      child: Padding(
-        padding: AppSpacing.all12,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onTap,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 이미지 또는 카테고리 아이콘
-                    ClipRRect(
-                      borderRadius: AppDecorations.borderMedium,
-                      child:
-                          imageUrl != null && imageUrl.isNotEmpty
-                              ? AppNetworkImage(
-                                imageUrl: imageUrl,
-                                width: 64,
-                                height: 64,
-                                fit: BoxFit.cover,
-                                placeholder: Container(
+    return RepaintBoundary(
+      child: Card(
+        elevation: 0,
+        color: colors.surface,
+        margin: const EdgeInsets.only(bottom: AppSpacing.s10),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppDecorations.borderMedium,
+          side: BorderSide(color: colors.border),
+        ),
+        child: Padding(
+          padding: AppSpacing.all12,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTap,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 이미지 또는 카테고리 아이콘
+                      ClipRRect(
+                        borderRadius: AppDecorations.borderMedium,
+                        child:
+                            imageUrl != null && imageUrl.isNotEmpty
+                                ? AppNetworkImage(
+                                  imageUrl: imageUrl,
                                   width: 64,
                                   height: 64,
-                                  color: colors.catBackground,
-                                  child: Icon(
-                                    Icons.image,
-                                    color: colors.textSecondary,
+                                  fit: BoxFit.cover,
+                                  placeholder: Container(
+                                    width: 64,
+                                    height: 64,
+                                    color: colors.catBackground,
+                                    child: Icon(
+                                      Icons.image,
+                                      color: colors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                                errorWidget: _buildCategoryIcon(context),
-                              )
-                              : _buildCategoryIcon(context),
-                    ),
-                    Gaps.w12,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  item.isPurchased
-                                      ? colors.textLight
-                                      : colors.textPrimary,
-                              decoration:
-                                  item.isPurchased
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                            ),
-                          ),
-                          if (item.memo != null && item.memo!.isNotEmpty) ...[
-                            Gaps.h4,
-                            Text(
-                              item.memo!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.textSecondary,
-                                height: 1.3,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                          Gaps.h6,
-                          if (item.targetPrice != null)
-                            Text(
-                              '참고가 약 ${CurrencyUtil.formatAmount(item.targetPrice!, item.currency)}대',
-                              style: AppTextStyles.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          if (item.isPurchased && item.actualPrice != null)
-                            Text(
-                              '구매가: ${CurrencyUtil.formatAmount(item.actualPrice!, item.currency)}',
-                              style: AppTextStyles.caption.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colors.primary,
-                              ),
-                            ),
-                        ],
+                                  errorWidget: _buildCategoryIcon(context),
+                                )
+                                : _buildCategoryIcon(context),
                       ),
-                    ),
-                  ],
+                      Gaps.w12,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.name,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color:
+                                    item.isPurchased
+                                        ? colors.textLight
+                                        : colors.textPrimary,
+                                decoration:
+                                    item.isPurchased
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                              ),
+                            ),
+                            if (item.memo != null && item.memo!.isNotEmpty) ...[
+                              Gaps.h4,
+                              Text(
+                                item.memo!,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colors.textSecondary,
+                                  height: 1.3,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                            Gaps.h6,
+                            if (item.targetPrice != null)
+                              Text(
+                                '참고가 약 ${CurrencyUtil.formatAmount(item.targetPrice!, item.currency)}대',
+                                style: AppTextStyles.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            if (item.isPurchased && item.actualPrice != null)
+                              Text(
+                                '구매가: ${CurrencyUtil.formatAmount(item.actualPrice!, item.currency)}',
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.primary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Gaps.w12,
-            _buildPurchaseButton(context),
-          ],
+              Gaps.w12,
+              _buildPurchaseButton(context),
+            ],
+          ),
         ),
       ),
     );

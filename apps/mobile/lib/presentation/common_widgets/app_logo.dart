@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -11,7 +12,7 @@ class AppLogo extends StatelessWidget {
   /// 'moyeo' 워드마크 표시 여부.
   final bool showWordmark;
 
-  const AppLogo({super.key, this.size = 88, this.showWordmark = true});
+  AppLogo({super.key, this.size = 88, this.showWordmark = true});
 
   @override
   Widget build(BuildContext context) {

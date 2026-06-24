@@ -361,76 +361,85 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                               }
                               final photo =
                                   photos[index - (hasOptimistic ? 1 : 0)];
-                              return GestureDetector(
-                                onTap:
-                                    () => _showFullscreenViewer(context, photo),
-                                child: ClipRRect(
-                                  borderRadius: AppDecorations.borderSmall,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      AppNetworkImage(
-                                        imageUrl: photo.thumbnailUrl,
-                                        width:
-                                            (MediaQuery.of(context).size.width -
-                                                AppSpacing.s12 * 2 -
-                                                AppSpacing.s8 * 2) /
-                                            3,
-                                        height:
-                                            (MediaQuery.of(context).size.width -
-                                                AppSpacing.s12 * 2 -
-                                                AppSpacing.s8 * 2) /
-                                            3,
-                                        fit: BoxFit.cover,
-                                        placeholder: Container(
-                                          color:
-                                              isDark
-                                                  ? const Color(0xFF1E1E24)
-                                                  : Colors.grey.shade200,
-                                          child: const Center(
-                                            child: SizedBox(
-                                              width: 24,
-                                              height: 24,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
+                              return RepaintBoundary(
+                                child: GestureDetector(
+                                  onTap:
+                                      () =>
+                                          _showFullscreenViewer(context, photo),
+                                  child: ClipRRect(
+                                    borderRadius: AppDecorations.borderSmall,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        AppNetworkImage(
+                                          imageUrl: photo.thumbnailUrl,
+                                          width:
+                                              (MediaQuery.of(
+                                                    context,
+                                                  ).size.width -
+                                                  AppSpacing.s12 * 2 -
+                                                  AppSpacing.s8 * 2) /
+                                              3,
+                                          height:
+                                              (MediaQuery.of(
+                                                    context,
+                                                  ).size.width -
+                                                  AppSpacing.s12 * 2 -
+                                                  AppSpacing.s8 * 2) /
+                                              3,
+                                          fit: BoxFit.cover,
+                                          placeholder: Container(
+                                            color:
+                                                isDark
+                                                    ? const Color(0xFF1E1E24)
+                                                    : Colors.grey.shade200,
+                                            child: const Center(
+                                              child: SizedBox(
+                                                width: 24,
+                                                height: 24,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                        errorWidget: const Icon(
-                                          Icons.broken_image_outlined,
-                                        ),
-                                      ),
-                                      // 업로더 텍스트 오버레이
-                                      Positioned(
-                                        bottom: AppSpacing.s4,
-                                        left: AppSpacing.s4,
-                                        right: AppSpacing.s4,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.s4,
-                                            vertical: AppSpacing.s2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.5,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            _getUploaderName(photo.uploadedBy),
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              color: Colors.white,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                          errorWidget: const Icon(
+                                            Icons.broken_image_outlined,
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        // 업로더 텍스트 오버레이
+                                        Positioned(
+                                          bottom: AppSpacing.s4,
+                                          left: AppSpacing.s4,
+                                          right: AppSpacing.s4,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.s4,
+                                              vertical: AppSpacing.s2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withValues(
+                                                alpha: 0.5,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              _getUploaderName(
+                                                photo.uploadedBy,
+                                              ),
+                                              style: const TextStyle(
+                                                fontSize: 9,
+                                                color: Colors.white,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               );

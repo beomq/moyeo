@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -33,7 +34,7 @@ class CustomButton extends StatelessWidget {
   /// true면 가로 꽉 채움(폼 하단 CTA), false면 내용 크기.
   final bool expand;
 
-  const CustomButton({
+  CustomButton({
     super.key,
     required this.text,
     required this.onPressed,
@@ -44,7 +45,7 @@ class CustomButton extends StatelessWidget {
     this.expand = true,
   }) : type = ButtonType.primary;
 
-  const CustomButton.outlined({
+  CustomButton.outlined({
     super.key,
     required this.text,
     required this.onPressed,
@@ -55,7 +56,7 @@ class CustomButton extends StatelessWidget {
     this.expand = true,
   }) : type = ButtonType.outlined;
 
-  const CustomButton.kakao({
+  CustomButton.kakao({
     super.key,
     required this.text,
     required this.onPressed,
@@ -66,7 +67,7 @@ class CustomButton extends StatelessWidget {
     this.expand = true,
   }) : type = ButtonType.kakao;
 
-  const CustomButton.google({
+  CustomButton.google({
     super.key,
     required this.text,
     required this.onPressed,
