@@ -10,6 +10,8 @@ import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
+
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 
 class MainTripCard extends ConsumerStatefulWidget {
@@ -340,6 +342,51 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       size: 16,
                     ),
                   ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class MainTripCardSkeleton extends StatelessWidget {
+  const MainTripCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s24,
+        vertical: AppSpacing.s4,
+      ),
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppCard.defaultRadius),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSkeleton(width: double.infinity, height: 220, borderRadius: 0),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s14,
+              ),
+              child: Row(
+                children: [
+                  AppSkeleton(width: 26, height: 26, borderRadius: 13),
+                  Gaps.w10,
+                  Expanded(
+                    child: AppSkeleton(
+                      width: double.infinity,
+                      height: 14,
+                      borderRadius: 6,
+                    ),
+                  ),
+                  Gaps.w8,
+                  AppSkeleton(width: 28, height: 28, borderRadius: 14),
                 ],
               ),
             ),

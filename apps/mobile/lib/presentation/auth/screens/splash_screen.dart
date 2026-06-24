@@ -23,10 +23,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Future<void> _checkAuth() async {
-    await Future.delayed(const Duration(milliseconds: 400)); // 로고 노출용 최소 딜레이
+    // 로고/브랜딩 최소 노출 시간을 보장하면서 auth 체크와 병렬 실행
+    final authRepo = ref.read(authRepositoryProvider);
+    final session = authRepo.currentSession;
+    await Future.delayed(const Duration(milliseconds: 150));
     if (!mounted) return;
 
-    final session = ref.read(authRepositoryProvider).currentSession;
     if (session != null) {
       context.go('/trips');
     } else {

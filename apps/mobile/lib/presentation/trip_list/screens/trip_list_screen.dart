@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
@@ -131,8 +130,8 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
             onRefresh:
                 () => ref.read(tripListViewModelProvider.notifier).loadTrips(),
             child: tripListState.when(
-              initial: () => const Center(child: LoadingIndicator()),
-              loading: () => const Center(child: LoadingIndicator()),
+              initial: () => _buildSkeletonBody(),
+              loading: () => _buildSkeletonBody(),
               error:
                   (message) => AppErrorState(
                     message: message,
@@ -291,6 +290,28 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildSkeletonBody() {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        AppSectionHeader(
+          title: '진행 중 / 가장 가까운 여정',
+          style: AppSectionHeaderStyle.tab,
+          isActive: true,
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s24,
+            right: AppSpacing.s24,
+            top: AppSpacing.s20,
+            bottom: AppSpacing.s12,
+          ),
+        ),
+        const MainTripCardSkeleton(),
+        NewJournalCard(onTap: _showAddTripDialog),
+        Gaps.h32,
       ],
     );
   }

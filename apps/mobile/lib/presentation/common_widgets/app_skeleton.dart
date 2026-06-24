@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+
+/// 공통 스켈레톤(셰이머) 위젯.
+///
+/// [shimmer]가 true면 좌우로 흐르는 하이라이트 효과를 적용하고,
+/// false면 정적인 [colors.border] 색상의 placeholder를 보여준다.
+///
+/// 카드 난 곳곳의 로딩 스피너 대신 실제 콘텐츠와 동일한 형태의
+/// placeholder를 노출할 때 사용한다.
+class AppSkeleton extends StatefulWidget {
+  final double? width;
+  final double? height;
+  final double borderRadius;
+  final bool shimmer;
+
+  const AppSkeleton({
+    super.key,
+    this.width,
+    this.height,
+    this.borderRadius = 8,
+    this.shimmer = true,
+  });
+
+  @override
+  State<AppSkeleton> createState() => _AppSkeletonState();
+}
+
+class _AppSkeletonState extends State<AppSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+    if (widget.shimmer) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AppSkeleton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.shimmer == oldWidget.shimmer) return;
+    if (widget.shimmer) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = colors.border;
+    final highlightColor = isDark ? colors.borderDark : colors.surface;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(widget.borderRadius),
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        color: baseColor,
+        child:
+            widget.shimmer
+                ? LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final gradientWidth = width * 2.5;
+                    return AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) {
+                        return Transform.translate(
+                          offset: Offset(
+                            -gradientWidth +
+                                (gradientWidth + width) * _controller.value,
+                            0,
+                          ),
+                          child: Container(
+                            width: gradientWidth,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [baseColor, highlightColor, baseColor],
+                                stops: const [0.0, 0.5, 1.0],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                )
+                : null,
+      ),
+    );
+  }
+}

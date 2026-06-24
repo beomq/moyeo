@@ -5,6 +5,7 @@ import 'dashboard_weather_detail_sheet.dart';
 import '../../../../data/models/trip_models.dart';
 
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
+import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
 
 class DashboardWeatherCard extends StatelessWidget {
   final TripDashboardState state;
@@ -22,36 +23,7 @@ class DashboardWeatherCard extends StatelessWidget {
     final colors = AppColors.of(context);
 
     if (state.weatherLoading) {
-      return Container(
-        height: 146,
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
-          ),
-          boxShadow:
-              isDark
-                  ? []
-                  : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-        ),
-        child: Center(
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: colors.primary,
-            ),
-          ),
-        ),
-      );
+      return _buildSkeleton(context);
     }
 
     final currentInfo = _getWeatherDesc(state.currentWeatherCode);
@@ -157,6 +129,51 @@ class DashboardWeatherCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSkeleton(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
+
+    return Container(
+      height: 146,
+      padding: AppSpacing.all16,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
+        ),
+        boxShadow:
+            isDark
+                ? []
+                : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              AppSkeleton(width: 56, height: 22, borderRadius: 6),
+              AppSkeleton(width: 20, height: 20, borderRadius: 6),
+            ],
+          ),
+          Gaps.h16,
+          AppSkeleton(width: 120, height: 26, borderRadius: 6),
+          Gaps.h8,
+          AppSkeleton(width: 90, height: 12, borderRadius: 6),
+          const Spacer(),
+          AppSkeleton(width: 110, height: 14, borderRadius: 6),
+        ],
       ),
     );
   }

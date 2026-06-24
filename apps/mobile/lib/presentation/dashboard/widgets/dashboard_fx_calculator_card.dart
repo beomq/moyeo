@@ -3,6 +3,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/currency_util.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
+import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
 
 class DashboardFxCalculatorCard extends StatelessWidget {
   final TripDashboardState state;
@@ -15,36 +16,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
     final colors = AppColors.of(context);
 
     if (state.ratesLoading) {
-      return Container(
-        height: 146,
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
-          ),
-          boxShadow:
-              isDark
-                  ? []
-                  : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-        ),
-        child: Center(
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: colors.primary,
-            ),
-          ),
-        ),
-      );
+      return _buildSkeleton(context);
     }
 
     final userBase = state.userBaseCurrency;
@@ -147,6 +119,55 @@ class DashboardFxCalculatorCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSkeleton(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppColors.of(context);
+
+    return Container(
+      height: 146,
+      padding: AppSpacing.all16,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
+        ),
+        boxShadow:
+            isDark
+                ? []
+                : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              AppSkeleton(width: 44, height: 22, borderRadius: 6),
+              AppSkeleton(width: 20, height: 20, borderRadius: 6),
+            ],
+          ),
+          Gaps.h16,
+          AppSkeleton(width: 100, height: 22, borderRadius: 6),
+          const Spacer(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              AppSkeleton(width: 90, height: 12, borderRadius: 6),
+              AppSkeleton(width: 10, height: 10, borderRadius: 6),
+            ],
+          ),
+        ],
       ),
     );
   }
