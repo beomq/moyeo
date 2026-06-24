@@ -213,78 +213,12 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                     }).toList();
                 pastList.sort((a, b) => b.endDate.compareTo(a.endDate));
 
-                return ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    AppSectionHeader(
-                      title: '진행 중 / 가장 가까운 여정',
-                      style: AppSectionHeaderStyle.tab,
-                      isActive: true,
-                      padding: const EdgeInsets.only(
-                        left: AppSpacing.s24,
-                        right: AppSpacing.s24,
-                        top: AppSpacing.s20,
-                        bottom: AppSpacing.s12,
-                      ),
-                    ),
-                    MainTripCard(trip: mainTrip, todayMidnight: todayMidnight),
-                    NewJournalCard(onTap: _showAddTripDialog),
-                    if (upcomingList.isNotEmpty) ...[
-                      AppSectionHeader(
-                        title: '다가오는 여정 (${upcomingList.length})',
-                        style: AppSectionHeaderStyle.tab,
-                        isActive: false,
-                        padding: const EdgeInsets.only(
-                          left: AppSpacing.s24,
-                          right: AppSpacing.s24,
-                          top: AppSpacing.s20,
-                          bottom: AppSpacing.s12,
-                        ),
-                      ),
-                      ...upcomingList.map(
-                        (trip) => Padding(
-                          padding: const EdgeInsets.only(
-                            left: AppSpacing.s24,
-                            right: AppSpacing.s24,
-                            bottom: AppSpacing.s16,
-                          ),
-                          child: SubTripCard(
-                            trip: trip,
-                            todayMidnight: todayMidnight,
-                            isPast: false,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (pastList.isNotEmpty) ...[
-                      AppSectionHeader(
-                        title: '지난 여정 (${pastList.length})',
-                        style: AppSectionHeaderStyle.tab,
-                        isActive: false,
-                        padding: const EdgeInsets.only(
-                          left: AppSpacing.s24,
-                          right: AppSpacing.s24,
-                          top: AppSpacing.s20,
-                          bottom: AppSpacing.s12,
-                        ),
-                      ),
-                      ...pastList.map(
-                        (trip) => Padding(
-                          padding: const EdgeInsets.only(
-                            left: AppSpacing.s24,
-                            right: AppSpacing.s24,
-                            bottom: AppSpacing.s16,
-                          ),
-                          child: SubTripCard(
-                            trip: trip,
-                            todayMidnight: todayMidnight,
-                            isPast: true,
-                          ),
-                        ),
-                      ),
-                    ],
-                    Gaps.h32,
-                  ],
+                return _buildTripList(
+                  context,
+                  mainTrip,
+                  todayMidnight,
+                  upcomingList,
+                  pastList,
                 );
               },
             ),
@@ -292,6 +226,129 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         ),
       ],
     );
+  }
+
+  Widget _buildTripList(
+    BuildContext context,
+    Trip mainTrip,
+    DateTime todayMidnight,
+    List<Trip> upcomingList,
+    List<Trip> pastList,
+  ) {
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      itemCount:
+          4 +
+          (upcomingList.isNotEmpty ? upcomingList.length + 1 : 0) +
+          (pastList.isNotEmpty ? pastList.length + 1 : 0),
+      itemBuilder:
+          (context, index) => _buildTripListItem(
+            context,
+            index,
+            mainTrip,
+            todayMidnight,
+            upcomingList,
+            pastList,
+          ),
+    );
+  }
+
+  Widget _buildTripListItem(
+    BuildContext context,
+    int index,
+    Trip mainTrip,
+    DateTime todayMidnight,
+    List<Trip> upcomingList,
+    List<Trip> pastList,
+  ) {
+    var offset = 0;
+    if (index == offset) {
+      return AppSectionHeader(
+        title: '진행 중 / 가장 가까운 여정',
+        style: AppSectionHeaderStyle.tab,
+        isActive: true,
+        padding: const EdgeInsets.only(
+          left: AppSpacing.s24,
+          right: AppSpacing.s24,
+          top: AppSpacing.s20,
+          bottom: AppSpacing.s12,
+        ),
+      );
+    }
+    offset++;
+    if (index == offset) {
+      return MainTripCard(trip: mainTrip, todayMidnight: todayMidnight);
+    }
+    offset++;
+    if (index == offset) {
+      return NewJournalCard(onTap: _showAddTripDialog);
+    }
+    offset++;
+    if (upcomingList.isNotEmpty) {
+      if (index == offset) {
+        return AppSectionHeader(
+          title: '다가오는 여정 (${upcomingList.length})',
+          style: AppSectionHeaderStyle.tab,
+          isActive: false,
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s24,
+            right: AppSpacing.s24,
+            top: AppSpacing.s20,
+            bottom: AppSpacing.s12,
+          ),
+        );
+      }
+      offset++;
+      if (index < offset + upcomingList.length) {
+        final trip = upcomingList[index - offset];
+        return Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s24,
+            right: AppSpacing.s24,
+            bottom: AppSpacing.s16,
+          ),
+          child: SubTripCard(
+            trip: trip,
+            todayMidnight: todayMidnight,
+            isPast: false,
+          ),
+        );
+      }
+      offset += upcomingList.length;
+    }
+    if (pastList.isNotEmpty) {
+      if (index == offset) {
+        return AppSectionHeader(
+          title: '지난 여정 (${pastList.length})',
+          style: AppSectionHeaderStyle.tab,
+          isActive: false,
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s24,
+            right: AppSpacing.s24,
+            top: AppSpacing.s20,
+            bottom: AppSpacing.s12,
+          ),
+        );
+      }
+      offset++;
+      if (index < offset + pastList.length) {
+        final trip = pastList[index - offset];
+        return Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s24,
+            right: AppSpacing.s24,
+            bottom: AppSpacing.s16,
+          ),
+          child: SubTripCard(
+            trip: trip,
+            todayMidnight: todayMidnight,
+            isPast: true,
+          ),
+        );
+      }
+      offset += pastList.length;
+    }
+    return Gaps.h32;
   }
 
   Widget _buildSkeletonBody() {

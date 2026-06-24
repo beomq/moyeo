@@ -91,14 +91,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           .read(
             tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
           )
-          .initialize(
-            widget.workspace.schedules
-                .where(
-                  (item) =>
-                      item.status == 'confirmed' || item.status == 'wishlist',
-                )
-                .toList(),
-          );
+          .initialize(widget.workspace.schedules);
     });
   }
 
@@ -132,7 +125,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   }
 
   WorkspaceMemo get _memo => WorkspaceMemo(widget.workspace);
-
 
   Future<void> _voteOnWishlistPlace(String scheduleId, bool vote) async {
     if (_currentUserId == null) return;
@@ -207,9 +199,10 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         isWishlistSelected
             ? ref.watch(wishlistSchedulesProvider(widget.workspace.trip.id))
             : ref.watch(
-              daySchedulesProvider(
-                "${widget.workspace.trip.id}_$_selectedDate",
-              ),
+              daySchedulesProvider((
+                tripId: widget.workspace.trip.id,
+                dayKey: _selectedDate,
+              )),
             );
     final memo =
         ref.watch(workspaceMemoProvider(widget.workspace.trip.id)) ??
@@ -261,5 +254,3 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     );
   }
 }
-
-

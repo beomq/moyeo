@@ -203,6 +203,92 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     _showPurchaseCompleteDialog(context, item);
   }
 
+  Widget _buildShoppingList(
+    BuildContext context,
+    List<ShoppingItem> pendingItems,
+    List<ShoppingItem> purchasedItems,
+  ) {
+    return ListView.builder(
+      key: PageStorageKey(
+        'shopping_list_${widget.workspace.trip.id}_$_selectedCategory',
+      ),
+      primary: true,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s16,
+        AppSpacing.s16,
+        AppSpacing.s16,
+        96,
+      ),
+      itemCount:
+          (pendingItems.isNotEmpty ? pendingItems.length + 1 : 0) +
+          (purchasedItems.isNotEmpty ? purchasedItems.length + 1 : 0) +
+          (pendingItems.isNotEmpty && purchasedItems.isNotEmpty ? 1 : 0),
+      itemBuilder:
+          (context, index) => _buildShoppingListItem(
+            context,
+            index,
+            pendingItems,
+            purchasedItems,
+          ),
+    );
+  }
+
+  Widget _buildShoppingListItem(
+    BuildContext context,
+    int index,
+    List<ShoppingItem> pendingItems,
+    List<ShoppingItem> purchasedItems,
+  ) {
+    var offset = 0;
+    if (pendingItems.isNotEmpty) {
+      if (index == offset) {
+        return AppSectionHeader(
+          title: '살 것 (${pendingItems.length})',
+          style: AppSectionHeaderStyle.caption,
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s4,
+            bottom: AppSpacing.s8,
+          ),
+        );
+      }
+      offset++;
+      if (index < offset + pendingItems.length) {
+        final item = pendingItems[index - offset];
+        return ShoppingItemCard(
+          item: item,
+          onTap: () => _showDetailDialog(context, item),
+          onPurchasedToggle: () => _onPurchasedToggle(item),
+        );
+      }
+      offset += pendingItems.length;
+    }
+    if (pendingItems.isNotEmpty && purchasedItems.isNotEmpty) {
+      if (index == offset) return Gaps.h24;
+      offset++;
+    }
+    if (purchasedItems.isNotEmpty) {
+      if (index == offset) {
+        return AppSectionHeader(
+          title: '구매 완료 (${purchasedItems.length})',
+          style: AppSectionHeaderStyle.caption,
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s4,
+            bottom: AppSpacing.s8,
+          ),
+        );
+      }
+      offset++;
+      final item = purchasedItems[index - offset];
+      return ShoppingItemCard(
+        item: item,
+        onTap: () => _showDetailDialog(context, item),
+        onPurchasedToggle: () => _onPurchasedToggle(item),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tripId = widget.workspace.trip.id;
@@ -284,61 +370,10 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                           icon: Icons.shopping_cart_outlined,
                           title: '쇼핑 목록이 비어있습니다.',
                         )
-                        : SingleChildScrollView(
-                          key: PageStorageKey(
-                            'shopping_list_${widget.workspace.trip.id}_$_selectedCategory',
-                          ),
-                          primary: true,
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.s16,
-                            AppSpacing.s16,
-                            AppSpacing.s16,
-                            96,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (pendingItems.isNotEmpty) ...[
-                                AppSectionHeader(
-                                  title: '살 것 (${pendingItems.length})',
-                                  style: AppSectionHeaderStyle.caption,
-                                  padding: const EdgeInsets.only(
-                                    left: AppSpacing.s4,
-                                    bottom: AppSpacing.s8,
-                                  ),
-                                ),
-                                ...pendingItems.map(
-                                  (item) => ShoppingItemCard(
-                                    item: item,
-                                    onTap:
-                                        () => _showDetailDialog(context, item),
-                                    onPurchasedToggle:
-                                        () => _onPurchasedToggle(item),
-                                  ),
-                                ),
-                              ],
-                              if (purchasedItems.isNotEmpty) ...[
-                                Gaps.h24,
-                                AppSectionHeader(
-                                  title: '구매 완료 (${purchasedItems.length})',
-                                  style: AppSectionHeaderStyle.caption,
-                                  padding: const EdgeInsets.only(
-                                    left: AppSpacing.s4,
-                                    bottom: AppSpacing.s8,
-                                  ),
-                                ),
-                                ...purchasedItems.map(
-                                  (item) => ShoppingItemCard(
-                                    item: item,
-                                    onTap:
-                                        () => _showDetailDialog(context, item),
-                                    onPurchasedToggle:
-                                        () => _onPurchasedToggle(item),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                        : _buildShoppingList(
+                          context,
+                          pendingItems,
+                          purchasedItems,
                         ),
               ),
             ],

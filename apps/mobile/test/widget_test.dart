@@ -149,15 +149,15 @@ void main() {
       routes: [
         GoRoute(
           path: '/trips/:tripId',
-          builder: (context, state) => Scaffold(
-            body: TripScheduleTab(workspace: scheduleWorkspace()),
-          ),
+          builder:
+              (context, state) => Scaffold(
+                body: TripScheduleTab(workspace: scheduleWorkspace()),
+              ),
           routes: [
             GoRoute(
               path: 'schedule/reorder',
-              builder: (context, state) => const Scaffold(
-                body: Text('일정 순서 변경'),
-              ),
+              builder:
+                  (context, state) => const Scaffold(body: Text('일정 순서 변경')),
             ),
           ],
         ),
@@ -169,10 +169,7 @@ void main() {
         currentUserProvider.overrideWith((ref) => currentUser),
         tripScheduleViewModelProvider.overrideWith(_TestScheduleViewModel.new),
       ],
-      child: MaterialApp.router(
-        theme: lightTheme,
-        routerConfig: router,
-      ),
+      child: MaterialApp.router(theme: lightTheme, routerConfig: router),
     );
   }
 
@@ -377,7 +374,12 @@ void main() {
     await tester.drag(find.text('음식 01'), const Offset(0, -500));
     await tester.pumpAndSettle();
 
-    final BuildContext context = tester.element(find.byType(SingleChildScrollView));
+    final BuildContext context = tester.element(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ListView && widget.scrollDirection == Axis.vertical,
+      ),
+    );
     final controller = PrimaryScrollController.of(context);
     expect(controller.offset, greaterThan(0));
 
@@ -413,6 +415,15 @@ void main() {
 
     // Then: the tab reflects the updated workspace even though provider state
     // was already non-empty.
+    final BuildContext context = tester.element(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ListView && widget.scrollDirection == Axis.vertical,
+      ),
+    );
+    final controller = PrimaryScrollController.of(context);
+    controller.jumpTo(999999);
+    await tester.pumpAndSettle();
     expect(find.text('선물 17'), findsOneWidget);
   });
 }
