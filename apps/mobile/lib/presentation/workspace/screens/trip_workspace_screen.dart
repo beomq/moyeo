@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/screens/trip_dashboard_tab.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
@@ -26,23 +27,12 @@ class TripWorkspaceScreen extends ConsumerStatefulWidget {
 class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
   int _selectedIndex = 1; // 기본선택: '일정' 탭 (시안 이미지 기준)
   late ScrollController _scrollController;
-  double _scrollOffset = 0.0;
+  bool _didPreWarmDashboard = false;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      if (!mounted) return;
-      final route = ModalRoute.of(context);
-      if (route != null && !route.isCurrent) return;
-
-      if (_scrollController.hasClients) {
-        setState(() {
-          _scrollOffset = _scrollController.offset;
-        });
-      }
-    });
   }
 
   @override
@@ -88,6 +78,17 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
             body: Center(child: LoadingIndicator(message: '여행 정보를 불러오는 중...')),
           ),
       success: (workspace) {
+        if (!_didPreWarmDashboard) {
+          _didPreWarmDashboard = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              ref
+                  .read(tripDashboardViewModelProvider(widget.tripId).notifier)
+                  .initialize(workspace);
+            }
+          });
+        }
+
         final colors = AppColors.of(context);
         // 오늘 날짜 기준 D-Day 계산
         final now = DateTime.now();
@@ -123,7 +124,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                   workspace: workspace,
                   dDayText: dDayText,
                   isOwner: isOwner,
-                  scrollOffset: _scrollOffset,
+                  scrollController: _scrollController,
                   selectedIndex: _selectedIndex,
                   onTabSelected: (index) {
                     setState(() {
