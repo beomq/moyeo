@@ -154,133 +154,137 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     final userBaseCurrency = dashboardState.userBaseCurrency;
     final colors = AppColors.of(context);
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          // 1. 상단 제어 바
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s20,
-                vertical: AppSpacing.s12,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '경비 지출 내역',
-                    style: AppTextStyles.caption.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: colors.textSecondary,
-                    ),
+    return Material(
+      color: colors.background,
+      child: Stack(
+        children: [
+          CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              // 1. 상단 제어 바
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s20,
+                    vertical: AppSpacing.s12,
                   ),
-                ],
-              ),
-            ),
-          ),
-
-          // 1.5 프리미엄 실시간 정산 현황판 카드 (별도 위젯으로 추출)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s16,
-                0,
-                AppSpacing.s16,
-                AppSpacing.s12,
-              ),
-              child: ExpensesSettlementCard(
-                workspace: widget.workspace,
-                onSettleAll: _settleAllExpenses,
-              ),
-            ),
-          ),
-
-          // 2. 정산 탭 필터 칩 바
-          SliverToBoxAdapter(
-            child: Container(
-              height: 48,
-              margin: const EdgeInsets.only(bottom: AppSpacing.s8),
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s16,
-                  vertical: AppSpacing.s8,
-                ),
-                children: [
-                  _buildTabChip('all', '전체 (${expenses.length})'),
-                  _buildTabChip(
-                    'unsplit',
-                    '정산 전 (${expenses.where((e) => !e.isDeposit && (e.settlementStatus ?? 'unsplit') != 'settled').length})',
-                  ),
-                  _buildTabChip(
-                    'settled',
-                    '정산 완료 (${expenses.where((e) => e.settlementStatus == 'settled').length})',
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 4. 경비 지출 리스트 영역
-          filteredExpenses.isEmpty
-              ? SliverFillRemaining(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(
-                        Icons.receipt_long,
-                        size: 48,
-                        color: Colors.grey,
-                      ),
-                      Gaps.h12,
                       Text(
-                        _activeTab == 'unsplit'
-                            ? '정산 전 경비가 없습니다.'
-                            : _activeTab == 'settled'
-                            ? '정산 완료된 경비가 없습니다.'
-                            : '등록된 지출 내역이 없습니다.',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.of(context).textSecondary,
-                          fontSize: 14,
+                        '경비 지출 내역',
+                        style: AppTextStyles.caption.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-              )
-              : SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s16,
-                  AppSpacing.s8,
-                  AppSpacing.s16,
-                  0,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final expense = filteredExpenses[index];
-                    return ExpenseItemCard(
-                      expense: expense,
-                      workspace: widget.workspace,
-                      userBaseCurrency: userBaseCurrency,
-                      rates: dashboardState.rates,
-                    );
-                  }, childCount: filteredExpenses.length),
+              ),
+
+              // 1.5 프리미엄 실시간 정산 현황판 카드 (별도 위젯으로 추출)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16,
+                    0,
+                    AppSpacing.s16,
+                    AppSpacing.s12,
+                  ),
+                  child: ExpensesSettlementCard(
+                    workspace: widget.workspace,
+                    onSettleAll: _settleAllExpenses,
+                  ),
                 ),
               ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: MediaQuery.paddingOf(context).bottom + AppSpacing.s12,
-            ),
+
+              // 2. 정산 탭 필터 칩 바
+              SliverToBoxAdapter(
+                child: Container(
+                  height: 48,
+                  margin: const EdgeInsets.only(bottom: AppSpacing.s8),
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s16,
+                      vertical: AppSpacing.s8,
+                    ),
+                    children: [
+                      _buildTabChip('all', '전체 (${expenses.length})'),
+                      _buildTabChip(
+                        'unsplit',
+                        '정산 전 (${expenses.where((e) => !e.isDeposit && (e.settlementStatus ?? 'unsplit') != 'settled').length})',
+                      ),
+                      _buildTabChip(
+                        'settled',
+                        '정산 완료 (${expenses.where((e) => e.settlementStatus == 'settled').length})',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 4. 경비 지출 리스트 영역
+              filteredExpenses.isEmpty
+                  ? SliverFillRemaining(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.receipt_long,
+                            size: 48,
+                            color: Colors.grey,
+                          ),
+                          Gaps.h12,
+                          Text(
+                            _activeTab == 'unsplit'
+                                ? '정산 전 경비가 없습니다.'
+                                : _activeTab == 'settled'
+                                ? '정산 완료된 경비가 없습니다.'
+                                : '등록된 지출 내역이 없습니다.',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.of(context).textSecondary,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  : SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.s16,
+                      AppSpacing.s8,
+                      AppSpacing.s16,
+                      0,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final expense = filteredExpenses[index];
+                        return ExpenseItemCard(
+                          expense: expense,
+                          workspace: widget.workspace,
+                          userBaseCurrency: userBaseCurrency,
+                          rates: dashboardState.rates,
+                        );
+                      }, childCount: filteredExpenses.length),
+                    ),
+                  ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: MediaQuery.paddingOf(context).bottom + AppSpacing.s12,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      floatingActionButton:
-          (!_isViewer)
-              ? FloatingActionButton(
+          if (!_isViewer)
+            Positioned(
+              right: AppSpacing.s16,
+              bottom: AppSpacing.s16,
+              child: FloatingActionButton(
                 heroTag: 'expenses_fab_${widget.workspace.trip.id}',
                 onPressed: () {
                   GoRouter.of(
@@ -289,8 +293,10 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                 },
                 backgroundColor: colors.primary,
                 child: const Icon(Icons.add, color: Colors.white),
-              )
-              : null,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

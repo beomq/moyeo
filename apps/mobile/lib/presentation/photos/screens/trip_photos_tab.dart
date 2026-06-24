@@ -254,13 +254,13 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
     );
     final isViewer = currentUserMember.role == 'viewer';
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: Stack(
+    return Material(
+      color: colors.background,
+      child: Stack(
         children: [
           Column(
             children: [
-              // 상단 제어 바 (공유된 사진 정보만 표기, 추가는 FAB로 이전)
+              // 상단 제어 바 (공유된 사진 정볼만 표기, 추가는 FAB로 이전)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.s20,
@@ -457,11 +457,11 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                 child: LoadingIndicator(message: '사진을 압축하고 업로드하는 중...'),
               ),
             ),
-        ],
-      ),
-      floatingActionButton:
-          (!isViewer && !_isUploading)
-              ? FloatingActionButton(
+          if (!isViewer && !_isUploading)
+            Positioned(
+              right: AppSpacing.s16,
+              bottom: AppSpacing.s16,
+              child: FloatingActionButton(
                 heroTag: 'photos_fab_${widget.workspace.trip.id}',
                 onPressed: _showPickerDialog,
                 backgroundColor: colors.primary,
@@ -470,8 +470,10 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                   borderRadius: AppDecorations.borderLarge,
                 ),
                 child: const Icon(Icons.add_a_photo),
-              )
-              : null,
+              ),
+            ),
+        ],
+      ),
     );
   }
 
