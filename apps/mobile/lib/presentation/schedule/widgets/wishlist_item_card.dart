@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/config.dart';
 import '../../../../core/constants.dart';
@@ -8,6 +7,7 @@ import '../../../../core/theme/app_borders.dart';
 import '../../../../core/util/storage_url.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class WishlistItemCard extends StatelessWidget {
   final ScheduleItem schedule;
@@ -110,8 +110,9 @@ class WishlistItemCard extends StatelessWidget {
                   backgroundColor: colors.border,
                   backgroundImage:
                       avatarUrl != null && avatarUrl.isNotEmpty
-                          ? CachedNetworkImageProvider(
-                            toPublicStorageUrl(avatarUrl),
+                          ? AppNetworkImage.circleAvatarProvider(
+                            imageUrl: toPublicStorageUrl(avatarUrl),
+                            radius: 9,
                           )
                           : null,
                   child:
@@ -239,18 +240,16 @@ class WishlistItemCard extends StatelessWidget {
                   color: colors.background,
                   child:
                       placeImageUrl != null
-                          ? CachedNetworkImage(
+                          ? AppNetworkImage(
                             imageUrl: placeImageUrl,
+                            width: 70,
+                            height: 70,
                             fit: BoxFit.cover,
-                            placeholder:
-                                (context, url) =>
-                                    Container(color: colors.background),
-                            errorWidget:
-                                (context, url, error) =>
-                                    _buildPlaceIconPlaceholder(
-                                      linkedPlace?.category,
-                                      colors,
-                                    ),
+                            placeholder: Container(color: colors.background),
+                            errorWidget: _buildPlaceIconPlaceholder(
+                              linkedPlace?.category,
+                              colors,
+                            ),
                           )
                           : _buildPlaceIconPlaceholder(
                             linkedPlace?.category,

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -369,30 +369,37 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
-                                      CachedNetworkImage(
+                                      AppNetworkImage(
                                         imageUrl: photo.thumbnailUrl,
+                                        width:
+                                            (MediaQuery.of(context).size.width -
+                                                AppSpacing.s12 * 2 -
+                                                AppSpacing.s8 * 2) /
+                                            3,
+                                        height:
+                                            (MediaQuery.of(context).size.width -
+                                                AppSpacing.s12 * 2 -
+                                                AppSpacing.s8 * 2) /
+                                            3,
                                         fit: BoxFit.cover,
-                                        placeholder:
-                                            (context, url) => Container(
-                                              color:
-                                                  isDark
-                                                      ? const Color(0xFF1E1E24)
-                                                      : Colors.grey.shade200,
-                                              child: const Center(
-                                                child: SizedBox(
-                                                  width: 24,
-                                                  height: 24,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                      ),
-                                                ),
+                                        placeholder: Container(
+                                          color:
+                                              isDark
+                                                  ? const Color(0xFF1E1E24)
+                                                  : Colors.grey.shade200,
+                                          child: const Center(
+                                            child: SizedBox(
+                                              width: 24,
+                                              height: 24,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
                                               ),
                                             ),
-                                        errorWidget:
-                                            (context, url, error) => const Icon(
-                                              Icons.broken_image_outlined,
-                                            ),
+                                          ),
+                                        ),
+                                        errorWidget: const Icon(
+                                          Icons.broken_image_outlined,
+                                        ),
                                       ),
                                       // 업로더 텍스트 오버레이
                                       Positioned(
@@ -490,17 +497,15 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
               ),
               body: Center(
                 child: InteractiveViewer(
-                  child: CachedNetworkImage(
+                  child: AppNetworkImage.fullRes(
                     imageUrl: photo.displayUrl,
                     fit: BoxFit.contain,
-                    placeholder:
-                        (context, url) => const CircularProgressIndicator(),
-                    errorWidget:
-                        (context, url, error) => const Icon(
-                          Icons.broken_image,
-                          size: 64,
-                          color: Colors.white70,
-                        ),
+                    placeholder: const CircularProgressIndicator(),
+                    errorWidget: const Icon(
+                      Icons.broken_image,
+                      size: 64,
+                      color: Colors.white70,
+                    ),
                   ),
                 ),
               ),

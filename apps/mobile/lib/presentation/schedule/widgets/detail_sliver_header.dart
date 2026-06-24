@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -12,6 +11,7 @@ import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.d
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/edit_schedule_bottom_sheet.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class DetailSliverHeader extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -195,18 +195,16 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
           fit: StackFit.expand,
           children: [
             if (widget.heroImageUrl != null)
-              CachedNetworkImage(
+              AppNetworkImage(
                 imageUrl: widget.heroImageUrl!,
+                width: MediaQuery.of(context).size.width,
+                height: 260.0,
                 fit: BoxFit.cover,
-                placeholder:
-                    (context, url) => Container(
-                      color:
-                          isDark
-                              ? AppCard.darkElevatedSurface
-                              : colors.background,
-                    ),
-                errorWidget:
-                    (context, url, err) => Container(color: colors.primary),
+                placeholder: Container(
+                  color:
+                      isDark ? AppCard.darkElevatedSurface : colors.background,
+                ),
+                errorWidget: Container(color: colors.primary),
               )
             else
               Container(color: colors.primary),

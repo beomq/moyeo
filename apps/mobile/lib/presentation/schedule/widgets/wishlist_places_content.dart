@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
@@ -16,6 +15,7 @@ import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_filter_chips.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_item_card.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class WishlistPlacesContent extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -349,22 +349,21 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                               return ListTile(
                                 leading: ClipRRect(
                                   borderRadius: AppDecorations.borderSmall,
-                                  child: CachedNetworkImage(
+                                  child: AppNetworkImage(
                                     imageUrl: finalPhoto,
                                     width: 40,
                                     height: 40,
                                     fit: BoxFit.cover,
-                                    errorWidget:
-                                        (context, url, err) => Container(
-                                          width: 40,
-                                          height: 40,
-                                          color: colors.border,
-                                          child: Icon(
-                                            Icons.place_outlined,
-                                            size: 18,
-                                            color: colors.textLight,
-                                          ),
-                                        ),
+                                    errorWidget: Container(
+                                      width: 40,
+                                      height: 40,
+                                      color: colors.border,
+                                      child: Icon(
+                                        Icons.place_outlined,
+                                        size: 18,
+                                        color: colors.textLight,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 title: Text(

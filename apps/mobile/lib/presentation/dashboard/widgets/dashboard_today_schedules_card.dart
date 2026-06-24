@@ -4,6 +4,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../common_widgets/app_network_image.dart';
 
 class DashboardTodaySchedulesCard extends StatelessWidget {
   final TripWorkspace workspace;
@@ -279,15 +280,15 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                           color: colors.surface,
                           child:
                               placeImageUrl != null
-                                  ? Image.network(
-                                    placeImageUrl,
+                                  ? AppNetworkImage(
+                                    imageUrl: placeImageUrl,
+                                    width: 60,
+                                    height: 60,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return _buildPlaceIconPlaceholder(
-                                        context,
-                                        place?.category,
-                                      );
-                                    },
+                                    errorWidget: _buildPlaceIconPlaceholder(
+                                      context,
+                                      place?.category,
+                                    ),
                                   )
                                   : _buildPlaceIconPlaceholder(
                                     context,

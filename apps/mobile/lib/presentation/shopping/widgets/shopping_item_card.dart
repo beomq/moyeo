@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -111,23 +111,21 @@ class ShoppingItemCard extends StatelessWidget {
                       borderRadius: AppDecorations.borderMedium,
                       child:
                           imageUrl != null && imageUrl.isNotEmpty
-                              ? CachedNetworkImage(
+                              ? AppNetworkImage(
                                 imageUrl: imageUrl,
                                 width: 64,
                                 height: 64,
                                 fit: BoxFit.cover,
-                                placeholder:
-                                    (_, __) => Container(
-                                      width: 64,
-                                      height: 64,
-                                      color: colors.catBackground,
-                                      child: Icon(
-                                        Icons.image,
-                                        color: colors.textSecondary,
-                                      ),
-                                    ),
-                                errorWidget:
-                                    (_, __, ___) => _buildCategoryIcon(context),
+                                placeholder: Container(
+                                  width: 64,
+                                  height: 64,
+                                  color: colors.catBackground,
+                                  child: Icon(
+                                    Icons.image,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                                errorWidget: _buildCategoryIcon(context),
                               )
                               : _buildCategoryIcon(context),
                     ),

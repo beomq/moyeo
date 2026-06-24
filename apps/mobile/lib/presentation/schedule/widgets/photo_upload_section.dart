@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
@@ -9,6 +8,7 @@ import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class PhotoUploadSection extends ConsumerStatefulWidget {
   final String tripId;
@@ -174,75 +174,77 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
               ),
             )
           else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: widget.associatedPhotos.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-              ),
-              itemBuilder: (context, idx) {
-                final photo = widget.associatedPhotos[idx];
-                final imageUrl =
-                    photo.thumbnailUrl.isNotEmpty
-                        ? photo.thumbnailUrl
-                        : photo.displayUrl;
-                final fullImageUrl =
-                    photo.displayUrl.isNotEmpty
-                        ? photo.displayUrl
-                        : photo.thumbnailUrl;
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final thumbSize = (constraints.maxWidth - 8 * 2) / 3;
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: widget.associatedPhotos.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemBuilder: (context, idx) {
+                    final photo = widget.associatedPhotos[idx];
+                    final imageUrl =
+                        photo.thumbnailUrl.isNotEmpty
+                            ? photo.thumbnailUrl
+                            : photo.displayUrl;
+                    final fullImageUrl =
+                        photo.displayUrl.isNotEmpty
+                            ? photo.displayUrl
+                            : photo.thumbnailUrl;
 
-                return GestureDetector(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder:
-                          (context) => Dialog(
-                            backgroundColor: Colors.transparent,
-                            insetPadding: EdgeInsets.all(AppSpacing.s10),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                InteractiveViewer(
-                                  child: CachedNetworkImage(
-                                    imageUrl: fullImageUrl,
-                                    placeholder:
-                                        (context, url) => const Center(
+                    return GestureDetector(
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder:
+                              (context) => Dialog(
+                                backgroundColor: Colors.transparent,
+                                insetPadding: EdgeInsets.all(AppSpacing.s10),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    InteractiveViewer(
+                                      child: AppNetworkImage.fullRes(
+                                        imageUrl: fullImageUrl,
+                                        placeholder: const Center(
                                           child: CircularProgressIndicator(),
                                         ),
-                                    errorWidget:
-                                        (context, url, error) =>
-                                            const Icon(Icons.error),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 10,
-                                  right: 10,
-                                  child: CircleAvatar(
-                                    backgroundColor: Colors.black54,
-                                    child: IconButton(
-                                      icon: const Icon(
-                                        Icons.close,
-                                        color: Colors.white,
+                                        errorWidget: const Icon(Icons.error),
                                       ),
-                                      onPressed: () => Navigator.pop(context),
                                     ),
-                                  ),
+                                    Positioned(
+                                      top: 10,
+                                      right: 10,
+                                      child: CircleAvatar(
+                                        backgroundColor: Colors.black54,
+                                        child: IconButton(
+                                          icon: const Icon(
+                                            Icons.close,
+                                            color: Colors.white,
+                                          ),
+                                          onPressed:
+                                              () => Navigator.pop(context),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
-                    );
-                  },
-                  child: ClipRRect(
-                    borderRadius: AppDecorations.borderMedium,
-                    child: CachedNetworkImage(
-                      imageUrl: imageUrl,
-                      fit: BoxFit.cover,
-                      placeholder:
-                          (context, url) => Container(
+                              ),
+                        );
+                      },
+                      child: ClipRRect(
+                        borderRadius: AppDecorations.borderMedium,
+                        child: AppNetworkImage(
+                          imageUrl: imageUrl,
+                          width: thumbSize,
+                          height: thumbSize,
+                          fit: BoxFit.cover,
+                          placeholder: Container(
                             color:
                                 isDark
                                     ? AppCard.darkElevatedSurface
@@ -257,13 +259,14 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                               ),
                             ),
                           ),
-                      errorWidget:
-                          (context, url, error) => Container(
+                          errorWidget: Container(
                             color: colors.border,
                             child: const Icon(Icons.broken_image),
                           ),
-                    ),
-                  ),
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),

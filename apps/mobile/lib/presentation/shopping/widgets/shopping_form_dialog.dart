@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
@@ -158,18 +158,20 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     if (imageUrl != null && imageUrl.isNotEmpty) {
       return ClipRRect(
         borderRadius: AppDecorations.borderLarge,
-        child: CachedNetworkImage(
-          imageUrl: imageUrl,
-          height: 160,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          placeholder:
-              (_, __) => Container(
+        child: LayoutBuilder(
+          builder:
+              (context, constraints) => AppNetworkImage(
+                imageUrl: imageUrl,
+                width: constraints.maxWidth,
                 height: 160,
-                color: colors.catBackground,
-                child: Icon(Icons.image, color: colors.textSecondary),
+                fit: BoxFit.cover,
+                placeholder: Container(
+                  height: 160,
+                  color: colors.catBackground,
+                  child: Icon(Icons.image, color: colors.textSecondary),
+                ),
+                errorWidget: _buildImagePlaceholder(context),
               ),
-          errorWidget: (_, __, ___) => _buildImagePlaceholder(context),
         ),
       );
     }

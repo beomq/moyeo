@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/core/util/avatar_helper.dart';
 
 /// 공통 아바타 위젯.
@@ -31,7 +32,13 @@ class AppAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: backgroundColor ?? colors.primary.withAlpha(30),
-      backgroundImage: hasImage ? NetworkImage(resolvedUrl) : null,
+      backgroundImage:
+          hasImage
+              ? AppNetworkImage.circleAvatarProvider(
+                imageUrl: resolvedUrl,
+                radius: radius,
+              )
+              : null,
       child:
           hasImage
               ? null

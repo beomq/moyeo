@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
 
 class GooglePlaceInfo {
@@ -233,22 +233,21 @@ class _GooglePlaceSearchSectionState
                     ),
                     leading: ClipRRect(
                       borderRadius: AppDecorations.borderSmall,
-                      child: CachedNetworkImage(
+                      child: AppNetworkImage(
                         imageUrl: finalPhoto,
                         width: 36,
                         height: 36,
                         fit: BoxFit.cover,
-                        errorWidget:
-                            (context, url, err) => Container(
-                              width: 36,
-                              height: 36,
-                              color: colors.border,
-                              child: Icon(
-                                Icons.place_outlined,
-                                size: 16,
-                                color: colors.textLight,
-                              ),
-                            ),
+                        errorWidget: Container(
+                          width: 36,
+                          height: 36,
+                          color: colors.border,
+                          child: Icon(
+                            Icons.place_outlined,
+                            size: 16,
+                            color: colors.textLight,
+                          ),
+                        ),
                       ),
                     ),
                     title: Text(

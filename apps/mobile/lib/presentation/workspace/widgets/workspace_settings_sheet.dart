@@ -17,6 +17,7 @@ import 'package:moyeo/core/util/storage_url.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 void showWorkspaceSettingsDialog(
   BuildContext context,
@@ -440,20 +441,27 @@ void showWorkspaceSettingsDialog(
                                               ),
                                             ),
                                       )
-                                      : Image.network(
-                                        getCoverImageUrl(
-                                          existingCoverPath ?? '',
-                                        ),
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (_, __, ___) => Container(
-                                              decoration: BoxDecoration(
-                                                color: colors.catBackground,
+                                      : LayoutBuilder(
+                                        builder:
+                                            (
+                                              context,
+                                              constraints,
+                                            ) => AppNetworkImage(
+                                              imageUrl: getCoverImageUrl(
+                                                existingCoverPath ?? '',
                                               ),
-                                              child: Center(
-                                                child: Icon(
-                                                  Icons.broken_image,
-                                                  color: colors.textSecondary,
+                                              width: constraints.maxWidth,
+                                              height: 120,
+                                              fit: BoxFit.cover,
+                                              errorWidget: Container(
+                                                decoration: BoxDecoration(
+                                                  color: colors.catBackground,
+                                                ),
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.broken_image,
+                                                    color: colors.textSecondary,
+                                                  ),
                                                 ),
                                               ),
                                             ),

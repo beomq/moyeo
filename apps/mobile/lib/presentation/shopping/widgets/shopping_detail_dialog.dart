@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -104,23 +104,26 @@ class ShoppingDetailDialog extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 child:
                     imageUrl != null && imageUrl.isNotEmpty
-                        ? CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          height: 220,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          placeholder:
-                              (_, __) => Container(
+                        ? LayoutBuilder(
+                          builder:
+                              (context, constraints) => AppNetworkImage(
+                                imageUrl: imageUrl,
+                                width: constraints.maxWidth,
                                 height: 220,
-                                color: colors.catBackground,
-                                child: Icon(
-                                  Icons.image,
-                                  color: colors.textSecondary,
+                                fit: BoxFit.cover,
+                                placeholder: Container(
+                                  height: 220,
+                                  color: colors.catBackground,
+                                  child: Icon(
+                                    Icons.image,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                                errorWidget: _buildImagePlaceholder(
+                                  context,
+                                  height: 220,
                                 ),
                               ),
-                          errorWidget:
-                              (_, __, ___) =>
-                                  _buildImagePlaceholder(context, height: 220),
                         )
                         : _buildImagePlaceholder(context, height: 220),
               ),

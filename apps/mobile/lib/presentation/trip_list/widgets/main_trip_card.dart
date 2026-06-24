@@ -9,6 +9,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 
 class MainTripCard extends ConsumerStatefulWidget {
@@ -173,20 +174,20 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                   ),
                   child:
                       imageUrl != null && imageUrl.isNotEmpty
-                          ? Image.network(
-                            imageUrl,
-                            width: double.infinity,
+                          ? AppNetworkImage(
+                            imageUrl: imageUrl,
+                            width:
+                                MediaQuery.of(context).size.width -
+                                AppSpacing.s24 * 2,
                             height: 220,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Center(
-                                child: Icon(
-                                  Icons.flight_takeoff,
-                                  size: 48,
-                                  color: Colors.white,
-                                ),
-                              );
-                            },
+                            errorWidget: const Center(
+                              child: Icon(
+                                Icons.flight_takeoff,
+                                size: 48,
+                                color: Colors.white,
+                              ),
+                            ),
                           )
                           : const Center(
                             child: Icon(

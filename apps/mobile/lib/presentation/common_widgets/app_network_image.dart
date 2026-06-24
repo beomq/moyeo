@@ -1,0 +1,123 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+/// 공통 네트워크 이미지 위젯.
+///
+/// [CachedNetworkImage]를 감싸 메모리 캐시 크기를 논리 픽셀 * 디바이스 픽셀 비율로
+/// 자동 계산해주며, `file://` 접두사를 가진 로컬 경로도 동일한 인터페이스로
+/// 표시할 수 있다.
+class AppNetworkImage extends StatelessWidget {
+  final String imageUrl;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final BorderRadius? borderRadius;
+  final Widget? placeholder;
+  final Widget? errorWidget;
+  final bool fullRes;
+
+  const AppNetworkImage({
+    super.key,
+    required this.imageUrl,
+    this.width,
+    this.height,
+    this.fit = BoxFit.cover,
+    this.borderRadius,
+    this.placeholder,
+    this.errorWidget,
+    this.fullRes = false,
+  });
+
+  /// 풀 해상도 이미지가 필요한 경우(예: 전체 화면 확대/축소 뷰어) 사용한다.
+  const AppNetworkImage.fullRes({
+    super.key,
+    required this.imageUrl,
+    this.width,
+    this.height,
+    this.fit = BoxFit.cover,
+    this.borderRadius,
+    this.placeholder,
+    this.errorWidget,
+  }) : fullRes = true;
+
+  /// [CircleAvatar.backgroundImage]용 프로바이더.
+  ///
+  /// 아바타 크기(radius)에 맞게 캐시 크기를 조정해 메모리를 절약한다.
+  static ImageProvider circleAvatarProvider({
+    required String imageUrl,
+    required double radius,
+  }) {
+    final view = PlatformDispatcher.instance.views.firstOrNull;
+    final dpr = view?.devicePixelRatio ?? 1.0;
+    final cacheSize = (radius * 2 * dpr).ceil();
+    return CachedNetworkImageProvider(
+      imageUrl,
+      maxWidth: cacheSize,
+      maxHeight: cacheSize,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _buildImage(context);
+
+    if (borderRadius != null) {
+      return ClipRRect(borderRadius: borderRadius!, child: image);
+    }
+    return image;
+  }
+
+  Widget _buildImage(BuildContext context) {
+    final int? cacheWidth;
+    final int? cacheHeight;
+    if (fullRes) {
+      cacheWidth = null;
+      cacheHeight = null;
+    } else {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      cacheWidth =
+          width != null && width! < double.infinity
+              ? (width! * dpr).ceil()
+              : null;
+      cacheHeight =
+          height != null && height! < double.infinity
+              ? (height! * dpr).ceil()
+              : null;
+    }
+
+    if (imageUrl.startsWith('file://')) {
+      try {
+        final filePath = Uri.parse(imageUrl).toFilePath();
+        return Image.file(
+          File(filePath),
+          width: width,
+          height: height,
+          fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
+          errorBuilder:
+              errorWidget == null
+                  ? null
+                  : (context, error, stackTrace) => errorWidget!,
+        );
+      } catch (_) {
+        return errorWidget ?? const SizedBox.shrink();
+      }
+    }
+
+    return CachedNetworkImage(
+      imageUrl: imageUrl,
+      width: width,
+      height: height,
+      fit: fit,
+      memCacheWidth: cacheWidth,
+      memCacheHeight: cacheHeight,
+      placeholder: placeholder == null ? null : (context, url) => placeholder!,
+      errorWidget:
+          errorWidget == null ? null : (context, url, error) => errorWidget!,
+    );
+  }
+}

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +9,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 
 class WorkspaceSliverHeader extends ConsumerWidget {
@@ -98,42 +98,21 @@ class WorkspaceSliverHeader extends ConsumerWidget {
           if (coverUrl.isNotEmpty)
             Opacity(
               opacity: imageOpacity,
-              child:
-                  coverUrl.startsWith('file://')
-                      ? Image.file(
-                        File(Uri.parse(coverUrl).toFilePath()),
-                        fit: BoxFit.cover,
-                        errorBuilder:
-                            (_, __, ___) => Container(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Color(0xFF1E3A8A),
-                                    Color(0xFF3B82F6),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                              ),
-                            ),
-                      )
-                      : Image.network(
-                        coverUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder:
-                            (_, __, ___) => Container(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Color(0xFF1E3A8A),
-                                    Color(0xFF3B82F6),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                              ),
-                            ),
-                      ),
+              child: AppNetworkImage(
+                imageUrl: coverUrl,
+                width: MediaQuery.of(context).size.width,
+                height: 220.0,
+                fit: BoxFit.cover,
+                errorWidget: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                ),
+              ),
             )
           else
             Opacity(

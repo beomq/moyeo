@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class ScheduleTimelineItemCard extends StatelessWidget {
   final TripWorkspace workspace;
@@ -336,18 +336,17 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                             color: colors.background,
                             child:
                                 placeImageUrl != null
-                                    ? CachedNetworkImage(
+                                    ? AppNetworkImage(
                                       imageUrl: placeImageUrl,
+                                      width: 80,
+                                      height: 80,
                                       fit: BoxFit.cover,
-                                      placeholder:
-                                          (context, url) => Container(
-                                            color: colors.background,
-                                          ),
-                                      errorWidget:
-                                          (context, url, error) =>
-                                              _buildPlaceIconPlaceholder(
-                                                place?.category,
-                                              ),
+                                      placeholder: Container(
+                                        color: colors.background,
+                                      ),
+                                      errorWidget: _buildPlaceIconPlaceholder(
+                                        place?.category,
+                                      ),
                                     )
                                     : _buildPlaceIconPlaceholder(
                                       place?.category,
@@ -628,15 +627,15 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                 color: AppColors.background,
                 child:
                     placeImageUrl != null
-                        ? CachedNetworkImage(
+                        ? AppNetworkImage(
                           imageUrl: placeImageUrl,
+                          width: 80,
+                          height: 80,
                           fit: BoxFit.cover,
-                          placeholder:
-                              (context, url) =>
-                                  Container(color: AppColors.background),
-                          errorWidget:
-                              (context, url, error) =>
-                                  _buildPlaceIconPlaceholder(place?.category),
+                          placeholder: Container(color: AppColors.background),
+                          errorWidget: _buildPlaceIconPlaceholder(
+                            place?.category,
+                          ),
                         )
                         : _buildPlaceIconPlaceholder(place?.category),
               ),

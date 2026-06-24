@@ -6,6 +6,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class SubTripCard extends StatelessWidget {
   final Trip trip;
@@ -32,20 +33,18 @@ class SubTripCard extends StatelessWidget {
       ),
       child:
           imageUrl != null && imageUrl.isNotEmpty
-              ? Image.network(
-                imageUrl,
+              ? AppNetworkImage(
+                imageUrl: imageUrl,
                 width: 60,
                 height: 60,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Center(
-                    child: Icon(
-                      Icons.flight_takeoff,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  );
-                },
+                errorWidget: const Center(
+                  child: Icon(
+                    Icons.flight_takeoff,
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                ),
               )
               : const Center(
                 child: Icon(

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/place_ratings_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class PlaceRatingsSection extends ConsumerWidget {
   final Place place;
@@ -238,8 +238,9 @@ class PlaceRatingsSection extends ConsumerWidget {
                                   ),
                                   backgroundImage:
                                       finalAvatar.isNotEmpty
-                                          ? CachedNetworkImageProvider(
-                                            finalAvatar,
+                                          ? AppNetworkImage.circleAvatarProvider(
+                                            imageUrl: finalAvatar,
+                                            radius: 12,
                                           )
                                           : null,
                                   child:
