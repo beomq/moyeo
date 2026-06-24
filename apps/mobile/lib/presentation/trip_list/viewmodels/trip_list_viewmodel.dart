@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
+import 'dart:convert';
+
+import '../../../../core/util/storage_url.dart';
+
 import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
 
@@ -25,12 +29,106 @@ class TripListViewModel extends Notifier<TripListState> {
     final result = await _tripRepository.listTrips();
 
     state = result.when(
-      success: (trips) => TripListState.success(trips),
+      success: (trips) => _buildSuccessState(trips),
       failure:
           (error) => TripListState.error(
             error.toString().replaceAll('Exception: ', ''),
           ),
     );
+  }
+
+  TripListState _buildSuccessState(List<Trip> trips) {
+    if (trips.isEmpty) {
+      return const TripListState.success([], _emptyTrip, [], [], []);
+    }
+
+    final today = DateTime.now();
+    final todayMidnight = DateTime(today.year, today.month, today.day);
+
+    Trip? mainTrip;
+    final liveTrips =
+        trips.where((t) {
+          final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
+          final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
+          return (todayMidnight.isAfter(s) ||
+                  todayMidnight.isAtSameMomentAs(s)) &&
+              (todayMidnight.isBefore(e) || todayMidnight.isAtSameMomentAs(e));
+        }).toList();
+
+    if (liveTrips.isNotEmpty) {
+      mainTrip = liveTrips.first;
+    } else {
+      final upcomingTrips =
+          trips.where((t) {
+            final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
+            return s.isAfter(todayMidnight);
+          }).toList();
+
+      if (upcomingTrips.isNotEmpty) {
+        upcomingTrips.sort((a, b) => a.startDate.compareTo(b.startDate));
+        mainTrip = upcomingTrips.first;
+      }
+    }
+
+    mainTrip ??= trips.first;
+
+    final upcomingList =
+        trips.where((t) {
+          if (t.id == mainTrip?.id) return false;
+          final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
+          return s.isAfter(todayMidnight);
+        }).toList();
+    upcomingList.sort((a, b) => a.startDate.compareTo(b.startDate));
+
+    final pastList =
+        trips.where((t) {
+          if (t.id == mainTrip?.id) return false;
+          final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
+          return e.isBefore(todayMidnight);
+        }).toList();
+    pastList.sort((a, b) => b.endDate.compareTo(a.endDate));
+
+    final precacheImageUrls = _computePrecacheUrls([
+      mainTrip,
+      ...upcomingList.take(2),
+      ...pastList.take(2),
+    ]);
+
+    return TripListState.success(
+      trips,
+      mainTrip,
+      upcomingList,
+      pastList,
+      precacheImageUrls,
+    );
+  }
+
+  static const Trip _emptyTrip = Trip(
+    id: '',
+    title: '',
+    startDate: '',
+    endDate: '',
+    description: '',
+    baseCurrency: '',
+  );
+
+  String? _extractCoverImageUrl(Trip trip) {
+    try {
+      if (trip.description.startsWith('{')) {
+        final parsed = jsonDecode(trip.description);
+        if (parsed is Map && parsed.containsKey('coverImageUrl')) {
+          final resolved = toPublicStorageUrl(
+            parsed['coverImageUrl'] as String?,
+          );
+          if (resolved.isNotEmpty) return resolved;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  List<String> _computePrecacheUrls(List<Trip> trips) {
+    return trips.map(_extractCoverImageUrl).whereType<String>().toList();
   }
 
   Future<Result<List<TripMember>, Exception>> loadTripMembers(String tripId) {

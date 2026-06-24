@@ -7,6 +7,12 @@ part 'trip_list_state.freezed.dart';
 sealed class TripListState with _$TripListState {
   const factory TripListState.initial() = _Initial;
   const factory TripListState.loading() = _Loading;
-  const factory TripListState.success(List<Trip> trips) = _Success;
+  const factory TripListState.success(
+    List<Trip> trips,
+    Trip mainTrip,
+    List<Trip> upcomingList,
+    List<Trip> pastList,
+    List<String> precacheImageUrls,
+  ) = _Success;
   const factory TripListState.error(String message) = _Error;
 }

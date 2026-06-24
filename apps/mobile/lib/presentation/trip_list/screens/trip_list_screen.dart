@@ -1,14 +1,15 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
-
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
@@ -28,6 +29,7 @@ class TripListScreen extends ConsumerStatefulWidget {
 
 class _TripListScreenState extends ConsumerState<TripListScreen> {
   int _currentTabIndex = 0;
+  Set<String> _lastPrecachedUrls = const {};
 
   void _showInviteJoinDialog() {
     showDialog(
@@ -141,7 +143,13 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                                 .read(tripListViewModelProvider.notifier)
                                 .loadTrips(),
                   ),
-              success: (trips) {
+              success: (
+                trips,
+                mainTrip,
+                upcomingList,
+                pastList,
+                precacheImageUrls,
+              ) {
                 if (trips.isEmpty) {
                   return SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -163,55 +171,25 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                   today.day,
                 );
 
-                // 메인 여행 탐색: 진행 중이거나 가장 가까운 여정
-                Trip? mainTrip;
-                final liveTrips =
-                    trips.where((t) {
-                      final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-                      final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
-                      return (todayMidnight.isAfter(s) ||
-                              todayMidnight.isAtSameMomentAs(s)) &&
-                          (todayMidnight.isBefore(e) ||
-                              todayMidnight.isAtSameMomentAs(e));
-                    }).toList();
-
-                if (liveTrips.isNotEmpty) {
-                  mainTrip = liveTrips.first;
-                } else {
-                  final upcomingTrips =
-                      trips.where((t) {
-                        final s =
-                            DateTime.tryParse(t.startDate) ?? todayMidnight;
-                        return s.isAfter(todayMidnight);
-                      }).toList();
-
-                  if (upcomingTrips.isNotEmpty) {
-                    upcomingTrips.sort(
-                      (a, b) => a.startDate.compareTo(b.startDate),
-                    );
-                    mainTrip = upcomingTrips.first;
-                  }
+                final currentUrls = precacheImageUrls;
+                final currentSet = currentUrls.toSet();
+                if (currentSet.difference(_lastPrecachedUrls).isNotEmpty ||
+                    _lastPrecachedUrls.difference(currentSet).isNotEmpty) {
+                  _lastPrecachedUrls = currentSet;
+                  WidgetsBinding.instance.addPostFrameCallback((_) async {
+                    if (!mounted) return;
+                    for (final url in currentUrls) {
+                      await precacheImage(
+                        CachedNetworkImageProvider(url),
+                        context,
+                      ).catchError((e) {
+                        debugPrint(
+                          'Failed to precache trip cover: $url, error: $e',
+                        );
+                      });
+                    }
+                  });
                 }
-
-                mainTrip ??= trips.first;
-
-                // 다가오는 여정
-                final upcomingList =
-                    trips.where((t) {
-                      if (t.id == mainTrip?.id) return false;
-                      final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-                      return s.isAfter(todayMidnight);
-                    }).toList();
-                upcomingList.sort((a, b) => a.startDate.compareTo(b.startDate));
-
-                // 지난 여정
-                final pastList =
-                    trips.where((t) {
-                      if (t.id == mainTrip?.id) return false;
-                      final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
-                      return e.isBefore(todayMidnight);
-                    }).toList();
-                pastList.sort((a, b) => b.endDate.compareTo(a.endDate));
 
                 return _buildTripList(
                   context,

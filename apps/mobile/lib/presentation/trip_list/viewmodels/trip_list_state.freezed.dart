@@ -21,21 +21,42 @@ mixin _$TripListState {
   TResult when<TResult extends Object?>({
     required TResult Function() initial,
     required TResult Function() loading,
-    required TResult Function(List<Trip> trips) success,
+    required TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )
+    success,
     required TResult Function(String message) error,
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function()? initial,
     TResult? Function()? loading,
-    TResult? Function(List<Trip> trips)? success,
+    TResult? Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult? Function(String message)? error,
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function()? initial,
     TResult Function()? loading,
-    TResult Function(List<Trip> trips)? success,
+    TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult Function(String message)? error,
     required TResult orElse(),
   }) => throw _privateConstructorUsedError;
@@ -130,7 +151,14 @@ class _$InitialImpl implements _Initial {
   TResult when<TResult extends Object?>({
     required TResult Function() initial,
     required TResult Function() loading,
-    required TResult Function(List<Trip> trips) success,
+    required TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )
+    success,
     required TResult Function(String message) error,
   }) {
     return initial();
@@ -141,7 +169,14 @@ class _$InitialImpl implements _Initial {
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function()? initial,
     TResult? Function()? loading,
-    TResult? Function(List<Trip> trips)? success,
+    TResult? Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult? Function(String message)? error,
   }) {
     return initial?.call();
@@ -152,7 +187,14 @@ class _$InitialImpl implements _Initial {
   TResult maybeWhen<TResult extends Object?>({
     TResult Function()? initial,
     TResult Function()? loading,
-    TResult Function(List<Trip> trips)? success,
+    TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult Function(String message)? error,
     required TResult orElse(),
   }) {
@@ -249,7 +291,14 @@ class _$LoadingImpl implements _Loading {
   TResult when<TResult extends Object?>({
     required TResult Function() initial,
     required TResult Function() loading,
-    required TResult Function(List<Trip> trips) success,
+    required TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )
+    success,
     required TResult Function(String message) error,
   }) {
     return loading();
@@ -260,7 +309,14 @@ class _$LoadingImpl implements _Loading {
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function()? initial,
     TResult? Function()? loading,
-    TResult? Function(List<Trip> trips)? success,
+    TResult? Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult? Function(String message)? error,
   }) {
     return loading?.call();
@@ -271,7 +327,14 @@ class _$LoadingImpl implements _Loading {
   TResult maybeWhen<TResult extends Object?>({
     TResult Function()? initial,
     TResult Function()? loading,
-    TResult Function(List<Trip> trips)? success,
+    TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult Function(String message)? error,
     required TResult orElse(),
   }) {
@@ -330,7 +393,15 @@ abstract class _$$SuccessImplCopyWith<$Res> {
     $Res Function(_$SuccessImpl) then,
   ) = __$$SuccessImplCopyWithImpl<$Res>;
   @useResult
-  $Res call({List<Trip> trips});
+  $Res call({
+    List<Trip> trips,
+    Trip mainTrip,
+    List<Trip> upcomingList,
+    List<Trip> pastList,
+    List<String> precacheImageUrls,
+  });
+
+  $TripCopyWith<$Res> get mainTrip;
 }
 
 /// @nodoc
@@ -346,22 +417,63 @@ class __$$SuccessImplCopyWithImpl<$Res>
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({Object? trips = null}) {
+  $Res call({
+    Object? trips = null,
+    Object? mainTrip = null,
+    Object? upcomingList = null,
+    Object? pastList = null,
+    Object? precacheImageUrls = null,
+  }) {
     return _then(
       _$SuccessImpl(
         null == trips
             ? _value._trips
             : trips // ignore: cast_nullable_to_non_nullable
                 as List<Trip>,
+        null == mainTrip
+            ? _value.mainTrip
+            : mainTrip // ignore: cast_nullable_to_non_nullable
+                as Trip,
+        null == upcomingList
+            ? _value._upcomingList
+            : upcomingList // ignore: cast_nullable_to_non_nullable
+                as List<Trip>,
+        null == pastList
+            ? _value._pastList
+            : pastList // ignore: cast_nullable_to_non_nullable
+                as List<Trip>,
+        null == precacheImageUrls
+            ? _value._precacheImageUrls
+            : precacheImageUrls // ignore: cast_nullable_to_non_nullable
+                as List<String>,
       ),
     );
+  }
+
+  /// Create a copy of TripListState
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TripCopyWith<$Res> get mainTrip {
+    return $TripCopyWith<$Res>(_value.mainTrip, (value) {
+      return _then(_value.copyWith(mainTrip: value));
+    });
   }
 }
 
 /// @nodoc
 
 class _$SuccessImpl implements _Success {
-  const _$SuccessImpl(final List<Trip> trips) : _trips = trips;
+  const _$SuccessImpl(
+    final List<Trip> trips,
+    this.mainTrip,
+    final List<Trip> upcomingList,
+    final List<Trip> pastList,
+    final List<String> precacheImageUrls,
+  ) : _trips = trips,
+      _upcomingList = upcomingList,
+      _pastList = pastList,
+      _precacheImageUrls = precacheImageUrls;
 
   final List<Trip> _trips;
   @override
@@ -372,8 +484,35 @@ class _$SuccessImpl implements _Success {
   }
 
   @override
+  final Trip mainTrip;
+  final List<Trip> _upcomingList;
+  @override
+  List<Trip> get upcomingList {
+    if (_upcomingList is EqualUnmodifiableListView) return _upcomingList;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_upcomingList);
+  }
+
+  final List<Trip> _pastList;
+  @override
+  List<Trip> get pastList {
+    if (_pastList is EqualUnmodifiableListView) return _pastList;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_pastList);
+  }
+
+  final List<String> _precacheImageUrls;
+  @override
+  List<String> get precacheImageUrls {
+    if (_precacheImageUrls is EqualUnmodifiableListView)
+      return _precacheImageUrls;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_precacheImageUrls);
+  }
+
+  @override
   String toString() {
-    return 'TripListState.success(trips: $trips)';
+    return 'TripListState.success(trips: $trips, mainTrip: $mainTrip, upcomingList: $upcomingList, pastList: $pastList, precacheImageUrls: $precacheImageUrls)';
   }
 
   @override
@@ -381,12 +520,29 @@ class _$SuccessImpl implements _Success {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$SuccessImpl &&
-            const DeepCollectionEquality().equals(other._trips, _trips));
+            const DeepCollectionEquality().equals(other._trips, _trips) &&
+            (identical(other.mainTrip, mainTrip) ||
+                other.mainTrip == mainTrip) &&
+            const DeepCollectionEquality().equals(
+              other._upcomingList,
+              _upcomingList,
+            ) &&
+            const DeepCollectionEquality().equals(other._pastList, _pastList) &&
+            const DeepCollectionEquality().equals(
+              other._precacheImageUrls,
+              _precacheImageUrls,
+            ));
   }
 
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, const DeepCollectionEquality().hash(_trips));
+  int get hashCode => Object.hash(
+    runtimeType,
+    const DeepCollectionEquality().hash(_trips),
+    mainTrip,
+    const DeepCollectionEquality().hash(_upcomingList),
+    const DeepCollectionEquality().hash(_pastList),
+    const DeepCollectionEquality().hash(_precacheImageUrls),
+  );
 
   /// Create a copy of TripListState
   /// with the given fields replaced by the non-null parameter values.
@@ -401,10 +557,17 @@ class _$SuccessImpl implements _Success {
   TResult when<TResult extends Object?>({
     required TResult Function() initial,
     required TResult Function() loading,
-    required TResult Function(List<Trip> trips) success,
+    required TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )
+    success,
     required TResult Function(String message) error,
   }) {
-    return success(trips);
+    return success(trips, mainTrip, upcomingList, pastList, precacheImageUrls);
   }
 
   @override
@@ -412,10 +575,23 @@ class _$SuccessImpl implements _Success {
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function()? initial,
     TResult? Function()? loading,
-    TResult? Function(List<Trip> trips)? success,
+    TResult? Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult? Function(String message)? error,
   }) {
-    return success?.call(trips);
+    return success?.call(
+      trips,
+      mainTrip,
+      upcomingList,
+      pastList,
+      precacheImageUrls,
+    );
   }
 
   @override
@@ -423,12 +599,25 @@ class _$SuccessImpl implements _Success {
   TResult maybeWhen<TResult extends Object?>({
     TResult Function()? initial,
     TResult Function()? loading,
-    TResult Function(List<Trip> trips)? success,
+    TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult Function(String message)? error,
     required TResult orElse(),
   }) {
     if (success != null) {
-      return success(trips);
+      return success(
+        trips,
+        mainTrip,
+        upcomingList,
+        pastList,
+        precacheImageUrls,
+      );
     }
     return orElse();
   }
@@ -472,9 +661,19 @@ class _$SuccessImpl implements _Success {
 }
 
 abstract class _Success implements TripListState {
-  const factory _Success(final List<Trip> trips) = _$SuccessImpl;
+  const factory _Success(
+    final List<Trip> trips,
+    final Trip mainTrip,
+    final List<Trip> upcomingList,
+    final List<Trip> pastList,
+    final List<String> precacheImageUrls,
+  ) = _$SuccessImpl;
 
   List<Trip> get trips;
+  Trip get mainTrip;
+  List<Trip> get upcomingList;
+  List<Trip> get pastList;
+  List<String> get precacheImageUrls;
 
   /// Create a copy of TripListState
   /// with the given fields replaced by the non-null parameter values.
@@ -555,7 +754,14 @@ class _$ErrorImpl implements _Error {
   TResult when<TResult extends Object?>({
     required TResult Function() initial,
     required TResult Function() loading,
-    required TResult Function(List<Trip> trips) success,
+    required TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )
+    success,
     required TResult Function(String message) error,
   }) {
     return error(message);
@@ -566,7 +772,14 @@ class _$ErrorImpl implements _Error {
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function()? initial,
     TResult? Function()? loading,
-    TResult? Function(List<Trip> trips)? success,
+    TResult? Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult? Function(String message)? error,
   }) {
     return error?.call(message);
@@ -577,7 +790,14 @@ class _$ErrorImpl implements _Error {
   TResult maybeWhen<TResult extends Object?>({
     TResult Function()? initial,
     TResult Function()? loading,
-    TResult Function(List<Trip> trips)? success,
+    TResult Function(
+      List<Trip> trips,
+      Trip mainTrip,
+      List<Trip> upcomingList,
+      List<Trip> pastList,
+      List<String> precacheImageUrls,
+    )?
+    success,
     TResult Function(String message)? error,
     required TResult orElse(),
   }) {
