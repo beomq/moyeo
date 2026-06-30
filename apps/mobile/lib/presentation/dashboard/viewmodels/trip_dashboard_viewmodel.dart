@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:moyeo/data/providers/auth_provider.dart';
@@ -78,13 +79,42 @@ class TripDashboardViewModel
       final tomorrow = now.add(const Duration(days: 1));
       final tomorrowStr = _formatDate(tomorrow);
 
-      final start = DateTime.tryParse(_workspace!.trip.startDate) ?? now;
-      final end = DateTime.tryParse(_workspace!.trip.endDate) ?? tomorrow;
-      final startStr = _formatDate(start);
-      final endStr = _formatDate(end);
+      // open-meteo forecast API 는 허용 날짜 범위가 있다 (오늘 기준 과거 약 92일,
+      // 미래 약 16일). 여행 날짜가 범위를 벗어나면 400 응답으로 전체 요청이 실패해
+      // 현재 날씨조차 표시되지 않으므로, 허용 범위로 클램프하거나 여행 전체가 범위
+      // 밖이면 날짜 파라미터를 생략해 현재 날씨라도 확보한다.
+      const minOffset = Duration(days: 90);
+      const maxOffset = Duration(days: 15);
+      final minStart = now.subtract(minOffset);
+      final maxEnd = now.add(maxOffset);
 
-      final url =
-          'https://api.open-meteo.com/v1/forecast?latitude=${coords['lat']}&longitude=${coords['lng']}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&start_date=$startStr&end_date=$endStr';
+      final tripStart = DateTime.tryParse(_workspace!.trip.startDate);
+      final tripEnd = DateTime.tryParse(_workspace!.trip.endDate);
+
+      DateTime? reqStart;
+      DateTime? reqEnd;
+      if (tripStart != null && tripEnd != null) {
+        reqStart = tripStart.isBefore(minStart) ? minStart : tripStart;
+        reqEnd = tripEnd.isAfter(maxEnd) ? maxEnd : tripEnd;
+        if (reqStart.isAfter(reqEnd)) {
+          // 클램프 후에도 역전이면 여행 전체가 허용 범위 밖 → 날짜 생략
+          reqStart = null;
+          reqEnd = null;
+        }
+      }
+
+      final params = <String>[
+        'latitude=${coords['lat']}',
+        'longitude=${coords['lng']}',
+        'current_weather=true',
+        'daily=temperature_2m_max,temperature_2m_min,weathercode',
+        'timezone=auto',
+      ];
+      if (reqStart != null && reqEnd != null) {
+        params.add('start_date=${_formatDate(reqStart)}');
+        params.add('end_date=${_formatDate(reqEnd)}');
+      }
+      final url = 'https://api.open-meteo.com/v1/forecast?${params.join('&')}';
 
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
@@ -141,9 +171,11 @@ class TripDashboardViewModel
           weatherLoading: false,
         );
       } else {
+        debugPrint('[Weather] HTTP ${response.statusCode}: ${response.body}');
         state = state.copyWith(weatherLoading: false);
       }
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[Weather] fetch failed: $e\n$st');
       state = state.copyWith(weatherLoading: false);
     }
   }
