@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
@@ -263,6 +264,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentUserId = ref.watch(currentUserProvider)?.id;
+    final metrics = AdaptiveLayout.of(context);
 
     return Scaffold(
       backgroundColor: AppColors.of(context).background,
@@ -280,7 +282,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         title: Text(
           widget.isEditMode ? '지출 수정' : '지출 기록',
           style: AppTextStyles.titleMedium.copyWith(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             color: AppColors.of(context).textPrimary,
           ),
         ),
@@ -339,410 +341,427 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           );
 
           return SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s20,
-                vertical: AppSpacing.s10,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 안내 배너
-                  Container(
-                    padding: AppSpacing.all16,
-                    decoration: BoxDecoration(
-                      color: AppColors.of(
-                        context,
-                      ).primary.withValues(alpha: 0.06),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: metrics.contentMaxWidth),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: metrics.horizontalPadding,
+                    vertical: AppSpacing.s10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 안내 배너
+                      Container(
+                        padding: AppSpacing.all16,
+                        decoration: BoxDecoration(
+                          color: AppColors.of(
+                            context,
+                          ).primary.withValues(alpha: 0.06),
+                          borderRadius: AppDecorations.borderLarge,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 18,
-                              color: AppColors.of(context).primary,
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.info_outline,
+                                  size: 18,
+                                  color: AppColors.of(context).primary,
+                                ),
+                                Gaps.w8,
+                                Text(
+                                  '본인 결제 및 정산 유형 완전 분화',
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.of(context).primary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Gaps.w8,
+                            Gaps.h6,
                             Text(
-                              '본인 결제 및 정산 유형 완전 분화',
+                              '다른 동행인에게 공유하지 않고, 나만의 개인 여행 예산 가계부로 남기고 싶은 쇼핑 내역은 세 번째 버튼을 골라보세요!',
                               style: AppTextStyles.caption.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.of(context).primary,
+                                color: AppColors.of(context).textSecondary,
+                                height: 1.4,
                               ),
                             ),
                           ],
                         ),
-                        Gaps.h6,
-                        Text(
-                          '다른 동행인에게 공유하지 않고, 나만의 개인 여행 예산 가계부로 남기고 싶은 쇼핑 내역은 세 번째 버튼을 골라보세요!',
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.of(context).textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Gaps.h20,
-
-                  // 결제자 (본인 고정)
-                  Container(
-                    padding: AppSpacing.all16,
-                    decoration: BoxDecoration(
-                      color: AppColors.of(context).surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color:
-                            isDark
-                                ? const Color(0xFF1E1E24)
-                                : Colors.grey.shade100,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        AppAvatar(
-                          avatarUrl: currentMember.avatarUrl,
-                          name:
-                              currentMember.name.isNotEmpty
-                                  ? currentMember.name
-                                  : '나',
-                          radius: 20,
-                          backgroundColor: AppColors.of(
-                            context,
-                          ).primary.withAlpha(20),
-                          textStyle: AppTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.bold,
+                      Gaps.h20,
+
+                      // 결제자 (본인 고정)
+                      Container(
+                        padding: AppSpacing.all16,
+                        decoration: BoxDecoration(
+                          color: AppColors.of(context).surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color:
+                                isDark
+                                    ? const Color(0xFF1E1E24)
+                                    : Colors.grey.shade100,
                           ),
                         ),
-                        Gaps.w12,
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '결제인 (본인 자동 고정)',
+                        child: Row(
+                          children: [
+                            AppAvatar(
+                              avatarUrl: currentMember.avatarUrl,
+                              name:
+                                  currentMember.name.isNotEmpty
+                                      ? currentMember.name
+                                      : '나',
+                              radius: 20,
+                              backgroundColor: AppColors.of(
+                                context,
+                              ).primary.withAlpha(20),
+                              textStyle: AppTextStyles.caption.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Gaps.w12,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '결제인 (본인 자동 고정)',
+                                    style: AppTextStyles.caption.copyWith(
+                                      color:
+                                          AppColors.of(context).textSecondary,
+                                    ),
+                                  ),
+                                  Gaps.h2,
+                                  Text(
+                                    currentMember.name,
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.of(context).textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.s10,
+                                vertical: AppSpacing.s4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.of(
+                                  context,
+                                ).primary.withValues(alpha: 0.1),
+                                borderRadius: AppDecorations.borderMedium,
+                              ),
+                              child: Text(
+                                '범석',
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.of(context).primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Gaps.h24,
+
+                      // 지출 성격 선택
+                      Text(
+                        '지출 성격 선택',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.of(context).textPrimary,
+                        ),
+                      ),
+                      Gaps.h12,
+                      ExpenseTypeSelector(
+                        selectedType: _paymentType,
+                        onTypeChanged:
+                            (val) => setState(() => _paymentType = val),
+                      ),
+                      Gaps.h24,
+
+                      // 선택된 유형 설명
+                      Container(
+                        padding: AppSpacing.all14,
+                        decoration: BoxDecoration(
+                          color:
+                              isDark
+                                  ? const Color(0xFF1E1E24)
+                                  : const Color(0xFFF9FAFB),
+                          borderRadius: AppDecorations.borderLarge,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.lightbulb_outline,
+                              size: 18,
+                              color: AppColors.of(context).textSecondary,
+                            ),
+                            Gaps.w8,
+                            Expanded(
+                              child: Text(
+                                _typeDescription(_paymentType),
                                 style: AppTextStyles.caption.copyWith(
                                   color: AppColors.of(context).textSecondary,
                                 ),
                               ),
-                              Gaps.h2,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Gaps.h24,
+
+                      // 지출 내용
+                      Text(
+                        '지출 내용',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.of(context).textPrimary,
+                        ),
+                      ),
+                      Gaps.h10,
+                      TextField(
+                        controller: _titleController,
+                        decoration: _inputDeco('예: 홍대지 저녁 식사, 택시비'),
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Gaps.h20,
+
+                      // 금액 및 통화
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final stackFields = constraints.maxWidth < 330;
+                          final amountField = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                currentMember.name,
-                                style: AppTextStyles.bodyMedium.copyWith(
+                                '지출 금액',
+                                style: AppTextStyles.bodySmall.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.of(context).textPrimary,
                                 ),
                               ),
+                              Gaps.h10,
+                              TextField(
+                                controller: _amountController,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: _inputDeco('금액을 입력하세요'),
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
+                          );
+                          final currencyField = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '통화',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.of(context).textPrimary,
+                                ),
+                              ),
+                              Gaps.h10,
+                              CustomDropdownFormField<String>(
+                                value: _selectedCurrency,
+                                decoration: _inputDeco(''),
+                                items:
+                                    ['KRW', 'JPY', 'USD']
+                                        .map(
+                                          (c) => DropdownMenuItem(
+                                            value: c,
+                                            child: Text(
+                                              c == 'KRW'
+                                                  ? 'KRW (₩)'
+                                                  : c == 'JPY'
+                                                  ? 'JPY (¥)'
+                                                  : c,
+                                              style: AppTextStyles.caption
+                                                  .copyWith(fontSize: 13),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      _selectedCurrency = val;
+                                      if (val == workspace.trip.baseCurrency) {
+                                        _fxRateController.text = '1.0';
+                                      } else {
+                                        _fxRateController.text = switch (val) {
+                                          'JPY' => '9.0',
+                                          'USD' => '1350.0',
+                                          'EUR' => '1450.0',
+                                          _ => '1.0',
+                                        };
+                                      }
+                                    });
+                                  }
+                                },
+                              ),
+                            ],
+                          );
+
+                          if (stackFields) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [amountField, Gaps.h16, currencyField],
+                            );
+                          }
+
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 2, child: amountField),
+                              Gaps.w12,
+                              Expanded(child: currencyField),
+                            ],
+                          );
+                        },
+                      ),
+                      Gaps.h16,
+
+                      // 환율
+                      if (_selectedCurrency != workspace.trip.baseCurrency) ...[
+                        Text(
+                          '원화 환산 환율',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.of(context).textPrimary,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s10,
-                            vertical: AppSpacing.s4,
+                        Gaps.h10,
+                        TextField(
+                          controller: _fxRateController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
                           ),
-                          decoration: BoxDecoration(
-                            color: AppColors.of(
-                              context,
-                            ).primary.withValues(alpha: 0.1),
-                            borderRadius: AppDecorations.borderMedium,
+                          decoration: _inputDeco(
+                            '1 $_selectedCurrency = ? ${workspace.trip.baseCurrency}',
                           ),
-                          child: Text(
-                            '범석',
-                            style: AppTextStyles.caption.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.of(context).primary,
-                            ),
-                          ),
+                          style: AppTextStyles.bodyMedium,
                         ),
+                        Gaps.h16,
                       ],
-                    ),
-                  ),
-                  Gaps.h24,
 
-                  // 지출 성격 선택
-                  Text(
-                    '지출 성격 선택',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).textPrimary,
-                    ),
-                  ),
-                  Gaps.h12,
-                  ExpenseTypeSelector(
-                    selectedType: _paymentType,
-                    onTypeChanged: (val) => setState(() => _paymentType = val),
-                  ),
-                  Gaps.h24,
-
-                  // 선택된 유형 설명
-                  Container(
-                    padding: AppSpacing.all14,
-                    decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF1E1E24)
-                              : const Color(0xFFF9FAFB),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.lightbulb_outline,
-                          size: 18,
-                          color: AppColors.of(context).textSecondary,
+                      // 결제일
+                      Text(
+                        '결제 일자',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.of(context).textPrimary,
                         ),
-                        Gaps.w8,
-                        Expanded(
-                          child: Text(
-                            _typeDescription(_paymentType),
-                            style: AppTextStyles.caption.copyWith(
+                      ),
+                      Gaps.h10,
+                      CustomDropdownFormField<String>(
+                        value: _selectedDateKey,
+                        decoration: _inputDeco(''),
+                        items:
+                            tripDays.map((d) {
+                              final label =
+                                  '${d.month}/${d.day} (${_weekdayKo(d)})';
+                              return DropdownMenuItem(
+                                value: _dateKey(d),
+                                child: Text(
+                                  label,
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _selectedDateKey = val);
+                          }
+                        },
+                      ),
+                      Gaps.h24,
+
+                      // 하단 안내
+                      Container(
+                        padding: AppSpacing.all14,
+                        decoration: BoxDecoration(
+                          color:
+                              isDark
+                                  ? const Color(0xFF1E1E24)
+                                  : const Color(0xFFF9FAFB),
+                          borderRadius: AppDecorations.borderLarge,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.lock_outline,
+                              size: 16,
                               color: AppColors.of(context).textSecondary,
                             ),
+                            Gaps.w8,
+                            Expanded(
+                              child: Text(
+                                _paymentType == 'private'
+                                    ? '정밀 보안: 이 경비는 동행인에게 노출되지 않으며, 나의 개인 여행 예산 가계부에만 기록됩니다.'
+                                    : '균등 1/N로 우선 등록되며, 세부 개별 정산 및 멤버 제외는 등록 후 리스트 상세페이지에서 변경할 수 있습니다.',
+                                style: AppTextStyles.caption.copyWith(
+                                  fontSize: 11,
+                                  color: AppColors.of(context).textSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Gaps.h24,
+
+                      // 저장 버튼
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 56),
+                          backgroundColor: AppColors.of(context).primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppDecorations.borderLarge,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  Gaps.h24,
-
-                  // 지출 내용
-                  Text(
-                    '지출 내용',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).textPrimary,
-                    ),
-                  ),
-                  Gaps.h10,
-                  TextField(
-                    controller: _titleController,
-                    decoration: _inputDeco('예: 홍대지 저녁 식사, 택시비'),
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Gaps.h20,
-
-                  // 금액 및 통화
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '지출 금액',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.of(context).textPrimary,
-                              ),
-                            ),
-                            Gaps.h10,
-                            TextField(
-                              controller: _amountController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
+                        onPressed:
+                            _isLoading ? null : () => _saveExpense(workspace),
+                        child:
+                            _isLoading
+                                ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
                                   ),
-                              decoration: _inputDeco('금액을 입력하세요'),
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
+                                )
+                                : Text(
+                                  widget.isEditMode ? '수정 완료' : '등록 완료',
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
                       ),
-                      Gaps.w12,
-                      Expanded(
-                        flex: 1,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '통화',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.of(context).textPrimary,
-                              ),
-                            ),
-                            Gaps.h10,
-                            CustomDropdownFormField<String>(
-                              value: _selectedCurrency,
-                              decoration: _inputDeco(''),
-                              items:
-                                  ['KRW', 'JPY', 'USD']
-                                      .map(
-                                        (c) => DropdownMenuItem(
-                                          value: c,
-                                          child: Text(
-                                            c == 'KRW'
-                                                ? 'KRW (₩)'
-                                                : c == 'JPY'
-                                                ? 'JPY (¥)'
-                                                : c,
-                                            style: AppTextStyles.caption
-                                                .copyWith(fontSize: 13),
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() {
-                                    _selectedCurrency = val;
-                                    if (val == workspace.trip.baseCurrency) {
-                                      _fxRateController.text = '1.0';
-                                    } else {
-                                      _fxRateController.text = switch (val) {
-                                        'JPY' => '9.0',
-                                        'USD' => '1350.0',
-                                        'EUR' => '1450.0',
-                                        _ => '1.0',
-                                      };
-                                    }
-                                  });
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
+                      Gaps.h24,
                     ],
                   ),
-                  Gaps.h16,
-
-                  // 환율
-                  if (_selectedCurrency != workspace.trip.baseCurrency) ...[
-                    Text(
-                      '원화 환산 환율',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.of(context).textPrimary,
-                      ),
-                    ),
-                    Gaps.h10,
-                    TextField(
-                      controller: _fxRateController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: _inputDeco(
-                        '1 $_selectedCurrency = ? ${workspace.trip.baseCurrency}',
-                      ),
-                      style: AppTextStyles.bodyMedium,
-                    ),
-                    Gaps.h16,
-                  ],
-
-                  // 결제일
-                  Text(
-                    '결제 일자',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).textPrimary,
-                    ),
-                  ),
-                  Gaps.h10,
-                  CustomDropdownFormField<String>(
-                    value: _selectedDateKey,
-                    decoration: _inputDeco(''),
-                    items:
-                        tripDays.map((d) {
-                          final label =
-                              '${d.month}/${d.day} (${_weekdayKo(d)})';
-                          return DropdownMenuItem(
-                            value: _dateKey(d),
-                            child: Text(
-                              label,
-                              style: AppTextStyles.caption.copyWith(
-                                fontSize: 13,
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selectedDateKey = val);
-                      }
-                    },
-                  ),
-                  Gaps.h24,
-
-                  // 하단 안내
-                  Container(
-                    padding: AppSpacing.all14,
-                    decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF1E1E24)
-                              : const Color(0xFFF9FAFB),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.lock_outline,
-                          size: 16,
-                          color: AppColors.of(context).textSecondary,
-                        ),
-                        Gaps.w8,
-                        Expanded(
-                          child: Text(
-                            _paymentType == 'private'
-                                ? '정밀 보안: 이 경비는 동행인에게 노출되지 않으며, 나의 개인 여행 예산 가계부에만 기록됩니다.'
-                                : '균등 1/N로 우선 등록되며, 세부 개별 정산 및 멤버 제외는 등록 후 리스트 상세페이지에서 변경할 수 있습니다.',
-                            style: AppTextStyles.caption.copyWith(
-                              fontSize: 11,
-                              color: AppColors.of(context).textSecondary,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Gaps.h24,
-
-                  // 저장 버튼
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 56),
-                      backgroundColor: AppColors.of(context).primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: AppDecorations.borderLarge,
-                      ),
-                    ),
-                    onPressed:
-                        _isLoading ? null : () => _saveExpense(workspace),
-                    child:
-                        _isLoading
-                            ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                            : Text(
-                              widget.isEditMode ? '수정 완료' : '등록 완료',
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
-                            ),
-                  ),
-                  Gaps.h24,
-                ],
+                ),
               ),
             ),
           );

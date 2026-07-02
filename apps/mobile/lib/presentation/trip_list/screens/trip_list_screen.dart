@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 
+import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
@@ -124,90 +126,106 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
   ) {
     final tripListState = ref.watch(tripListViewModelProvider);
 
-    return Column(
-      children: [
-        _buildHeader(context, ref, unreadCount),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh:
-                () => ref.read(tripListViewModelProvider.notifier).loadTrips(),
-            child: tripListState.when(
-              initial: () => _buildSkeletonBody(),
-              loading: () => _buildSkeletonBody(),
-              error:
-                  (message) => AppErrorState(
-                    message: message,
-                    onRetry:
-                        () =>
-                            ref
-                                .read(tripListViewModelProvider.notifier)
-                                .loadTrips(),
-                  ),
-              success: (
-                trips,
-                mainTrip,
-                upcomingList,
-                pastList,
-                precacheImageUrls,
-              ) {
-                if (trips.isEmpty) {
-                  return SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    child: SizedBox(
-                      height: MediaQuery.of(context).size.height * 0.7,
-                      child: AppEmptyState(
-                        icon: Icons.flight_takeoff,
-                        title: '등록된 여행이 없습니다.',
-                        subtitle: '새로운 여행에 참여해 보세요!',
+    return AdaptiveLayoutBuilder(
+      builder: (context, metrics) {
+        return Column(
+          children: [
+            _buildHeader(context, unreadCount, metrics),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh:
+                    () =>
+                        ref
+                            .read(tripListViewModelProvider.notifier)
+                            .loadTrips(),
+                child: tripListState.when(
+                  initial: () => _buildSkeletonBody(metrics),
+                  loading: () => _buildSkeletonBody(metrics),
+                  error:
+                      (message) => AppErrorState(
+                        message: message,
+                        onRetry:
+                            () =>
+                                ref
+                                    .read(tripListViewModelProvider.notifier)
+                                    .loadTrips(),
                       ),
-                    ),
-                  );
-                }
+                  success: (
+                    trips,
+                    mainTrip,
+                    upcomingList,
+                    pastList,
+                    precacheImageUrls,
+                  ) {
+                    if (trips.isEmpty) {
+                      return SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.7,
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: metrics.contentMaxWidth,
+                              ),
+                              child: AppEmptyState(
+                                icon: Icons.flight_takeoff,
+                                title: '등록된 여행이 없습니다.',
+                                subtitle: '새로운 여행에 참여해 보세요!',
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
 
-                final today = DateTime.now();
-                final todayMidnight = DateTime(
-                  today.year,
-                  today.month,
-                  today.day,
-                );
+                    final today = DateTime.now();
+                    final todayMidnight = DateTime(
+                      today.year,
+                      today.month,
+                      today.day,
+                    );
 
-                final currentUrls = precacheImageUrls;
-                final currentSet = currentUrls.toSet();
-                if (currentSet.difference(_lastPrecachedUrls).isNotEmpty ||
-                    _lastPrecachedUrls.difference(currentSet).isNotEmpty) {
-                  _lastPrecachedUrls = currentSet;
-                  WidgetsBinding.instance.addPostFrameCallback((_) async {
-                    if (!mounted) return;
-                    for (final url in currentUrls) {
-                      await precacheImage(
-                        CachedNetworkImageProvider(url),
-                        context,
-                      ).catchError((e) {
-                        debugPrint(
-                          'Failed to precache trip cover: $url, error: $e',
-                        );
+                    final currentUrls = precacheImageUrls;
+                    final currentSet = currentUrls.toSet();
+                    if (currentSet.difference(_lastPrecachedUrls).isNotEmpty ||
+                        _lastPrecachedUrls.difference(currentSet).isNotEmpty) {
+                      _lastPrecachedUrls = currentSet;
+                      WidgetsBinding.instance.addPostFrameCallback((_) async {
+                        if (!mounted) return;
+                        for (final url in currentUrls) {
+                          await precacheImage(
+                            CachedNetworkImageProvider(url),
+                            context,
+                          ).catchError((e) {
+                            debugPrint(
+                              'Failed to precache trip cover: $url, error: $e',
+                            );
+                          });
+                        }
                       });
                     }
-                  });
-                }
 
-                return _buildTripList(
-                  context,
-                  mainTrip,
-                  todayMidnight,
-                  upcomingList,
-                  pastList,
-                );
-              },
+                    return _buildTripList(
+                      context,
+                      metrics,
+                      mainTrip,
+                      todayMidnight,
+                      upcomingList,
+                      pastList,
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 
   Widget _buildTripList(
     BuildContext context,
+    AdaptiveLayoutMetrics metrics,
     Trip mainTrip,
     DateTime todayMidnight,
     List<Trip> upcomingList,
@@ -222,6 +240,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
       itemBuilder:
           (context, index) => _buildTripListItem(
             context,
+            metrics,
             index,
             mainTrip,
             todayMidnight,
@@ -233,6 +252,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
 
   Widget _buildTripListItem(
     BuildContext context,
+    AdaptiveLayoutMetrics metrics,
     int index,
     Trip mainTrip,
     DateTime todayMidnight,
@@ -241,73 +261,71 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
   ) {
     var offset = 0;
     if (index == offset) {
-      return AppSectionHeader(
-        title: '진행 중 / 가장 가까운 여정',
-        style: AppSectionHeaderStyle.tab,
-        isActive: true,
-        padding: const EdgeInsets.only(
-          left: AppSpacing.s24,
-          right: AppSpacing.s24,
-          top: AppSpacing.s20,
-          bottom: AppSpacing.s12,
+      return _constrainListItem(
+        metrics,
+        AppSectionHeader(
+          title: '진행 중 / 가장 가까운 여정',
+          style: AppSectionHeaderStyle.tab,
+          isActive: true,
+          padding: _sectionPadding(metrics),
         ),
       );
     }
     offset++;
     if (index == offset) {
-      return MainTripCard(trip: mainTrip, todayMidnight: todayMidnight);
+      return _constrainListItem(
+        metrics,
+        MainTripCard(trip: mainTrip, todayMidnight: todayMidnight),
+      );
     }
     offset++;
     if (index == offset) {
-      return NewJournalCard(onTap: _showAddTripDialog);
+      return _constrainListItem(
+        metrics,
+        NewJournalCard(onTap: _showAddTripDialog),
+      );
     }
     offset++;
     if (upcomingList.isNotEmpty) {
       if (index == offset) {
-        return AppSectionHeader(
-          title: '다가오는 여정 (${upcomingList.length})',
-          style: AppSectionHeaderStyle.tab,
-          isActive: false,
-          padding: const EdgeInsets.only(
-            left: AppSpacing.s24,
-            right: AppSpacing.s24,
-            top: AppSpacing.s20,
-            bottom: AppSpacing.s12,
+        return _constrainListItem(
+          metrics,
+          AppSectionHeader(
+            title: '다가오는 여정 (${upcomingList.length})',
+            style: AppSectionHeaderStyle.tab,
+            isActive: false,
+            padding: _sectionPadding(metrics),
           ),
         );
       }
       offset++;
       if (index < offset + upcomingList.length) {
         final trip = upcomingList[index - offset];
-        return SubTripCard(
-          trip: trip,
-          todayMidnight: todayMidnight,
-          isPast: false,
+        return _constrainListItem(
+          metrics,
+          SubTripCard(trip: trip, todayMidnight: todayMidnight, isPast: false),
         );
       }
       offset += upcomingList.length;
     }
     if (pastList.isNotEmpty) {
       if (index == offset) {
-        return AppSectionHeader(
-          title: '지난 여정 (${pastList.length})',
-          style: AppSectionHeaderStyle.tab,
-          isActive: false,
-          padding: const EdgeInsets.only(
-            left: AppSpacing.s24,
-            right: AppSpacing.s24,
-            top: AppSpacing.s20,
-            bottom: AppSpacing.s12,
+        return _constrainListItem(
+          metrics,
+          AppSectionHeader(
+            title: '지난 여정 (${pastList.length})',
+            style: AppSectionHeaderStyle.tab,
+            isActive: false,
+            padding: _sectionPadding(metrics),
           ),
         );
       }
       offset++;
       if (index < offset + pastList.length) {
         final trip = pastList[index - offset];
-        return SubTripCard(
-          trip: trip,
-          todayMidnight: todayMidnight,
-          isPast: true,
+        return _constrainListItem(
+          metrics,
+          SubTripCard(trip: trip, todayMidnight: todayMidnight, isPast: true),
         );
       }
       offset += pastList.length;
@@ -315,151 +333,148 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     return Gaps.h32;
   }
 
-  Widget _buildSkeletonBody() {
+  Widget _buildSkeletonBody(AdaptiveLayoutMetrics metrics) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        AppSectionHeader(
-          title: '진행 중 / 가장 가까운 여정',
-          style: AppSectionHeaderStyle.tab,
-          isActive: true,
-          padding: const EdgeInsets.only(
-            left: AppSpacing.s24,
-            right: AppSpacing.s24,
-            top: AppSpacing.s20,
-            bottom: AppSpacing.s12,
+        _constrainListItem(
+          metrics,
+          AppSectionHeader(
+            title: '진행 중 / 가장 가까운 여정',
+            style: AppSectionHeaderStyle.tab,
+            isActive: true,
+            padding: _sectionPadding(metrics),
           ),
         ),
-        const MainTripCardSkeleton(),
-        NewJournalCard(onTap: _showAddTripDialog),
+        _constrainListItem(metrics, const MainTripCardSkeleton()),
+        _constrainListItem(metrics, NewJournalCard(onTap: _showAddTripDialog)),
         Gaps.h32,
       ],
     );
   }
 
-  Widget _buildHeader(BuildContext context, WidgetRef ref, int unreadCount) {
+  Widget _constrainListItem(AdaptiveLayoutMetrics metrics, Widget child) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: metrics.contentMaxWidth),
+        child: child,
+      ),
+    );
+  }
+
+  EdgeInsets _sectionPadding(AdaptiveLayoutMetrics metrics) {
+    return EdgeInsets.only(
+      left: metrics.horizontalPadding,
+      right: metrics.horizontalPadding,
+      top: AppSpacing.s20,
+      bottom: AppSpacing.s12,
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    int unreadCount,
+    AdaptiveLayoutMetrics metrics,
+  ) {
     final colors = AppColors.of(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s24,
-        vertical: AppSpacing.s16,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'CURATED JOURNEYS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textLight,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              Gaps.h4,
-              Text(
-                '나의 여정들',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textPrimary,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ],
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: metrics.contentMaxWidth),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: metrics.horizontalPadding,
+            vertical: AppSpacing.s16,
           ),
-          Row(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              GestureDetector(
-                onTap: _showInviteJoinDialog,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.border),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'CURATED JOURNEYS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textLight,
+                        letterSpacing: 0.8,
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.add_link,
-                    size: 20,
-                    color: colors.textPrimary,
-                  ),
+                    ),
+                    Gaps.h4,
+                    Text(
+                      '나의 여정들',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Gaps.w12,
-              Stack(
-                clipBehavior: Clip.none,
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  GestureDetector(
-                    onTap: () {
-                      context.push('/notifications');
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.border),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.notifications_none,
-                        size: 20,
-                        color: colors.textPrimary,
-                      ),
-                    ),
+                  AppIconButton(
+                    icon: Icons.add_link,
+                    tooltip: '초대 코드로 참여',
+                    onPressed: _showInviteJoinDialog,
                   ),
-                  if (unreadCount > 0)
-                    Positioned(
-                      right: -4,
-                      top: -4,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: AppColors.danger,
-                          shape: BoxShape.circle,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 18,
-                          minHeight: 18,
-                        ),
-                        child: Text(
-                          unreadCount > 99 ? '99+' : '$unreadCount',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                  Gaps.w8,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AppIconButton(
+                        icon: Icons.notifications_none,
+                        tooltip: '알림',
+                        onPressed: () {
+                          context.push('/notifications');
+                        },
+                      ),
+                      if (unreadCount > 0)
+                        Positioned(
+                          right: -4,
+                          top: -4,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: AppColors.danger,
+                              shape: BoxShape.circle,
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 18,
+                              minHeight: 18,
+                            ),
+                            child: Text(
+                              unreadCount > 99 ? '99+' : '$unreadCount',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                    ],
+                  ),
                 ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

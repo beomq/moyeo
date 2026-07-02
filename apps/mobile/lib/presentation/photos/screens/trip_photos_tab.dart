@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import '../../../../data/models/trip_models.dart';
@@ -12,6 +13,14 @@ import '../../../../core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/photos/viewmodels/photo_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+
+int photoGridCrossAxisCountForWidth(double contentWidth) {
+  const minTileWidth = 112.0;
+  const spacing = AppSpacing.s8;
+  final rawCount =
+      ((contentWidth + spacing) / (minTileWidth + spacing)).floor();
+  return rawCount.clamp(2, 6).toInt();
+}
 
 class TripPhotosTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -73,7 +82,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                         '사진 추가',
                         style: AppTextStyles.titleMedium.copyWith(
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: colors.textPrimary,
                         ),
                       ),
@@ -281,118 +290,86 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
 
               // 그리드 바디
               Expanded(
-                child: RefreshIndicator(
-                  onRefresh:
-                      () => ref
-                          .read(tripWorkspaceViewModelProvider(tripId).notifier)
-                          .loadWorkspace(tripId, includePhotos: true),
-                  child:
-                      (_uploadingLocalFile == null && photos.isEmpty)
-                          ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.photo_library_outlined,
-                                  size: 64,
-                                  color:
-                                      isDark
-                                          ? const Color(0xFF2E2E38)
-                                          : Colors.grey.shade300,
-                                ),
-                                Gaps.h12,
-                                Text(
-                                  '업로드된 사진이 없습니다.\n첫 번째 추억을 공유해 보세요!',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: colors.textSecondary,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                          : GridView.builder(
-                            padding: EdgeInsets.fromLTRB(
-                              AppSpacing.s12,
-                              AppSpacing.s4,
-                              AppSpacing.s12,
-                              96,
-                            ),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 3,
-                                  crossAxisSpacing: AppSpacing.s8,
-                                  mainAxisSpacing: AppSpacing.s8,
-                                ),
-                            itemCount:
-                                photos.length +
-                                (_uploadingLocalFile != null ? 1 : 0),
-                            itemBuilder: (context, index) {
-                              final hasOptimistic = _uploadingLocalFile != null;
-                              if (hasOptimistic && index == 0) {
-                                return ClipRRect(
-                                  borderRadius: AppDecorations.borderSmall,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Image.file(
-                                        _uploadingLocalFile!,
-                                        fit: BoxFit.cover,
+                child: AdaptiveLayoutBuilder(
+                  builder: (context, metrics) {
+                    final horizontalPadding = metrics.horizontalPadding;
+                    final contentWidth =
+                        metrics.constrainedContentWidth -
+                        (horizontalPadding * 2);
+                    final crossAxisCount = photoGridCrossAxisCountForWidth(
+                      contentWidth,
+                    );
+                    final tileExtent =
+                        (contentWidth -
+                            (AppSpacing.s8 * (crossAxisCount - 1))) /
+                        crossAxisCount;
+
+                    return RefreshIndicator(
+                      onRefresh:
+                          () => ref
+                              .read(
+                                tripWorkspaceViewModelProvider(tripId).notifier,
+                              )
+                              .loadWorkspace(tripId, includePhotos: true),
+                      child:
+                          (_uploadingLocalFile == null && photos.isEmpty)
+                              ? Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.photo_library_outlined,
+                                      size: 64,
+                                      color:
+                                          isDark
+                                              ? const Color(0xFF2E2E38)
+                                              : Colors.grey.shade300,
+                                    ),
+                                    Gaps.h12,
+                                    Text(
+                                      '업로드된 사진이 없습니다.\n첫 번째 추억을 공유해 보세요!',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: colors.textSecondary,
+                                        fontSize: 14,
                                       ),
-                                      Container(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.35,
-                                        ),
-                                        child: const Center(
-                                          child: SizedBox(
-                                            width: 24,
-                                            height: 24,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white,
-                                            ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                              : GridView.builder(
+                                padding: EdgeInsets.fromLTRB(
+                                  horizontalPadding,
+                                  AppSpacing.s4,
+                                  horizontalPadding,
+                                  96,
+                                ),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      crossAxisSpacing: AppSpacing.s8,
+                                      mainAxisSpacing: AppSpacing.s8,
+                                    ),
+                                itemCount:
+                                    photos.length +
+                                    (_uploadingLocalFile != null ? 1 : 0),
+                                itemBuilder: (context, index) {
+                                  final hasOptimistic =
+                                      _uploadingLocalFile != null;
+                                  if (hasOptimistic && index == 0) {
+                                    return ClipRRect(
+                                      borderRadius: AppDecorations.borderSmall,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Image.file(
+                                            _uploadingLocalFile!,
+                                            fit: BoxFit.cover,
                                           ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }
-                              final photo =
-                                  photos[index - (hasOptimistic ? 1 : 0)];
-                              return RepaintBoundary(
-                                child: GestureDetector(
-                                  onTap:
-                                      () =>
-                                          _showFullscreenViewer(context, photo),
-                                  child: ClipRRect(
-                                    borderRadius: AppDecorations.borderSmall,
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        AppNetworkImage(
-                                          imageUrl: photo.thumbnailUrl,
-                                          width:
-                                              (MediaQuery.of(
-                                                    context,
-                                                  ).size.width -
-                                                  AppSpacing.s12 * 2 -
-                                                  AppSpacing.s8 * 2) /
-                                              3,
-                                          height:
-                                              (MediaQuery.of(
-                                                    context,
-                                                  ).size.width -
-                                                  AppSpacing.s12 * 2 -
-                                                  AppSpacing.s8 * 2) /
-                                              3,
-                                          fit: BoxFit.cover,
-                                          placeholder: Container(
-                                            color:
-                                                isDark
-                                                    ? const Color(0xFF1E1E24)
-                                                    : Colors.grey.shade200,
+                                          Container(
+                                            color: Colors.black.withValues(
+                                              alpha: 0.35,
+                                            ),
                                             child: const Center(
                                               child: SizedBox(
                                                 width: 24,
@@ -400,51 +377,97 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                                 child:
                                                     CircularProgressIndicator(
                                                       strokeWidth: 2,
+                                                      color: Colors.white,
                                                     ),
                                               ),
                                             ),
                                           ),
-                                          errorWidget: const Icon(
-                                            Icons.broken_image_outlined,
+                                        ],
+                                      ),
+                                    );
+                                  }
+                                  final photo =
+                                      photos[index - (hasOptimistic ? 1 : 0)];
+                                  return RepaintBoundary(
+                                    child: GestureDetector(
+                                      onTap:
+                                          () => _showFullscreenViewer(
+                                            context,
+                                            photo,
                                           ),
+                                      child: ClipRRect(
+                                        borderRadius:
+                                            AppDecorations.borderSmall,
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            AppNetworkImage(
+                                              imageUrl: photo.thumbnailUrl,
+                                              width: tileExtent,
+                                              height: tileExtent,
+                                              fit: BoxFit.cover,
+                                              placeholder: Container(
+                                                color:
+                                                    isDark
+                                                        ? const Color(
+                                                          0xFF1E1E24,
+                                                        )
+                                                        : Colors.grey.shade200,
+                                                child: const Center(
+                                                  child: SizedBox(
+                                                    width: 24,
+                                                    height: 24,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                              errorWidget: const Icon(
+                                                Icons.broken_image_outlined,
+                                              ),
+                                            ),
+                                            // 업로더 텍스트 오버레이
+                                            Positioned(
+                                              bottom: AppSpacing.s4,
+                                              left: AppSpacing.s4,
+                                              right: AppSpacing.s4,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: AppSpacing.s4,
+                                                      vertical: AppSpacing.s2,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.5),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
+                                                ),
+                                                child: Text(
+                                                  _getUploaderName(
+                                                    photo.uploadedBy,
+                                                  ),
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    color: Colors.white,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        // 업로더 텍스트 오버레이
-                                        Positioned(
-                                          bottom: AppSpacing.s4,
-                                          left: AppSpacing.s4,
-                                          right: AppSpacing.s4,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.s4,
-                                              vertical: AppSpacing.s2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.black.withValues(
-                                                alpha: 0.5,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                            ),
-                                            child: Text(
-                                              _getUploaderName(
-                                                photo.uploadedBy,
-                                              ),
-                                              style: const TextStyle(
-                                                fontSize: 9,
-                                                color: Colors.white,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                                  );
+                                },
+                              ),
+                    );
+                  },
                 ),
               ),
             ],

@@ -304,7 +304,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                       ? '가고 싶은 곳 등록'
                                       : '일정 등록 (${widget.initialDay.substring(5)})',
                                   style: AppTextStyles.titleMedium.copyWith(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -557,7 +557,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                       label: Text(
                         '등록 완료',
                         style: AppTextStyles.bodyMedium.copyWith(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
                       ),

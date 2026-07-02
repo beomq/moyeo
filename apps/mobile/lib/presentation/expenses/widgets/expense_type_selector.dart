@@ -81,7 +81,7 @@ class ExpenseTypeSelector extends StatelessWidget {
                           child: Text(
                             badgeText,
                             style: AppTextStyles.caption.copyWith(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: AppColors.of(context).primary,
                             ),

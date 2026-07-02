@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 
-enum ButtonType { primary, outlined, kakao, google }
+enum ButtonType { primary, outlined, destructive, kakao, google }
 
 enum ButtonSize {
   large(height: 52, fontSize: 16),
   medium(height: 44, fontSize: 15),
-  small(height: 36, fontSize: 13);
+  small(height: 44, fontSize: 13);
 
   final double height;
   final double fontSize;
@@ -56,6 +56,17 @@ class CustomButton extends StatelessWidget {
     this.expand = true,
   }) : type = ButtonType.outlined;
 
+  CustomButton.destructive({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.icon,
+    this.size = ButtonSize.large,
+    this.isLoading = false,
+    this.enabled = true,
+    this.expand = true,
+  }) : type = ButtonType.destructive;
+
   CustomButton.kakao({
     super.key,
     required this.text,
@@ -101,6 +112,11 @@ class CustomButton extends StatelessWidget {
         if (icon != null) {
           iconWidget = Icon(icon, size: 20, color: colors.textPrimary);
         }
+        break;
+      case ButtonType.destructive:
+        backgroundColor = colors.danger;
+        foregroundColor = Colors.white;
+        if (icon != null) iconWidget = Icon(icon, size: 20);
         break;
       case ButtonType.kakao:
         backgroundColor = AppColors.kakaoYellow;

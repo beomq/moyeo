@@ -41,7 +41,8 @@ class DetailScheduleInfoCard extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Resolve current user membership via lifecycle-bound memo.
-    final memo = ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
+    final memo =
+        ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
         WorkspaceMemo(workspace);
     final userMember = memo.memberOrViewer(currentUserId);
 

@@ -85,7 +85,7 @@ class ExpenseItemCard extends StatelessWidget {
                               Text(
                                 '정산 세부 세팅',
                                 style: AppTextStyles.titleMedium.copyWith(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.of(context).textPrimary,
                                 ),
                               ),
@@ -186,7 +186,7 @@ class ExpenseItemCard extends StatelessWidget {
                                 child: Text(
                                   status == 'settled' ? '정산 완료' : '정산 전',
                                   style: AppTextStyles.caption.copyWith(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color:
                                         status == 'settled'
@@ -221,7 +221,7 @@ class ExpenseItemCard extends StatelessWidget {
                           ),
                           style: AppTextStyles.bodyMedium.copyWith(
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: colors.textPrimary,
                           ),
                         ),

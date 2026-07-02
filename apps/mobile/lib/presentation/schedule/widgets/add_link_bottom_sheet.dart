@@ -88,7 +88,7 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
           Text(
             '🔗 관련 공유 링크 추가',
             style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           Gaps.h20,

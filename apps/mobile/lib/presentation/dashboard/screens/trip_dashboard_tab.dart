@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/layout/adaptive_layout.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
@@ -70,47 +71,63 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
               .loadWorkspace(widget.workspace.trip.id);
           _triggerInit();
         },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Padding(
-            padding: AppSpacing.all16,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Weather and real-time Fx currency converter cards
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: DashboardWeatherCard(
-                        state: dashboardState,
-                        trip: widget.workspace.trip,
-                      ),
+        child: AdaptiveLayoutBuilder(
+          builder: (context, metrics) {
+            final stackSummaryCards = metrics.paddedContentWidth < 340;
+
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: metrics.contentMaxWidth,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(metrics.horizontalPadding),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (stackSummaryCards) ...[
+                          DashboardWeatherCard(
+                            state: dashboardState,
+                            trip: widget.workspace.trip,
+                          ),
+                          Gaps.h12,
+                          DashboardFxCalculatorCard(state: dashboardState),
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: DashboardWeatherCard(
+                                  state: dashboardState,
+                                  trip: widget.workspace.trip,
+                                ),
+                              ),
+                              Gaps.w12,
+                              Expanded(
+                                child: DashboardFxCalculatorCard(
+                                  state: dashboardState,
+                                ),
+                              ),
+                            ],
+                          ),
+                        Gaps.h16,
+                        DashboardDdayHeader(workspace: widget.workspace),
+                        Gaps.h16,
+                        DashboardBudgetCard(workspace: widget.workspace),
+                        Gaps.h16,
+                        DashboardTodaySchedulesCard(
+                          workspace: widget.workspace,
+                          onViewAllSchedules: widget.onViewAllSchedules,
+                        ),
+                      ],
                     ),
-                    Gaps.w12,
-                    Expanded(
-                      child: DashboardFxCalculatorCard(state: dashboardState),
-                    ),
-                  ],
+                  ),
                 ),
-                Gaps.h16,
-
-                // Members list panel (previously DashboardDdayHeader)
-                DashboardDdayHeader(workspace: widget.workspace),
-                Gaps.h16,
-
-                // Public budget settlement card
-                DashboardBudgetCard(workspace: widget.workspace),
-                Gaps.h16,
-
-                // Today scheduled paths preview list
-                DashboardTodaySchedulesCard(
-                  workspace: widget.workspace,
-                  onViewAllSchedules: widget.onViewAllSchedules,
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

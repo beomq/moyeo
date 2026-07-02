@@ -34,7 +34,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => _showCalculatorBottomSheet(context),
       child: Container(
-        height: 146,
+        constraints: const BoxConstraints(minHeight: 146),
         padding: AppSpacing.all16,
         decoration: BoxDecoration(
           color: colors.surface,
@@ -95,21 +95,28 @@ class DashboardFxCalculatorCard extends StatelessWidget {
             Gaps.h12,
             Text(
               displayText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const Spacer(),
+            Gaps.h12,
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  isFallback ? '오프라인 기준 환율' : '$target → $userBase 기준',
-                  style: AppTextStyles.caption.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colors.textSecondary,
+                Expanded(
+                  child: Text(
+                    isFallback ? '오프라인 기준 환율' : '$target → $userBase 기준',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ),
+                Gaps.w6,
                 Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 10,
@@ -128,7 +135,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
     final colors = AppColors.of(context);
 
     return Container(
-      height: 146,
+      constraints: const BoxConstraints(minHeight: 146),
       padding: AppSpacing.all16,
       decoration: BoxDecoration(
         color: colors.surface,
@@ -159,7 +166,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
           ),
           Gaps.h16,
           AppSkeleton(width: 100, height: 22, borderRadius: 6),
-          const Spacer(),
+          Gaps.h12,
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -420,7 +427,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                       textAlign: TextAlign.end,
                       style: AppTextStyles.titleMedium.copyWith(
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                       decoration: InputDecoration(
                         border: InputBorder.none,
@@ -504,7 +511,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                         textAlign: TextAlign.end,
                         style: AppTextStyles.titleMedium.copyWith(
                           fontSize: 22,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: colors.primary,
                         ),
                       ),

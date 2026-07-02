@@ -11,8 +11,8 @@ UI/로직 분리 리팩토링 중 **하드코딩 스타일 → 디자인 토큰*
 
 | 토큰 | 파일 | 용도 |
 |---|---|---|
-| `AppColors.*` | `core/theme/app_theme.dart` | 정적 색상 상수 (ThemeColor = 다크/라이트 동시) |
-| `colors.*` (`AppColors.of(context)`) | 〃 | context 기반 동적 색상 (선호) |
+| `colors.*` (`AppColors.of(context)` / `context.colors`) | `core/theme/app_theme.dart` | context 기반 동적 색상 (기본 경로) |
+| `AppColors.*` | 〃 | 고정 의미색/레거시 호환 상수. 신규 themed UI에서는 사용 금지 |
 | `AppTextStyles.*` | 〃 | 텍스트 스타일 프리셋 |
 | `AppDecorations.border*` / `radius*` | 〃 | 모서리 radius (XLarge 24 / Large 16 / Medium 12 / Small 8) |
 | `AppSpacing.*` / `Gaps.*` | `core/theme/app_spacing.dart` | 간격 (EdgeInsets, SizedBox) |
@@ -31,7 +31,7 @@ import 'package:moyeo/core/theme/app_borders.dart';  // AppBorders (보더 width
 
 ### 1. 색상 — `isDark ? 다크 : 라이트` 분기 우선 제거 ⭐
 
-가장 가치 높은 치환. 수동 분기가 **기존 ThemeColor와 정확히 일치**하면 단일 토큰으로 교체 → 분기 제거 + 중앙화 동시 달성.
+가장 가치 높은 치환. 수동 분기가 `AppColorsExtension`의 라이트/다크 값과 일치하면 `colors.*`로 교체 → 분기 제거 + 중앙화 동시 달성.
 
 | 발견 패턴 | 치환 | 비고 |
 |---|---|---|
@@ -40,7 +40,7 @@ import 'package:moyeo/core/theme/app_borders.dart';  // AppBorders (보더 width
 | `isDark ? Color(0xFF1E1E24) : Color(0xFFF3F4F6)` | `colors.catBackground` | catBackground 값 일치 |
 | `isDark ? X : colors.textLight` (X=textLight 다크값) | `colors.textLight` | 한쪽이 이미 토큰이면 의심 |
 
-**판단법**: `isDark ? A : B` 를 보면 `app_theme.dart`의 `ThemeColor(라이트, 다크)` 정의와 대조. 라이트=B·다크=A가 일치하는 토큰이 있으면 그 토큰으로.
+**판단법**: `isDark ? A : B` 를 보면 `app_theme.dart`의 `_lightColors` / `_darkColors` 정의와 대조. 라이트=B·다크=A가 일치하는 토큰이 있으면 그 토큰으로.
 
 **주의**: 치환 후 `isDark` 변수가 미사용이 되면 제거 (analyze가 `unused_local_variable` 경고).
 
@@ -138,7 +138,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 ```
 
-- 색상: `AppColors.of(context).textPrimary`, `.surface`, `.border` 등을 사용. `isDark ? A : B` 분기는 금지.
+- 색상: `AppColors.of(context).textPrimary`, `.surface`, `.border` 등을 사용. `isDark ? A : B` 분기와 정적 `AppColors.*` themed 색상 사용은 금지.
 - 간격: `Gaps.h16`, `AppSpacing.all16` 등 프리셋을 먼저 찾는다. 프리셋이 없으면 `AppSpacing.sN` 스칼라를 조합.
 - 모서리: `AppDecorations.borderLarge` 등 프리셋을 사용. pill(999)이나 14px 같은 특수값만 직접 `BorderRadius.circular` 사용.
 - 볼더 width: `AppBorders.widthRegular`(1.5) / `widthThin`(1) / `widthThick`(2). `Border.all` 기본 width(1)과 혼동하지 않도록 주의.
@@ -159,6 +159,8 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 | `AppSectionHeader` | `common_widgets/app_section_header.dart` | 섹션 타이틀/캡션/탭 헤더 |
 | `AppEmptyState` | `common_widgets/app_empty_state.dart` | 빈 상태 메시지 + 아이콘 |
 | `AppErrorState` | `common_widgets/app_error_state.dart` | 에러 메시지 + 재시도 버튼 |
+| `AppChip` | `common_widgets/app_chip.dart` | 선택/필터/상태 칩. selected/disabled/destructive/compact/loading 지원 |
+| `AppIconButton` | `common_widgets/app_icon_button.dart` | 아이콘 단독 버튼. 최소 44dp 터치 영역 + selected/disabled/destructive/loading 지원 |
 
 **금지**: 위 위젯과 90% 이상 겹치는 위젯을 feature 폴터에 다시 만들지 않는다. 기존 위젯에 필요한 variant가 없으면 해당 위젯을 확장하거나 파라미터를 추가한다.
 
@@ -217,6 +219,7 @@ context.goToScheduleDetail(tripId, scheduleId);
 기존 파일에서 그대로 가져오지 말아야 할 대표적인 중복/레거시 패턴:
 
 - `isDark ? Color(0xFF...) : Color(0xFF...)` 색상 분기
+- 신규 themed UI에서 정적 `AppColors.textPrimary` / `surface` / `border` 등 사용
 - `Stack` + `Positioned`로 직접 만든 아바타 overlap
 - `ImagePicker().pickImage(...)` 직접 호출
 - 문자열 기반 `go('/path')`

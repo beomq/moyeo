@@ -5,7 +5,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 /// 앱 전역 보더(Border) 토큰.
 ///
 /// `Border.all(color: ..., width: ...)` 하드코딩을 한 곳에서 관리한다.
-/// 색상은 [AppColors]의 ThemeColor 라서 다크/라이트가 자동으로 적용된다.
+/// 색상은 고정 레거시 토큰을 사용하므로, themed UI에서는 context 기반 색상을 우선한다.
 ///
 /// 색을 바꾸려면 [AppColors.border] 등 토큰만 수정하면 전체 반영된다.
 class AppBorders {

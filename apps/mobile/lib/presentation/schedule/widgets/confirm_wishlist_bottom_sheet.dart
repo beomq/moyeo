@@ -166,7 +166,7 @@ class _ConfirmWishlistBottomSheetState
           Text(
             '일정으로 확정하기 📅',
             style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           Gaps.h20,
@@ -290,7 +290,7 @@ class _ConfirmWishlistBottomSheetState
             child: Text(
               '확정 완료',
               style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
             ),

@@ -10,6 +10,14 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
+int associatedPhotoGridCrossAxisCountForWidth(double contentWidth) {
+  const minTileWidth = 112.0;
+  const spacing = 8.0;
+  final rawCount =
+      ((contentWidth + spacing) / (minTileWidth + spacing)).floor();
+  return rawCount.clamp(3, 6).toInt();
+}
+
 class PhotoUploadSection extends ConsumerStatefulWidget {
   final String tripId;
   final ScheduleItem schedule;
@@ -176,13 +184,19 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
           else
             LayoutBuilder(
               builder: (context, constraints) {
-                final thumbSize = (constraints.maxWidth - 8 * 2) / 3;
+                final crossAxisCount =
+                    associatedPhotoGridCrossAxisCountForWidth(
+                      constraints.maxWidth,
+                    );
+                final thumbSize =
+                    (constraints.maxWidth - 8 * (crossAxisCount - 1)) /
+                    crossAxisCount;
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: widget.associatedPhotos.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
                   ),

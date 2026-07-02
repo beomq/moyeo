@@ -137,7 +137,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
                 child: Text(
                   '실시간 환율 적용됨',
                   style: AppTextStyles.caption.copyWith(
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
@@ -158,7 +158,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
                     : '정산할 내역이 없습니다',
                 style: AppTextStyles.titleLarge.copyWith(
                   fontSize: 22,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),
               ),
@@ -210,7 +210,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
                       CurrencyUtil.formatAmount(t.amount, baseCurrency),
                       style: AppTextStyles.caption.copyWith(
                         fontSize: 13,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
                     ),

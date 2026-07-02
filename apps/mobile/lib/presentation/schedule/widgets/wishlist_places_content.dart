@@ -209,7 +209,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                           Text(
                             '가고싶은 장소 추가',
                             style: AppTextStyles.titleMedium.copyWith(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           GestureDetector(
@@ -579,7 +579,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                         child: Text(
                           '장소 등록 완료',
                           style: AppTextStyles.bodyMedium.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
                         ),

@@ -223,7 +223,7 @@ class _EditScheduleBottomSheetState
                 Text(
                   '일정 정보 수정',
                   style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 IconButton(
@@ -382,7 +382,7 @@ class _EditScheduleBottomSheetState
                   child: Text(
                     '저장하기',
                     style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
                   ),

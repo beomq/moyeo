@@ -72,52 +72,54 @@ class DashboardBudgetCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 18,
-                    color: colors.textPrimary,
-                  ),
-                  Gaps.w6,
-                  Text(
-                    '공금 예산 현황',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Wrap(
+                  spacing: AppSpacing.s8,
+                  runSpacing: AppSpacing.s6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 18,
+                      color: colors.textPrimary,
                     ),
-                  ),
-                  if (isOwner) ...[
-                    Gaps.w8,
-                    GestureDetector(
-                      onTap:
-                          () => showTreasurerSelectDialog(
-                            context,
-                            workspace,
-                            ref,
+                    Text(
+                      '공금 예산 현황',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (isOwner)
+                      GestureDetector(
+                        onTap:
+                            () => showTreasurerSelectDialog(
+                              context,
+                              workspace,
+                              ref,
+                            ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
                           ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.primary.withAlpha(20),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '총무 설정',
-                          style: AppTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colors.primary,
+                          decoration: BoxDecoration(
+                            color: colors.primary.withAlpha(20),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '총무 설정',
+                            style: AppTextStyles.caption.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colors.primary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
-                ],
+                ),
               ),
+              Gaps.w8,
               Container(
                 padding: AppSpacing.chip,
                 decoration: BoxDecoration(

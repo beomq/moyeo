@@ -42,7 +42,7 @@ class DashboardWeatherCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => _showWeatherDetail(context),
       child: Container(
-        height: 146,
+        constraints: const BoxConstraints(minHeight: 146),
         padding: AppSpacing.all16,
         decoration: BoxDecoration(
           color: colors.surface,
@@ -67,26 +67,30 @@ class DashboardWeatherCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color:
-                        isDark
-                            ? const Color(0xFF1E293B)
-                            : const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    cityName,
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: FontWeight.bold,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
                       color:
                           isDark
-                              ? const Color(0xFF60A5FA)
-                              : const Color(0xFF2563EB),
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      cityName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isDark
+                                ? const Color(0xFF60A5FA)
+                                : const Color(0xFF2563EB),
+                      ),
                     ),
                   ),
                 ),
@@ -103,9 +107,11 @@ class DashboardWeatherCard extends StatelessWidget {
             Gaps.h12,
             Text(
               '$currentTempStr ${currentInfo.text}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: AppTextStyles.titleMedium.copyWith(
                 fontSize: 20,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             Gaps.h4,
@@ -114,14 +120,16 @@ class DashboardWeatherCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.caption.copyWith(
-                fontSize: 9,
+                fontSize: 11,
                 color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
                 fontWeight: FontWeight.w500,
               ),
             ),
-            const Spacer(),
+            Gaps.h12,
             Text(
               '내일 $tomorrowTempStr • ${tomorrowInfo.text}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AppTextStyles.caption.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colors.textSecondary,
@@ -138,7 +146,7 @@ class DashboardWeatherCard extends StatelessWidget {
     final colors = AppColors.of(context);
 
     return Container(
-      height: 146,
+      constraints: const BoxConstraints(minHeight: 146),
       padding: AppSpacing.all16,
       decoration: BoxDecoration(
         color: colors.surface,
@@ -171,7 +179,7 @@ class DashboardWeatherCard extends StatelessWidget {
           AppSkeleton(width: 120, height: 26, borderRadius: 6),
           Gaps.h8,
           AppSkeleton(width: 90, height: 12, borderRadius: 6),
-          const Spacer(),
+          Gaps.h12,
           AppSkeleton(width: 110, height: 14, borderRadius: 6),
         ],
       ),

@@ -44,7 +44,6 @@ class AppComponentThemes {
       fontFamily: 'SUIT',
       fontSize: 15,
       fontWeight: FontWeight.w600,
-      letterSpacing: -0.2,
     );
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radiusButton),

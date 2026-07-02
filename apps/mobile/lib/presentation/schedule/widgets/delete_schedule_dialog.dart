@@ -23,7 +23,7 @@ class DeleteScheduleDialog extends StatelessWidget {
               '일정 삭제',
               textAlign: TextAlign.center,
               style: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
             Gaps.h10,

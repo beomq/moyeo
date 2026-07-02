@@ -13,7 +13,7 @@
 - **FAB 테마**: primary 배경, radius 16 통일
 - **dividerTheme**: border 토큰
 
-`app_theme.dart`의 lightTheme/darkTheme에 연결. `ThemeColor` 핵 제거는 이번 범위 제외.
+`app_theme.dart`의 lightTheme/darkTheme에 연결. 런타임 themed 색상은 `context.colors` 경로로 통일한다.
 
 ## 2. 공통 위젯
 

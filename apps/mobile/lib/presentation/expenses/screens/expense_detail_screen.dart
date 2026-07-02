@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -200,6 +201,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
+    final metrics = AdaptiveLayout.of(context);
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -216,7 +218,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
         title: Text(
           '지출 상세 내용',
           style: AppTextStyles.titleMedium.copyWith(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             color: AppColors.of(context).textPrimary,
           ),
         ),
@@ -299,290 +301,312 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
           };
 
           return SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s20,
-                vertical: AppSpacing.s10,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 상단 요약 카드
-                  Container(
-                    padding: AppSpacing.all20,
-                    decoration: BoxDecoration(
-                      color: AppColors.of(context).surface,
-                      borderRadius: AppDecorations.borderXLarge,
-                      border: Border.all(
-                        color:
-                            isDark
-                                ? const Color(0xFF1E1E24)
-                                : Colors.grey.shade100,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: metrics.contentMaxWidth),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: metrics.horizontalPadding,
+                    vertical: AppSpacing.s10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 상단 요약 카드
+                      Container(
+                        padding: AppSpacing.all20,
+                        decoration: BoxDecoration(
+                          color: AppColors.of(context).surface,
+                          borderRadius: AppDecorations.borderXLarge,
+                          border: Border.all(
+                            color:
+                                isDark
+                                    ? const Color(0xFF1E1E24)
+                                    : Colors.grey.shade100,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                expense.title,
-                                style: AppTextStyles.titleMedium.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.of(context).textPrimary,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    expense.title,
+                                    style: AppTextStyles.titleMedium.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.of(context).textPrimary,
+                                    ),
+                                  ),
                                 ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.s10,
+                                    vertical: AppSpacing.s4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _statusColor(
+                                      expense,
+                                    ).withValues(alpha: 0.1),
+                                    borderRadius: AppDecorations.borderMedium,
+                                  ),
+                                  child: Text(
+                                    _statusLabel(expense),
+                                    style: AppTextStyles.caption.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: _statusColor(expense),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Gaps.h8,
+                            Text(
+                              '${expense.expenseDate.substring(0, 10)} · 결제인: ${_getMemberName(workspace.members, expense.paidBy)}',
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.of(context).textSecondary,
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s10,
-                                vertical: AppSpacing.s4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _statusColor(
-                                  expense,
-                                ).withValues(alpha: 0.1),
-                                borderRadius: AppDecorations.borderMedium,
-                              ),
-                              child: Text(
-                                _statusLabel(expense),
-                                style: AppTextStyles.caption.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: _statusColor(expense),
+                            Gaps.h20,
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.end,
+                              spacing: AppSpacing.s12,
+                              runSpacing: AppSpacing.s4,
+                              children: [
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: metrics.paddedContentWidth,
+                                  ),
+                                  child: Text(
+                                    CurrencyUtil.formatAmount(
+                                      expense.totalAmount,
+                                      expense.currency,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.titleLarge.copyWith(
+                                      fontSize: metrics.isCompact ? 28 : 32,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.of(context).textPrimary,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                if (expense.currency != baseCurrency)
+                                  Text(
+                                    '≈ ${CurrencyUtil.formatAmount(expense.amountBase, baseCurrency)}',
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color:
+                                          AppColors.of(context).textSecondary,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
                         ),
-                        Gaps.h8,
-                        Text(
-                          '${expense.expenseDate.substring(0, 10)} · 결제인: ${_getMemberName(workspace.members, expense.paidBy)}',
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.of(context).textSecondary,
+                      ),
+                      Gaps.h24,
+
+                      // 지분 정산 매칭 피드 헤더
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s8,
+                        children: [
+                          Text(
+                            '지분 정산 매칭 피드',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.of(context).textPrimary,
+                            ),
                           ),
-                        ),
-                        Gaps.h20,
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              CurrencyUtil.formatAmount(
-                                expense.totalAmount,
-                                expense.currency,
+                          if (expense.paymentType == 'personal')
+                            TextButton.icon(
+                              onPressed: () {
+                                setState(
+                                  () => _isEditingSplit = !_isEditingSplit,
+                                );
+                              },
+                              icon: Icon(
+                                _isEditingSplit ? Icons.close : Icons.edit,
+                                size: 16,
                               ),
-                              style: AppTextStyles.titleLarge.copyWith(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.of(context).textPrimary,
+                              label: Text(
+                                _isEditingSplit ? '편집 취소' : '정산 인원/금액 세부 편집',
+                              ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.of(context).primary,
+                                textStyle: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                            if (expense.currency != baseCurrency)
-                              Text(
-                                '≈ ${CurrencyUtil.formatAmount(expense.amountBase, baseCurrency)}',
-                                style: AppTextStyles.bodySmall.copyWith(
+                        ],
+                      ),
+                      Gaps.h12,
+
+                      if (_isEditingSplit)
+                        ExpenseSplitEditor(
+                          expense: expense,
+                          workspace: workspace,
+                          showHeader: false,
+                          onSaved:
+                              () => setState(() => _isEditingSplit = false),
+                        ),
+
+                      // 멤버별 정산 리스트
+                      if (!_isEditingSplit) ...[
+                        if (expense.paymentType == 'private')
+                          Container(
+                            padding: AppSpacing.all20,
+                            decoration: BoxDecoration(
+                              color: AppColors.of(context).surface,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.lock_outline,
                                   color: AppColors.of(context).textSecondary,
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Gaps.h24,
+                                Gaps.h8,
+                                Text(
+                                  '이 지출은 개인 전용으로 등록되어 동행에게 노출되지 않습니다.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 13,
+                                    color: AppColors.of(context).textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (expense.paymentType == 'common')
+                          Container(
+                            padding: AppSpacing.all20,
+                            decoration: BoxDecoration(
+                              color: AppColors.of(context).surface,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(Icons.paid_outlined, color: Colors.orange),
+                                Gaps.h8,
+                                Text(
+                                  '이 지출은 공금 예산에서 차감되며, 추가 정산이 필요하지 않습니다.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 13,
+                                    color: AppColors.of(context).textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (splits.isEmpty)
+                          Container(
+                            padding: AppSpacing.all20,
+                            decoration: BoxDecoration(
+                              color: AppColors.of(context).surface,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  '아직 정산 배분이 설정되지 않았습니다.',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.of(context).textSecondary,
+                                  ),
+                                ),
+                                Gaps.h12,
+                                ElevatedButton(
+                                  onPressed: () {
+                                    context.pushExpenseSplit(
+                                      widget.tripId,
+                                      expense.id,
+                                    );
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor:
+                                        AppColors.of(context).primary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppDecorations.borderMedium,
+                                    ),
+                                  ),
+                                  child: Text('배분 설정하기'),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          ...workspace.members
+                              .where((m) => splits.containsKey(m.id))
+                              .map((member) {
+                                final isMemberPayer =
+                                    member.id == expense.paidBy;
+                                final share = splits[member.id] ?? 0.0;
+                                final settled =
+                                    expense.settledSplits[member.id] ?? false;
+                                final isExcluded = expense.excludedMembers
+                                    .contains(member.id);
+                                final canToggle =
+                                    expense.paidBy == _currentUserId ||
+                                    member.id == _currentUserId;
 
-                  // 지분 정산 매칭 피드 헤더
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '지분 정산 매칭 피드',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.of(context).textPrimary,
-                        ),
-                      ),
-                      if (expense.paymentType == 'personal')
-                        TextButton.icon(
-                          onPressed: () {
-                            setState(() => _isEditingSplit = !_isEditingSplit);
-                          },
-                          icon: Icon(
-                            _isEditingSplit ? Icons.close : Icons.edit,
-                            size: 16,
+                                return ExpenseSplitMemberCard(
+                                  member: member,
+                                  expense: expense,
+                                  share: share,
+                                  settled: settled,
+                                  isExcluded: isExcluded,
+                                  isMemberPayer: isMemberPayer,
+                                  isLoading: _isLoading,
+                                  canToggle: canToggle,
+                                  onToggle:
+                                      () => _toggleSettled(
+                                        workspace,
+                                        expense,
+                                        member.id,
+                                        !settled,
+                                      ),
+                                );
+                              }),
+                      ],
+
+                      Gaps.h24,
+
+                      // 하단 버튼
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => context.pop(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1E293B),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.s16,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: AppDecorations.borderLarge,
+                            ),
                           ),
-                          label: Text(
-                            _isEditingSplit ? '편집 취소' : '정산 인원/금액 세부 편집',
-                          ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.of(context).primary,
-                            textStyle: AppTextStyles.caption.copyWith(
+                          child: Text(
+                            '경비 목록 전체 보기',
+                            style: AppTextStyles.bodyMedium.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
+                      ),
+                      Gaps.h24,
                     ],
                   ),
-                  Gaps.h12,
-
-                  if (_isEditingSplit)
-                    ExpenseSplitEditor(
-                      expense: expense,
-                      workspace: workspace,
-                      showHeader: false,
-                      onSaved: () => setState(() => _isEditingSplit = false),
-                    ),
-
-                  // 멤버별 정산 리스트
-                  if (!_isEditingSplit) ...[
-                    if (expense.paymentType == 'private')
-                      Container(
-                        padding: AppSpacing.all20,
-                        decoration: BoxDecoration(
-                          color: AppColors.of(context).surface,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.lock_outline,
-                              color: AppColors.of(context).textSecondary,
-                            ),
-                            Gaps.h8,
-                            Text(
-                              '이 지출은 개인 전용으로 등록되어 동행에게 노출되지 않습니다.',
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.caption.copyWith(
-                                fontSize: 13,
-                                color: AppColors.of(context).textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else if (expense.paymentType == 'common')
-                      Container(
-                        padding: AppSpacing.all20,
-                        decoration: BoxDecoration(
-                          color: AppColors.of(context).surface,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(Icons.paid_outlined, color: Colors.orange),
-                            Gaps.h8,
-                            Text(
-                              '이 지출은 공금 예산에서 차감되며, 추가 정산이 필요하지 않습니다.',
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.caption.copyWith(
-                                fontSize: 13,
-                                color: AppColors.of(context).textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else if (splits.isEmpty)
-                      Container(
-                        padding: AppSpacing.all20,
-                        decoration: BoxDecoration(
-                          color: AppColors.of(context).surface,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              '아직 정산 배분이 설정되지 않았습니다.',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.of(context).textSecondary,
-                              ),
-                            ),
-                            Gaps.h12,
-                            ElevatedButton(
-                              onPressed: () {
-                                context.pushExpenseSplit(
-                                  widget.tripId,
-                                  expense.id,
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.of(context).primary,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: AppDecorations.borderMedium,
-                                ),
-                              ),
-                              child: Text('배분 설정하기'),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      ...workspace.members
-                          .where((m) => splits.containsKey(m.id))
-                          .map((member) {
-                            final isMemberPayer = member.id == expense.paidBy;
-                            final share = splits[member.id] ?? 0.0;
-                            final settled =
-                                expense.settledSplits[member.id] ?? false;
-                            final isExcluded = expense.excludedMembers.contains(
-                              member.id,
-                            );
-                            final canToggle =
-                                expense.paidBy == _currentUserId ||
-                                member.id == _currentUserId;
-
-                            return ExpenseSplitMemberCard(
-                              member: member,
-                              expense: expense,
-                              share: share,
-                              settled: settled,
-                              isExcluded: isExcluded,
-                              isMemberPayer: isMemberPayer,
-                              isLoading: _isLoading,
-                              canToggle: canToggle,
-                              onToggle:
-                                  () => _toggleSettled(
-                                    workspace,
-                                    expense,
-                                    member.id,
-                                    !settled,
-                                  ),
-                            );
-                          }),
-                  ],
-
-                  Gaps.h24,
-
-                  // 하단 버튼
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => context.pop(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1E293B),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.s16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppDecorations.borderLarge,
-                        ),
-                      ),
-                      child: Text(
-                        '경비 목록 전체 보기',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Gaps.h24,
-                ],
+                ),
               ),
             ),
           );

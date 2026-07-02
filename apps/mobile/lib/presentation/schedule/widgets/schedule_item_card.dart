@@ -10,6 +10,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class ScheduleTimelineItemCard extends StatelessWidget {
@@ -78,22 +79,28 @@ class ScheduleTimelineItemCard extends StatelessWidget {
           ),
         ),
         Gaps.w10,
-        Row(
-          children: [
-            Icon(
-              Icons.directions_car_outlined,
-              size: 14,
-              color: colors.textSecondary,
-            ),
-            Gaps.w6,
-            Text(
-              travelText,
-              style: AppTextStyles.caption.copyWith(
+        Expanded(
+          child: Row(
+            children: [
+              Icon(
+                Icons.directions_car_outlined,
+                size: 14,
                 color: colors.textSecondary,
-                fontWeight: FontWeight.w500,
               ),
-            ),
-          ],
+              Gaps.w6,
+              Expanded(
+                child: Text(
+                  travelText,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -215,6 +222,8 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     final p1 = memo.placeFor(item.placeId);
     final p2 = nextItem == null ? null : memo.placeFor(nextItem.placeId);
     final travelText = _formatTravelText(memo.travelDistanceKm(p1, p2));
+    final isNarrow = MediaQuery.sizeOf(context).width < 360;
+    final thumbnailExtent = isNarrow ? 64.0 : 80.0;
 
     return RepaintBoundary(
       child: Column(
@@ -266,10 +275,9 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                               memo.workspace.trip.id,
                               item.id,
                             ),
-
                     child: Container(
                       margin: EdgeInsets.only(bottom: AppSpacing.s12),
-                      padding: AppSpacing.all16,
+                      padding: isNarrow ? AppSpacing.all12 : AppSpacing.all16,
                       decoration: BoxDecoration(
                         color: colors.surface,
                         borderRadius: AppDecorations.borderLarge,
@@ -281,15 +289,15 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                           ClipRRect(
                             borderRadius: AppDecorations.borderMedium,
                             child: Container(
-                              width: 80,
-                              height: 80,
+                              width: thumbnailExtent,
+                              height: thumbnailExtent,
                               color: colors.background,
                               child:
                                   placeImageUrl != null
                                       ? AppNetworkImage(
                                         imageUrl: placeImageUrl,
-                                        width: 80,
-                                        height: 80,
+                                        width: thumbnailExtent,
+                                        height: thumbnailExtent,
                                         fit: BoxFit.cover,
                                         placeholder: Container(
                                           color: colors.background,
@@ -305,43 +313,53 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       ),
                             ),
                           ),
-                          Gaps.w14,
+                          SizedBox(width: isNarrow ? AppSpacing.s10 : 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
+                                Wrap(
+                                  spacing: AppSpacing.s8,
+                                  runSpacing: AppSpacing.s6,
                                   children: [
                                     if (time.isNotEmpty)
-                                      Expanded(
-                                        child: Text(
-                                          time,
-                                          style: AppTextStyles.bodySmall
-                                              .copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.primary,
-                                              ),
+                                      Text(
+                                        time,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.primary,
                                         ),
                                       ),
                                     if (category.isNotEmpty)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 128,
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: colors.catBackground,
-                                          borderRadius:
-                                              AppDecorations.borderSmall,
-                                        ),
-                                        child: Text(
-                                          category,
-                                          style: AppTextStyles.caption.copyWith(
-                                            color:
-                                                isDark
-                                                    ? colors.textSecondary
-                                                    : AppColors.textSecondary,
-                                            fontWeight: FontWeight.w600,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colors.catBackground,
+                                            borderRadius:
+                                                AppDecorations.borderSmall,
+                                          ),
+                                          child: Text(
+                                            category,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTextStyles.caption
+                                                .copyWith(
+                                                  color:
+                                                      isDark
+                                                          ? colors.textSecondary
+                                                          : AppColors
+                                                              .textSecondary,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ),
@@ -369,18 +387,13 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                           currentUserId: currentUserId,
                                           createdBy: item.createdBy,
                                         ))
-                                      IconButton(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 36,
-                                          minHeight: 36,
-                                        ),
-                                        padding: EdgeInsets.zero,
+                                      AppIconButton(
+                                        icon: Icons.delete_outline_rounded,
+                                        tooltip: '삭제',
+                                        variant:
+                                            AppIconButtonVariant.destructive,
+                                        iconSize: 18,
                                         onPressed: onDelete,
-                                        icon: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          color: AppColors.danger,
-                                          size: 18,
-                                        ),
                                       ),
                                   ],
                                 ),
@@ -401,7 +414,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                   Text(
                                     expenseText,
                                     style: AppTextStyles.caption.copyWith(
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
@@ -729,7 +742,7 @@ class _WishlistVoteChip extends StatelessWidget {
             Text(
               '$count',
               style: AppTextStyles.caption.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: foreground,
               ),
             ),

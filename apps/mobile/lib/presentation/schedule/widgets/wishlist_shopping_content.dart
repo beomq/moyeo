@@ -168,7 +168,7 @@ class _WishlistShoppingContentState
                           Text(
                             '새 쇼핑 물건 추가',
                             style: AppTextStyles.titleMedium.copyWith(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           GestureDetector(
@@ -337,7 +337,7 @@ class _WishlistShoppingContentState
                         child: Text(
                           '등록하기',
                           style: AppTextStyles.bodyMedium.copyWith(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
                         ),
@@ -379,7 +379,7 @@ class _WishlistShoppingContentState
               Text(
                 '구매 완료',
                 style: AppTextStyles.titleMedium.copyWith(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               Gaps.h6,

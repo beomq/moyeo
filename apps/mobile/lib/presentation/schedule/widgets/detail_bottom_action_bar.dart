@@ -29,7 +29,8 @@ class DetailBottomActionBar extends ConsumerWidget {
     if (isViewer) return const SizedBox.shrink();
 
     final colors = AppColors.of(context);
-    final memo = ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
+    final memo =
+        ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
         WorkspaceMemo(workspace);
     final userMember = memo.memberOrViewer(currentUserId);
     final bool canConfirm =
@@ -77,7 +78,7 @@ class DetailBottomActionBar extends ConsumerWidget {
         child: Text(
           isWishlist ? '일정으로 확정하기 📅' : '연동 경비 추가 💰',
           style: AppTextStyles.bodyMedium.copyWith(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             color: Colors.white,
           ),
         ),

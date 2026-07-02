@@ -11,7 +11,6 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    AppColors.globalThemeMode = themeMode;
 
     return MaterialApp.router(
       title: 'Moyeo',

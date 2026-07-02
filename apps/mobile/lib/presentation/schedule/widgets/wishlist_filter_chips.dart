@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
+import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 
 class WishlistFilterChips extends StatelessWidget {
   final PlaceCategory? selectedCategory;
@@ -19,7 +20,7 @@ class WishlistFilterChips extends StatelessWidget {
     final colors = AppColors.of(context);
 
     return Container(
-      height: 50,
+      height: 54,
       color: colors.surface,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
@@ -30,23 +31,13 @@ class WishlistFilterChips extends StatelessWidget {
           final isSelected = cat == selectedCategory;
           final label = cat == null ? '전체' : cat.label;
 
-          return GestureDetector(
-            onTap: () => onSelected(cat),
-            child: Container(
-              margin: const EdgeInsets.only(right: AppSpacing.s8),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : colors.catBackground,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                label,
-                style: AppTextStyles.caption.copyWith(
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? Colors.white : colors.textSecondary,
-                ),
-              ),
+          return Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s8),
+            child: AppChip(
+              label: label,
+              selected: isSelected,
+              compact: true,
+              onTap: () => onSelected(cat),
             ),
           );
         },

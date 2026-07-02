@@ -244,7 +244,7 @@ class _DayHeaderRow extends StatelessWidget {
           label,
           style: AppTextStyles.caption.copyWith(
             color: colors.textSecondary,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

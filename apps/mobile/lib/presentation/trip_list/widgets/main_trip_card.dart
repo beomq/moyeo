@@ -178,9 +178,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       imageUrl != null && imageUrl.isNotEmpty
                           ? AppNetworkImage(
                             imageUrl: imageUrl,
-                            width:
-                                MediaQuery.of(context).size.width -
-                                AppSpacing.s24 * 2,
+                            width: double.infinity,
                             height: 220,
                             fit: BoxFit.cover,
                             errorWidget: const Center(
@@ -237,7 +235,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       dDayText,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -263,24 +261,32 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Text(
-                            widget.trip.title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: -0.5,
+                          Flexible(
+                            child: Text(
+                              widget.trip.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: -0.5,
+                              ),
                             ),
                           ),
                           if (engTitle.isNotEmpty) ...[
                             Gaps.w8,
-                            Text(
-                              engTitle,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                                fontStyle: FontStyle.italic,
-                                fontFamily: 'serif',
+                            Flexible(
+                              child: Text(
+                                engTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                  fontStyle: FontStyle.italic,
+                                  fontFamily: 'serif',
+                                ),
                               ),
                             ),
                           ],
@@ -321,6 +327,8 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                       _mainTripMembers != null
                           ? _getMemberLabel(_mainTripMembers!)
                           : '동행자 정보를 불러오는 중...',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: colors.textSecondary,
                         fontSize: 13,

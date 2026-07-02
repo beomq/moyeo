@@ -9,22 +9,18 @@ final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
 );
 
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
-  ThemeModeNotifier({ThemeMode initialMode = ThemeMode.light})
+  ThemeModeNotifier({ThemeMode initialMode = ThemeMode.system})
     : super(initialMode) {
-    if (initialMode == ThemeMode.light) {
-      _load();
-    }
+    _load();
   }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_themeModeKey);
-    if (saved != null) {
-      state = ThemeMode.values.firstWhere(
-        (e) => e.name == saved,
-        orElse: () => ThemeMode.light,
-      );
-    }
+    state = ThemeMode.values.firstWhere(
+      (e) => e.name == saved,
+      orElse: () => ThemeMode.system,
+    );
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {

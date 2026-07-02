@@ -9,6 +9,7 @@ import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
@@ -116,29 +117,43 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
 
         return Scaffold(
           backgroundColor: colors.background,
-          body: NestedScrollView(
-            key: PageStorageKey('trip_workspace_scroll_${widget.tripId}'),
-            controller: _scrollController,
-            headerSliverBuilder: (
-              BuildContext context,
-              bool innerBoxIsScrolled,
-            ) {
-              return <Widget>[
-                WorkspaceSliverHeader(
-                  workspace: workspace,
-                  dDayText: dDayText,
-                  isOwner: isOwner,
-                  scrollController: _scrollController,
-                  selectedIndex: _selectedIndex,
-                  onTabSelected: (index) {
-                    setState(() {
-                      _selectedIndex = index;
-                    });
-                  },
+          body: AdaptiveLayoutBuilder(
+            builder: (context, metrics) {
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: metrics.contentMaxWidth,
+                  ),
+                  child: NestedScrollView(
+                    key: PageStorageKey(
+                      'trip_workspace_scroll_${widget.tripId}',
+                    ),
+                    controller: _scrollController,
+                    headerSliverBuilder: (
+                      BuildContext context,
+                      bool innerBoxIsScrolled,
+                    ) {
+                      return <Widget>[
+                        WorkspaceSliverHeader(
+                          workspace: workspace,
+                          dDayText: dDayText,
+                          isOwner: isOwner,
+                          scrollController: _scrollController,
+                          selectedIndex: _selectedIndex,
+                          onTabSelected: (index) {
+                            setState(() {
+                              _selectedIndex = index;
+                            });
+                          },
+                        ),
+                      ];
+                    },
+                    body: _buildTabContent(workspace),
+                  ),
                 ),
-              ];
+              );
             },
-            body: _buildTabContent(workspace),
           ),
         );
       },

@@ -114,24 +114,30 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.calendar_today_outlined,
-                    size: 16,
-                    color: colors.textPrimary,
-                  ),
-                  Gaps.w6,
-                  Text(
-                    '오늘의 일정 리스트',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 16,
+                      color: colors.textPrimary,
                     ),
-                  ),
-                ],
+                    Gaps.w6,
+                    Expanded(
+                      child: Text(
+                        '오늘의 일정 리스트',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              Gaps.w8,
               GestureDetector(
                 onTap: onViewAllSchedules,
                 child: Row(
@@ -177,6 +183,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                   Gaps.h8,
                   Text(
                     isBeforeTrip ? '여행 시작 전입니다.' : '오늘 등록된 일정이 없습니다.',
+                    textAlign: TextAlign.center,
                     style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colors.textSecondary,
@@ -187,8 +194,9 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                     isBeforeTrip
                         ? '설레는 첫 일정을 기대해 주세요!'
                         : '일정 탭에서 새로운 경로를 추가해 보세요!',
+                    textAlign: TextAlign.center,
                     style: AppTextStyles.caption.copyWith(
-                      fontSize: 10,
+                      fontSize: 11,
                       color: colors.textSecondary,
                     ),
                   ),
@@ -303,6 +311,8 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                           children: [
                             Text(
                               'DAY $dayNum • $timeStr',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.caption.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colors.primary,
@@ -331,4 +341,3 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     );
   }
 }
-

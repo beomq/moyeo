@@ -252,7 +252,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                                                 : 'U',
                                             style: AppTextStyles.caption
                                                 .copyWith(
-                                                  fontSize: 10,
+                                                  fontSize: 11,
                                                   color: colors.primary,
                                                 ),
                                           )

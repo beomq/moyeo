@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -271,6 +272,7 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final expense = widget.expense;
     final members = widget.workspace.members;
+    final metrics = AdaptiveLayout.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -308,7 +310,7 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                   ),
                   style: AppTextStyles.titleLarge.copyWith(
                     fontSize: 28,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.of(context).textPrimary,
                   ),
                 ),
@@ -390,36 +392,47 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                   ),
                 ),
                 Gaps.h10,
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _pushRemainderToPayer,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                          side: const BorderSide(color: Colors.red),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stackActions = constraints.maxWidth < 320;
+                    final pushButton = OutlinedButton(
+                      onPressed: _pushRemainderToPayer,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red,
+                        side: const BorderSide(color: Colors.red),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Text('결제자에게 몰아주기', style: AppTextStyles.caption),
                       ),
-                    ),
-                    Gaps.w8,
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _distributeRemainder,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                          side: const BorderSide(color: Colors.red),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
+                      child: Text('결제자에게 몰아주기', style: AppTextStyles.caption),
+                    );
+                    final distributeButton = OutlinedButton(
+                      onPressed: _distributeRemainder,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red,
+                        side: const BorderSide(color: Colors.red),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Text('균등 분배', style: AppTextStyles.caption),
                       ),
-                    ),
-                  ],
+                      child: Text('균등 분배', style: AppTextStyles.caption),
+                    );
+
+                    if (stackActions) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [pushButton, Gaps.h8, distributeButton],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: pushButton),
+                        Gaps.w8,
+                        Expanded(child: distributeButton),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -436,11 +449,13 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
               children: [
                 Icon(Icons.check_circle, color: Colors.green),
                 Gaps.w8,
-                Text(
-                  '합계 금액과 일치합니다.',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.green,
+                Expanded(
+                  child: Text(
+                    '합계 금액과 일치합니다.',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green,
+                    ),
                   ),
                 ),
               ],
@@ -472,11 +487,16 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                             : Colors.grey.shade100),
               ),
             ),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: !isExcluded,
-                  onChanged: (_) {
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stackAmount =
+                    _splitMode == 'custom' &&
+                    !isExcluded &&
+                    constraints.maxWidth < 300;
+                final memberInfo = _MemberSplitInfo(
+                  member: member,
+                  isExcluded: isExcluded,
+                  onToggle: () {
                     setState(() {
                       if (isExcluded) {
                         _excludedMembers.remove(member.id);
@@ -490,97 +510,53 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                       }
                     });
                   },
-                ),
-                Gaps.w8,
-                AppAvatar(
-                  avatarUrl: member.avatarUrl,
-                  name: member.name,
-                  radius: 18,
-                  backgroundColor: AppColors.of(context).primary.withAlpha(20),
-                  textStyle: AppTextStyles.caption.copyWith(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Gaps.w12,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                );
+                final amountControl =
+                    !isExcluded && _splitMode == 'custom'
+                        ? _CustomAmountField(
+                          controller: controller,
+                          isDark: isDark,
+                          onChanged: () {
+                            setState(() {
+                              _applyCustomInputs();
+                            });
+                          },
+                        )
+                        : !isExcluded
+                        ? _EqualAmountText(
+                          text: CurrencyUtil.formatAmount(
+                            _splits[member.id] ?? 0.0,
+                            expense.currency,
+                          ),
+                        )
+                        : null;
+
+                if (stackAmount) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        member.name,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color:
-                              isExcluded
-                                  ? AppColors.of(context).textSecondary
-                                  : AppColors.of(context).textPrimary,
+                      memberInfo,
+                      if (amountControl != null) ...[Gaps.h10, amountControl],
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: memberInfo),
+                    if (amountControl != null) ...[
+                      Gaps.w10,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: metrics.isCompact ? 88 : 110,
+                          maxWidth: metrics.isCompact ? 120 : 148,
                         ),
-                      ),
-                      Text(
-                        isExcluded ? '정산에서 제외' : '정산 대상',
-                        style: AppTextStyles.caption.copyWith(
-                          fontSize: 11,
-                          color:
-                              isExcluded
-                                  ? Colors.grey
-                                  : AppColors.of(context).primary,
-                        ),
+                        child: amountControl,
                       ),
                     ],
-                  ),
-                ),
-                if (!isExcluded && _splitMode == 'custom')
-                  SizedBox(
-                    width: 110,
-                    child: TextField(
-                      controller: controller,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textAlign: TextAlign.right,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor:
-                            isDark
-                                ? const Color(0xFF1E1E24)
-                                : const Color(0xFFF9FAFB),
-                        hintText: '0',
-                        hintStyle: AppTextStyles.caption.copyWith(
-                          fontSize: 13,
-                          color: AppColors.of(context).textSecondary,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: AppDecorations.borderMedium,
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s12,
-                          vertical: AppSpacing.s10,
-                        ),
-                      ),
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      onChanged: (_) {
-                        setState(() {
-                          _applyCustomInputs();
-                        });
-                      },
-                    ),
-                  )
-                else if (!isExcluded)
-                  Text(
-                    CurrencyUtil.formatAmount(
-                      _splits[member.id] ?? 0.0,
-                      expense.currency,
-                    ),
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.of(context).textPrimary,
-                    ),
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
           );
         }),
@@ -676,20 +652,144 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
             children: [
               Icon(icon, size: 18, color: AppColors.of(context).textPrimary),
               Gaps.w6,
-              Text(
-                label,
-                style: AppTextStyles.caption.copyWith(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color:
-                      isSelected
-                          ? AppColors.of(context).textPrimary
-                          : AppColors.of(context).textSecondary,
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    fontSize: 13,
+                    fontWeight:
+                        isSelected ? FontWeight.bold : FontWeight.normal,
+                    color:
+                        isSelected
+                            ? AppColors.of(context).textPrimary
+                            : AppColors.of(context).textSecondary,
+                  ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MemberSplitInfo extends StatelessWidget {
+  const _MemberSplitInfo({
+    required this.member,
+    required this.isExcluded,
+    required this.onToggle,
+  });
+
+  final TripMember member;
+  final bool isExcluded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
+    return Row(
+      children: [
+        Checkbox(value: !isExcluded, onChanged: (_) => onToggle()),
+        Gaps.w8,
+        AppAvatar(
+          avatarUrl: member.avatarUrl,
+          name: member.name,
+          radius: 18,
+          backgroundColor: colors.primary.withAlpha(20),
+          textStyle: AppTextStyles.caption.copyWith(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        Gaps.w12,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                member.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: isExcluded ? colors.textSecondary : colors.textPrimary,
+                ),
+              ),
+              Text(
+                isExcluded ? '정산에서 제외' : '정산 대상',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.caption.copyWith(
+                  fontSize: 11,
+                  color: isExcluded ? Colors.grey : colors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CustomAmountField extends StatelessWidget {
+  const _CustomAmountField({
+    required this.controller,
+    required this.isDark,
+    required this.onChanged,
+  });
+
+  final TextEditingController? controller;
+  final bool isDark;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textAlign: TextAlign.right,
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+        hintText: '0',
+        hintStyle: AppTextStyles.caption.copyWith(
+          fontSize: 13,
+          color: AppColors.of(context).textSecondary,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: AppDecorations.borderMedium,
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s12,
+          vertical: AppSpacing.s10,
+        ),
+      ),
+      style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold),
+      onChanged: (_) => onChanged(),
+    );
+  }
+}
+
+class _EqualAmountText extends StatelessWidget {
+  const _EqualAmountText({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.right,
+      style: AppTextStyles.bodySmall.copyWith(
+        fontWeight: FontWeight.bold,
+        color: AppColors.of(context).textPrimary,
       ),
     );
   }

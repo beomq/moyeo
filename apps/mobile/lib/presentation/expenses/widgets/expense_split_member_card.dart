@@ -87,7 +87,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                             child: Text(
                               '결제인',
                               style: AppTextStyles.caption.copyWith(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.of(context).primary,
                               ),
@@ -108,7 +108,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                             child: Text(
                               '대상제외',
                               style: AppTextStyles.caption.copyWith(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.of(context).textSecondary,
                               ),

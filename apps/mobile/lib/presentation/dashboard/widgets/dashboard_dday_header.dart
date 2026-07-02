@@ -105,24 +105,27 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              RichText(
-                text: TextSpan(
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                  children: [
-                    const TextSpan(text: '여행 멤버 '),
-                    TextSpan(
-                      text: '${widget.workspace.members.length}명',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: colors.primary,
-                      ),
+              Expanded(
+                child: RichText(
+                  overflow: TextOverflow.ellipsis,
+                  text: TextSpan(
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
-                  ],
+                    children: [
+                      const TextSpan(text: '여행 멤버 '),
+                      TextSpan(
+                        text: '${widget.workspace.members.length}명',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              if (!_isViewer) Gaps.w8,
               if (!_isViewer)
                 GestureDetector(
                   onTap: () => _showInviteDialog(context),
@@ -148,6 +151,8 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                         Gaps.w4,
                         Text(
                           '멤버 초대',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colors.primary,
@@ -224,6 +229,8 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                       Gaps.h6,
                       Text(
                         member.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.caption.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -242,8 +249,10 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                         ),
                         child: Text(
                           roleText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.caption.copyWith(
-                            fontSize: 9,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color:
                                 isDark
@@ -495,7 +504,7 @@ void showTreasurerSelectDialog(
                       '총무 변경',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: colors.textPrimary,
                       ),
                     ),

@@ -170,7 +170,7 @@ class NotificationScreen extends ConsumerWidget {
                                       Text(
                                         _formatDate(item.createdAt),
                                         style: AppTextStyles.caption.copyWith(
-                                          fontSize: 10,
+                                          fontSize: 11,
                                           color: colors.textLight,
                                         ),
                                       ),

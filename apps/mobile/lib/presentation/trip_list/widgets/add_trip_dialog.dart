@@ -118,7 +118,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                     Text(
                       label,
                       style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         color: AppColors.textSecondary,
                       ),
                     ),

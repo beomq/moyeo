@@ -141,7 +141,7 @@ void showWorkspaceSettingsDialog(
                               Text(
                                 label,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   color: colors.textSecondary,
                                 ),
                               ),

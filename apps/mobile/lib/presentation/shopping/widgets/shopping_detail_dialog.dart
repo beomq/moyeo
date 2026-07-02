@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -56,121 +57,138 @@ class ShoppingDetailDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final media = MediaQuery.of(context);
+    final metrics = AdaptiveLayout.of(context);
+    final dialogInset = metrics.isCompact ? AppSpacing.s12 : AppSpacing.s24;
     final imageUrl =
         item.imageUrl != null && item.imageUrl!.isNotEmpty
             ? toPublicStorageUrl(item.imageUrl)
             : null;
 
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: dialogInset,
+        vertical: AppSpacing.s24,
+      ),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderXLarge),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: AppSpacing.all20,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '쇼핑 아이템 상세',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(AppSpacing.s4),
-                      decoration: BoxDecoration(
-                        color: colors.catBackground,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.close,
-                        size: 16,
-                        color: colors.textSecondary,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: metrics.isCompact ? double.infinity : 520,
+          maxHeight:
+              media.size.height - media.padding.vertical - (AppSpacing.s24 * 2),
+        ),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: EdgeInsets.all(
+              metrics.isCompact ? AppSpacing.s16 : AppSpacing.s20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '쇼핑 아이템 상세',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              Gaps.h20,
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child:
-                    imageUrl != null && imageUrl.isNotEmpty
-                        ? LayoutBuilder(
-                          builder:
-                              (context, constraints) => AppNetworkImage(
-                                imageUrl: imageUrl,
-                                width: constraints.maxWidth,
-                                height: 220,
-                                fit: BoxFit.cover,
-                                placeholder: Container(
+                    GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        padding: const EdgeInsets.all(AppSpacing.s4),
+                        decoration: BoxDecoration(
+                          color: colors.catBackground,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close,
+                          size: 16,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Gaps.h20,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child:
+                      imageUrl != null && imageUrl.isNotEmpty
+                          ? LayoutBuilder(
+                            builder:
+                                (context, constraints) => AppNetworkImage(
+                                  imageUrl: imageUrl,
+                                  width: constraints.maxWidth,
                                   height: 220,
-                                  color: colors.catBackground,
-                                  child: Icon(
-                                    Icons.image,
-                                    color: colors.textSecondary,
+                                  fit: BoxFit.cover,
+                                  placeholder: Container(
+                                    height: 220,
+                                    color: colors.catBackground,
+                                    child: Icon(
+                                      Icons.image,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                  errorWidget: _buildImagePlaceholder(
+                                    context,
+                                    height: 220,
                                   ),
                                 ),
-                                errorWidget: _buildImagePlaceholder(
-                                  context,
-                                  height: 220,
-                                ),
-                              ),
-                        )
-                        : _buildImagePlaceholder(context, height: 220),
-              ),
-              Gaps.h20,
-              Text(
-                item.name,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textPrimary,
+                          )
+                          : _buildImagePlaceholder(context, height: 220),
                 ),
-              ),
-              if (item.memo != null && item.memo!.isNotEmpty) ...[
-                Gaps.h10,
+                Gaps.h20,
                 Text(
-                  item.memo!,
-                  style: AppTextStyles.bodySmall.copyWith(height: 1.4),
-                ),
-              ],
-              Gaps.h16,
-              Row(
-                children: [
-                  Icon(
-                    _getCategoryIcon(item.category),
-                    size: 18,
-                    color: colors.primary,
+                  item.name,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
                   ),
-                  Gaps.w8,
+                ),
+                if (item.memo != null && item.memo!.isNotEmpty) ...[
+                  Gaps.h10,
                   Text(
-                    item.category == 'food'
-                        ? '음식'
-                        : item.category == 'gift'
-                        ? '선물'
-                        : item.category == 'cosmetics'
-                        ? '화장품'
-                        : item.category == 'souvenir'
-                        ? '기념품'
-                        : '기타',
-                    style: AppTextStyles.bodySmall,
+                    item.memo!,
+                    style: AppTextStyles.bodySmall.copyWith(height: 1.4),
                   ),
                 ],
-              ),
-              Gaps.h24,
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
+                Gaps.h16,
+                Row(
+                  children: [
+                    Icon(
+                      _getCategoryIcon(item.category),
+                      size: 18,
+                      color: colors.primary,
+                    ),
+                    Gaps.w8,
+                    Text(
+                      item.category == 'food'
+                          ? '음식'
+                          : item.category == 'gift'
+                          ? '선물'
+                          : item.category == 'cosmetics'
+                          ? '화장품'
+                          : item.category == 'souvenir'
+                          ? '기념품'
+                          : '기타',
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ],
+                ),
+                Gaps.h24,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stackActions = constraints.maxWidth < 280;
+                    final editButton = OutlinedButton.icon(
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       label: const Text('수정'),
@@ -182,11 +200,8 @@ class ShoppingDetailDialog extends StatelessWidget {
                           borderRadius: AppDecorations.borderMedium,
                         ),
                       ),
-                    ),
-                  ),
-                  Gaps.w10,
-                  Expanded(
-                    child: ElevatedButton.icon(
+                    );
+                    final deleteButton = ElevatedButton.icon(
                       onPressed: onDelete,
                       icon: const Icon(Icons.delete_outline, size: 18),
                       label: const Text('삭제'),
@@ -199,11 +214,26 @@ class ShoppingDetailDialog extends StatelessWidget {
                         ),
                         elevation: 0,
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                    );
+
+                    if (stackActions) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [editButton, Gaps.h10, deleteButton],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: editButton),
+                        Gaps.w10,
+                        Expanded(child: deleteButton),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),

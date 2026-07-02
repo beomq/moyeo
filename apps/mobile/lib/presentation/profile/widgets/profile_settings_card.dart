@@ -86,9 +86,95 @@ class ProfileSettingsCard extends ConsumerWidget {
     );
   }
 
+  String _themeModeLabel(ThemeMode mode) {
+    return switch (mode) {
+      ThemeMode.system => '시스템 설정',
+      ThemeMode.light => '라이트',
+      ThemeMode.dark => '다크',
+    };
+  }
+
+  void _showThemeModePicker(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeMode currentMode,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        final colors = AppColors.of(sheetContext);
+        final options = <ThemeMode>[
+          ThemeMode.system,
+          ThemeMode.light,
+          ThemeMode.dark,
+        ];
+
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: AppSpacing.all20,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '화면 테마 선택',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontSize: 16,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              RadioGroup<ThemeMode>(
+                groupValue: currentMode,
+                onChanged: (selectedMode) async {
+                  if (selectedMode == null) return;
+                  Navigator.pop(sheetContext);
+                  if (selectedMode == currentMode) return;
+                  await ref
+                      .read(themeModeProvider.notifier)
+                      .setThemeMode(selectedMode);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ...options.map(
+                      (mode) => ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: RadioListTile<ThemeMode>(
+                          value: mode,
+                          activeColor: colors.primary,
+                          title: Text(
+                            _themeModeLabel(mode),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight:
+                                  mode == currentMode
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Gaps.h8,
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
+    final themeMode = ref.watch(themeModeProvider);
+    final themeModeLabel = _themeModeLabel(themeMode);
+
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -104,26 +190,40 @@ class ProfileSettingsCard extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s20,
-              vertical: AppSpacing.s4,
-            ),
-            title: Text(
-              '다크 모드',
-              style: AppTextStyles.bodySmall.copyWith(
-                fontWeight: FontWeight.bold,
+          Semantics(
+            label: '화면 테마, 현재 $themeModeLabel',
+            button: true,
+            child: ListTile(
+              minTileHeight: 48,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s4,
               ),
-            ),
-            trailing: Switch(
-              value: ref.watch(themeModeProvider) == ThemeMode.dark,
-              onChanged: (isDark) {
-                ref
-                    .read(themeModeProvider.notifier)
-                    .setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
-              },
-              activeTrackColor: colors.primary,
-              activeThumbColor: Colors.white,
+              title: Text(
+                '화면 테마',
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    themeModeLabel,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                    ),
+                  ),
+                  Gaps.w6,
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    color: colors.textSecondary,
+                    size: 16,
+                  ),
+                ],
+              ),
+              onTap: () => _showThemeModePicker(context, ref, themeMode),
             ),
           ),
           Divider(
