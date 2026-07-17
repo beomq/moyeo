@@ -1,6 +1,8 @@
-import { listTrips, getTripWorkspace } from "@/data/tripRepository";
+import { getAuthenticatedViewerId, getTripWorkspace } from "@/data/tripRepository";
+import { listTrips } from "@/data/tripListRepository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { signAvatarUrl } from "@/lib/supabase/avatar";
+import { parseTripId } from "@/lib/workspaceIdentity";
 import { MyPageClient } from "./MyPageClient";
 
 export const dynamic = "force-dynamic";
@@ -69,10 +71,16 @@ function convertBaseToKrw(amountBase: number, baseCurrency: string, rates: Recor
 
 export default async function MyPage() {
   const currentProfile = await getCurrentProfile();
-  const trips = await listTrips();
+  const viewerId = await getAuthenticatedViewerId();
+  const trips = viewerId === null ? [] : await listTrips(viewerId);
 
-  // Consolidate data across all trips
-  const allWorkspacePromises = trips.map((t) => getTripWorkspace(t.id));
+  const allWorkspacePromises =
+    viewerId === null
+      ? []
+      : trips.flatMap((trip) => {
+          const tripId = parseTripId(trip.id);
+          return tripId === null ? [] : [getTripWorkspace(viewerId, tripId)];
+        });
   const [workspaces, krwRates] = await Promise.all([Promise.all(allWorkspacePromises), fetchKrwRates()]);
 
   // Statistics calculation
