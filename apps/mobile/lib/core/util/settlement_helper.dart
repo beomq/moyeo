@@ -42,6 +42,31 @@ bool isExpenseSettleable(Expense expense) {
       expense.paymentType != 'private';
 }
 
+double calculateSettlementTotal(Iterable<Expense> expenses) {
+  return expenses
+      .where(isExpenseSettleable)
+      .fold<double>(0.0, (sum, expense) => sum + expense.amountBase);
+}
+
+/// 현재 사용자가 부담한 경비 금액을 저장된 참여자 배분 기준으로 반환한다.
+double calculatePersonalBurden({
+  required Expense expense,
+  required String userId,
+}) {
+  if (expense.isDeposit || expense.paymentType == 'common') return 0.0;
+
+  if (expense.paymentType == 'private') {
+    return expense.paidBy == userId ? expense.amountBase : 0.0;
+  }
+
+  if (expense.paymentType != 'personal' ||
+      !expense.splitMembers.contains(userId)) {
+    return 0.0;
+  }
+
+  return expense.splits[userId] ?? 0.0;
+}
+
 /// 경비의 유효 분담 대상 멤버 ID 집합 반환
 List<String> resolveSplitTargetIds(Expense expense, List<TripMember> members) {
   if (expense.splitMembers.isNotEmpty) {

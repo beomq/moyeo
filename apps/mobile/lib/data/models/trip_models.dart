@@ -3,6 +3,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'trip_models.freezed.dart';
 part 'trip_models.g.dart';
 
+enum ExpenseVisibility { trip, private }
+
 @freezed
 abstract class Trip with _$Trip {
   const factory Trip({
@@ -97,6 +99,8 @@ abstract class Expense with _$Expense {
     required double fxRate,
     required double amountBase,
     required String paidBy,
+    required String createdBy,
+    required ExpenseVisibility visibility,
     required String splitType,
     required String expenseDate,
     required String note,
@@ -221,4 +225,3 @@ class PlaceRating {
     required this.avatarUrl,
   });
 }
-

@@ -9,6 +9,7 @@ import '../../../../core/util/currency_util.dart';
 
 import '../../../../core/util/settlement_helper.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 
 class ExpenseItemCard extends StatelessWidget {
   final Expense expense;
@@ -27,12 +28,6 @@ class ExpenseItemCard extends StatelessWidget {
   String _getMemberName(String userId) {
     final member = workspace.members.where((m) => m.id == userId).firstOrNull;
     return member?.name ?? '알 수 없는 멤버';
-  }
-
-  String _paymentTypeLabel(Expense exp) {
-    if (exp.paymentType == 'common') return '공금';
-    if (exp.paymentType == 'private') return '나만 보기';
-    return '개인돈 정산';
   }
 
   void _showSplitEditor(BuildContext context) {
@@ -199,7 +194,7 @@ class ExpenseItemCard extends StatelessWidget {
                           ),
                           Gaps.h4,
                           Text(
-                            '${expense.expenseDate.substring(0, 10)} · ${_getMemberName(expense.paidBy)} · ${_paymentTypeLabel(expense)}',
+                            '${expense.expenseDate.substring(0, 10)} · ${_getMemberName(expense.paidBy)}',
                             style: AppTextStyles.caption.copyWith(
                               fontSize: 11,
                               color: colors.textSecondary,
@@ -207,6 +202,8 @@ class ExpenseItemCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          Gaps.h6,
+                          ExpenseBadges(expense: expense),
                         ],
                       ),
                     ),

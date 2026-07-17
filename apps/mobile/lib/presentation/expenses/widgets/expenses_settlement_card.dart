@@ -222,7 +222,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
           if (!isViewer &&
               expenses.any(
                 (e) =>
-                    !e.isDeposit &&
+                    isExpenseSettleable(e) &&
                     (e.settlementStatus ?? 'unsplit') != 'settled',
               )) ...[
             Gaps.h16,

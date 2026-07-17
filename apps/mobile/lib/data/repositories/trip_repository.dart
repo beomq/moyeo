@@ -2,17 +2,32 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/core/util/lifecycle_response.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/core/util/photo_pipeline.dart';
+import 'package:moyeo/data/mappers/expense_mapper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 
+typedef CurrentUserIdReader = String? Function();
+
 class TripRepository {
-  final SupabaseClient _client = Supabase.instance.client;
+  TripRepository({
+    SupabaseClient? client,
+    CurrentUserIdReader? currentUserIdReader,
+  }) : _client = client ?? Supabase.instance.client,
+       _currentUserIdReader =
+           currentUserIdReader ??
+           (() => (client ?? Supabase.instance.client).auth.currentUser?.id);
+
+  final SupabaseClient _client;
+  final CurrentUserIdReader _currentUserIdReader;
+
+  bool _isCurrentUser(String userId) => _currentUserIdReader() == userId;
 
   // 1. 여행 목록 가져오기 (listTrips)
   Future<Result<List<Trip>, Exception>> listTrips() async {
     try {
-      final userId = _client.auth.currentUser?.id;
+      final userId = _currentUserIdReader();
       if (userId == null) {
         return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
       }
@@ -170,7 +185,7 @@ class TripRepository {
     bool includePhotos = true,
   }) async {
     try {
-      final userId = _client.auth.currentUser?.id;
+      final userId = _currentUserIdReader();
       if (userId == null) {
         return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
       }
@@ -212,6 +227,10 @@ class TripRepository {
             .eq('trip_id', tripId)
             .order('created_at'),
       ]);
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
 
       final Map<String, dynamic>? tripRow = results[0] as Map<String, dynamic>?;
       if (tripRow == null) {
@@ -296,6 +315,10 @@ class TripRepository {
       final Map<String, String> avatarSignedUrls = signedUrls[1];
       final Map<String, String> photoSignedUrls = signedUrls[2];
 
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       // 3) Dart 모델 맵핑
       final Trip trip = _mapTrip(tripRow, assetSignedUrls);
       final List<TripMember> members =
@@ -305,7 +328,7 @@ class TripRepository {
       final List<ScheduleItem> schedules =
           scheduleRows.map((s) => _mapSchedule(s)).toList();
       final List<Expense> expenses =
-          expenseRows.map((e) => _mapExpense(e)).toList();
+          expenseRows.map((e) => mapExpenseRow(e)).toList();
       final List<ScheduleVote> scheduleVotes =
           voteRows.map((v) => _mapScheduleVote(v)).toList();
       final List<Photo> photos =
@@ -326,7 +349,13 @@ class TripRepository {
         shoppingItems: shoppingItems,
       );
 
-      return Result.success(workspace);
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
+      return Result.success(
+        sanitizeTripWorkspaceForViewer(workspace: workspace, viewerId: userId),
+      );
     } on PostgrestException catch (e) {
       return Result.failure(Exception('데이터베이스 쿼리 실패: ${e.message}'));
     } catch (e) {
@@ -600,99 +629,6 @@ class TripRepository {
     );
   }
 
-  Expense _mapExpense(Map<String, dynamic> row) {
-    final memo = row['memo'] as String? ?? '';
-    String payerType = 'individual';
-    String payMethod = 'card';
-    bool isDeposit = false;
-    String paymentType = 'personal';
-    String splitType = row['split_type'] as String? ?? 'unconfigured';
-    List<String> excludedMembers = [];
-    Map<String, double> splits = {};
-    Map<String, bool> settledSplits = {};
-
-    if (memo.startsWith('{') && memo.endsWith('}')) {
-      try {
-        final parsed = jsonDecode(memo) as Map<String, dynamic>;
-        payerType = parsed['payerType'] ?? 'individual';
-        payMethod = parsed['payMethod'] ?? 'card';
-        isDeposit = parsed['isDeposit'] ?? false;
-        paymentType = parsed['paymentType'] ?? 'personal';
-        splitType = parsed['splitType'] ?? splitType;
-        final rawExcluded = parsed['excludedMembers'];
-        if (rawExcluded is List) {
-          excludedMembers = rawExcluded.map((e) => e.toString()).toList();
-        }
-        final rawSplits = parsed['splits'];
-        if (rawSplits is Map) {
-          splits = {
-            for (final entry in rawSplits.entries)
-              entry.key.toString(): (entry.value as num).toDouble(),
-          };
-        }
-        final rawSettled = parsed['settledSplits'];
-        if (rawSettled is Map) {
-          settledSplits = {
-            for (final entry in rawSettled.entries)
-              entry.key.toString(): entry.value == true,
-          };
-        }
-      } catch (_) {}
-    }
-
-    final participants = row['expense_participants'] as List<dynamic>? ?? [];
-    final splitMembers =
-        participants.map((p) => p['user_id'] as String).toList();
-
-    // participants 데이터가 있고 splits가 비어있으면 equal로 채워넣는다.
-    if (participants.isNotEmpty && splits.isEmpty) {
-      for (final p in participants) {
-        final userId = p['user_id'] as String;
-        final amount = (p['amount'] as num?)?.toDouble() ?? 0.0;
-        splits[userId] = amount;
-      }
-    }
-
-    // participants is_settled 플래그를 settledSplits로 동기화
-    for (final p in participants) {
-      final userId = p['user_id'] as String;
-      final isSettled = p['is_settled'] as bool? ?? false;
-      settledSplits[userId] = isSettled;
-    }
-
-    // splits이 비어있고 splitMembers가 있으면 equal로 계산
-    if (splits.isEmpty && splitMembers.isNotEmpty) {
-      final share = row['amount_base'] as double? ?? 0.0 / splitMembers.length;
-      for (final id in splitMembers) {
-        splits[id] = share;
-      }
-    }
-
-    return Expense(
-      id: row['id'] as String,
-      tripId: row['trip_id'] as String,
-      scheduleId: row['schedule_id'] as String?,
-      title: row['title'] as String,
-      totalAmount: (row['total_amount'] as num).toDouble(),
-      currency: row['currency'] as String,
-      fxRate: (row['fx_rate'] as num).toDouble(),
-      amountBase: (row['amount_base'] as num).toDouble(),
-      paidBy: row['paid_by'] as String,
-      splitType: splitType,
-      expenseDate: row['expense_date'] as String,
-      note: memo,
-      payerType: payerType,
-      payMethod: payMethod,
-      isDeposit: isDeposit,
-      splitMembers: splitMembers,
-      settlementStatus: row['settlement_status'] as String? ?? 'unsplit',
-      paymentType: paymentType,
-      excludedMembers: excludedMembers,
-      splits: splits,
-      settledSplits: settledSplits,
-    );
-  }
-
   Photo _mapPhoto(Map<String, dynamic> row, Map<String, String> signedUrls) {
     final thumb = row['thumbnail_url'] as String;
     final comp = row['compressed_url'] as String;
@@ -827,9 +763,13 @@ class TripRepository {
   // 15. 쇼핑 아이템을 개인 쇼핑 경비로 등록
   Future<Result<Expense, Exception>> convertShoppingItemToExpense({
     required ShoppingItem item,
-    required String paidBy,
   }) async {
     try {
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
       final price = item.actualPrice ?? item.targetPrice ?? 0.0;
       if (price <= 0) {
         return Result.failure(Exception('금액이 0보다 커야 합니다.'));
@@ -839,6 +779,7 @@ class TripRepository {
         'payerType': 'individual',
         'payMethod': 'cash',
         'isDeposit': false,
+        'isRequest': false,
         'usageType': 'private',
         'paymentType': 'private',
         'splitType': 'unconfigured',
@@ -846,6 +787,16 @@ class TripRepository {
         'splits': <String, double>{},
         'settledSplits': <String, bool>{},
       });
+
+      if (!_isPrivateExpenseIntentValid(
+        userId: userId,
+        paidBy: userId,
+        usageType: 'private',
+        memo: memo,
+        hasChildren: false,
+      )) {
+        return Result.failure(Exception('비공개 경비 조건이 올바르지 않습니다.'));
+      }
 
       final response =
           await _client
@@ -856,7 +807,8 @@ class TripRepository {
                 'total_amount': price,
                 'currency': item.currency,
                 'fx_rate': 1.0,
-                'paid_by': paidBy,
+                'paid_by': userId,
+                'visibility': ExpenseVisibility.private.name,
                 'split_type': 'equal',
                 'expense_date': DateTime.now().toIso8601String().substring(
                   0,
@@ -869,7 +821,11 @@ class TripRepository {
               .select()
               .single();
 
-      return Result.success(_mapExpense(response));
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
+      return Result.success(mapExpenseRow(response));
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 등록 실패: ${e.message}'));
     } catch (e) {
@@ -1141,13 +1097,28 @@ class TripRepository {
     required List<Map<String, dynamic>> participants,
   }) async {
     try {
-      // 1. 기존 정산 참가자 레코드 삭제
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final security = await _loadEditableExpense(expenseId, userId);
+      if (security == null ||
+          security.visibility == ExpenseVisibility.private) {
+        return Result.failure(Exception('비공개 경비에는 정산 참여자를 추가할 수 없습니다.'));
+      }
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       await _client
           .from('expense_participants')
           .delete()
           .eq('expense_id', expenseId);
 
-      // 2. 새로운 정산 참가자 레코드 추가
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       if (participants.isNotEmpty) {
         await _client
             .from('expense_participants')
@@ -1163,13 +1134,19 @@ class TripRepository {
                   )
                   .toList(),
             );
+        if (!_isCurrentUser(userId)) {
+          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        }
       }
 
-      // 3. 지출의 정산 상태를 'unsettled'(송금 대기)로 업데이트
       await _client
           .from('expenses')
           .update({'settlement_status': 'unsettled'})
           .eq('id', expenseId);
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
 
       return const Result.success(true);
     } on PostgrestException catch (e) {
@@ -1180,24 +1157,27 @@ class TripRepository {
   }
 
   // 평점 목록 조회
-  Future<Result<List<PlaceRating>, Exception>> getPlaceRatings(String placeId) async {
+  Future<Result<List<PlaceRating>, Exception>> getPlaceRatings(
+    String placeId,
+  ) async {
     try {
       final List<dynamic> data = await _client
           .from('place_ratings')
           .select('user_id, rating, profiles(name, avatar_url)')
           .eq('place_id', placeId);
 
-      final ratings = data.map((row) {
-        final profilesMap = row['profiles'] as Map<String, dynamic>?;
-        final name = profilesMap?['name'] as String? ?? '동행자';
-        final avatarUrl = profilesMap?['avatar_url'] as String? ?? '';
-        return PlaceRating(
-          userId: row['user_id'] as String? ?? '',
-          rating: row['rating'] as int? ?? 0,
-          name: name,
-          avatarUrl: avatarUrl,
-        );
-      }).toList();
+      final ratings =
+          data.map((row) {
+            final profilesMap = row['profiles'] as Map<String, dynamic>?;
+            final name = profilesMap?['name'] as String? ?? '동행자';
+            final avatarUrl = profilesMap?['avatar_url'] as String? ?? '';
+            return PlaceRating(
+              userId: row['user_id'] as String? ?? '',
+              rating: row['rating'] as int? ?? 0,
+              name: name,
+              avatarUrl: avatarUrl,
+            );
+          }).toList();
 
       return Result.success(ratings);
     } on PostgrestException catch (e) {
@@ -1208,7 +1188,10 @@ class TripRepository {
   }
 
   // 평점 등록/수정
-  Future<Result<void, Exception>> upsertPlaceRating(String placeId, int rating) async {
+  Future<Result<void, Exception>> upsertPlaceRating(
+    String placeId,
+    int rating,
+  ) async {
     try {
       final userId = _client.auth.currentUser?.id;
       if (userId == null) {
@@ -1296,25 +1279,58 @@ class TripRepository {
     required String note,
   }) async {
     try {
-      final userId = _client.auth.currentUser?.id;
-      await _client.from('expenses').insert({
-        'trip_id': tripId,
-        'schedule_id': scheduleId,
-        'title': title,
-        'total_amount': totalAmount,
-        'currency': currency,
-        'fx_rate': fxRate,
-        'amount_base': amountBase,
-        'paid_by': paidBy,
-        'payer_type': payerType,
-        'is_deposit': false,
-        'split_members': splitMembers,
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
+      final isCommon = payerType == 'shared';
+      final memo = jsonEncode({
         'note': note,
-        'split_type': 'equal',
-        'pay_method': 'cash',
-        'expense_date': DateTime.now().toIso8601String(),
-        'created_by': userId,
+        'payerType': isCommon ? 'shared' : 'individual',
+        'payMethod': 'cash',
+        'isDeposit': false,
+        'isRequest': false,
+        'usageType': isCommon ? 'shared' : 'individual',
+        'paymentType': isCommon ? 'common' : 'personal',
+        'splitType': splitMembers.isEmpty ? 'unconfigured' : 'equal',
+        'excludedMembers': const <String>[],
+        'splits': const <String, double>{},
+        'settledSplits': const <String, bool>{},
       });
+      final participantBatch = <Map<String, dynamic>>[
+        if (splitMembers.isNotEmpty)
+          for (final memberId in splitMembers)
+            {
+              'user_id': memberId,
+              'amount': amountBase / splitMembers.length,
+              'is_settled': false,
+            },
+      ];
+      final response = await _client.rpc(
+        'create_expense_with_participants',
+        params: {
+          'p_trip_id': tripId,
+          'p_schedule_id': scheduleId,
+          'p_title': title,
+          'p_total_amount': totalAmount,
+          'p_currency': currency,
+          'p_fx_rate': fxRate,
+          'p_paid_by': paidBy,
+          'p_expense_date': DateTime.now().toIso8601String().substring(0, 10),
+          'p_memo': memo,
+          'p_usage_type': isCommon ? 'shared' : 'individual',
+          'p_participants': participantBatch,
+        },
+      );
+      if (response is! String || response.isEmpty) {
+        return Result.failure(Exception('경비 등록 후 식별자를 받지 못했습니다.'));
+      }
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 등록 실패: ${e.message}'));
@@ -1326,7 +1342,14 @@ class TripRepository {
   // 경비 삭제
   Future<Result<void, Exception>> deleteExpense(String expenseId) async {
     try {
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
       await _client.from('expenses').delete().eq('id', expenseId);
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 삭제 실패: ${e.message}'));
@@ -1347,9 +1370,26 @@ class TripRepository {
     required String expenseDate,
     required String memo,
     required String usageType,
-    required String? currentUserId,
+    ExpenseVisibility visibility = ExpenseVisibility.trip,
   }) async {
     try {
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
+      final isPrivate = visibility == ExpenseVisibility.private;
+      if (isPrivate &&
+          !_isPrivateExpenseIntentValid(
+            userId: userId,
+            paidBy: paidBy,
+            usageType: usageType,
+            memo: memo,
+            hasChildren: false,
+          )) {
+        return Result.failure(Exception('비공개 경비 조건이 올바르지 않습니다.'));
+      }
+
       await _client.from('expenses').insert({
         'trip_id': tripId,
         'schedule_id': scheduleId,
@@ -1358,13 +1398,19 @@ class TripRepository {
         'currency': currency,
         'fx_rate': fxRate,
         'paid_by': paidBy,
+        'visibility': visibility.name,
         'split_type': 'equal',
         'expense_date': expenseDate,
         'memo': memo,
-        'usage_type': usageType,
-        'created_by': currentUserId,
+        'usage_type':
+            !isPrivate && usageType == 'private' ? 'individual' : usageType,
         'settlement_status': 'unsplit',
       });
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 등록 실패: ${e.message}'));
@@ -1385,6 +1431,26 @@ class TripRepository {
     required String usageType,
   }) async {
     try {
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final security = await _loadEditableExpense(expenseId, userId);
+      if (security == null ||
+          (security.visibility == ExpenseVisibility.private &&
+              !_isPrivateExpenseIntentValid(
+                userId: userId,
+                paidBy: security.paidBy,
+                usageType: usageType,
+                memo: memo,
+                hasChildren: false,
+              ))) {
+        return Result.failure(Exception('경비 수정 권한 또는 조건이 올바르지 않습니다.'));
+      }
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       await _client
           .from('expenses')
           .update({
@@ -1397,11 +1463,42 @@ class TripRepository {
             'usage_type': usageType,
           })
           .eq('id', expenseId);
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 수정 실패: ${e.message}'));
     } catch (e) {
       return Result.failure(Exception('경비 수정 중 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<void, Exception>> setExpenseVisibility({
+    required String expenseId,
+    required ExpenseVisibility visibility,
+  }) async {
+    try {
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+
+      await _client.rpc(
+        'set_expense_visibility',
+        params: {'p_expense_id': expenseId, 'p_visibility': visibility.name},
+      );
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('경비 공개 범위 변경 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('경비 공개 범위 변경 중 오류 발생: $e'));
     }
   }
 
@@ -1415,7 +1512,19 @@ class TripRepository {
     required Map<String, bool> settledSplits,
   }) async {
     try {
-      // 1. expenses 테이블 업데이트
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final security = await _loadEditableExpense(expenseId, userId);
+      if (security == null ||
+          security.visibility == ExpenseVisibility.private) {
+        return Result.failure(Exception('비공개 경비에는 정산 참여자를 추가할 수 없습니다.'));
+      }
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       await _client
           .from('expenses')
           .update({
@@ -1424,19 +1533,28 @@ class TripRepository {
           })
           .eq('id', expenseId);
 
-      // 2. expense_participants 조회
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       final existing = await _client
           .from('expense_participants')
           .select('id, user_id')
           .eq('expense_id', expenseId);
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
 
       final existingMap = {
         for (final p in existing as List<dynamic>)
           p['user_id'] as String: p['id'] as String,
       };
 
-      // 3. insert or update participants
       for (final entry in finalSplits.entries) {
+        if (!_isCurrentUser(userId)) {
+          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        }
         final isSettled = settledSplits[entry.key] ?? false;
         if (existingMap.containsKey(entry.key)) {
           await _client
@@ -1453,13 +1571,15 @@ class TripRepository {
         }
       }
 
-      // 4. delete excluded participants
-      for (final userId in excludedMembers) {
-        if (existingMap.containsKey(userId)) {
+      for (final excludedMemberId in excludedMembers) {
+        if (!_isCurrentUser(userId)) {
+          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        }
+        if (existingMap.containsKey(excludedMemberId)) {
           await _client
               .from('expense_participants')
               .delete()
-              .eq('id', existingMap[userId]!);
+              .eq('id', existingMap[excludedMemberId]!);
         }
       }
 
@@ -1480,22 +1600,39 @@ class TripRepository {
     required String settlementStatus,
   }) async {
     try {
-      // 1. memo 및 settlement_status 업데이트
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final security = await _loadEditableExpense(expenseId, userId);
+      if (security == null ||
+          security.visibility == ExpenseVisibility.private) {
+        return Result.failure(Exception('비공개 경비에는 정산 참여자가 없습니다.'));
+      }
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       await _client
           .from('expenses')
-          .update({
-            'memo': memo,
-            'settlement_status': settlementStatus,
-          })
+          .update({'memo': memo, 'settlement_status': settlementStatus})
           .eq('id', expenseId);
 
-      // 2. participant 업데이트
-      final existing = await _client
-          .from('expense_participants')
-          .select('id')
-          .eq('expense_id', expenseId)
-          .eq('user_id', memberId)
-          .maybeSingle();
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
+      final existing =
+          await _client
+              .from('expense_participants')
+              .select('id')
+              .eq('expense_id', expenseId)
+              .eq('user_id', memberId)
+              .maybeSingle();
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
 
       if (existing != null) {
         await _client
@@ -1520,10 +1657,30 @@ class TripRepository {
     required List<String> expenseIds,
   }) async {
     try {
+      final userId = _currentUserIdReader();
+      if (userId == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      for (final expenseId in expenseIds) {
+        final security = await _loadEditableExpense(expenseId, userId);
+        if (security == null ||
+            security.visibility == ExpenseVisibility.private) {
+          return Result.failure(Exception('비공개 경비는 일괄 정산할 수 없습니다.'));
+        }
+        if (!_isCurrentUser(userId)) {
+          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        }
+      }
+
       await _client
           .from('expenses')
           .update({'settlement_status': 'settled'})
           .inFilter('id', expenseIds);
+
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('정산 처리 실패: ${e.message}'));
@@ -1531,6 +1688,78 @@ class TripRepository {
       return Result.failure(Exception('정산 처리 중 오류 발생: $e'));
     }
   }
+
+  Future<_ExpenseSecurity?> _loadEditableExpense(
+    String expenseId,
+    String userId,
+  ) async {
+    final row =
+        await _client
+            .from('expenses')
+            .select('id, visibility, created_by, paid_by')
+            .eq('id', expenseId)
+            .maybeSingle();
+    if (row is! Map<String, dynamic>) {
+      return null;
+    }
+
+    final security = _ExpenseSecurity.fromRow(row);
+    return security?.createdBy == userId ? security : null;
+  }
+
+  bool _isPrivateExpenseIntentValid({
+    required String userId,
+    required String paidBy,
+    required String usageType,
+    required String memo,
+    required bool hasChildren,
+  }) {
+    if (paidBy != userId ||
+        hasChildren ||
+        !const {'individual', 'private'}.contains(usageType.toLowerCase())) {
+      return false;
+    }
+
+    final memoFields = _decodeExpenseMemoObject(memo);
+    if (memoFields == null || memoFields.containsKey('requestStatus')) {
+      return false;
+    }
+
+    return _isAllowedMemoMarker(memoFields['payerType'], const {
+          'individual',
+          'personal',
+        }) &&
+        _isAllowedMemoMarker(memoFields['usageType'], const {
+          'individual',
+          'private',
+        }) &&
+        _isAllowedMemoMarker(memoFields['paymentType'], const {
+          'individual',
+          'personal',
+          'private',
+        }) &&
+        _isFalseOrAbsent(memoFields['isDeposit']) &&
+        _isFalseOrAbsent(memoFields['isRequest']);
+  }
+
+  Map<String, dynamic>? _decodeExpenseMemoObject(String memo) {
+    try {
+      final decoded = jsonDecode(memo);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  bool _isAllowedMemoMarker(Object? value, Set<String> allowed) {
+    return switch (value) {
+      null => true,
+      final String marker => allowed.contains(marker.toLowerCase()),
+      _ => false,
+    };
+  }
+
+  bool _isFalseOrAbsent(Object? value) => value == null || value == false;
 
   // 장소 대표 이미지 업로드
   Future<Result<String, Exception>> uploadPlaceCoverImage({
@@ -1541,7 +1770,8 @@ class TripRepository {
   }) async {
     try {
       final fileExt = file.path.split('.').last;
-      final path = 'trips/$tripId/places/$placeId/${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+      final path =
+          'trips/$tripId/places/$placeId/${DateTime.now().millisecondsSinceEpoch}.$fileExt';
 
       await _client.storage.from('trip-assets').upload(path, file);
 
@@ -1579,16 +1809,21 @@ class TripRepository {
       if (userId == null) {
         return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
       }
-      final response = await _client.from('places').insert({
-        'trip_id': tripId,
-        'name': name,
-        'address': address,
-        'lat': lat,
-        'lng': lng,
-        'category': category,
-        'memo': memo,
-        'created_by': userId,
-      }).select('id').single();
+      final response =
+          await _client
+              .from('places')
+              .insert({
+                'trip_id': tripId,
+                'name': name,
+                'address': address,
+                'lat': lat,
+                'lng': lng,
+                'category': category,
+                'memo': memo,
+                'created_by': userId,
+              })
+              .select('id')
+              .single();
       return Result.success(response['id'] as String);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('장소 등록 실패: ${e.message}'));
@@ -1691,47 +1926,32 @@ class TripRepository {
     }
   }
 
-  // 여행 삭제 (스토리지 사진 삭제 포함)
   Future<Result<void, Exception>> deleteTrip(String tripId) async {
-    try {
-      // 1. 해당 여행 관련 사진들의 스토리지 경로 획득
-      final photosData = await _client
-          .from('photos')
-          .select('original_url, compressed_url, thumbnail_url')
-          .eq('trip_id', tripId);
-      
-      final List<String> paths = [];
-      for (final p in photosData) {
-        final orig = p['original_url'];
-        final comp = p['compressed_url'];
-        final thumb = p['thumbnail_url'];
-        if (orig is String && orig.isNotEmpty && !orig.startsWith('http') && !orig.startsWith('/')) {
-          paths.add(orig);
-        }
-        if (comp is String && comp.isNotEmpty && !comp.startsWith('http') && !comp.startsWith('/')) {
-          paths.add(comp);
-        }
-        if (thumb is String && thumb.isNotEmpty && !thumb.startsWith('http') && !thumb.startsWith('/')) {
-          paths.add(thumb);
-        }
-      }
-      
-      // 2. 스토리지 파일 제거 (개별 오류가 나더라도 데이터베이스 여행 삭제는 진행되도록 격리)
-      if (paths.isNotEmpty) {
-        try {
-          await _client.storage.from('trip-assets').remove(paths);
-        } catch (storageError) {
-          debugPrint('Storage deletion error (ignored): $storageError');
-        }
-      }
+    final userId = _currentUserIdReader();
+    if (userId == null) {
+      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+    }
 
-      // 3. 여행 삭제
-      await _client.from('trips').delete().eq('id', tripId);
+    try {
+      final response = await _client.functions.invoke(
+        'delete-trip-private',
+        body: {
+          'action': 'delete_trip',
+          'tripId': tripId,
+          'idempotencyKey': tripId,
+        },
+      );
+      if (!isCompletedLifecycleResponse(response.data)) {
+        return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
+      }
+      if (!_isCurrentUser(userId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
       return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('여행 삭제 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('여행 삭제 중 오류 발생: $e'));
+    } on FunctionException {
+      return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
+    } catch (_) {
+      return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
     }
   }
 
@@ -1760,10 +1980,7 @@ class TripRepository {
             'trips/$tripId/cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
         await _client.storage
             .from('trip-assets')
-            .upload(
-              storagePath,
-              pickedImageFile,
-            );
+            .upload(storagePath, pickedImageFile);
         newCoverPath = storagePath;
       }
 
@@ -1802,15 +2019,16 @@ class TripRepository {
       if (currentUserId == null) {
         return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
       }
-      final response = await _client
-          .from('trip_invites')
-          .insert({
-            'trip_id': tripId,
-            'role': role,
-            'created_by': currentUserId,
-          })
-          .select('token')
-          .single();
+      final response =
+          await _client
+              .from('trip_invites')
+              .insert({
+                'trip_id': tripId,
+                'role': role,
+                'created_by': currentUserId,
+              })
+              .select('token')
+              .single();
 
       final token = response['token'] as String;
       return Result.success(token);
@@ -1877,30 +2095,32 @@ class TripRepository {
       }
 
       // 1. place 등록
-      final placeRow = await _client
-          .from('places')
-          .insert({
-            'trip_id': tripId,
-            'name': name,
-            'address': address.isEmpty ? null : address,
-            'lat': lat,
-            'lng': lng,
-            'category': category,
-            'memo': memo.isEmpty ? null : memo,
-            'is_wishlist': true,
-            'created_by': userId,
-          })
-          .select('id')
-          .single();
+      final placeRow =
+          await _client
+              .from('places')
+              .insert({
+                'trip_id': tripId,
+                'name': name,
+                'address': address.isEmpty ? null : address,
+                'lat': lat,
+                'lng': lng,
+                'category': category,
+                'memo': memo.isEmpty ? null : memo,
+                'is_wishlist': true,
+                'created_by': userId,
+              })
+              .select('id')
+              .single();
 
       final newPlaceId = placeRow['id'] as String;
 
       // 2. start_date 조회
-      final tripRow = await _client
-          .from('trips')
-          .select('start_date')
-          .eq('id', tripId)
-          .single();
+      final tripRow =
+          await _client
+              .from('trips')
+              .select('start_date')
+              .eq('id', tripId)
+              .single();
       final startDate = tripRow['start_date'] as String;
       final startAt = '${startDate}T00:00:00+09:00';
 
@@ -1927,9 +2147,40 @@ class TripRepository {
   }
 }
 
+class _ExpenseSecurity {
+  const _ExpenseSecurity({
+    required this.createdBy,
+    required this.paidBy,
+    required this.visibility,
+  });
 
+  final String createdBy;
+  final String paidBy;
+  final ExpenseVisibility visibility;
 
+  static _ExpenseSecurity? fromRow(Map<String, dynamic> row) {
+    final createdBy = row['created_by'];
+    final paidBy = row['paid_by'];
+    final visibility = switch (row['visibility']) {
+      'trip' => ExpenseVisibility.trip,
+      'private' => ExpenseVisibility.private,
+      _ => null,
+    };
+    if (createdBy is! String ||
+        createdBy.isEmpty ||
+        paidBy is! String ||
+        paidBy.isEmpty ||
+        visibility == null) {
+      return null;
+    }
 
+    return _ExpenseSecurity(
+      createdBy: createdBy,
+      paidBy: paidBy,
+      visibility: visibility,
+    );
+  }
+}
 
 /// profiles.avatar_url 에 저장된 값을 storage object path 로 정규화한다.
 /// Legacy public URL 형식의 아바타 주소라도 스토리지 상대 경로로 파싱해 줍니다.

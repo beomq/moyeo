@@ -179,6 +179,8 @@ Expense _expense({String splitType = 'equal'}) {
     fxRate: 1,
     amountBase: 123456,
     paidBy: 'member-1',
+    createdBy: 'member-1',
+    visibility: ExpenseVisibility.trip,
     splitType: splitType,
     expenseDate: '2026-07-02',
     note: '',

@@ -1640,6 +1640,8 @@ mixin _$Expense {
   double get fxRate => throw _privateConstructorUsedError;
   double get amountBase => throw _privateConstructorUsedError;
   String get paidBy => throw _privateConstructorUsedError;
+  String get createdBy => throw _privateConstructorUsedError;
+  ExpenseVisibility get visibility => throw _privateConstructorUsedError;
   String get splitType => throw _privateConstructorUsedError;
   String get expenseDate => throw _privateConstructorUsedError;
   String get note => throw _privateConstructorUsedError;
@@ -1678,6 +1680,8 @@ abstract class $ExpenseCopyWith<$Res> {
     double fxRate,
     double amountBase,
     String paidBy,
+    String createdBy,
+    ExpenseVisibility visibility,
     String splitType,
     String expenseDate,
     String note,
@@ -1717,6 +1721,8 @@ class _$ExpenseCopyWithImpl<$Res, $Val extends Expense>
     Object? fxRate = null,
     Object? amountBase = null,
     Object? paidBy = null,
+    Object? createdBy = null,
+    Object? visibility = null,
     Object? splitType = null,
     Object? expenseDate = null,
     Object? note = null,
@@ -1777,6 +1783,16 @@ class _$ExpenseCopyWithImpl<$Res, $Val extends Expense>
                     ? _value.paidBy
                     : paidBy // ignore: cast_nullable_to_non_nullable
                         as String,
+            createdBy:
+                null == createdBy
+                    ? _value.createdBy
+                    : createdBy // ignore: cast_nullable_to_non_nullable
+                        as String,
+            visibility:
+                null == visibility
+                    ? _value.visibility
+                    : visibility // ignore: cast_nullable_to_non_nullable
+                        as ExpenseVisibility,
             splitType:
                 null == splitType
                     ? _value.splitType
@@ -1861,6 +1877,8 @@ abstract class _$$ExpenseImplCopyWith<$Res> implements $ExpenseCopyWith<$Res> {
     double fxRate,
     double amountBase,
     String paidBy,
+    String createdBy,
+    ExpenseVisibility visibility,
     String splitType,
     String expenseDate,
     String note,
@@ -1899,6 +1917,8 @@ class __$$ExpenseImplCopyWithImpl<$Res>
     Object? fxRate = null,
     Object? amountBase = null,
     Object? paidBy = null,
+    Object? createdBy = null,
+    Object? visibility = null,
     Object? splitType = null,
     Object? expenseDate = null,
     Object? note = null,
@@ -1959,6 +1979,16 @@ class __$$ExpenseImplCopyWithImpl<$Res>
                 ? _value.paidBy
                 : paidBy // ignore: cast_nullable_to_non_nullable
                     as String,
+        createdBy:
+            null == createdBy
+                ? _value.createdBy
+                : createdBy // ignore: cast_nullable_to_non_nullable
+                    as String,
+        visibility:
+            null == visibility
+                ? _value.visibility
+                : visibility // ignore: cast_nullable_to_non_nullable
+                    as ExpenseVisibility,
         splitType:
             null == splitType
                 ? _value.splitType
@@ -2037,6 +2067,8 @@ class _$ExpenseImpl implements _Expense {
     required this.fxRate,
     required this.amountBase,
     required this.paidBy,
+    required this.createdBy,
+    required this.visibility,
     required this.splitType,
     required this.expenseDate,
     required this.note,
@@ -2075,6 +2107,10 @@ class _$ExpenseImpl implements _Expense {
   final double amountBase;
   @override
   final String paidBy;
+  @override
+  final String createdBy;
+  @override
+  final ExpenseVisibility visibility;
   @override
   final String splitType;
   @override
@@ -2130,7 +2166,7 @@ class _$ExpenseImpl implements _Expense {
 
   @override
   String toString() {
-    return 'Expense(id: $id, tripId: $tripId, scheduleId: $scheduleId, title: $title, totalAmount: $totalAmount, currency: $currency, fxRate: $fxRate, amountBase: $amountBase, paidBy: $paidBy, splitType: $splitType, expenseDate: $expenseDate, note: $note, payerType: $payerType, payMethod: $payMethod, isDeposit: $isDeposit, splitMembers: $splitMembers, settlementStatus: $settlementStatus, paymentType: $paymentType, excludedMembers: $excludedMembers, splits: $splits, settledSplits: $settledSplits)';
+    return 'Expense(id: $id, tripId: $tripId, scheduleId: $scheduleId, title: $title, totalAmount: $totalAmount, currency: $currency, fxRate: $fxRate, amountBase: $amountBase, paidBy: $paidBy, createdBy: $createdBy, visibility: $visibility, splitType: $splitType, expenseDate: $expenseDate, note: $note, payerType: $payerType, payMethod: $payMethod, isDeposit: $isDeposit, splitMembers: $splitMembers, settlementStatus: $settlementStatus, paymentType: $paymentType, excludedMembers: $excludedMembers, splits: $splits, settledSplits: $settledSplits)';
   }
 
   @override
@@ -2151,6 +2187,10 @@ class _$ExpenseImpl implements _Expense {
             (identical(other.amountBase, amountBase) ||
                 other.amountBase == amountBase) &&
             (identical(other.paidBy, paidBy) || other.paidBy == paidBy) &&
+            (identical(other.createdBy, createdBy) ||
+                other.createdBy == createdBy) &&
+            (identical(other.visibility, visibility) ||
+                other.visibility == visibility) &&
             (identical(other.splitType, splitType) ||
                 other.splitType == splitType) &&
             (identical(other.expenseDate, expenseDate) ||
@@ -2194,6 +2234,8 @@ class _$ExpenseImpl implements _Expense {
     fxRate,
     amountBase,
     paidBy,
+    createdBy,
+    visibility,
     splitType,
     expenseDate,
     note,
@@ -2233,6 +2275,8 @@ abstract class _Expense implements Expense {
     required final double fxRate,
     required final double amountBase,
     required final String paidBy,
+    required final String createdBy,
+    required final ExpenseVisibility visibility,
     required final String splitType,
     required final String expenseDate,
     required final String note,
@@ -2267,6 +2311,10 @@ abstract class _Expense implements Expense {
   double get amountBase;
   @override
   String get paidBy;
+  @override
+  String get createdBy;
+  @override
+  ExpenseVisibility get visibility;
   @override
   String get splitType;
   @override

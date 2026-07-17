@@ -133,6 +133,8 @@ _$ExpenseImpl _$$ExpenseImplFromJson(Map<String, dynamic> json) =>
       fxRate: (json['fxRate'] as num).toDouble(),
       amountBase: (json['amountBase'] as num).toDouble(),
       paidBy: json['paidBy'] as String,
+      createdBy: json['createdBy'] as String,
+      visibility: $enumDecode(_$ExpenseVisibilityEnumMap, json['visibility']),
       splitType: json['splitType'] as String,
       expenseDate: json['expenseDate'] as String,
       note: json['note'] as String,
@@ -173,6 +175,8 @@ Map<String, dynamic> _$$ExpenseImplToJson(_$ExpenseImpl instance) =>
       'fxRate': instance.fxRate,
       'amountBase': instance.amountBase,
       'paidBy': instance.paidBy,
+      'createdBy': instance.createdBy,
+      'visibility': _$ExpenseVisibilityEnumMap[instance.visibility]!,
       'splitType': instance.splitType,
       'expenseDate': instance.expenseDate,
       'note': instance.note,
@@ -186,6 +190,11 @@ Map<String, dynamic> _$$ExpenseImplToJson(_$ExpenseImpl instance) =>
       'splits': instance.splits,
       'settledSplits': instance.settledSplits,
     };
+
+const _$ExpenseVisibilityEnumMap = {
+  ExpenseVisibility.trip: 'trip',
+  ExpenseVisibility.private: 'private',
+};
 
 _$PhotoImpl _$$PhotoImplFromJson(Map<String, dynamic> json) => _$PhotoImpl(
   id: json['id'] as String,
