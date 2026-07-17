@@ -1,0 +1,279 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_calculator.dart';
+
+void main() {
+  group('calculateMyPageStats', () {
+    test('one-member personal burden matches the historical gross total', () {
+      final result = calculateMyPageStats(
+        workspaces: [
+          _workspace(
+            expenses: [
+              _expense(
+                title: '저녁 식사',
+                amountBase: 120000,
+                splitMembers: const ['me'],
+                splits: const {'me': 120000},
+              ),
+            ],
+          ),
+        ],
+        userId: 'me',
+        userBaseCurrency: 'KRW',
+        rates: const {},
+      );
+
+      expect(result.totalSpending, 120000);
+      expect(result.categorySpending['식비'], 120000);
+    });
+
+    test('uses equal and custom personal shares, not gross amounts', () {
+      final result = calculateMyPageStats(
+        workspaces: [
+          _workspace(
+            expenses: [
+              _expense(
+                title: '저녁 식사',
+                amountBase: 120000,
+                splitMembers: const ['me', 'a', 'b'],
+                splits: const {'me': 40000, 'a': 40000, 'b': 40000},
+              ),
+              _expense(
+                title: '편의점 선물',
+                amountBase: 90000,
+                splitType: 'custom',
+                splitMembers: const ['me', 'a'],
+                splits: const {'me': 25000, 'a': 65000},
+              ),
+            ],
+          ),
+        ],
+        userId: 'me',
+        userBaseCurrency: 'KRW',
+        rates: const {},
+      );
+
+      expect(result.totalSpending, 65000);
+      expect(result.categorySpending['식비'], 40000);
+      expect(result.categorySpending['쇼핑'], 25000);
+      expect(
+        result.categorySpending.values.fold<double>(
+          0,
+          (sum, value) => sum + value,
+        ),
+        closeTo(result.totalSpending, 0.000001),
+      );
+    });
+
+    test(
+      'excludes absent, deposit, common, and another user private costs',
+      () {
+        final result = calculateMyPageStats(
+          workspaces: [
+            _workspace(
+              expenses: [
+                _expense(
+                  title: '미배분',
+                  amountBase: 100,
+                  splits: const {'me': 100},
+                ),
+                _expense(
+                  title: '입금',
+                  amountBase: 200,
+                  isDeposit: true,
+                  splitMembers: const ['me'],
+                  splits: const {'me': 200},
+                ),
+                _expense(
+                  title: '공금',
+                  amountBase: 300,
+                  paymentType: 'common',
+                  splitMembers: const ['me'],
+                  splits: const {'me': 300},
+                ),
+                _expense(
+                  title: '타인 비공개',
+                  amountBase: 400,
+                  paymentType: 'private',
+                  paidBy: 'other',
+                ),
+              ],
+            ),
+          ],
+          userId: 'me',
+          userBaseCurrency: 'KRW',
+          rates: const {},
+        );
+
+        expect(result.totalSpending, 0);
+        expect(
+          result.categorySpending.values.every((value) => value == 0),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'includes own private cost and ignores settlement completion flags',
+      () {
+        final result = calculateMyPageStats(
+          workspaces: [
+            _workspace(
+              expenses: [
+                _expense(
+                  title: '비공개 쇼핑',
+                  amountBase: 25000,
+                  paymentType: 'private',
+                ),
+                _expense(
+                  title: '호텔',
+                  amountBase: 100000,
+                  splitMembers: const ['me', 'other'],
+                  splits: const {'me': 30000, 'other': 70000},
+                  settledSplits: const {'me': true, 'other': true},
+                  settlementStatus: 'settled',
+                ),
+              ],
+            ),
+          ],
+          userId: 'me',
+          userBaseCurrency: 'KRW',
+          rates: const {},
+        );
+
+        expect(result.totalSpending, 55000);
+        expect(result.categorySpending['쇼핑'], 25000);
+        expect(result.categorySpending['숙박'], 30000);
+      },
+    );
+
+    test('allocates first and then converts the selected burden', () {
+      final result = calculateMyPageStats(
+        workspaces: [
+          _workspace(
+            baseCurrency: 'JPY',
+            expenses: [
+              _expense(
+                title: '라멘',
+                amountBase: 3000,
+                splitMembers: const ['me', 'a', 'b'],
+                splits: const {'me': 1000, 'a': 1000, 'b': 1000},
+              ),
+            ],
+          ),
+        ],
+        userId: 'me',
+        userBaseCurrency: 'KRW',
+        rates: const {'JPY': 0.1},
+      );
+
+      expect(result.totalSpending, 10000);
+      expect(result.categorySpending['식비'], 10000);
+    });
+
+    test('reports missing and zero rates only for included nonzero burden', () {
+      final workspace = _workspace(
+        baseCurrency: 'JPY',
+        expenses: [
+          _expense(
+            amountBase: 1000,
+            splitMembers: const ['me'],
+            splits: const {'me': 1000},
+          ),
+        ],
+      );
+
+      expect(
+        () => calculateMyPageStats(
+          workspaces: [workspace],
+          userId: 'me',
+          userBaseCurrency: 'KRW',
+          rates: const {},
+        ),
+        throwsA(isA<MyPageStatsCalculationException>()),
+      );
+      expect(
+        () => calculateMyPageStats(
+          workspaces: [workspace],
+          userId: 'me',
+          userBaseCurrency: 'KRW',
+          rates: const {'JPY': 0},
+        ),
+        throwsA(isA<MyPageStatsCalculationException>()),
+      );
+
+      final zeroBurdenWorkspace = _workspace(
+        baseCurrency: 'JPY',
+        expenses: [_expense(amountBase: 1000, paymentType: 'common')],
+      );
+      expect(
+        requiredPersonalBurdenCurrencies(
+          workspaces: [zeroBurdenWorkspace],
+          userId: 'me',
+          userBaseCurrency: 'KRW',
+        ),
+        isEmpty,
+      );
+    });
+  });
+}
+
+TripWorkspace _workspace({
+  String baseCurrency = 'KRW',
+  List<Expense> expenses = const [],
+}) {
+  return TripWorkspace(
+    trip: Trip(
+      id: 'trip-$baseCurrency',
+      title: '테스트 여행',
+      startDate: '2026-01-01',
+      endDate: '2026-01-02',
+      description: '',
+      baseCurrency: baseCurrency,
+    ),
+    members: const [],
+    places: const [],
+    schedules: const [],
+    expenses: expenses,
+    photos: const [],
+    scheduleVotes: const [],
+    shoppingItems: const [],
+  );
+}
+
+Expense _expense({
+  String title = '기타',
+  double amountBase = 0,
+  String paidBy = 'me',
+  String splitType = 'equal',
+  bool isDeposit = false,
+  List<String> splitMembers = const [],
+  String paymentType = 'personal',
+  Map<String, double> splits = const {},
+  Map<String, bool> settledSplits = const {},
+  String? settlementStatus,
+}) {
+  return Expense(
+    id: 'expense-$title-$amountBase',
+    tripId: 'trip',
+    title: title,
+    totalAmount: amountBase,
+    currency: 'KRW',
+    fxRate: 1,
+    amountBase: amountBase,
+    paidBy: paidBy,
+    createdBy: paidBy,
+    visibility: ExpenseVisibility.trip,
+    splitType: splitType,
+    expenseDate: '2026-01-01',
+    note: '',
+    payerType: 'member',
+    payMethod: 'cash',
+    isDeposit: isDeposit,
+    splitMembers: splitMembers,
+    paymentType: paymentType,
+    splits: splits,
+    settledSplits: settledSplits,
+    settlementStatus: settlementStatus,
+  );
+}

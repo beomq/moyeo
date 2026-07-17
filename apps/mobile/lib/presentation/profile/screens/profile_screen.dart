@@ -29,7 +29,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     super.initState();
     Future.microtask(() {
       _loadInitialProfile();
-      ref.read(myPageStatsProvider.notifier).loadStats();
     });
   }
 
@@ -140,12 +139,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       activeTripBadge: activeTripBadge,
                     ),
                     Gaps.h16,
-                    ProfileBudgetCard(stats: stats),
-                    Gaps.h16,
-                    ProfileCategoryStatsCard(stats: stats),
-                    Gaps.h16,
-                    ProfileCompanionsCard(stats: stats),
-                    Gaps.h16,
+                    if (stats.errorMessage case final message?) ...[
+                      Semantics(
+                        container: true,
+                        liveRegion: true,
+                        child: AppErrorState(
+                          message: message,
+                          onRetry: () {
+                            ref.read(myPageStatsProvider.notifier).loadStats();
+                          },
+                        ),
+                      ),
+                      Gaps.h16,
+                    ] else ...[
+                      ProfileBudgetCard(stats: stats),
+                      Gaps.h16,
+                      ProfileCategoryStatsCard(stats: stats),
+                      Gaps.h16,
+                      ProfileCompanionsCard(stats: stats),
+                      Gaps.h16,
+                    ],
                     ProfileSettingsCard(
                       profile: profile,
                       onGoToTrips: widget.onGoToTrips,

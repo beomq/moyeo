@@ -43,7 +43,7 @@ class ProfileBudgetCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '여행 누적 총 지출',
+                  '내가 부담한 누적 여행비',
                   style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
@@ -62,7 +62,10 @@ class ProfileBudgetCard extends StatelessWidget {
             ],
           ),
           Gaps.h4,
-          Text('등록된 모든 여행 경비의 합산(기준 통화 환산)', style: AppTextStyles.caption),
+          Text(
+            '정산 배분액과 내 비공개 경비 합산 · 입금/공금/미배분 제외',
+            style: AppTextStyles.caption,
+          ),
         ],
       ),
     );

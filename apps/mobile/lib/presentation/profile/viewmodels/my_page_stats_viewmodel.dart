@@ -6,7 +6,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/util/result.dart';
-import '../../../../core/util/currency_util.dart';
+import 'my_page_stats_calculator.dart';
 
 class MyPageStats {
   final int totalTrips;
@@ -64,22 +64,123 @@ class CompanionInfo {
   });
 }
 
+abstract interface class MyPageStatsRepository {
+  Future<Result<List<Trip>, Exception>> listTrips();
+
+  Future<Result<UserProfile, Exception>> getProfile(String userId);
+
+  Future<Result<TripWorkspace, Exception>> getTripWorkspace(
+    String tripId, {
+    bool includePhotos = true,
+  });
+}
+
+class _TripRepositoryStatsAdapter implements MyPageStatsRepository {
+  final TripRepository _repository;
+
+  const _TripRepositoryStatsAdapter(this._repository);
+
+  @override
+  Future<Result<List<Trip>, Exception>> listTrips() => _repository.listTrips();
+
+  @override
+  Future<Result<UserProfile, Exception>> getProfile(String userId) =>
+      _repository.getProfile(userId);
+
+  @override
+  Future<Result<TripWorkspace, Exception>> getTripWorkspace(
+    String tripId, {
+    bool includePhotos = true,
+  }) => _repository.getTripWorkspace(tripId, includePhotos: includePhotos);
+}
+
 class MyPageStatsNotifier extends Notifier<MyPageStats> {
-  late final TripRepository _tripRepository;
+  final MyPageStatsRepository? _providedRepository;
+  final http.Client? _providedHttpClient;
+  final String? Function()? _providedCurrentUserId;
+  final ProviderListenable<String?>? _providedUserIdListenable;
+  final ProviderListenable<Object?>? _providedAuthLifecycleListenable;
+  final Duration _fxTimeout;
+
+  late final MyPageStatsRepository _repository;
+  late final http.Client _httpClient;
+  late final String? Function() _currentUserId;
+  var _initialized = false;
+  var _hasBuiltIdentity = false;
+  String? _builtUserId;
+  String? _activeUserId;
+  MyPageStats _latestState = const MyPageStats(isLoading: true);
+  var _loadGeneration = 0;
+
+  MyPageStatsNotifier({
+    MyPageStatsRepository? repository,
+    http.Client? httpClient,
+    String? Function()? currentUserId,
+    ProviderListenable<String?>? userIdListenable,
+    ProviderListenable<Object?>? authLifecycleListenable,
+    Duration? fxTimeout,
+  }) : _providedRepository = repository,
+       _providedHttpClient = httpClient,
+       _providedCurrentUserId = currentUserId,
+       _providedUserIdListenable = userIdListenable,
+       _providedAuthLifecycleListenable = authLifecycleListenable,
+       _fxTimeout = fxTimeout ?? const Duration(seconds: 8);
 
   @override
   MyPageStats build() {
-    _tripRepository = sl<TripRepository>();
-    Future.microtask(() => loadStats());
-    return const MyPageStats(isLoading: true);
+    if (!_initialized) {
+      _repository =
+          _providedRepository ??
+          _TripRepositoryStatsAdapter(sl<TripRepository>());
+      _httpClient = _providedHttpClient ?? http.Client();
+      final userIdListenable = _providedUserIdListenable;
+      _currentUserId =
+          _providedCurrentUserId ??
+          (userIdListenable != null
+              ? () => ref.read(userIdListenable)
+              : () => _activeUserId);
+      ref.onDispose(_httpClient.close);
+      _initialized = true;
+    }
+
+    final authLifecycleListenable = _providedAuthLifecycleListenable;
+    if (authLifecycleListenable != null) {
+      ref.watch(authLifecycleListenable);
+    }
+
+    final userIdListenable = _providedUserIdListenable;
+    final currentUserId = _providedCurrentUserId;
+    if (userIdListenable != null) {
+      _activeUserId = ref.watch(userIdListenable);
+    } else if (currentUserId != null) {
+      _activeUserId = currentUserId();
+    } else {
+      final authState = ref.watch(authStateProvider);
+      _activeUserId = authState.when(
+        data: (event) => event.session?.user.id,
+        error: (_, __) => ref.read(currentUserProvider)?.id,
+        loading: () => ref.read(currentUserProvider)?.id,
+      );
+    }
+
+    if (_hasBuiltIdentity && _activeUserId == _builtUserId) {
+      return _latestState;
+    }
+    _hasBuiltIdentity = true;
+    _builtUserId = _activeUserId;
+    _latestState = const MyPageStats(isLoading: true);
+    final buildGeneration = ++_loadGeneration;
+    Future.microtask(() {
+      if (buildGeneration == _loadGeneration) loadStats();
+    });
+    return _latestState;
   }
 
-  /// 사용자 기준 통화(userBase) 기준 환율 맵을 가져온다. rates[target] = 1 userBase 당 target.
-  Future<Map<String, double>?> _fetchRates(String userBase) async {
+  Future<Map<String, double>> _fetchRates(String userBase) async {
     try {
-      final response = await http.get(
-        Uri.parse('https://open.er-api.com/v6/latest/$userBase'),
-      );
+      final response = await _httpClient
+          .get(Uri.parse('https://open.er-api.com/v6/latest/$userBase'))
+          .timeout(_fxTimeout);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final ratesMap = data['rates'] as Map<String, dynamic>?;
@@ -90,178 +191,193 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
         }
       }
     } catch (_) {}
-    return null;
-  }
-
-  /// 여행 기준 통화(tripBase) 금액을 사용자 기준 통화(userBase)로 환산. 환율 없으면 원금액.
-  double _convertToUserBase(
-    double amountTripBase,
-    String tripBaseCurrency,
-    String userBase,
-    Map<String, double>? rates,
-  ) {
-    return CurrencyUtil.convertToBase(
-      amount: amountTripBase,
-      fromCurrency: tripBaseCurrency,
-      base: userBase,
-      rates: rates,
-    );
-  }
-
-  /// 현재 로그인 사용자의 기준 통화. 조회 실패 시 KRW.
-  Future<String> _fetchUserBaseCurrency() async {
-    final userId = ref.read(currentUserProvider)?.id;
-    if (userId == null) return 'KRW';
-    final result = await _tripRepository.getProfile(userId);
-    if (result is Success<UserProfile, Exception>) {
-      return result.value.baseCurrency;
-    }
-    return 'KRW';
+    return const {};
   }
 
   Future<void> loadStats() async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    final generation = ++_loadGeneration;
+    final userId = _currentUserId();
+    _publish(const MyPageStats(isLoading: true));
+
+    if (userId == null) {
+      _commitError(
+        generation: generation,
+        userId: userId,
+        message: '로그인 세션이 만료되었습니다.',
+      );
+      return;
+    }
 
     try {
-      final tripsResult = await _tripRepository.listTrips();
+      final tripsResult = await _repository.listTrips();
+      if (!_isCurrent(generation, userId)) return;
+      final (trips, tripsError) = tripsResult.when(
+        success: (value) => (value, null),
+        failure: (exception) => (<Trip>[], exception),
+      );
+      if (tripsError != null) {
+        _commitError(
+          generation: generation,
+          userId: userId,
+          message: _messageFor(tripsError),
+        );
+        return;
+      }
 
-      if (tripsResult is Success<List<Trip>, Exception>) {
-        final trips = tripsResult.value;
-        final userBase = await _fetchUserBaseCurrency();
-        if (trips.isEmpty) {
-          state = MyPageStats(isLoading: false, baseCurrency: userBase);
+      final profileResult = await _repository.getProfile(userId);
+      if (!_isCurrent(generation, userId)) return;
+      final (userBase, profileError) = profileResult.when(
+        success: (value) => (value.baseCurrency.trim(), null),
+        failure: (exception) => ('', exception),
+      );
+      if (profileError != null) {
+        _commitError(
+          generation: generation,
+          userId: userId,
+          message: _messageFor(profileError),
+        );
+        return;
+      }
+      if (userBase.isEmpty) {
+        _commitError(
+          generation: generation,
+          userId: userId,
+          message: '프로필의 기준 통화를 확인해 주세요.',
+        );
+        return;
+      }
+
+      final workspaceResults = await Future.wait(
+        trips.map(
+          (trip) => _repository.getTripWorkspace(trip.id, includePhotos: false),
+        ),
+      );
+      if (!_isCurrent(generation, userId)) return;
+
+      final workspaces = <TripWorkspace>[];
+      for (final result in workspaceResults) {
+        final (workspace, workspaceError) = result.when(
+          success: (value) => (value, null),
+          failure: (exception) => (null, exception),
+        );
+        if (workspaceError != null) {
+          _commitError(
+            generation: generation,
+            userId: userId,
+            message: _messageFor(workspaceError),
+            baseCurrency: userBase,
+          );
           return;
         }
+        if (workspace != null) workspaces.add(workspace);
+      }
 
-        final rates = await _fetchRates(userBase);
+      final requiredCurrencies = requiredPersonalBurdenCurrencies(
+        workspaces: workspaces,
+        userId: userId,
+        userBaseCurrency: userBase,
+      );
+      final rates =
+          requiredCurrencies.isEmpty
+              ? const <String, double>{}
+              : await _fetchRates(userBase);
+      if (!_isCurrent(generation, userId)) return;
 
-        double totalSpending = 0;
-        final Map<String, double> categorySpending = {
-          '식비': 0,
-          '쇼핑': 0,
-          '교통': 0,
-          '숙박': 0,
-          '기타': 0,
-        };
-        final Map<String, _CompanionData> companionCounts = {};
+      final spending = calculateMyPageStats(
+        workspaces: workspaces,
+        userId: userId,
+        userBaseCurrency: userBase,
+        rates: rates,
+      );
+      final companions = _buildCompanions(workspaces, userId);
 
-        final workspaceFutures = trips.map(
-          (t) => _tripRepository.getTripWorkspace(t.id, includePhotos: false),
-        );
-        final workspacesResults = await Future.wait(workspaceFutures);
-
-        for (final wsResult in workspacesResults) {
-          if (wsResult is Success<TripWorkspace, Exception>) {
-            final ws = wsResult.value;
-            final baseCurrency = ws.trip.baseCurrency;
-
-            for (final exp in ws.expenses) {
-              final amountKrw = _convertToUserBase(
-                exp.amountBase,
-                baseCurrency,
-                userBase,
-                rates,
-              );
-              totalSpending += amountKrw;
-
-              final title = exp.title.toLowerCase();
-              if (title.contains('먹') ||
-                  title.contains('식') ||
-                  title.contains('야끼니꾸') ||
-                  title.contains('라멘') ||
-                  title.contains('카페') ||
-                  title.contains('밥') ||
-                  title.contains('디저트')) {
-                categorySpending['식비'] =
-                    (categorySpending['식비'] ?? 0) + amountKrw;
-              } else if (title.contains('쇼핑') ||
-                  title.contains('돈키호테') ||
-                  title.contains('마트') ||
-                  title.contains('선물') ||
-                  title.contains('편의점')) {
-                categorySpending['쇼핑'] =
-                    (categorySpending['쇼핑'] ?? 0) + amountKrw;
-              } else if (title.contains('주유') ||
-                  title.contains('차') ||
-                  title.contains('렌트') ||
-                  title.contains('택시') ||
-                  title.contains('기차') ||
-                  title.contains('항공') ||
-                  title.contains('비행기') ||
-                  title.contains('버스')) {
-                categorySpending['교통'] =
-                    (categorySpending['교통'] ?? 0) + amountKrw;
-              } else if (title.contains('호텔') ||
-                  title.contains('에어비앤비') ||
-                  title.contains('숙소') ||
-                  title.contains('민박')) {
-                categorySpending['숙박'] =
-                    (categorySpending['숙박'] ?? 0) + amountKrw;
-              } else {
-                categorySpending['기타'] =
-                    (categorySpending['기타'] ?? 0) + amountKrw;
-              }
-            }
-
-            final myId = ref.read(currentUserProvider)?.id;
-
-            for (final member in ws.members) {
-              if (myId != null && member.id == myId) {
-                continue;
-              }
-              final name = member.name;
-              if (!companionCounts.containsKey(name)) {
-                companionCounts[name] = _CompanionData(
-                  count: 0,
-                  trips: [],
-                  avatarUrl: member.avatarUrl,
-                );
-              }
-              companionCounts[name]!.count += 1;
-              if (!companionCounts[name]!.trips.contains(ws.trip.title)) {
-                companionCounts[name]!.trips.add(ws.trip.title);
-              }
-              if (member.avatarUrl != null &&
-                  companionCounts[name]!.avatarUrl == null) {
-                companionCounts[name]!.avatarUrl = member.avatarUrl;
-              }
-            }
-          }
-        }
-
-        final companionsList =
-            companionCounts.entries.map((e) {
-              return CompanionInfo(
-                name: e.key,
-                count: e.value.count,
-                trips: e.value.trips,
-                avatarUrl: e.value.avatarUrl,
-              );
-            }).toList();
-        companionsList.sort((a, b) => b.count.compareTo(a.count));
-
-        state = MyPageStats(
-          totalTrips: trips.length,
-          totalSpending: totalSpending,
-          categorySpending: categorySpending,
-          companions: companionsList,
-          isLoading: false,
-          baseCurrency: userBase,
-        );
-      } else if (tripsResult is Failure<List<Trip>, Exception>) {
-        final error = tripsResult.exception;
-        state = MyPageStats(
-          isLoading: false,
-          errorMessage: error.toString().replaceAll('Exception: ', ''),
+      if (_isCurrent(generation, userId)) {
+        _publish(
+          MyPageStats(
+            totalTrips: trips.length,
+            totalSpending: spending.totalSpending,
+            categorySpending: spending.categorySpending,
+            companions: companions,
+            isLoading: false,
+            baseCurrency: userBase,
+          ),
         );
       }
     } catch (e) {
-      state = MyPageStats(
-        isLoading: false,
-        errorMessage: '통계 정보를 계산하는 중 오류 발생: $e',
+      _commitError(
+        generation: generation,
+        userId: userId,
+        message:
+            e is MyPageStatsCalculationException
+                ? e.message
+                : '통계 정보를 계산하는 중 오류가 발생했습니다.',
       );
     }
   }
+
+  bool _isCurrent(int generation, String? userId) =>
+      generation == _loadGeneration && _currentUserId() == userId;
+
+  void _commitError({
+    required int generation,
+    required String? userId,
+    required String message,
+    String baseCurrency = 'KRW',
+  }) {
+    if (!_isCurrent(generation, userId)) return;
+    _publish(
+      MyPageStats(
+        isLoading: false,
+        errorMessage: message,
+        baseCurrency: baseCurrency,
+      ),
+    );
+  }
+
+  void _publish(MyPageStats nextState) {
+    _latestState = nextState;
+    state = nextState;
+  }
+}
+
+String _messageFor(Exception exception) =>
+    exception.toString().replaceFirst('Exception: ', '');
+
+List<CompanionInfo> _buildCompanions(
+  List<TripWorkspace> workspaces,
+  String userId,
+) {
+  final companionCounts = <String, _CompanionData>{};
+  for (final workspace in workspaces) {
+    for (final member in workspace.members) {
+      if (member.id == userId) continue;
+      final companion = companionCounts.putIfAbsent(
+        member.name,
+        () => _CompanionData(count: 0, trips: [], avatarUrl: member.avatarUrl),
+      );
+      companion.count++;
+      if (!companion.trips.contains(workspace.trip.title)) {
+        companion.trips.add(workspace.trip.title);
+      }
+      if (member.avatarUrl != null && companion.avatarUrl == null) {
+        companion.avatarUrl = member.avatarUrl;
+      }
+    }
+  }
+
+  final companions =
+      companionCounts.entries
+          .map(
+            (entry) => CompanionInfo(
+              name: entry.key,
+              count: entry.value.count,
+              trips: entry.value.trips,
+              avatarUrl: entry.value.avatarUrl,
+            ),
+          )
+          .toList();
+  companions.sort((a, b) => b.count.compareTo(a.count));
+  return companions;
 }
 
 class _CompanionData {

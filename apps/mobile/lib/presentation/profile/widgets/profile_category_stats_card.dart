@@ -32,7 +32,7 @@ class ProfileCategoryStatsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '카테고리별 지출 통계',
+            '내 지출 카테고리',
             style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -50,7 +50,7 @@ class ProfileCategoryStatsCard extends StatelessWidget {
                     child: Padding(
                       padding: AppSpacing.v12,
                       child: Text(
-                        '등록된 지출 내역이 없습니다.',
+                        '정산 배분된 개인 경비가 없습니다.',
                         style: AppTextStyles.bodySmall,
                       ),
                     ),
