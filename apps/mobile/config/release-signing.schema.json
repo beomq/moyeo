@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "android": {
+    "requiredEnvironment": [
+      "MOYEO_ANDROID_KEYSTORE_B64",
+      "MOYEO_ANDROID_KEYSTORE_PASSWORD",
+      "MOYEO_ANDROID_KEY_ALIAS",
+      "MOYEO_ANDROID_KEY_PASSWORD",
+      "MOYEO_ANDROID_CERT_SHA256",
+      "MOYEO_ANDROID_APPLICATION_ID"
+    ]
+  },
+  "ios": {
+    "requiredEnvironment": [
+      "MOYEO_IOS_BUNDLE_ID",
+      "MOYEO_IOS_TEAM_ID",
+      "MOYEO_IOS_APS_ENVIRONMENT"
+    ]
+  }
+}
