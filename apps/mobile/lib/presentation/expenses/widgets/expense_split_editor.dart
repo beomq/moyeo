@@ -1,22 +1,16 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
-import 'package:moyeo/core/theme/app_theme.dart';
-import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_split_viewmodel.dart';
 
-/// 경비 배분 편집 위젯.
-/// 상세 화면에 인라인으로 삽입하거나 바텀시트로 사용한다.
+/// 경비 배분 편집의 금융 상태는 [ExpenseSplitViewModel]이 소유한다.
+/// 이 위젯은 텍스트 입력 컨트롤러와 렌더링만 담당한다.
 class ExpenseSplitEditor extends ConsumerStatefulWidget {
-  final Expense expense;
-  final TripWorkspace workspace;
-  final VoidCallback? onSaved;
-  final bool showHeader;
-
   const ExpenseSplitEditor({
     super.key,
     required this.expense,
@@ -25,513 +19,203 @@ class ExpenseSplitEditor extends ConsumerStatefulWidget {
     this.showHeader = true,
   });
 
+  final Expense expense;
+  final TripWorkspace workspace;
+  final VoidCallback? onSaved;
+  final bool showHeader;
+
   @override
   ConsumerState<ExpenseSplitEditor> createState() => _ExpenseSplitEditorState();
 }
 
 class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
-  String _splitMode = 'equal'; // 'equal' | 'custom'
-  late List<String> _excludedMembers;
-  late Map<String, double> _splits;
-  bool _isLoading = false;
-
-  final Map<String, TextEditingController> _customControllers = {};
+  final Map<String, TextEditingController> _amountControllers = {};
+  late final ExpenseSplitKey _splitKey;
 
   @override
   void initState() {
     super.initState();
-    _excludedMembers = List<String>.from(widget.expense.excludedMembers);
-    _splits = Map<String, double>.from(widget.expense.splits);
-    _convertSplitsFromBaseToExpense();
-  }
-
-  void _convertSplitsFromBaseToExpense() {
-    final fx = widget.expense.fxRate;
-    if (fx > 0 && fx != 1.0) {
-      _splits = {
-        for (final entry in _splits.entries) entry.key: entry.value / fx,
-      };
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _initialize(widget.expense, widget.workspace.members);
+    _splitKey = ExpenseSplitKey(
+      tripId: widget.workspace.trip.id,
+      expenseId: widget.expense.id,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+      controller.initialize(
+        expense: widget.expense,
+        members: widget.workspace.members,
+      );
+      _syncAmountControllers(
+        ref.read(expenseSplitViewModelProvider(_splitKey)).splits,
+      );
+    });
   }
 
   @override
   void dispose() {
-    for (final c in _customControllers.values) {
-      c.dispose();
+    for (final controller in _amountControllers.values) {
+      controller.dispose();
     }
     super.dispose();
   }
 
-  void _initialize(Expense expense, List<TripMember> members) {
-    _splitMode = expense.splitType == 'custom' ? 'custom' : 'equal';
+  TextEditingController _controllerFor(String memberId, double amount) {
+    return _amountControllers.putIfAbsent(
+      memberId,
+      () => TextEditingController(text: amount.toStringAsFixed(0)),
+    );
+  }
 
-    if (_splits.isEmpty && _splitMode == 'equal') {
-      final targetIds =
-          members
-              .map((m) => m.id)
-              .where((id) => !_excludedMembers.contains(id))
-              .toList();
-      if (targetIds.isNotEmpty) {
-        final share = expense.totalAmount / targetIds.length;
-        for (final id in targetIds) {
-          _splits[id] = share;
-        }
-      }
-    }
-
-    for (final member in members) {
-      if (!_customControllers.containsKey(member.id)) {
-        _customControllers[member.id] = TextEditingController(
-          text: (_splits[member.id] ?? 0.0).toStringAsFixed(0),
-        );
-      }
+  void _syncAmountControllers(Map<String, double> splits) {
+    for (final entry in _amountControllers.entries) {
+      final nextText = (splits[entry.key] ?? 0).toStringAsFixed(0);
+      if (entry.value.text != nextText) entry.value.text = nextText;
     }
   }
 
-  double get _totalSplit => _splits.values.fold(0.0, (sum, v) => sum + v);
-
-  double get _remainder => widget.expense.totalAmount - _totalSplit;
-
-  void _recalculateEqual(Expense expense, List<TripMember> members) {
-    final targetIds =
-        members
-            .map((m) => m.id)
-            .where((id) => !_excludedMembers.contains(id))
-            .toList();
-
-    if (targetIds.isEmpty) {
-      _splits = {};
-      return;
-    }
-
-    final noDecimal = expense.currency == 'KRW' || expense.currency == 'JPY';
-    final factor = noDecimal ? 1.0 : 100.0;
-    final rawShare = expense.totalAmount / targetIds.length;
-    final share = (rawShare * factor).floorToDouble() / factor;
-
-    _splits = {};
-    var assigned = 0.0;
-    for (var i = 0; i < targetIds.length - 1; i++) {
-      _splits[targetIds[i]] = share;
-      assigned += share;
-    }
-    _splits[targetIds.last] = expense.totalAmount - assigned;
-
-    _updateControllers();
+  void _selectMode(ExpenseSplitMode mode) {
+    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    controller.selectMode(
+      mode: mode,
+      expense: widget.expense,
+      members: widget.workspace.members,
+    );
+    _syncAmountControllers(
+      ref.read(expenseSplitViewModelProvider(_splitKey)).splits,
+    );
   }
 
-  void _updateControllers() {
-    for (final entry in _customControllers.entries) {
-      final value = _splits[entry.key] ?? 0.0;
-      entry.value.text = value.toStringAsFixed(0);
-    }
-  }
-
-  void _applyCustomInputs() {
-    for (final entry in _customControllers.entries) {
-      _splits[entry.key] =
-          double.tryParse(entry.value.text.replaceAll(',', '')) ?? 0.0;
-    }
+  void _toggleMember(String memberId) {
+    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    controller.toggleMember(
+      memberId: memberId,
+      expense: widget.expense,
+      members: widget.workspace.members,
+    );
+    _syncAmountControllers(
+      ref.read(expenseSplitViewModelProvider(_splitKey)).splits,
+    );
   }
 
   void _pushRemainderToPayer() {
-    if (_remainder.abs() < 0.01) return;
-    setState(() {
-      _splits[widget.expense.paidBy] =
-          (_splits[widget.expense.paidBy] ?? 0.0) + _remainder;
-      _updateControllers();
-    });
+    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    controller.pushRemainderToPayer(widget.expense);
+    _syncAmountControllers(
+      ref.read(expenseSplitViewModelProvider(_splitKey)).splits,
+    );
   }
 
   void _distributeRemainder() {
-    if (_remainder.abs() < 0.01) return;
-    setState(() {
-      final targetIds =
-          _splits.keys.where((id) => !_excludedMembers.contains(id)).toList();
-      if (targetIds.isEmpty) return;
-
-      final share = _remainder / targetIds.length;
-      for (final id in targetIds) {
-        _splits[id] = (_splits[id] ?? 0.0) + share;
-      }
-      _updateControllers();
-    });
+    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    controller.distributeRemainder(widget.expense);
+    _syncAmountControllers(
+      ref.read(expenseSplitViewModelProvider(_splitKey)).splits,
+    );
   }
 
   Future<void> _save() async {
-    final expense = widget.expense;
-    final members = widget.workspace.members;
-
-    if (_splitMode == 'custom') {
-      _applyCustomInputs();
-    }
-
-    final targetIds = members
-        .map((m) => m.id)
-        .where((id) => !_excludedMembers.contains(id));
-    final expenseSplits = {for (final id in targetIds) id: _splits[id] ?? 0.0};
-
-    if (!expenseSplits.containsKey(expense.paidBy) &&
-        !_excludedMembers.contains(expense.paidBy)) {
-      expenseSplits[expense.paidBy] = 0.0;
-    }
-
-    final fx = expense.fxRate > 0 ? expense.fxRate : 1.0;
-    final finalSplits = {
-      for (final entry in expenseSplits.entries) entry.key: entry.value * fx,
-    };
-
-    final memo = _rebuildMemo(
-      splitType: _splitMode,
-      excludedMembers: _excludedMembers,
-      splits: finalSplits,
-    );
-
-    setState(() => _isLoading = true);
-
-    try {
-      final result = await ref
-          .read(expensesViewModelProvider(widget.workspace.trip.id).notifier)
-          .saveExpenseSplits(
-            expenseId: expense.id,
-            splitMode: _splitMode,
-            memo: memo,
-            finalSplits: finalSplits,
-            excludedMembers: _excludedMembers,
-            settledSplits: expense.settledSplits,
-          );
-
-      result.when(
-        success: (_) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('정산 설정이 저장되었습니다.')));
-            widget.onSaved?.call();
-          }
-        },
-        failure: (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('정산 설정 저장 실패: $e')));
-          }
-        },
-      );
-    } catch (e) {
-      if (mounted) {
+    final result = await ref
+        .read(expenseSplitViewModelProvider(_splitKey).notifier)
+        .save(expense: widget.expense, members: widget.workspace.members);
+    if (!mounted) return;
+    result.when(
+      success: (_) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('정산 설정 저장 실패: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  String _rebuildMemo({
-    required String splitType,
-    required List<String> excludedMembers,
-    required Map<String, double> splits,
-  }) {
-    final expense = widget.expense;
-    Map<String, dynamic> parsed;
-    if (expense.note.startsWith('{') && expense.note.endsWith('}')) {
-      try {
-        parsed = jsonDecode(expense.note) as Map<String, dynamic>;
-      } catch (_) {
-        parsed = {};
-      }
-    } else {
-      parsed = {};
-    }
-
-    parsed['memo'] = expense.note.startsWith('{') ? '' : expense.note;
-    parsed['payerType'] = expense.payerType;
-    parsed['payMethod'] = expense.payMethod;
-    parsed['isDeposit'] = expense.isDeposit;
-    parsed['usageType'] =
-        expense.paymentType == 'personal' ? 'shared' : expense.paymentType;
-    parsed['paymentType'] = expense.paymentType;
-    parsed['splitType'] = splitType;
-    parsed['excludedMembers'] = excludedMembers;
-    parsed['splits'] = splits;
-    parsed['settledSplits'] = expense.settledSplits;
-
-    return jsonEncode(parsed);
+        ).showSnackBar(const SnackBar(content: Text('정산 설정이 저장되었습니다.')));
+        widget.onSaved?.call();
+      },
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('정산 설정 저장 실패: $error'))),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = ref.watch(expenseSplitViewModelProvider(_splitKey));
+    final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final metrics = AdaptiveLayout.of(context);
+
+    if (!state.isInitialized) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     final expense = widget.expense;
     final members = widget.workspace.members;
-    final metrics = AdaptiveLayout.of(context);
+    final remainder = state.remainderFor(expense);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.showHeader) ...[
-          Container(
-            padding: AppSpacing.all20,
-            decoration: BoxDecoration(
-              color: AppColors.of(context).surface,
-              borderRadius: AppDecorations.borderXLarge,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  expense.title,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.of(context).textPrimary,
-                  ),
-                ),
-                Gaps.h4,
-                Text(
-                  '${expense.expenseDate.substring(0, 10)} · 결제인: ${members.where((m) => m.id == expense.paidBy).firstOrNull?.name ?? ''}',
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.of(context).textSecondary,
-                  ),
-                ),
-                Gaps.h16,
-                Text(
-                  CurrencyUtil.formatAmount(
-                    expense.totalAmount,
-                    expense.currency,
-                  ),
-                  style: AppTextStyles.titleLarge.copyWith(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.of(context).textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _SplitHeader(expense: expense, members: members),
           Gaps.h24,
         ],
-
-        // 정산 계산 설정 토글
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.s4),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1F5F9),
-            borderRadius: AppDecorations.borderLarge,
-          ),
-          child: Row(
-            children: [
-              _buildModeTab('equal', '공평한 1/N', Icons.people_outline),
-              _buildModeTab(
-                'custom',
-                '각자 메뉴 금액 입력',
-                Icons.receipt_long_outlined,
-              ),
-            ],
-          ),
+        _SplitModeSelector(
+          mode: state.mode,
+          onSelected: _selectMode,
         ),
         Gaps.h16,
-
-        // 안내 문구
-        Container(
-          padding: AppSpacing.all14,
-          decoration: BoxDecoration(
-            color: AppColors.of(context).primary.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.lightbulb_outline,
-                size: 18,
-                color: AppColors.of(context).primary,
-              ),
-              Gaps.w8,
-              Expanded(
-                child: Text(
-                  '체크를 해제해서 이번 지출에 관여되지 않은 사람을 제외핸보세요.',
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.of(context).textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        _SplitHelpCard(
+          text:
+              state.mode == ExpenseSplitMode.equal
+                  ? '정산에 참여하지 않는 동행인은 체크를 해제하세요.'
+                  : '각 동행인의 실제 부담 금액을 입력하세요.',
         ),
         Gaps.h16,
-
-        // 차액 배너
-        if (_remainder.abs() > 0.01)
-          Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.s16),
-            padding: AppSpacing.all16,
-            decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.08),
-              borderRadius: AppDecorations.borderLarge,
-              border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _remainder > 0
-                      ? '차액 ${CurrencyUtil.formatAmount(_remainder, expense.currency)} 발생'
-                      : '${CurrencyUtil.formatAmount(_remainder.abs(), expense.currency)} 초과',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.red,
-                  ),
-                ),
-                Gaps.h10,
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stackActions = constraints.maxWidth < 320;
-                    final pushButton = OutlinedButton(
-                      onPressed: _pushRemainderToPayer,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: Text('결제자에게 몰아주기', style: AppTextStyles.caption),
-                    );
-                    final distributeButton = OutlinedButton(
-                      onPressed: _distributeRemainder,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: Text('균등 분배', style: AppTextStyles.caption),
-                    );
-
-                    if (stackActions) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [pushButton, Gaps.h8, distributeButton],
-                      );
-                    }
-
-                    return Row(
-                      children: [
-                        Expanded(child: pushButton),
-                        Gaps.w8,
-                        Expanded(child: distributeButton),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
+        if (remainder.abs() > 0.01)
+          _RemainderCard(
+            remainder: remainder,
+            currency: expense.currency,
+            onPushToPayer: _pushRemainderToPayer,
+            onDistribute: _distributeRemainder,
           )
-        else if (_splitMode == 'custom')
-          Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.s16),
-            padding: AppSpacing.all16,
-            decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.08),
-              borderRadius: AppDecorations.borderLarge,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.check_circle, color: Colors.green),
-                Gaps.w8,
-                Expanded(
-                  child: Text(
-                    '합계 금액과 일치합니다.',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-        // 멤버 리스트
+        else if (state.mode == ExpenseSplitMode.custom)
+          _SplitHelpCard(text: '합계 금액과 일치합니다.', positive: true),
         ...members.map((member) {
-          final isExcluded = _excludedMembers.contains(member.id);
-          final controller = _customControllers[member.id];
-
+          final excluded = state.excludedMemberIds.contains(member.id);
+          final amount = state.splits[member.id] ?? 0;
+          final amountControl =
+              !excluded && state.mode == ExpenseSplitMode.custom
+                  ? _CustomAmountField(
+                    controller: _controllerFor(member.id, amount),
+                    isDark: isDark,
+                    onChanged:
+                        (value) => ref
+                            .read(
+                              expenseSplitViewModelProvider(_splitKey).notifier,
+                            )
+                            .updateCustomAmount(member.id, value),
+                  )
+                  : !excluded
+                  ? _EqualAmountText(
+                    text: CurrencyUtil.formatAmount(amount, expense.currency),
+                  )
+                  : null;
           return Container(
             margin: const EdgeInsets.only(bottom: AppSpacing.s10),
             padding: AppSpacing.all14,
             decoration: BoxDecoration(
-              color:
-                  isExcluded
-                      ? (isDark
-                          ? const Color(0xFF1E1E24)
-                          : Colors.grey.shade100)
-                      : (AppColors.of(context).surface),
+              color: excluded ? colors.catBackground : colors.surface,
               borderRadius: AppDecorations.borderLarge,
-              border: Border.all(
-                color:
-                    isExcluded
-                        ? Colors.transparent
-                        : (isDark
-                            ? const Color(0xFF1E1E24)
-                            : Colors.grey.shade100),
-              ),
+              border: Border.all(color: excluded ? Colors.transparent : colors.border),
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final stackAmount =
-                    _splitMode == 'custom' &&
-                    !isExcluded &&
+                final stacked =
+                    state.mode == ExpenseSplitMode.custom &&
+                    !excluded &&
                     constraints.maxWidth < 300;
                 final memberInfo = _MemberSplitInfo(
                   member: member,
-                  isExcluded: isExcluded,
-                  onToggle: () {
-                    setState(() {
-                      if (isExcluded) {
-                        _excludedMembers.remove(member.id);
-                      } else {
-                        _excludedMembers.add(member.id);
-                      }
-                      if (_splitMode == 'equal') {
-                        _recalculateEqual(expense, members);
-                      } else {
-                        _applyCustomInputs();
-                      }
-                    });
-                  },
+                  isExcluded: excluded,
+                  onToggle: () => _toggleMember(member.id),
                 );
-                final amountControl =
-                    !isExcluded && _splitMode == 'custom'
-                        ? _CustomAmountField(
-                          controller: controller,
-                          isDark: isDark,
-                          onChanged: () {
-                            setState(() {
-                              _applyCustomInputs();
-                            });
-                          },
-                        )
-                        : !isExcluded
-                        ? _EqualAmountText(
-                          text: CurrencyUtil.formatAmount(
-                            _splits[member.id] ?? 0.0,
-                            expense.currency,
-                          ),
-                        )
-                        : null;
-
-                if (stackAmount) {
+                if (stacked) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -540,7 +224,6 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
                     ],
                   );
                 }
-
                 return Row(
                   children: [
                     Expanded(child: memberInfo),
@@ -560,116 +243,255 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
             ),
           );
         }),
-
         Gaps.h24,
-
-        // 하단 저장 버튼
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: ElevatedButton(
-                onPressed:
-                    (_isLoading || _remainder.abs() > 0.01) ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.of(context).primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child:
-                    _isLoading
-                        ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                        : Text(
-                          '설정 변경 저장',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-              ),
-            ),
-          ],
+        SizedBox(
+          height: 52,
+          child: FilledButton(
+            onPressed: state.isSaving || remainder.abs() > 0.01 ? null : _save,
+            child:
+                state.isSaving
+                    ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                    : const Text('설정 변경 저장'),
+          ),
         ),
       ],
     );
   }
+}
 
-  Widget _buildModeTab(String value, String label, IconData icon) {
-    final isSelected = _splitMode == value;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+class _SplitHeader extends StatelessWidget {
+  const _SplitHeader({required this.expense, required this.members});
 
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _splitMode = value;
-            if (value == 'equal') {
-              _recalculateEqual(widget.expense, widget.workspace.members);
-            } else {
-              _splits = {};
-              for (final member in widget.workspace.members) {
-                if (!_excludedMembers.contains(member.id)) {
-                  _splits[member.id] = 0.0;
-                }
-              }
-              _updateControllers();
-            }
-          });
-        },
-        child: Container(
-          padding: AppSpacing.v12,
-          decoration: BoxDecoration(
-            color:
-                isSelected
-                    ? (AppColors.of(context).surface)
-                    : Colors.transparent,
-            borderRadius: AppDecorations.borderMedium,
-            boxShadow:
-                isSelected
-                    ? [
-                      BoxShadow(
-                        color:
-                            isDark
-                                ? Colors.black26
-                                : Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                    : [],
+  final Expense expense;
+  final List<TripMember> members;
+
+  @override
+  Widget build(BuildContext context) {
+    final payer = members.where((member) => member.id == expense.paidBy).firstOrNull;
+    return Container(
+      padding: AppSpacing.all20,
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: AppDecorations.borderXLarge,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            expense.title,
+            style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w700),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: AppColors.of(context).textPrimary),
-              Gaps.w6,
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.caption.copyWith(
-                    fontSize: 13,
-                    fontWeight:
-                        isSelected ? FontWeight.bold : FontWeight.normal,
-                    color:
-                        isSelected
-                            ? AppColors.of(context).textPrimary
-                            : AppColors.of(context).textSecondary,
+          Gaps.h4,
+          Text(
+            '${expense.expenseDate.substring(0, 10)} · 결제인: ${payer?.name ?? ''}',
+            style: AppTextStyles.caption.copyWith(color: context.colors.textSecondary),
+          ),
+          Gaps.h16,
+          Text(
+            CurrencyUtil.formatAmount(expense.totalAmount, expense.currency),
+            style: AppTextStyles.titleLarge.copyWith(
+              fontSize: 28,
+              color: context.colors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SplitModeSelector extends StatelessWidget {
+  const _SplitModeSelector({required this.mode, required this.onSelected});
+
+  final ExpenseSplitMode mode;
+  final ValueChanged<ExpenseSplitMode> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.s4),
+      decoration: BoxDecoration(
+        color: context.colors.catBackground,
+        borderRadius: AppDecorations.borderLarge,
+      ),
+      child: Row(
+        children: [
+          _SplitModeButton(
+            selected: mode == ExpenseSplitMode.equal,
+            label: '공평한 1/N',
+            icon: Icons.people_outline,
+            onTap: () => onSelected(ExpenseSplitMode.equal),
+          ),
+          _SplitModeButton(
+            selected: mode == ExpenseSplitMode.custom,
+            label: '각자 메뉴 금액 입력',
+            icon: Icons.receipt_long_outlined,
+            onTap: () => onSelected(ExpenseSplitMode.custom),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SplitModeButton extends StatelessWidget {
+  const _SplitModeButton({
+    required this.selected,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppDecorations.borderMedium,
+          child: Container(
+            padding: AppSpacing.v12,
+            decoration: BoxDecoration(
+              color: selected ? colors.surface : Colors.transparent,
+              borderRadius: AppDecorations.borderMedium,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: colors.textPrimary),
+                Gaps.w6,
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? colors.textPrimary : colors.textSecondary,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SplitHelpCard extends StatelessWidget {
+  const _SplitHelpCard({required this.text, this.positive = false});
+
+  final String text;
+  final bool positive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s16),
+      padding: AppSpacing.all14,
+      decoration: BoxDecoration(
+        color: positive ? colors.successLight : colors.primaryLight,
+        borderRadius: AppDecorations.borderLarge,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            positive ? Icons.check_circle_outline : Icons.lightbulb_outline,
+            size: 18,
+            color: positive ? colors.success : colors.primary,
+          ),
+          Gaps.w8,
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyles.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RemainderCard extends StatelessWidget {
+  const _RemainderCard({
+    required this.remainder,
+    required this.currency,
+    required this.onPushToPayer,
+    required this.onDistribute,
+  });
+
+  final double remainder;
+  final String currency;
+  final VoidCallback onPushToPayer;
+  final VoidCallback onDistribute;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s16),
+      padding: AppSpacing.all16,
+      decoration: BoxDecoration(
+        color: colors.dangerLight,
+        borderRadius: AppDecorations.borderLarge,
+        border: Border.all(color: colors.danger),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            remainder > 0
+                ? '차액 ${CurrencyUtil.formatAmount(remainder, currency)} 발생'
+                : '${CurrencyUtil.formatAmount(remainder.abs(), currency)} 초과',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: colors.danger,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Gaps.h10,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked = constraints.maxWidth < 320;
+              final push = OutlinedButton(
+                onPressed: onPushToPayer,
+                child: const Text('결제자에게 몰아주기'),
+              );
+              final distribute = OutlinedButton(
+                onPressed: onDistribute,
+                child: const Text('균등 분배'),
+              );
+              return stacked
+                  ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [push, Gaps.h8, distribute],
+                  )
+                  : Row(
+                    children: [
+                      Expanded(child: push),
+                      Gaps.w8,
+                      Expanded(child: distribute),
+                    ],
+                  );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -688,8 +510,7 @@ class _MemberSplitInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-
+    final colors = context.colors;
     return Row(
       children: [
         Checkbox(value: !isExcluded, onChanged: (_) => onToggle()),
@@ -698,11 +519,8 @@ class _MemberSplitInfo extends StatelessWidget {
           avatarUrl: member.avatarUrl,
           name: member.name,
           radius: 18,
-          backgroundColor: colors.primary.withAlpha(20),
-          textStyle: AppTextStyles.caption.copyWith(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
+          backgroundColor: colors.primary.withValues(alpha: 0.12),
+          textStyle: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w700),
         ),
         Gaps.w12,
         Expanded(
@@ -714,7 +532,7 @@ class _MemberSplitInfo extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.bodySmall.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   color: isExcluded ? colors.textSecondary : colors.textPrimary,
                 ),
               ),
@@ -723,8 +541,7 @@ class _MemberSplitInfo extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.caption.copyWith(
-                  fontSize: 11,
-                  color: isExcluded ? Colors.grey : colors.primary,
+                  color: isExcluded ? colors.textSecondary : colors.primary,
                 ),
               ),
             ],
@@ -742,9 +559,9 @@ class _CustomAmountField extends StatelessWidget {
     required this.onChanged,
   });
 
-  final TextEditingController? controller;
+  final TextEditingController controller;
   final bool isDark;
-  final VoidCallback onChanged;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -754,12 +571,8 @@ class _CustomAmountField extends StatelessWidget {
       textAlign: TextAlign.right,
       decoration: InputDecoration(
         filled: true,
-        fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+        fillColor: isDark ? context.colors.catBackground : context.colors.background,
         hintText: '0',
-        hintStyle: AppTextStyles.caption.copyWith(
-          fontSize: 13,
-          color: AppColors.of(context).textSecondary,
-        ),
         border: OutlineInputBorder(
           borderRadius: AppDecorations.borderMedium,
           borderSide: BorderSide.none,
@@ -769,8 +582,8 @@ class _CustomAmountField extends StatelessWidget {
           vertical: AppSpacing.s10,
         ),
       ),
-      style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold),
-      onChanged: (_) => onChanged(),
+      style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w700),
+      onChanged: onChanged,
     );
   }
 }
@@ -788,8 +601,8 @@ class _EqualAmountText extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.right,
       style: AppTextStyles.bodySmall.copyWith(
-        fontWeight: FontWeight.bold,
-        color: AppColors.of(context).textPrimary,
+        fontWeight: FontWeight.w700,
+        color: context.colors.textPrimary,
       ),
     );
   }

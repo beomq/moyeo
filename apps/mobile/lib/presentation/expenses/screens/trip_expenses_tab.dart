@@ -4,10 +4,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/util/settlement_helper.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
-import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expenses_list_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 
@@ -21,8 +22,6 @@ class TripExpensesTab extends ConsumerStatefulWidget {
 }
 
 class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
-  String _activeTab = 'all'; // 'all', 'unsplit', 'settled'
-
   String? get _currentUserId => ref.read(currentUserProvider)?.id;
   TripMemberAccess get _memberAccess =>
       resolveTripMemberAccess(widget.workspace, _currentUserId);
@@ -40,19 +39,11 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     });
   }
 
-  Future<void> _settleAllExpenses() async {
-    final unsplitExpenses =
-        widget.workspace.expenses
-            .where(
-              (e) =>
-                  !e.isDeposit &&
-                  (e.settlementStatus ?? 'unsplit') != 'settled',
-            )
-            .toList();
+  Future<void> _settleAllExpenses(ExpensesListViewModel controller) async {
+    final unsplitExpenses = controller.outstandingExpenses(widget.workspace.expenses);
     if (unsplitExpenses.isEmpty) return;
 
-    try {
-      final confirm = await showDialog<bool>(
+    final confirm = await showDialog<bool>(
         context: context,
         builder:
             (context) => AlertDialog(
@@ -72,47 +63,30 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
               ],
             ),
       );
-      if (confirm != true) return;
+    if (confirm != true) return;
 
-      final expenseIds = unsplitExpenses.map((e) => e.id).toList();
+    final result = await controller.settleAll(widget.workspace.expenses);
 
-      final result = await ref
-          .read(expensesViewModelProvider(widget.workspace.trip.id).notifier)
-          .settleAllExpenses(expenseIds: expenseIds);
-
-      result.when(
-        success: (_) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('정산 완료 처리되었습니다.')));
-          }
-        },
-        failure: (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('정산 처리 실패: $e')));
-          }
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('정산 처리 실패: $e')));
-      }
-    }
+    if (!mounted) return;
+    result.when(
+      success:
+          (_) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('정산 완료 처리되었습니다.'))),
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('정산 처리 실패: $error'))),
+    );
   }
 
-  Widget _buildTabChip(String tabValue, String label) {
-    final isSelected = _activeTab == tabValue;
+  Widget _buildTabChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _activeTab = tabValue;
-        });
-      },
+      onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(right: AppSpacing.s8),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s14),
@@ -139,14 +113,22 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
   @override
   Widget build(BuildContext context) {
     final expenses = widget.workspace.expenses;
-
-    // 탭 필터링 적용된 경비 목록
-    final filteredExpenses =
-        expenses.where((exp) {
-          if (_activeTab == 'all') return true;
-          final status = exp.settlementStatus ?? 'unsplit';
-          return status == _activeTab;
-        }).toList();
+    final listState = ref.watch(
+      expensesListViewModelProvider(widget.workspace.trip.id),
+    );
+    final list = ref.read(
+      expensesListViewModelProvider(widget.workspace.trip.id).notifier,
+    );
+    final filteredExpenses = list.visibleExpenses(expenses);
+    final outstandingCount = list.outstandingExpenses(expenses).length;
+    final settledCount =
+        expenses
+            .where(
+              (expense) =>
+                  isExpenseSettleable(expense) &&
+                  expense.settlementStatus == 'settled',
+            )
+            .length;
 
     final dashboardState = ref.watch(
       tripDashboardViewModelProvider(widget.workspace.trip.id),
@@ -195,7 +177,8 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                   ),
                   child: ExpensesSettlementCard(
                     workspace: widget.workspace,
-                    onSettleAll: _settleAllExpenses,
+                    onSettleAll:
+                        listState.isSettling ? () {} : () => _settleAllExpenses(list),
                   ),
                 ),
               ),
@@ -212,14 +195,25 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                       vertical: AppSpacing.s8,
                     ),
                     children: [
-                      _buildTabChip('all', '전체 (${expenses.length})'),
                       _buildTabChip(
-                        'unsplit',
-                        '정산 전 (${expenses.where((e) => !e.isDeposit && (e.settlementStatus ?? 'unsplit') != 'settled').length})',
+                        label: '전체 (${expenses.length})',
+                        isSelected: listState.filter == ExpensesListFilter.all,
+                        onTap: () => list.selectFilter(ExpensesListFilter.all),
                       ),
                       _buildTabChip(
-                        'settled',
-                        '정산 완료 (${expenses.where((e) => e.settlementStatus == 'settled').length})',
+                        label: '정산 전 ($outstandingCount)',
+                        isSelected:
+                            listState.filter == ExpensesListFilter.outstanding,
+                        onTap:
+                            () => list.selectFilter(
+                              ExpensesListFilter.outstanding,
+                            ),
+                      ),
+                      _buildTabChip(
+                        label: '정산 완료 ($settledCount)',
+                        isSelected: listState.filter == ExpensesListFilter.settled,
+                        onTap:
+                            () => list.selectFilter(ExpensesListFilter.settled),
                       ),
                     ],
                   ),
@@ -240,9 +234,9 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                           ),
                           Gaps.h12,
                           Text(
-                            _activeTab == 'unsplit'
+                            listState.filter == ExpensesListFilter.outstanding
                                 ? '정산 전 경비가 없습니다.'
-                                : _activeTab == 'settled'
+                                : listState.filter == ExpensesListFilter.settled
                                 ? '정산 완료된 경비가 없습니다.'
                                 : '등록된 지출 내역이 없습니다.',
                             style: AppTextStyles.bodyMedium.copyWith(

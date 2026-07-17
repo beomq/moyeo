@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,10 +12,12 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
-import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_detail_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_member_card.dart';
 
-class ExpenseDetailScreen extends ConsumerStatefulWidget {
+class ExpenseDetailScreen extends ConsumerWidget {
   final String tripId;
   final String expenseId;
 
@@ -26,108 +27,44 @@ class ExpenseDetailScreen extends ConsumerStatefulWidget {
     required this.expenseId,
   });
 
-  @override
-  ConsumerState<ExpenseDetailScreen> createState() =>
-      _ExpenseDetailScreenState();
-}
-
-class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
-  bool _isLoading = false;
-  bool _isEditingSplit = false;
-
-  String? get _currentUserId => ref.read(currentUserProvider)?.id;
-
   Future<void> _toggleSettled(
+    BuildContext context,
+    WidgetRef ref,
     TripWorkspace workspace,
     Expense expense,
     String memberId,
     bool settled,
   ) async {
-    final updatedSettled = Map<String, bool>.from(expense.settledSplits);
-    updatedSettled[memberId] = settled;
-
-    final updatedMemo = _rebuildMemo(expense, settledSplits: updatedSettled);
-
-    final fullySettled = isExpenseFullySettled(
-      expense.copyWith(settledSplits: updatedSettled),
-      workspace.members,
+    final result = await ref
+        .read(
+          expenseDetailViewModelProvider(
+            ExpenseDetailKey(tripId: tripId, expenseId: expense.id),
+          ).notifier,
+        )
+        .toggleSettlement(
+          expense: expense,
+          members: workspace.members,
+          memberId: memberId,
+          settled: settled,
+        );
+    if (!context.mounted) return;
+    result.when(
+      success:
+          (_) => ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(settled ? '수납 확인 완료' : '수납 확인 취소')),
+          ),
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('수납 상태 업데이트 실패: $error'))),
     );
-    final settlementStatus = fullySettled ? 'settled' : 'unsplit';
-
-    setState(() => _isLoading = true);
-    try {
-      final result = await ref
-          .read(expensesViewModelProvider(widget.tripId).notifier)
-          .toggleSettlement(
-            expenseId: expense.id,
-            memberId: memberId,
-            settled: settled,
-            memo: updatedMemo,
-            settlementStatus: settlementStatus,
-          );
-
-      result.when(
-        success: (_) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(settled ? '수납 확인 완료' : '수납 확인 취소')),
-            );
-          }
-        },
-        failure: (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('수납 상태 업데이트 실패: $e')));
-          }
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('수납 상태 업데이트 실패: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
   }
 
-  String _rebuildMemo(
-    Expense expense, {
-    Map<String, bool>? settledSplits,
-    Map<String, double>? splits,
-    List<String>? excludedMembers,
-    String? splitType,
-    String? paymentType,
-  }) {
-    Map<String, dynamic> parsed;
-    if (expense.note.startsWith('{') && expense.note.endsWith('}')) {
-      try {
-        parsed = jsonDecode(expense.note) as Map<String, dynamic>;
-      } catch (_) {
-        parsed = {};
-      }
-    } else {
-      parsed = {};
-    }
-
-    parsed['memo'] = expense.note.startsWith('{') ? '' : expense.note;
-    parsed['payerType'] = expense.payerType;
-    parsed['payMethod'] = expense.payMethod;
-    parsed['isDeposit'] = expense.isDeposit;
-    parsed['usageType'] =
-        expense.paymentType == 'personal' ? 'shared' : expense.paymentType;
-    parsed['paymentType'] = paymentType ?? expense.paymentType;
-    parsed['splitType'] = splitType ?? expense.splitType;
-    parsed['excludedMembers'] = excludedMembers ?? expense.excludedMembers;
-    parsed['splits'] = splits ?? expense.splits;
-    parsed['settledSplits'] = settledSplits ?? expense.settledSplits;
-
-    return jsonEncode(parsed);
-  }
-
-  Future<void> _deleteExpense(Expense expense) async {
+  Future<void> _deleteExpense(
+    BuildContext context,
+    WidgetRef ref,
+    Expense expense,
+  ) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder:
@@ -148,60 +85,44 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
           ),
     );
 
-    if (confirm == true) {
-      try {
-        final result = await ref
-            .read(expensesViewModelProvider(widget.tripId).notifier)
-            .deleteExpense(expense.id);
-
-        result.when(
-          success: (_) {
-            if (mounted) context.pop();
-          },
-          failure: (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text('경비 삭제 실패: $e')));
-            }
-          },
-        );
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
+    if (confirm != true) return;
+    final result = await ref
+        .read(
+          expenseDetailViewModelProvider(
+            ExpenseDetailKey(tripId: tripId, expenseId: expense.id),
+          ).notifier,
+        )
+        .deleteExpense();
+    if (!context.mounted) return;
+    result.when(
+      success: (_) => context.pop(),
+      failure:
+          (error) => ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('경비 삭제 실패: $e')));
-        }
-      }
-    }
-  }
-
-  String _statusLabel(Expense expense) {
-    if (expense.paymentType == 'private') return '나만 보기';
-    if (expense.paymentType == 'common') return '공금 지출';
-    if (expense.splitType == 'unconfigured') return '배분 미완료';
-    if (expense.splitType == 'custom') return '개별 금액 정산';
-    if (expense.excludedMembers.isNotEmpty) {
-      return '${expense.excludedMembers.length}명 제외';
-    }
-    return '공동 1/N';
-  }
-
-  Color _statusColor(Expense expense) {
-    if (expense.paymentType == 'private') return Colors.amber;
-    if (expense.paymentType == 'common') return Colors.orange;
-    if (expense.splitType == 'unconfigured') return Colors.grey;
-    return AppColors.of(context).primary;
+          ).showSnackBar(SnackBar(content: Text('경비 삭제 실패: $error'))),
+    );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final workspaceState = ref.watch(
-      tripWorkspaceViewModelProvider(widget.tripId),
+      currentUserTripWorkspaceProvider(tripId),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
     final metrics = AdaptiveLayout.of(context);
+    final currentUserId = ref.watch(currentUserProvider)?.id;
+    final activeExpense = workspaceState.maybeWhen(
+      success:
+          (workspace) =>
+              workspace.expenses.where((e) => e.id == expenseId).firstOrNull,
+      orElse: () => null,
+    );
+    final canEdit =
+        activeExpense != null && activeExpense.createdBy == currentUserId;
+    final detailKey = ExpenseDetailKey(tripId: tripId, expenseId: expenseId);
+    final detailState = ref.watch(expenseDetailViewModelProvider(detailKey));
+    final detail = ref.read(expenseDetailViewModelProvider(detailKey).notifier);
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -223,38 +144,29 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () {
-              context.pushExpenseEdit(widget.tripId, widget.expenseId);
-            },
-            child: Text(
-              '수정',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.of(context).primary,
-                fontWeight: FontWeight.bold,
+          if (canEdit)
+            TextButton(
+              onPressed: () => context.pushExpenseEdit(tripId, expenseId),
+              child: Text(
+                '수정',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.of(context).primary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          ),
-          TextButton(
-            onPressed: () {
-              final expense = workspaceState.maybeWhen(
-                success:
-                    (w) =>
-                        w.expenses
-                            .where((e) => e.id == widget.expenseId)
-                            .firstOrNull,
-                orElse: () => null,
-              );
-              if (expense != null) _deleteExpense(expense);
-            },
-            child: Text(
-              '삭제',
-              style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Colors.red,
+          if (canEdit)
+            TextButton(
+              onPressed:
+                  () => _deleteExpense(context, ref, activeExpense),
+              child: Text(
+                '삭제',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.red,
+                ),
               ),
             ),
-          ),
         ],
       ),
       body: workspaceState.when(
@@ -276,17 +188,19 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
               onRetry:
                   () => ref
                       .read(
-                        tripWorkspaceViewModelProvider(widget.tripId).notifier,
+                        currentUserTripWorkspaceProvider(
+                          tripId,
+                        ).notifier,
                       )
-                      .loadWorkspace(widget.tripId),
+                      .loadWorkspace(tripId),
             ),
         success: (workspace) {
           final expense =
               workspace.expenses
-                  .where((e) => e.id == widget.expenseId)
+                  .where((e) => e.id == expenseId)
                   .firstOrNull;
           if (expense == null) {
-            return const Center(child: Text('경비를 찾을 수 없습니다.'));
+            return const ExpenseNotFoundState();
           }
 
           final baseCurrency = workspace.trip.baseCurrency;
@@ -329,7 +243,6 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(
                                   child: Text(
@@ -340,28 +253,10 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                     ),
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.s10,
-                                    vertical: AppSpacing.s4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _statusColor(
-                                      expense,
-                                    ).withValues(alpha: 0.1),
-                                    borderRadius: AppDecorations.borderMedium,
-                                  ),
-                                  child: Text(
-                                    _statusLabel(expense),
-                                    style: AppTextStyles.caption.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: _statusColor(expense),
-                                    ),
-                                  ),
-                                ),
                               ],
                             ),
+                            Gaps.h8,
+                            ExpenseBadges(expense: expense, compact: false),
                             Gaps.h8,
                             Text(
                               '${expense.expenseDate.substring(0, 10)} · 결제인: ${_getMemberName(workspace.members, expense.paidBy)}',
@@ -407,6 +302,41 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                           ],
                         ),
                       ),
+                      Gaps.h12,
+                      Container(
+                        padding: AppSpacing.all14,
+                        decoration: BoxDecoration(
+                          color:
+                              expense.visibility == ExpenseVisibility.private
+                                  ? colors.warningLight
+                                  : colors.catBackground,
+                          borderRadius: AppDecorations.borderLarge,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              expense.visibility == ExpenseVisibility.private
+                                  ? Icons.lock_outline
+                                  : Icons.group_outlined,
+                              color:
+                                  expense.visibility == ExpenseVisibility.private
+                                      ? colors.warning
+                                      : colors.textSecondary,
+                            ),
+                            Gaps.w8,
+                            Expanded(
+                              child: Text(
+                                expense.visibility == ExpenseVisibility.private
+                                    ? '이 경비는 작성자만 볼 수 있습니다.'
+                                    : '이 경비는 여행 멤버와 공유됩니다.',
+                                style: AppTextStyles.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       Gaps.h24,
 
                       // 지분 정산 매칭 피드 헤더
@@ -417,26 +347,32 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                         runSpacing: AppSpacing.s8,
                         children: [
                           Text(
-                            '지분 정산 매칭 피드',
+                            isExpenseSettleable(expense)
+                                ? '지분 정산 매칭 피드'
+                                : '정산 제외 지출',
                             style: AppTextStyles.bodyMedium.copyWith(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: AppColors.of(context).textPrimary,
                             ),
                           ),
-                          if (expense.paymentType == 'personal')
+                          if (isExpenseSettleable(expense) &&
+                              expense.paymentType == 'personal')
                             TextButton.icon(
-                              onPressed: () {
-                                setState(
-                                  () => _isEditingSplit = !_isEditingSplit,
-                                );
-                              },
+                              onPressed:
+                                  () => detail.setEditingSplit(
+                                    !detailState.isEditingSplit,
+                                  ),
                               icon: Icon(
-                                _isEditingSplit ? Icons.close : Icons.edit,
+                                detailState.isEditingSplit
+                                    ? Icons.close
+                                    : Icons.edit,
                                 size: 16,
                               ),
                               label: Text(
-                                _isEditingSplit ? '편집 취소' : '정산 인원/금액 세부 편집',
+                                detailState.isEditingSplit
+                                    ? '편집 취소'
+                                    : '정산 인원/금액 세부 편집',
                               ),
                               style: TextButton.styleFrom(
                                 foregroundColor: AppColors.of(context).primary,
@@ -449,18 +385,17 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                       ),
                       Gaps.h12,
 
-                      if (_isEditingSplit)
+                      if (detailState.isEditingSplit)
                         ExpenseSplitEditor(
                           expense: expense,
                           workspace: workspace,
                           showHeader: false,
-                          onSaved:
-                              () => setState(() => _isEditingSplit = false),
+                          onSaved: () => detail.setEditingSplit(false),
                         ),
 
                       // 멤버별 정산 리스트
-                      if (!_isEditingSplit) ...[
-                        if (expense.paymentType == 'private')
+                      if (!detailState.isEditingSplit) ...[
+                        if (!isExpenseSettleable(expense))
                           Container(
                             padding: AppSpacing.all20,
                             decoration: BoxDecoration(
@@ -470,34 +405,16 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                             child: Column(
                               children: [
                                 Icon(
-                                  Icons.lock_outline,
+                                  expense.paymentType == 'common'
+                                      ? Icons.paid_outlined
+                                      : Icons.remove_circle_outline,
                                   color: AppColors.of(context).textSecondary,
                                 ),
                                 Gaps.h8,
                                 Text(
-                                  '이 지출은 개인 전용으로 등록되어 동행에게 노출되지 않습니다.',
-                                  textAlign: TextAlign.center,
-                                  style: AppTextStyles.caption.copyWith(
-                                    fontSize: 13,
-                                    color: AppColors.of(context).textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        else if (expense.paymentType == 'common')
-                          Container(
-                            padding: AppSpacing.all20,
-                            decoration: BoxDecoration(
-                              color: AppColors.of(context).surface,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(Icons.paid_outlined, color: Colors.orange),
-                                Gaps.h8,
-                                Text(
-                                  '이 지출은 공금 예산에서 차감되며, 추가 정산이 필요하지 않습니다.',
+                                  expense.paymentType == 'common'
+                                      ? '이 지출은 공금 예산에서 차감되며, 추가 정산이 필요하지 않습니다.'
+                                      : '이 지출은 정산에 포함되지 않습니다.',
                                   textAlign: TextAlign.center,
                                   style: AppTextStyles.caption.copyWith(
                                     fontSize: 13,
@@ -526,7 +443,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                 ElevatedButton(
                                   onPressed: () {
                                     context.pushExpenseSplit(
-                                      widget.tripId,
+                                      tripId,
                                       expense.id,
                                     );
                                   },
@@ -555,8 +472,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                 final isExcluded = expense.excludedMembers
                                     .contains(member.id);
                                 final canToggle =
-                                    expense.paidBy == _currentUserId ||
-                                    member.id == _currentUserId;
+                                    expense.paidBy == currentUserId ||
+                                    member.id == currentUserId;
 
                                 return ExpenseSplitMemberCard(
                                   member: member,
@@ -565,10 +482,12 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                   settled: settled,
                                   isExcluded: isExcluded,
                                   isMemberPayer: isMemberPayer,
-                                  isLoading: _isLoading,
+                                  isLoading: detailState.isSaving,
                                   canToggle: canToggle,
                                   onToggle:
                                       () => _toggleSettled(
+                                        context,
+                                        ref,
                                         workspace,
                                         expense,
                                         member.id,

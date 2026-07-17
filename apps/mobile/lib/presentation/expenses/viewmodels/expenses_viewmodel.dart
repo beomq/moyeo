@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/util/result.dart';
 import '../../../data/models/trip_models.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../../data/repositories/trip_repository.dart';
+import 'expense_form_state.dart';
+import 'expense_memo.dart';
 import '../../workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class ExpensesViewModel
@@ -13,7 +16,7 @@ class ExpensesViewModel
   AsyncValue<List<Expense>> build(String arg) {
     _tripRepository = sl<TripRepository>();
 
-    final workspaceState = ref.watch(tripWorkspaceViewModelProvider(tripId));
+    final workspaceState = ref.watch(currentUserTripWorkspaceProvider(tripId));
     return workspaceState.when(
       initial: () => const AsyncValue.loading(),
       loading: () => const AsyncValue.loading(),
@@ -31,12 +34,14 @@ class ExpensesViewModel
     required double totalAmount,
     required String currency,
     required double fxRate,
-    required String paidBy,
     required String expenseDate,
-    required String memo,
-    required String usageType,
-    required String? currentUserId,
+    required ExpenseUsage usage,
+    required ExpenseVisibility visibility,
   }) async {
+    final currentUserId = ref.read(currentUserProvider)?.id;
+    if (currentUserId == null) {
+      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+    }
     final result = await _tripRepository.createTripExpense(
       tripId: tripId,
       scheduleId: scheduleId,
@@ -44,11 +49,11 @@ class ExpensesViewModel
       totalAmount: totalAmount,
       currency: currency,
       fxRate: fxRate,
-      paidBy: paidBy,
+      paidBy: currentUserId,
       expenseDate: expenseDate,
-      memo: memo,
-      usageType: usageType,
-      currentUserId: currentUserId,
+      memo: buildExpenseMemo(usage: usage),
+      usageType: usage.databaseUsageTypeFor(visibility),
+      visibility: visibility,
     );
 
     return result.when(
@@ -63,24 +68,56 @@ class ExpensesViewModel
   // 2. 경비 수정
   Future<Result<void, Exception>> updateExpense({
     required String expenseId,
+    required Expense currentExpense,
     required String title,
     required double totalAmount,
     required String currency,
     required double fxRate,
     required String expenseDate,
-    required String memo,
-    required String usageType,
+    required ExpenseUsage usage,
+    required ExpenseVisibility visibility,
   }) async {
-    final result = await _tripRepository.updateTripExpense(
-      expenseId: expenseId,
-      title: title,
-      totalAmount: totalAmount,
-      currency: currency,
-      fxRate: fxRate,
-      expenseDate: expenseDate,
-      memo: memo,
-      usageType: usageType,
-    );
+    final currentUserId = ref.read(currentUserProvider)?.id;
+    if (currentUserId == null || currentExpense.createdBy != currentUserId) {
+      return Result.failure(Exception('경비를 찾을 수 없습니다.'));
+    }
+    Future<Result<void, Exception>> update() {
+      return _tripRepository.updateTripExpense(
+        expenseId: expenseId,
+        title: title,
+        totalAmount: totalAmount,
+        currency: currency,
+        fxRate: fxRate,
+        expenseDate: expenseDate,
+        memo: buildExpenseMemo(usage: usage, existingExpense: currentExpense),
+        usageType: usage.databaseUsageTypeFor(visibility),
+      );
+    }
+
+    late Result<void, Exception> result;
+    if (currentExpense.visibility == ExpenseVisibility.private &&
+        visibility == ExpenseVisibility.trip) {
+      final transition = await _tripRepository.setExpenseVisibility(
+        expenseId: expenseId,
+        visibility: visibility,
+      );
+      result = await transition.when(
+        success: (_) => update(),
+        failure: (error) async => Result.failure(error),
+      );
+    } else {
+      result = await update();
+      if (currentExpense.visibility != visibility) {
+        result = await result.when(
+          success:
+              (_) => _tripRepository.setExpenseVisibility(
+                expenseId: expenseId,
+                visibility: visibility,
+              ),
+          failure: (error) async => Result.failure(error),
+        );
+      }
+    }
 
     return result.when(
       success: (_) async {
@@ -88,6 +125,60 @@ class ExpensesViewModel
         return const Result.success(null);
       },
       failure: (e) => Result.failure(e),
+    );
+  }
+
+  Future<Result<void, Exception>> createScheduleExpense({
+    required String scheduleId,
+    required ExpenseFormSubmission submission,
+    required List<String> splitMemberIds,
+    required String note,
+  }) async {
+    final currentUserId = ref.read(currentUserProvider)?.id;
+    if (currentUserId == null) {
+      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+    }
+
+    final usesAtomicPublicBatch =
+        submission.usage == ExpenseUsage.shared &&
+        submission.visibility == ExpenseVisibility.trip;
+    final result =
+        usesAtomicPublicBatch
+            ? await _tripRepository.createExpense(
+              tripId: tripId,
+              scheduleId: scheduleId,
+              title: submission.title,
+              totalAmount: submission.totalAmount,
+              currency: submission.currency,
+              fxRate: submission.fxRate,
+              amountBase: submission.totalAmount * submission.fxRate,
+              paidBy: currentUserId,
+              payerType: 'individual',
+              splitMembers: splitMemberIds,
+              note: note,
+            )
+            : await _tripRepository.createTripExpense(
+              tripId: tripId,
+              scheduleId: scheduleId,
+              title: submission.title,
+              totalAmount: submission.totalAmount,
+              currency: submission.currency,
+              fxRate: submission.fxRate,
+              paidBy: currentUserId,
+              expenseDate: submission.expenseDate,
+              memo: buildExpenseMemo(usage: submission.usage, note: note),
+              usageType: submission.usage.databaseUsageTypeFor(
+                submission.visibility,
+              ),
+              visibility: submission.visibility,
+            );
+
+    return result.when(
+      success: (_) async {
+        await _refreshWorkspace();
+        return const Result.success(null);
+      },
+      failure: Result.failure,
     );
   }
 
@@ -173,7 +264,7 @@ class ExpensesViewModel
 
   Future<void> _refreshWorkspace() async {
     await ref
-        .read(tripWorkspaceViewModelProvider(tripId).notifier)
+        .read(currentUserTripWorkspaceProvider(tripId).notifier)
         .loadWorkspace(tripId, includePhotos: false);
   }
 }

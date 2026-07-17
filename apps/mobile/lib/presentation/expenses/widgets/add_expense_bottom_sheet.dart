@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
-import 'package:moyeo/core/di/injection_container.dart';
-import 'package:moyeo/data/repositories/trip_repository.dart';
-import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_visibility_selector.dart';
 
 class AddExpenseBottomSheet extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -47,18 +47,28 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
   final _amountController = TextEditingController();
   final _fxRateController = TextEditingController(text: '1.0');
   final _noteController = TextEditingController();
-  late String _selectedCurrency;
-  bool _isShared = true;
-  late List<String> _selectedSplitMembers;
-
-  String? get _currentUserId => ref.read(currentUserProvider)?.id;
+  late final ExpenseFormKey _formKey;
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.schedule.title);
-    _selectedCurrency = widget.workspace.trip.baseCurrency;
-    _selectedSplitMembers = widget.workspace.members.map((m) => m.id).toList();
+    _formKey = ExpenseFormKey(
+      tripId: widget.workspace.trip.id,
+      scheduleId: widget.schedule.id,
+      surface: 'schedule',
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(expenseFormViewModelProvider(_formKey).notifier)
+          .initializeForCreate(
+            currency: widget.workspace.trip.baseCurrency,
+            expenseDate: _scheduleDateKey(widget.schedule.startAt),
+            splitMemberIds:
+                widget.workspace.members.map((member) => member.id).toList(),
+          );
+    });
   }
 
   @override
@@ -70,15 +80,68 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
     super.dispose();
   }
 
+  String _scheduleDateKey(String startAt) {
+    try {
+      return DateTime.parse(startAt).toIso8601String().substring(0, 10);
+    } on FormatException {
+      return DateTime.now().toIso8601String().substring(0, 10);
+    }
+  }
+
+  Future<void> _saveExpense() async {
+    final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
+    final submission = form.validate(
+      title: _titleController.text,
+      amountText: _amountController.text,
+      fxRateText: _fxRateController.text,
+    );
+    if (submission == null) {
+      final message = ref
+          .read(expenseFormViewModelProvider(_formKey))
+          .validationMessage;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message ?? '입력값을 확인해주세요.')));
+      return;
+    }
+
+    form.beginSaving();
+    final result = await ref
+        .read(expensesViewModelProvider(widget.workspace.trip.id).notifier)
+        .createScheduleExpense(
+          scheduleId: widget.schedule.id,
+          submission: submission,
+          splitMemberIds: ref
+              .read(expenseFormViewModelProvider(_formKey))
+              .splitMemberIds,
+          note: _noteController.text,
+        );
+    if (!mounted) return;
+    result.when(
+      success: (_) => Navigator.pop(context),
+      failure:
+          (error) => ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('경비 추가 실패: $error'))),
+    );
+    if (mounted) form.endSaving();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final media = MediaQuery.of(context);
     final metrics = AdaptiveLayout.of(context);
+    final formState = ref.watch(expenseFormViewModelProvider(_formKey));
+    final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
     final bottomInset = media.viewInsets.bottom;
     final maxSheetHeight =
         media.size.height - media.padding.top - AppSpacing.s24;
+
+    if (!formState.isInitialized) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -214,7 +277,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                       ),
                     );
                     final currencyField = CustomDropdownFormField<String>(
-                      value: _selectedCurrency,
+                      value: formState.currency,
                       decoration: InputDecoration(
                         labelText: '통화',
                         labelStyle: AppTextStyles.caption.copyWith(
@@ -257,11 +320,14 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                               .toList(),
                       onChanged: (val) {
                         if (val != null) {
-                          setState(() {
-                            _selectedCurrency = val;
-                            _fxRateController.text =
-                                (val == 'KRW') ? '1.0' : '';
-                          });
+                          form.selectCurrency(
+                            val,
+                            baseCurrency: widget.workspace.trip.baseCurrency,
+                          );
+                          _fxRateController.text =
+                              val == widget.workspace.trip.baseCurrency
+                                  ? '1.0'
+                                  : '';
                         }
                       },
                     );
@@ -369,7 +435,9 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '공동 지출 (정산 대상)',
+                      formState.usage == ExpenseUsage.shared
+                          ? '공동 지출 (정산 대상)'
+                          : '개인 지출 (정산 제외)',
                       style: AppTextStyles.caption.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
@@ -377,26 +445,39 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                       ),
                     ),
                     Switch.adaptive(
-                      value: _isShared,
+                      value: formState.usage == ExpenseUsage.shared,
                       activeThumbColor: colors.primary,
-                      onChanged: (val) {
-                        setState(() {
-                          _isShared = val;
-                          if (val) {
-                            _selectedSplitMembers =
-                                widget.workspace.members
-                                    .map((m) => m.id)
-                                    .toList();
-                          } else {
-                            _selectedSplitMembers =
-                                _currentUserId != null ? [_currentUserId!] : [];
-                          }
-                        });
+                      onChanged: (shared) {
+                        form.selectUsage(
+                          shared ? ExpenseUsage.shared : ExpenseUsage.private,
+                        );
+                        if (shared) {
+                          form.replaceSplitMemberIds(
+                            widget.workspace.members
+                                .map((member) => member.id)
+                                .toList(),
+                          );
+                        }
                       },
                     ),
                   ],
                 ),
-                if (_isShared) ...[
+                Gaps.h12,
+                Text(
+                  '공개 범위',
+                  style: AppTextStyles.caption.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                Gaps.h8,
+                ExpenseVisibilitySelector(
+                  visibility: formState.visibility,
+                  onChanged: form.selectVisibility,
+                ),
+                Gaps.h12,
+                if (formState.isSharedSettlement) ...[
                   Gaps.h8,
                   Text(
                     '함께 정산할 멤버 선택',
@@ -411,7 +492,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                     runSpacing: 4,
                     children:
                         widget.workspace.members.map((m) {
-                          final isSelected = _selectedSplitMembers.contains(
+                          final isSelected = formState.splitMemberIds.contains(
                             m.id,
                           );
                           return FilterChip(
@@ -434,13 +515,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                             ),
                             checkmarkColor: colors.primary,
                             onSelected: (selected) {
-                              setState(() {
-                                if (selected) {
-                                  _selectedSplitMembers.add(m.id);
-                                } else {
-                                  _selectedSplitMembers.remove(m.id);
-                                }
-                              });
+                              form.toggleSplitMember(m.id, selected);
                             },
                           );
                         }).toList(),
@@ -456,57 +531,9 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                       borderRadius: AppDecorations.borderMedium,
                     ),
                   ),
-                  onPressed: () async {
-                    if (_titleController.text.trim().isEmpty) return;
-                    final amount =
-                        double.tryParse(_amountController.text) ?? 0.0;
-                    if (amount <= 0) return;
-                    final fx = double.tryParse(_fxRateController.text) ?? 1.0;
-
-                    Navigator.pop(context);
-
-                    final amountBase = amount * fx;
-
-                    try {
-                      final tripRepo = sl<TripRepository>();
-                      final result = await tripRepo.createExpense(
-                        tripId: widget.workspace.trip.id,
-                        scheduleId: widget.schedule.id,
-                        title: _titleController.text.trim(),
-                        totalAmount: amount,
-                        currency: _selectedCurrency,
-                        fxRate: fx,
-                        amountBase: amountBase,
-                        paidBy:
-                            _currentUserId ?? widget.workspace.members.first.id,
-                        payerType: _isShared ? 'shared' : 'individual',
-                        splitMembers: _selectedSplitMembers,
-                        note: _noteController.text.trim(),
-                      );
-                      result.when(
-                        success: (_) async {
-                          await ref
-                              .read(
-                                tripWorkspaceViewModelProvider(
-                                  widget.workspace.trip.id,
-                                ).notifier,
-                              )
-                              .loadWorkspace(widget.workspace.trip.id);
-                        },
-                        failure: (error) {
-                          throw error;
-                        },
-                      );
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text('경비 추가 실패: $e')));
-                      }
-                    }
-                  },
+                  onPressed: formState.isSaving ? null : _saveExpense,
                   child: Text(
-                    '경비 등록',
+                    formState.isSaving ? '저장 중...' : '경비 등록',
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.w700,
                     ),

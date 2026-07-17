@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +14,11 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_type_selector.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_visibility_selector.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart';
 
 class AddExpenseScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -40,17 +43,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   final _amountController = TextEditingController();
   final _fxRateController = TextEditingController(text: '1.0');
 
-  String _selectedCurrency = 'KRW';
-  String? _selectedDateKey;
-  String _paymentType = 'personal'; // 'personal' | 'common' | 'private'
-  bool _isLoading = false;
-  bool _currencyInitialized = false;
-
-  Expense? _existingExpense;
+  late final ExpenseFormKey _formKey;
 
   @override
   void initState() {
     super.initState();
+    _formKey = ExpenseFormKey(
+      tripId: widget.tripId,
+      surface: 'standard',
+      expenseId: widget.expenseId,
+      scheduleId: widget.scheduleId,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.listenManual(
+        currentUserTripWorkspaceProvider(widget.tripId),
+        (_, next) => next.whenOrNull(success: _initializeForm),
+        fireImmediately: true,
+      );
+    });
   }
 
   @override
@@ -61,99 +72,80 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     super.dispose();
   }
 
-  void _initializeForEdit(TripWorkspace workspace) {
-    if (_existingExpense != null) return;
-    final expense =
-        workspace.expenses.where((e) => e.id == widget.expenseId).firstOrNull;
-    if (expense == null) return;
+  void _initializeForm(TripWorkspace workspace) {
+    final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
+    final formState = ref.read(expenseFormViewModelProvider(_formKey));
+    if (formState.isInitialized) return;
+    if (widget.isEditMode) {
+      final expense =
+          workspace.expenses.where((e) => e.id == widget.expenseId).firstOrNull;
+      if (expense == null) return;
+      _titleController.text = expense.title;
+      _amountController.text = expense.totalAmount.toStringAsFixed(0);
+      _fxRateController.text = expense.fxRate.toString();
+      form.initializeForEdit(expense);
+      return;
+    }
 
-    _existingExpense = expense;
-    _titleController.text = expense.title;
-    _amountController.text = expense.totalAmount.toStringAsFixed(0);
-    _fxRateController.text = expense.fxRate.toString();
-    _selectedCurrency = expense.currency;
-    _currencyInitialized = true;
-    _selectedDateKey = expense.expenseDate.substring(0, 10);
-    _paymentType = expense.paymentType;
+    final tripDays = _getTripDays(
+      workspace.trip.startDate,
+      workspace.trip.endDate,
+    );
+    form.initializeForCreate(
+      currency: workspace.trip.baseCurrency,
+      expenseDate: _dateKey(tripDays.first),
+    );
   }
 
-  Future<void> _saveExpense(TripWorkspace workspace) async {
-    final title = _titleController.text.trim();
-    if (title.isEmpty) {
-      _showSnackBar('지출 내용을 입력해주세요.');
+  Future<void> _saveExpense() async {
+    final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
+    final submission = form.validate(
+      title: _titleController.text,
+      amountText: _amountController.text,
+      fxRateText: _fxRateController.text,
+    );
+    if (submission == null) {
+      final message =
+          ref.read(expenseFormViewModelProvider(_formKey)).validationMessage;
+      _showSnackBar(message ?? '입력값을 확인해주세요.');
       return;
     }
 
-    final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
-    if (amount <= 0) {
-      _showSnackBar('올바른 금액을 입력해주세요.');
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    final currentUserId = ref.read(currentUserProvider)?.id;
-    final fx = double.tryParse(_fxRateController.text.trim()) ?? 1.0;
-    final payer = currentUserId ?? workspace.members.firstOrNull?.id ?? '';
-    final expenseDate =
-        _selectedDateKey ?? DateTime.now().toIso8601String().substring(0, 10);
-
-    final memo = jsonEncode({
-      'payerType': _paymentType == 'common' ? 'shared' : 'individual',
-      'payMethod': 'cash',
-      'isDeposit': false,
-      'usageType': _paymentType == 'personal' ? 'shared' : _paymentType,
-      'paymentType': _paymentType,
-      'splitType': 'unconfigured',
-      'excludedMembers': <String>[],
-      'splits': <String, double>{},
-      'settledSplits': <String, bool>{},
-    });
-
+    form.beginSaving();
     try {
       final viewModel = ref.read(
         expensesViewModelProvider(widget.tripId).notifier,
       );
-      final Result<void, Exception> result;
+      late Result<void, Exception> result;
+      final formState = ref.read(expenseFormViewModelProvider(_formKey));
 
-      if (widget.isEditMode && _existingExpense != null) {
-        // 기존 memo의 paymentType만 업데이트, 나머지는 유지
-        String updatedMemo = memo;
-        final oldNote = _existingExpense!.note;
-        if (oldNote.startsWith('{') && oldNote.endsWith('}')) {
-          try {
-            final parsed = jsonDecode(oldNote) as Map<String, dynamic>;
-            parsed['paymentType'] = _paymentType;
-            parsed['payerType'] =
-                _paymentType == 'common' ? 'shared' : 'individual';
-            parsed['usageType'] =
-                _paymentType == 'personal' ? 'shared' : _paymentType;
-            updatedMemo = jsonEncode(parsed);
-          } catch (_) {}
+      if (widget.isEditMode) {
+        final currentExpense = formState.editingExpense;
+        if (currentExpense == null) {
+          _showSnackBar('경비를 찾을 수 없습니다.');
+          return;
         }
-
         result = await viewModel.updateExpense(
           expenseId: widget.expenseId!,
-          title: title,
-          totalAmount: amount,
-          currency: _selectedCurrency,
-          fxRate: fx,
-          expenseDate: expenseDate,
-          memo: updatedMemo,
-          usageType: _paymentType == 'personal' ? 'shared' : _paymentType,
+          currentExpense: currentExpense,
+          title: submission.title,
+          totalAmount: submission.totalAmount,
+          currency: submission.currency,
+          fxRate: submission.fxRate,
+          expenseDate: submission.expenseDate,
+          usage: submission.usage,
+          visibility: submission.visibility,
         );
       } else {
         result = await viewModel.createExpense(
           scheduleId: widget.scheduleId,
-          title: title,
-          totalAmount: amount,
-          currency: _selectedCurrency,
-          fxRate: fx,
-          paidBy: payer,
-          expenseDate: expenseDate,
-          memo: memo,
-          usageType: _paymentType == 'personal' ? 'shared' : _paymentType,
-          currentUserId: currentUserId,
+          title: submission.title,
+          totalAmount: submission.totalAmount,
+          currency: submission.currency,
+          fxRate: submission.fxRate,
+          expenseDate: submission.expenseDate,
+          usage: submission.usage,
+          visibility: submission.visibility,
         );
       }
 
@@ -175,7 +167,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         _showSnackBar(widget.isEditMode ? '경비 수정 실패: $e' : '경비 등록 실패: $e');
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) form.endSaving();
     }
   }
 
@@ -244,27 +236,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     );
   }
 
-  String _typeDescription(String paymentType) {
-    switch (paymentType) {
-      case 'personal':
-        return '내가 먼저 내고, 나중에 동행들과 분담합니다.';
-      case 'common':
-        return '홈 화면에 누적된 모임 공금 잔액에서 즉시 차감됩니다.';
-      case 'private':
-        return '개인 물품 구입용. 남들에게 안 보이며 정산에서도 100% 빠집니다.';
-      default:
-        return '';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final workspaceState = ref.watch(
-      tripWorkspaceViewModelProvider(widget.tripId),
+      currentUserTripWorkspaceProvider(widget.tripId),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentUserId = ref.watch(currentUserProvider)?.id;
     final metrics = AdaptiveLayout.of(context);
+    final formState = ref.watch(expenseFormViewModelProvider(_formKey));
+    final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
 
     return Scaffold(
       backgroundColor: AppColors.of(context).background,
@@ -306,24 +287,32 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               onRetry:
                   () => ref
                       .read(
-                        tripWorkspaceViewModelProvider(widget.tripId).notifier,
+                        currentUserTripWorkspaceProvider(
+                          widget.tripId,
+                        ).notifier,
                       )
                       .loadWorkspace(widget.tripId),
             ),
         success: (workspace) {
-          if (widget.isEditMode) _initializeForEdit(workspace);
-
-          if (!_currencyInitialized && !widget.isEditMode) {
-            _selectedCurrency = workspace.trip.baseCurrency;
-            _fxRateController.text = '1.0';
-            _currencyInitialized = true;
-          }
           final tripDays = _getTripDays(
             workspace.trip.startDate,
             workspace.trip.endDate,
           );
-          if (_selectedDateKey == null && tripDays.isNotEmpty) {
-            _selectedDateKey = _dateKey(tripDays.first);
+          final visibleExpense =
+              workspace.expenses
+                  .where((expense) => expense.id == widget.expenseId)
+                  .firstOrNull;
+          if (widget.isEditMode &&
+              (visibleExpense == null ||
+                  visibleExpense.createdBy != currentUserId)) {
+            return const ExpenseNotFoundState();
+          }
+          if (!formState.isInitialized) {
+            return Center(
+              child: CircularProgressIndicator(
+                color: AppColors.of(context).primary,
+              ),
+            );
           }
 
           final currentMember = workspace.members.firstWhere(
@@ -373,7 +362,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                 ),
                                 Gaps.w8,
                                 Text(
-                                  '본인 결제 및 정산 유형 완전 분화',
+                                  '정산 용도와 공개 범위를 따로 선택하세요',
                                   style: AppTextStyles.caption.copyWith(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
@@ -384,7 +373,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             ),
                             Gaps.h6,
                             Text(
-                              '다른 동행인에게 공유하지 않고, 나만의 개인 여행 예산 가계부로 남기고 싶은 쇼핑 내역은 세 번째 버튼을 골라보세요!',
+                              '정산 대상 여부와 여행 멤버 공개 여부는 서로 다른 설정입니다.',
                               style: AppTextStyles.caption.copyWith(
                                 color: AppColors.of(context).textSecondary,
                                 height: 1.4,
@@ -459,7 +448,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                 borderRadius: AppDecorations.borderMedium,
                               ),
                               child: Text(
-                                '범석',
+                                '본인',
                                 style: AppTextStyles.caption.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.of(context).primary,
@@ -471,9 +460,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                       Gaps.h24,
 
-                      // 지출 성격 선택
+                      // 정산 용도 선택
                       Text(
-                        '지출 성격 선택',
+                        '정산 용도',
                         style: AppTextStyles.bodySmall.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.of(context).textPrimary,
@@ -481,11 +470,27 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                       Gaps.h12,
                       ExpenseTypeSelector(
-                        selectedType: _paymentType,
+                        selectedType: formState.usage.paymentType,
                         onTypeChanged:
-                            (val) => setState(() => _paymentType = val),
+                            (value) => form.selectUsage(
+                              ExpenseUsageX.fromPaymentType(value),
+                            ),
                       ),
-                      Gaps.h24,
+                      Gaps.h16,
+
+                      Text(
+                        '공개 범위',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.of(context).textPrimary,
+                        ),
+                      ),
+                      Gaps.h10,
+                      ExpenseVisibilitySelector(
+                        visibility: formState.visibility,
+                        onChanged: form.selectVisibility,
+                      ),
+                      Gaps.h16,
 
                       // 선택된 유형 설명
                       Container(
@@ -507,7 +512,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             Gaps.w8,
                             Expanded(
                               child: Text(
-                                _typeDescription(_paymentType),
+                                formState.usage.description,
                                 style: AppTextStyles.caption.copyWith(
                                   color: AppColors.of(context).textSecondary,
                                 ),
@@ -577,7 +582,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                               ),
                               Gaps.h10,
                               CustomDropdownFormField<String>(
-                                value: _selectedCurrency,
+                                value: formState.currency,
                                 decoration: _inputDeco(''),
                                 items:
                                     ['KRW', 'JPY', 'USD']
@@ -598,19 +603,19 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                         .toList(),
                                 onChanged: (val) {
                                   if (val != null) {
-                                    setState(() {
-                                      _selectedCurrency = val;
-                                      if (val == workspace.trip.baseCurrency) {
-                                        _fxRateController.text = '1.0';
-                                      } else {
-                                        _fxRateController.text = switch (val) {
-                                          'JPY' => '9.0',
-                                          'USD' => '1350.0',
-                                          'EUR' => '1450.0',
-                                          _ => '1.0',
-                                        };
-                                      }
-                                    });
+                                    form.selectCurrency(
+                                      val,
+                                      baseCurrency: workspace.trip.baseCurrency,
+                                    );
+                                    _fxRateController.text =
+                                        val == workspace.trip.baseCurrency
+                                            ? '1.0'
+                                            : switch (val) {
+                                              'JPY' => '9.0',
+                                              'USD' => '1350.0',
+                                              'EUR' => '1450.0',
+                                              _ => '1.0',
+                                            };
                                   }
                                 },
                               ),
@@ -637,7 +642,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       Gaps.h16,
 
                       // 환율
-                      if (_selectedCurrency != workspace.trip.baseCurrency) ...[
+                      if (formState.currency !=
+                          workspace.trip.baseCurrency) ...[
                         Text(
                           '원화 환산 환율',
                           style: AppTextStyles.bodySmall.copyWith(
@@ -652,7 +658,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             decimal: true,
                           ),
                           decoration: _inputDeco(
-                            '1 $_selectedCurrency = ? ${workspace.trip.baseCurrency}',
+                            '1 ${formState.currency} = ? ${workspace.trip.baseCurrency}',
                           ),
                           style: AppTextStyles.bodyMedium,
                         ),
@@ -669,7 +675,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                       Gaps.h10,
                       CustomDropdownFormField<String>(
-                        value: _selectedDateKey,
+                        value: formState.expenseDate,
                         decoration: _inputDeco(''),
                         items:
                             tripDays.map((d) {
@@ -687,7 +693,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             }).toList(),
                         onChanged: (val) {
                           if (val != null) {
-                            setState(() => _selectedDateKey = val);
+                            form.selectExpenseDate(val);
                           }
                         },
                       ),
@@ -706,16 +712,23 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         child: Row(
                           children: [
                             Icon(
-                              Icons.lock_outline,
+                              formState.visibility == ExpenseVisibility.private
+                                  ? Icons.lock_outline
+                                  : Icons.group_outlined,
                               size: 16,
-                              color: AppColors.of(context).textSecondary,
+                              color:
+                                  formState.visibility ==
+                                          ExpenseVisibility.private
+                                      ? AppColors.of(context).warning
+                                      : AppColors.of(context).textSecondary,
                             ),
                             Gaps.w8,
                             Expanded(
                               child: Text(
-                                _paymentType == 'private'
-                                    ? '정밀 보안: 이 경비는 동행인에게 노출되지 않으며, 나의 개인 여행 예산 가계부에만 기록됩니다.'
-                                    : '균등 1/N로 우선 등록되며, 세부 개별 정산 및 멤버 제외는 등록 후 리스트 상세페이지에서 변경할 수 있습니다.',
+                                formState.visibility ==
+                                        ExpenseVisibility.private
+                                    ? '이 경비는 작성자만 볼 수 있습니다.'
+                                    : '이 경비는 여행 멤버와 공유됩니다.',
                                 style: AppTextStyles.caption.copyWith(
                                   fontSize: 11,
                                   color: AppColors.of(context).textSecondary,
@@ -737,10 +750,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             borderRadius: AppDecorations.borderLarge,
                           ),
                         ),
-                        onPressed:
-                            _isLoading ? null : () => _saveExpense(workspace),
+                        onPressed: formState.isSaving ? null : _saveExpense,
                         child:
-                            _isLoading
+                            formState.isSaving
                                 ? const SizedBox(
                                   width: 20,
                                   height: 20,
