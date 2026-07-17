@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { WORKSPACE_QUERY_KEY } from "@/lib/useTripWorkspace";
+import { useInvalidateTripWorkspace } from "@/lib/useTripWorkspace";
 import { createScheduleAction, quickUpdateScheduleAction } from "@/app/actions";
 import { deleteScheduleAction } from "@/app/deleteActions";
 import type { Trip, Place, ScheduleItem, Expense, TripMember } from "@/lib/types";
@@ -39,7 +38,7 @@ type ScheduleMeta = {
 
 export function ScheduleClient({ trip, places, schedules, expenses, members }: ScheduleClientProps) {
   const router = useRouter();
-  const queryClient = useQueryClient();
+  const invalidateTripWorkspace = useInvalidateTripWorkspace();
   const dates = getDatesInRange(trip.startDate, trip.endDate);
   const [selectedDateStr, setSelectedDateStr] = useState<string>(
     dates[0] ? formatDate(dates[0]) : trip.startDate
@@ -374,7 +373,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       }));
     }
 
-    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+    await invalidateTripWorkspace(trip.id);
     router.refresh();
   }
 
@@ -450,7 +449,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
       }
     }
 
-    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+    await invalidateTripWorkspace(trip.id);
     router.refresh();
   }
 
@@ -496,7 +495,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
         .eq("id", item.id);
     }
 
-    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+    await invalidateTripWorkspace(trip.id);
     setSelectedDateStr(targetDateStr);
     router.refresh();
   }
@@ -725,7 +724,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
                                     formData.append("tripId", trip.id);
                                     formData.append("id", item.id);
                                     await deleteScheduleAction(formData);
-                                    queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+                                    await invalidateTripWorkspace(trip.id);
                                     router.refresh();
                                   },
                                   onCancel: () => setDialog((prev) => ({ ...prev, isOpen: false }))
@@ -924,7 +923,7 @@ export function ScheduleClient({ trip, places, schedules, expenses, members }: S
               className="stacked-form"
               action={async (formData) => {
                 await createScheduleAction(formData);
-                queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+                await invalidateTripWorkspace(trip.id);
                 setIsModalOpen(false);
               }}
             >

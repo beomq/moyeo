@@ -3,8 +3,7 @@
 import { useParams, notFound } from "next/navigation";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
-import { useTripWorkspace, WORKSPACE_QUERY_KEY } from "@/lib/useTripWorkspace";
+import { useInvalidateTripWorkspace, useTripWorkspace } from "@/lib/useTripWorkspace";
 import { roleLabels } from "@/lib/constants";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { TripNav } from "@/components/TripNav";
@@ -12,7 +11,7 @@ import { TripNav } from "@/components/TripNav";
 export default function SettingsPage() {
   const { tripId } = useParams<{ tripId: string }>();
   const { data: workspace } = useTripWorkspace(tripId);
-  const queryClient = useQueryClient();
+  const invalidateTripWorkspace = useInvalidateTripWorkspace();
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
@@ -47,7 +46,7 @@ export default function SettingsPage() {
     if (error) {
       alert("역할 변경 실패: " + error.message);
     } else {
-      queryClient.invalidateQueries({ queryKey: WORKSPACE_QUERY_KEY(trip.id) });
+      await invalidateTripWorkspace(trip.id);
     }
   };
 

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { getTripWorkspace } from "@/data/tripRepository";
+import { getAuthenticatedViewerId, getTripWorkspace } from "@/data/tripRepository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { parseTripId } from "@/lib/workspaceIdentity";
 import type { ShoppingItem } from "@/lib/types";
 import { WishlistClient } from "./WishlistClient";
 
@@ -12,7 +13,12 @@ export const dynamic = "force-dynamic";
 
 export default async function PlacesPage({ params }: PlacesPageProps) {
   const { tripId } = await params;
-  const workspace = await getTripWorkspace(tripId, { includePhotos: false });
+  const viewerId = await getAuthenticatedViewerId();
+  const typedTripId = parseTripId(tripId);
+  if (viewerId === null || typedTripId === null) {
+    notFound();
+  }
+  const workspace = await getTripWorkspace(viewerId, typedTripId, false);
   if (workspace === null) notFound();
 
   const { trip, schedules, places, members, scheduleVotes } = workspace;

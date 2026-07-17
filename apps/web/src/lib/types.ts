@@ -1,4 +1,10 @@
 import type { PlaceCategory, TripRole } from "./constants";
+import type {
+  ExpenseMemoMetadata,
+  ExpenseVisibility,
+  SettlementScope,
+} from "./expensePrivacy";
+import type { ViewerId } from "./workspaceIdentity";
 
 export type ScheduleStatus = "confirmed" | "wishlist";
 
@@ -72,11 +78,15 @@ export type Expense = {
   readonly fxRate: number;
   readonly amountBase: number;
   readonly paidBy: string;
+  readonly createdBy: ViewerId;
+  readonly visibility: ExpenseVisibility;
+  readonly settlementScope: SettlementScope;
   readonly splitType: "equal" | "item";
   readonly settlementStatus?: "unsplit" | "unsettled" | "settled";
   readonly expenseDate: string;
   readonly participants: readonly ExpenseParticipant[];
   readonly memo?: string;
+  readonly memoMetadata: ExpenseMemoMetadata;
   readonly payerType?: "shared" | "individual";
   readonly usageType?: "shared" | "individual";
   readonly payMethod?: "cash" | "card";

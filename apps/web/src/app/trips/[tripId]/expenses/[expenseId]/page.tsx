@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getTripWorkspace } from "@/data/tripRepository";
+import { getAuthenticatedViewerId, getTripWorkspace } from "@/data/tripRepository";
+import { parseTripId } from "@/lib/workspaceIdentity";
 import { ExpenseDetailClient } from "./ExpenseDetailClient";
 
 type ExpenseDetailPageProps = {
@@ -11,7 +12,12 @@ type ExpenseDetailPageProps = {
 
 export default async function ExpenseDetailPage({ params }: ExpenseDetailPageProps) {
   const { tripId, expenseId } = await params;
-  const workspace = await getTripWorkspace(tripId);
+  const viewerId = await getAuthenticatedViewerId();
+  const typedTripId = parseTripId(tripId);
+  if (viewerId === null || typedTripId === null) {
+    notFound();
+  }
+  const workspace = await getTripWorkspace(viewerId, typedTripId);
   if (workspace === null) {
     notFound();
   }

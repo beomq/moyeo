@@ -4,7 +4,12 @@ import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { InAppBrowserBarrier } from "@/components/InAppBrowserBarrier";
 import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
 import { QueryProvider } from "@/providers/QueryProvider";
+import { getAuthenticatedViewerId } from "@/data/tripRepository";
 import "./globals.css";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store";
 
 export const metadata: Metadata = {
   title: "모여행 - moyeo",
@@ -46,7 +51,8 @@ type RootLayoutProps = {
   readonly children: React.ReactNode;
 };
 
-export default function RootLayout({ children }: RootLayoutProps) {
+export default async function RootLayout({ children }: RootLayoutProps) {
+  const viewerId = await getAuthenticatedViewerId();
   return (
     <html lang="ko">
       <head>
@@ -58,7 +64,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           <InAppBrowserBarrier />
           <ServiceWorkerRegistrar />
           <PwaInstallPrompt />
-          <QueryProvider>{children}</QueryProvider>
+          <QueryProvider initialViewerId={viewerId}>{children}</QueryProvider>
         </div>
         <script
           dangerouslySetInnerHTML={{
@@ -86,4 +92,3 @@ export default function RootLayout({ children }: RootLayoutProps) {
     </html>
   );
 }
-

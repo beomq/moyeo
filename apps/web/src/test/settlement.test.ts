@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { buildSettlementTransfers, splitEqualInBase, summarizeBalances } from "@/lib/settlement";
 import type { Expense, TripMember } from "@/lib/types";
+import { decodeExpenseMemo } from "@/lib/expensePrivacy";
+import { viewerIdSchema } from "@/lib/workspaceIdentity";
 
 const members: readonly TripMember[] = [
   { id: "owner", name: "Owner", role: "owner", status: "accepted", uploadCount: 0 },
@@ -35,9 +37,13 @@ describe("settlement", () => {
       fxRate: 10,
       amountBase: 10_000,
       paidBy: "owner",
+      createdBy: viewerIdSchema.parse("00000000-0000-4000-8000-0000000000a1"),
+      visibility: "trip",
+      settlementScope: "included",
       splitType: "equal",
       expenseDate: "2026-06-03",
-      participants: splitEqualInBase(10_000, members.map((member) => member.id), "owner")
+      participants: splitEqualInBase(10_000, members.map((member) => member.id), "owner"),
+      memoMetadata: decodeExpenseMemo("")
     };
 
     // When
@@ -65,5 +71,32 @@ describe("settlement", () => {
       { fromUserId: "editor", toUserId: "owner", amount: 3333 },
       { fromUserId: "viewer", toUserId: "owner", amount: 3333 }
     ]);
+  });
+
+  it("excludes a canonical private mobile expense from every balance", () => {
+    // Given
+    const expense: Expense = {
+      id: "private-mobile-expense",
+      tripId: "trip",
+      title: "개인 지출",
+      totalAmount: 1000,
+      currency: "KRW",
+      fxRate: 1,
+      amountBase: 1000,
+      paidBy: "owner",
+      createdBy: viewerIdSchema.parse("00000000-0000-4000-8000-0000000000a1"),
+      visibility: "private",
+      settlementScope: "excluded_canonical_private",
+      splitType: "equal",
+      expenseDate: "2026-06-03",
+      participants: [{ userId: "editor", amount: 1000, isSettled: false }],
+      memoMetadata: decodeExpenseMemo(""),
+    };
+
+    // When
+    const balances = summarizeBalances([expense], members);
+
+    // Then
+    expect(balances.map((balance) => balance.net)).toEqual([0, 0, 0]);
   });
 });

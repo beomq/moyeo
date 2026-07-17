@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getTripWorkspace } from "@/data/tripRepository";
+import { getAuthenticatedViewerId, getTripWorkspace } from "@/data/tripRepository";
+import { parseTripId } from "@/lib/workspaceIdentity";
 import { TripDashboardClient } from "./TripDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,12 @@ type TripPageProps = {
 
 export default async function TripPage({ params }: TripPageProps) {
   const { tripId } = await params;
-  const workspace = await getTripWorkspace(tripId);
+  const viewerId = await getAuthenticatedViewerId();
+  const typedTripId = parseTripId(tripId);
+  if (viewerId === null || typedTripId === null) {
+    notFound();
+  }
+  const workspace = await getTripWorkspace(viewerId, typedTripId);
   if (workspace === null) {
     notFound();
   }
