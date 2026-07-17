@@ -4,9 +4,10 @@ import { readPublicSupabaseEnv } from "@/lib/env";
 
 // 초대 링크(/trips/invite/...)는 비로그인 상태에서도 초대 카드를 보여줘야 하므로 공개 경로로 둔다.
 const publicUnauthenticatedPathPrefixes = ["/auth/callback", "/trips/invite"] as const;
+const receiptStreamPathPattern = /^\/api\/trips\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/receipts\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 export function isPublicUnauthenticatedPath(pathname: string): boolean {
-  return pathname === "/login" || publicUnauthenticatedPathPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return pathname === "/login" || receiptStreamPathPattern.test(pathname) || publicUnauthenticatedPathPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 function redirectToLogin(request: NextRequest): NextResponse {
