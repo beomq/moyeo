@@ -241,7 +241,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
   @override
   Widget build(BuildContext context) {
     final workspaceState = ref.watch(
-      tripWorkspaceViewModelProvider(widget.tripId),
+      currentUserTripWorkspaceProvider(widget.tripId),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);

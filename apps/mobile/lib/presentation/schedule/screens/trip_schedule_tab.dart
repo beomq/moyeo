@@ -76,7 +76,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
             _isOpeningReorder = false;
             ref
                 .read(
-                  tripWorkspaceViewModelProvider(
+                  currentUserTripWorkspaceProvider(
                     widget.workspace.trip.id,
                   ).notifier,
                 )
@@ -114,7 +114,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     Future.microtask(() {
       ref
           .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
+            currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
           )
           .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
     });
@@ -205,7 +205,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
               )),
             );
     final memo =
-        ref.watch(workspaceMemoProvider(widget.workspace.trip.id)) ??
+        ref.watch(currentUserWorkspaceMemoProvider(widget.workspace.trip.id)) ??
         WorkspaceMemo(widget.workspace);
 
     return Material(

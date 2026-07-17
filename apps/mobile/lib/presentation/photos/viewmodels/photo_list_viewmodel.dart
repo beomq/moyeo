@@ -5,7 +5,6 @@ import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 
 class PhotoListViewModel extends FamilyNotifier<List<Photo>, String> {
   late final TripRepository _tripRepository;
@@ -40,11 +39,12 @@ class PhotoListViewModel extends FamilyNotifier<List<Photo>, String> {
   }
 
   void _updateWorkspace() {
-    final workspaceState = ref.read(tripWorkspaceViewModelProvider(tripId));
+    final workspaceState = ref.read(currentUserTripWorkspaceProvider(tripId));
     workspaceState.whenOrNull(
       success: (workspace) {
-        ref.read(tripWorkspaceViewModelProvider(tripId).notifier).state =
-            TripWorkspaceState.success(workspace.copyWith(photos: state));
+        ref
+            .read(currentUserTripWorkspaceProvider(tripId).notifier)
+            .replaceWorkspace(workspace.copyWith(photos: state));
       },
     );
   }

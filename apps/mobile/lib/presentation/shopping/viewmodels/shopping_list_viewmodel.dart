@@ -6,7 +6,6 @@ import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 
 class ShoppingListViewModel extends FamilyNotifier<List<ShoppingItem>, String> {
   late final TripRepository _tripRepository;
@@ -185,11 +184,9 @@ class ShoppingListViewModel extends FamilyNotifier<List<ShoppingItem>, String> {
   // 쇼핑 아이템을 개인 경비로 등록
   Future<Result<Expense, Exception>> convertToExpense({
     required ShoppingItem item,
-    required String paidBy,
   }) async {
     final result = await _tripRepository.convertShoppingItemToExpense(
       item: item,
-      paidBy: paidBy,
     );
     result.when(
       success: (_) {
@@ -240,14 +237,12 @@ class ShoppingListViewModel extends FamilyNotifier<List<ShoppingItem>, String> {
   }
 
   void _updateWorkspace() {
-    final workspaceState = ref.read(tripWorkspaceViewModelProvider(tripId));
+    final workspaceState = ref.read(currentUserTripWorkspaceProvider(tripId));
     workspaceState.whenOrNull(
       success: (workspace) {
         ref
-            .read(tripWorkspaceViewModelProvider(tripId).notifier)
-            .state = TripWorkspaceState.success(
-          workspace.copyWith(shoppingItems: state),
-        );
+            .read(currentUserTripWorkspaceProvider(tripId).notifier)
+            .replaceWorkspace(workspace.copyWith(shoppingItems: state));
       },
     );
   }

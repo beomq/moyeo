@@ -64,7 +64,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
         onRefresh: () async {
           await ref
               .read(
-                tripWorkspaceViewModelProvider(
+                currentUserTripWorkspaceProvider(
                   widget.workspace.trip.id,
                 ).notifier,
               )

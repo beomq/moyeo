@@ -130,7 +130,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     final failed = orderResult is Failure || startResult is Failure;
     if (failed) {
       ref
-          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .read(currentUserTripWorkspaceProvider(tripId).notifier)
           .loadWorkspace(tripId, includePhotos: false);
     }
   }
@@ -218,7 +218,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     final failed = orderResult is Failure || startResult is Failure;
     if (failed) {
       ref
-          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .read(currentUserTripWorkspaceProvider(tripId).notifier)
           .loadWorkspace(tripId, includePhotos: false);
     }
   }
@@ -275,7 +275,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
 
     if (orderResult is Failure) {
       await ref
-          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .read(currentUserTripWorkspaceProvider(tripId).notifier)
           .loadWorkspace(tripId, includePhotos: false);
     }
   }
@@ -303,7 +303,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
 
     if (result is Success<void, Exception>) {
       await ref
-          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .read(currentUserTripWorkspaceProvider(tripId).notifier)
           .loadWorkspace(tripId);
     }
 
@@ -317,7 +317,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     final result = await _tripRepository.deleteSchedule(scheduleId);
     if (result is Success<void, Exception>) {
       await ref
-          .read(tripWorkspaceViewModelProvider(tripId).notifier)
+          .read(currentUserTripWorkspaceProvider(tripId).notifier)
           .loadWorkspace(tripId, includePhotos: includePhotos);
     }
     return result;
@@ -376,7 +376,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
 
       if (result is Success<void, Exception>) {
         await ref
-            .read(tripWorkspaceViewModelProvider(tripId).notifier)
+            .read(currentUserTripWorkspaceProvider(tripId).notifier)
             .loadWorkspace(tripId);
       }
       return result;
@@ -433,7 +433,7 @@ final _workspaceScheduleIdentityProvider = Provider.family<
   String
 >((ref, tripId) {
   return ref.watch(
-        tripWorkspaceViewModelProvider(tripId).select((state) {
+        currentUserTripWorkspaceProvider(tripId).select((state) {
           return state.whenOrNull(
             success:
                 (workspace) => (

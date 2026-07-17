@@ -6,6 +6,7 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/storage_url.dart';
+import 'package:moyeo/core/util/settlement_helper.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
@@ -14,6 +15,7 @@ import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.d
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
 import 'package:moyeo/presentation/schedule/widgets/place_ratings_section.dart';
 
@@ -49,7 +51,7 @@ class _TripScheduleDetailScreenState
     Future.microtask(() {
       if (mounted) {
         ref
-            .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
+            .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
             .loadWorkspace(widget.tripId, includePhotos: true);
       }
     });
@@ -120,7 +122,7 @@ class _TripScheduleDetailScreenState
     result.when(
       success: (_) async {
         await ref
-            .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
+            .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
             .loadWorkspace(widget.tripId);
       },
       failure: (error) {
@@ -136,7 +138,7 @@ class _TripScheduleDetailScreenState
   @override
   Widget build(BuildContext context) {
     final workspaceState = ref.watch(
-      tripWorkspaceViewModelProvider(widget.tripId),
+      currentUserTripWorkspaceProvider(widget.tripId),
     );
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -196,10 +198,7 @@ class _TripScheduleDetailScreenState
             workspace.expenses
                 .where((e) => e.scheduleId == schedule.id)
                 .toList();
-        final totalExpenseAmount = associatedExpenses.fold<double>(
-          0.0,
-          (sum, e) => sum + e.amountBase,
-        );
+        final totalExpenseAmount = calculateSettlementTotal(associatedExpenses);
 
         final votes =
             workspace.scheduleVotes
@@ -866,6 +865,8 @@ class _TripScheduleDetailScreenState
                                 color: colors.textSecondary,
                               ),
                             ),
+                            Gaps.h4,
+                            ExpenseBadges(expense: exp),
                           ],
                         ),
                       ),

@@ -72,7 +72,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     final workspaceState = ref.watch(
-      tripWorkspaceViewModelProvider(widget.tripId),
+      currentUserTripWorkspaceProvider(widget.tripId),
     );
 
     return workspaceState.when(
@@ -111,7 +111,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
 
         final currentUserId = ref.watch(currentUserProvider)?.id;
         final memo =
-            ref.watch(workspaceMemoProvider(widget.tripId)) ??
+            ref.watch(currentUserWorkspaceMemoProvider(widget.tripId)) ??
             WorkspaceMemo(workspace);
         final isOwner = memo.isOwner(currentUserId);
 
@@ -183,7 +183,7 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                       onPressed:
                           () => ref
                               .read(
-                                tripWorkspaceViewModelProvider(
+                                currentUserTripWorkspaceProvider(
                                   widget.tripId,
                                 ).notifier,
                               )

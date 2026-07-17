@@ -105,7 +105,7 @@ class _ConfirmWishlistBottomSheetState
         success: (_) async {
           await ref
               .read(
-                tripWorkspaceViewModelProvider(
+                currentUserTripWorkspaceProvider(
                   widget.workspace.trip.id,
                 ).notifier,
               )

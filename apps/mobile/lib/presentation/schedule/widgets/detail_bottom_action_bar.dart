@@ -30,7 +30,7 @@ class DetailBottomActionBar extends ConsumerWidget {
 
     final colors = AppColors.of(context);
     final memo =
-        ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
+        ref.watch(currentUserWorkspaceMemoProvider(workspace.trip.id)) ??
         WorkspaceMemo(workspace);
     final userMember = memo.memberOrViewer(currentUserId);
     final bool canConfirm =

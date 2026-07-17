@@ -189,7 +189,9 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
                 success: (_) async {
                   await ref
                       .read(
-                        tripWorkspaceViewModelProvider(widget.tripId).notifier,
+                        currentUserTripWorkspaceProvider(
+                          widget.tripId,
+                        ).notifier,
                       )
                       .loadWorkspace(widget.tripId);
                 },

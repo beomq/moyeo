@@ -63,7 +63,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     Future.microtask(() {
       ref
           .read(
-            tripWorkspaceViewModelProvider(
+            currentUserTripWorkspaceProvider(
               widget.memo.workspace.trip.id,
             ).notifier,
           )
@@ -608,7 +608,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
     if (userId == null) return;
 
     final result = await ref
-        .read(tripWorkspaceViewModelProvider(tripId).notifier)
+        .read(currentUserTripWorkspaceProvider(tripId).notifier)
         .addWishlistPlace(
           name: name,
           address: address,

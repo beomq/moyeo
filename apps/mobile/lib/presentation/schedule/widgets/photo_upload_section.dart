@@ -75,7 +75,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
       }
 
       await ref
-          .read(tripWorkspaceViewModelProvider(widget.tripId).notifier)
+          .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
           .loadWorkspace(widget.tripId);
 
       if (mounted) {

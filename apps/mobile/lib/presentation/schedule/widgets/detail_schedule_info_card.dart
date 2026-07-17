@@ -42,7 +42,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
 
     // Resolve current user membership via lifecycle-bound memo.
     final memo =
-        ref.watch(workspaceMemoProvider(workspace.trip.id)) ??
+        ref.watch(currentUserWorkspaceMemoProvider(workspace.trip.id)) ??
         WorkspaceMemo(workspace);
     final userMember = memo.memberOrViewer(currentUserId);
 

@@ -33,7 +33,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
     try {
       final result = await ref
           .read(
-            tripWorkspaceViewModelProvider(widget.workspace.trip.id).notifier,
+            currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
           )
           .createTripInvite(role: role);
 
@@ -614,7 +614,7 @@ Future<void> changeTreasurer(
   String newTreasurerId,
 ) async {
   final result = await ref
-      .read(tripWorkspaceViewModelProvider(workspace.trip.id).notifier)
+      .read(currentUserTripWorkspaceProvider(workspace.trip.id).notifier)
       .updateTreasurer(
         newTreasurerId: newTreasurerId,
         currentDescription: workspace.trip.description,

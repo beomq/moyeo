@@ -20,7 +20,7 @@ class ShoppingPurchaseDialog extends StatefulWidget {
 
 class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
   late final TextEditingController _priceController;
-  bool _addToExpense = true;
+  final ValueNotifier<bool> _addToExpense = ValueNotifier(true);
 
   @override
   void initState() {
@@ -38,6 +38,7 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
   @override
   void dispose() {
     _priceController.dispose();
+    _addToExpense.dispose();
     super.dispose();
   }
 
@@ -110,33 +111,49 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                   style: const TextStyle(fontSize: 14),
                 ),
                 Gaps.h12,
-                Container(
-                  padding: AppSpacing.all12,
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.06),
-                    borderRadius: AppDecorations.borderMedium,
-                  ),
-                  child: Row(
-                    children: [
-                      Checkbox(
-                        value: _addToExpense,
-                        onChanged: (value) {
-                          setState(() {
-                            _addToExpense = value ?? true;
-                          });
-                        },
+                ValueListenableBuilder<bool>(
+                  valueListenable: _addToExpense,
+                  builder: (context, addToExpense, _) {
+                    return Container(
+                      padding: AppSpacing.all12,
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: 0.06),
+                        borderRadius: AppDecorations.borderMedium,
                       ),
-                      Expanded(
-                        child: Text(
-                          '이 구매를 개인 쇼핑 경비로 등록',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colors.textPrimary,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Checkbox(
+                            key: const ValueKey('shopping-add-to-expense'),
+                            value: addToExpense,
+                            onChanged:
+                                (value) => _addToExpense.value = value ?? true,
                           ),
-                        ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '개인 지출 (정산 제외)로 등록',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: colors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Gaps.h2,
+                                Text(
+                                  '작성자 소유의 나만 보기 경비로 생성됩니다.',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
                 Gaps.h20,
                 LayoutBuilder(
@@ -157,7 +174,7 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                     final confirmButton = ElevatedButton(
                       onPressed: () {
                         final price = double.tryParse(_priceController.text);
-                        widget.onConfirm(price, _addToExpense);
+                        widget.onConfirm(price, _addToExpense.value);
                         Navigator.pop(context);
                       },
                       style: ElevatedButton.styleFrom(

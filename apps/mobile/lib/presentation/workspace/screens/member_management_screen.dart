@@ -38,7 +38,7 @@ class _MemberManagementScreenState
   @override
   Widget build(BuildContext context) {
     final workspaceState = ref.watch(
-      tripWorkspaceViewModelProvider(widget.tripId),
+      currentUserTripWorkspaceProvider(widget.tripId),
     );
     final currentUserId = ref.watch(currentUserProvider)?.id;
     final colors = AppColors.of(context);
@@ -230,7 +230,7 @@ class _MemberManagementScreenState
                                     if (val != null) {
                                       final result = await ref
                                           .read(
-                                            tripWorkspaceViewModelProvider(
+                                            currentUserTripWorkspaceProvider(
                                               workspace.trip.id,
                                             ).notifier,
                                           )

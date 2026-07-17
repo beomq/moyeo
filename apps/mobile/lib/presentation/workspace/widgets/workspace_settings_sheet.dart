@@ -534,7 +534,7 @@ void showWorkspaceSettingsDialog(
 
                               final result = await ref
                                   .read(
-                                    tripWorkspaceViewModelProvider(
+                                    currentUserTripWorkspaceProvider(
                                       workspace.trip.id,
                                     ).notifier,
                                   )
@@ -671,7 +671,7 @@ Future<void> leaveTripWorkspace(
 
   if (confirm == true) {
     final result = await ref
-        .read(tripWorkspaceViewModelProvider(tripId).notifier)
+        .read(currentUserTripWorkspaceProvider(tripId).notifier)
         .leaveTrip(currentUserId);
 
     result.when(
@@ -729,7 +729,7 @@ Future<void> deleteTripWorkspace(
   if (confirm == true) {
     final result =
         await ref
-            .read(tripWorkspaceViewModelProvider(tripId).notifier)
+            .read(currentUserTripWorkspaceProvider(tripId).notifier)
             .deleteTrip();
 
     result.when(

@@ -57,7 +57,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
         success: (newMemo) async {
           await ref
               .read(
-                tripWorkspaceViewModelProvider(
+                currentUserTripWorkspaceProvider(
                   widget.workspace.trip.id,
                 ).notifier,
               )

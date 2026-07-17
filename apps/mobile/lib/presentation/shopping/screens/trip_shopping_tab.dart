@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/shopping/viewmodels/shopping_list_viewmodel.dart';
-import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 // 새롭게 분리한 위젯 임포트
 import 'package:moyeo/presentation/shopping/widgets/shopping_item_card.dart';
@@ -29,8 +27,6 @@ class TripShoppingTab extends ConsumerStatefulWidget {
 class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
   String _selectedCategory = '전체';
   final List<String> _categories = ['전체', '음식', '선물', '화장품', '기념품', '기타'];
-
-  String? get _currentUserId => ref.read(currentUserProvider)?.id;
 
   @override
   void initState() {
@@ -138,27 +134,8 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
             viewModel.completePurchase(item, actualPrice);
 
             if (addToExpense && actualPrice != null && actualPrice > 0) {
-              final paidBy =
-                  ref
-                      .read(
-                        tripWorkspaceViewModelProvider(
-                          widget.workspace.trip.id,
-                        ),
-                      )
-                      .whenOrNull(
-                        success:
-                            (w) =>
-                                w.members
-                                    .firstWhere(
-                                      (m) => m.id == _currentUserId,
-                                      orElse: () => w.members.first,
-                                    )
-                                    .id,
-                      ) ??
-                  '';
               viewModel.convertToExpense(
                 item: item.copyWith(actualPrice: actualPrice),
-                paidBy: paidBy,
               );
             }
           },

@@ -308,7 +308,9 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                       onRefresh:
                           () => ref
                               .read(
-                                tripWorkspaceViewModelProvider(tripId).notifier,
+                                currentUserTripWorkspaceProvider(
+                                  tripId,
+                                ).notifier,
                               )
                               .loadWorkspace(tripId, includePhotos: true),
                       child:
