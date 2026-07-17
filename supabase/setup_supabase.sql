@@ -1,3 +1,9 @@
+do $bootstrap_guard$
+begin
+  raise exception 'setup_supabase.sql is deprecated; apply supabase/migrations instead';
+end
+$bootstrap_guard$;
+
 -- 1. EXTENSIONS & PROFILE TABLE
 create extension if not exists pgcrypto;
 

@@ -105,6 +105,8 @@ expense_mockup.png
 expense_mockup.py
 .codex/
 supabase/.temp/
+supabase/.branches/
+apps/mobile/supabase/.temp/
 .worktrees/
 
 # Design drafts and mockup assets

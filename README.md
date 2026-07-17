@@ -42,7 +42,7 @@ cd apps/web && bun install && bun run dev
 cd apps/mobile && fvm flutter pub get && fvm flutter run
 ```
 
-백엔드는 `supabase/` (Edge Functions·마이그레이션), 초기 스키마는 `supabase/setup_supabase.sql`.
+백엔드는 `supabase/` (Edge Functions·마이그레이션)에 있습니다. Supabase DB 부트스트랩의 유일한 소스는 `supabase/migrations/`입니다.
 
 ## 배포 (Vercel) — 중요
 

@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "bun:test";
 
 describe("supabase migration policy repairs", () => {
   it("restricts schedule vote writes to wishlist schedules", () => {
     // Given
-    const migrationPath = join(process.cwd(), "supabase/migrations/202606050003_schedule_votes_wishlist_policy_repair.sql");
-    const broadPolicyRepairPath = join(process.cwd(), "supabase/migrations/202606050004_schedule_votes_broad_policy_repair.sql");
-    const legacyPlaceVotesRepairPath = join(process.cwd(), "supabase/migrations/202606050005_place_votes_policy_repair.sql");
+    const migrationPath = fileURLToPath(new URL("../../../../supabase/migrations/202606050003_schedule_votes_wishlist_policy_repair.sql", import.meta.url));
+    const broadPolicyRepairPath = fileURLToPath(new URL("../../../../supabase/migrations/202606050004_schedule_votes_broad_policy_repair.sql", import.meta.url));
+    const legacyPlaceVotesRepairPath = fileURLToPath(new URL("../../../../supabase/migrations/202606050005_place_votes_policy_repair.sql", import.meta.url));
 
     // When
     const exists = existsSync(migrationPath);
