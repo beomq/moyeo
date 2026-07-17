@@ -40,6 +40,10 @@ const deleteEntityFormSchema = z.object({
   id: z.string().min(1)
 });
 
+const tripDeletionFormSchema = z.object({
+  tripId: z.string().uuid()
+});
+
 const inviteFormSchema = z.object({
   tripId: z.string().min(1),
   email: z.string().email().optional(),
@@ -85,6 +89,7 @@ export type TripFormInput = z.infer<typeof tripFormSchema>;
 export type PlaceFormInput = z.infer<typeof placeFormSchema>;
 export type ScheduleFormInput = z.infer<typeof scheduleFormSchema>;
 export type DeleteEntityFormInput = z.infer<typeof deleteEntityFormSchema>;
+export type TripDeletionFormInput = z.infer<typeof tripDeletionFormSchema>;
 export type InviteFormInput = z.infer<typeof inviteFormSchema>;
 export type EqualExpenseFormInput = z.infer<typeof equalExpenseFormSchema>;
 export type WishlistScheduleVoteFormInput = z.infer<typeof wishlistScheduleVoteFormSchema>;
@@ -144,6 +149,12 @@ export function parseDeleteEntityFormData(formData: FormData): DeleteEntityFormI
   return deleteEntityFormSchema.parse({
     tripId: requiredString(formData, "tripId"),
     id: requiredString(formData, "id")
+  });
+}
+
+export function parseTripDeletionFormData(formData: FormData): TripDeletionFormInput {
+  return tripDeletionFormSchema.parse({
+    tripId: requiredString(formData, "tripId")
   });
 }
 

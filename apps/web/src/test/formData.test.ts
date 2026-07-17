@@ -5,6 +5,7 @@ import {
   parseInviteFormData,
   parsePlaceFormData,
   parseScheduleFormData,
+  parseTripDeletionFormData,
   parseTripFormData,
   parseWishlistScheduleConfirmFormData,
   parseWishlistScheduleTargetFormData,
@@ -86,6 +87,18 @@ describe("form data parsers", () => {
 
     // Then
     expect(result).toEqual({ tripId: "tokyo-2026", id: "place-1" });
+  });
+
+  it("accepts only a UUID trip identifier for private trip deletion", () => {
+    // Given
+    const valid = form([["tripId", "00000000-0000-4000-8000-0000000000d9"]]);
+    const malformed = form([["tripId", "not-a-trip-id"]]);
+
+    // When / Then
+    expect(parseTripDeletionFormData(valid)).toEqual({
+      tripId: "00000000-0000-4000-8000-0000000000d9"
+    });
+    expect(() => parseTripDeletionFormData(malformed)).toThrow();
   });
 
   it("parses invite form with viewer-safe constraints", () => {
