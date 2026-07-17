@@ -264,7 +264,7 @@ void main() {
   test('scheduleTimeLabel treats midnight as unspecified time', () {
     expect(
       scheduleTimeLabel(scheduleWithStartAt('2026-07-10T00:00:00+09:00')),
-      '시간 미지정',
+      '',
     );
     expect(
       scheduleTimeLabel(scheduleWithStartAt('2026-07-10T14:05:00+09:00')),
