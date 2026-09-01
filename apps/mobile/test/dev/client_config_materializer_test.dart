@@ -106,4 +106,35 @@ SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
     expect(output.existsSync(), isFalse);
     expect(result.stderr, contains('missing_kakao_native_key'));
   });
+
+  test('prefers the CI Kakao key over a local placeholder', () async {
+    final tempDirectory = await Directory.systemTemp.createTemp(
+      'moyeo-ios-kakao-config-ci-',
+    );
+    addTearDown(() => tempDirectory.delete(recursive: true));
+    final source = File('${tempDirectory.path}/source.env');
+    final output = File('${tempDirectory.path}/KakaoConfig.xcconfig');
+    await source.writeAsString('KAKAO_NATIVE_APP_KEY=your-key-here\n');
+
+    final result = await Process.run(
+      '.fvm/flutter_sdk/bin/dart',
+      <String>[
+        'scripts/dev/materialize_ios_kakao_config.dart',
+        '--source',
+        source.path,
+        '--output',
+        output.path,
+      ],
+      environment: <String, String>{
+        'KAKAO_NATIVE_APP_KEY': 'productionNativeKey',
+      },
+    );
+
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(
+      await output.readAsString(),
+      'KAKAO_URL_SCHEME=kakaoproductionNativeKey\n',
+    );
+    expect(result.stdout, isNot(contains('productionNativeKey')));
+  });
 }

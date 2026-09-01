@@ -5,9 +5,12 @@ void main(List<String> arguments) async {
   try {
     final options = _Options.parse(arguments);
     final source = await File(options.source).readAsString();
+    final sourceKey = _parseDotEnv(source)['KAKAO_NATIVE_APP_KEY'];
+    final environmentKey = Platform.environment['KAKAO_NATIVE_APP_KEY'];
     final nativeKey =
-        _parseDotEnv(source)['KAKAO_NATIVE_APP_KEY'] ??
-        Platform.environment['KAKAO_NATIVE_APP_KEY'];
+        environmentKey != null && environmentKey.isNotEmpty
+            ? environmentKey
+            : sourceKey;
     if (nativeKey == null || !_isValidNativeKey(nativeKey)) {
       throw const _ConfigException('missing_kakao_native_key');
     }
