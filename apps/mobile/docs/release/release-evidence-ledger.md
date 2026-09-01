@@ -18,7 +18,7 @@ Base commit: `bdce6a1`
 | Gate | Result | Evidence |
 | --- | --- | --- |
 | Flutter analyze | PASS | `fvm flutter analyze` — no issues |
-| Flutter tests | PASS | `fvm flutter test` — 398 tests |
+| Flutter tests | PASS | `fvm flutter test` — 401 tests |
 | Web typecheck/tests/build | PASS | `bun run typecheck`, 79 Bun tests, `next build` |
 | Database security | PASS | 9 pgTAP files, 185 tests |
 | Edge Functions | PASS | Deno check/lint plus focused HTTP attack tests |
