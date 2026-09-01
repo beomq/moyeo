@@ -17,8 +17,9 @@ String toPublicStorageUrl(String? raw) {
   final storage = Supabase.instance.client.storage.from('trip-assets');
 
   // /object/(sign|public)/trip-assets/{path}?token=... 에서 path 추출
-  final match =
-      RegExp(r'/object/(?:sign|public)/trip-assets/([^?]+)').firstMatch(raw);
+  final match = RegExp(
+    r'/object/(?:sign|public)/trip-assets/([^?]+)',
+  ).firstMatch(raw);
   if (match != null) {
     return storage.getPublicUrl(Uri.decodeComponent(match.group(1)!));
   }

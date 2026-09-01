@@ -96,8 +96,8 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text('가고싶은 장소 삭제'),
-            content: const Text('이 장소를 위시리스트에서 삭제하시겠습니까?'),
+            title: const Text('가고 싶은 장소 삭제'),
+            content: const Text('이 장소를 목록에서 삭제하시겠습니까?'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -207,7 +207,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '가고싶은 장소 추가',
+                            '가고 싶은 곳 추가',
                             style: AppTextStyles.titleMedium.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -622,7 +622,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
       success: (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('가고싶은 장소가 성공적으로 추가되었습니다.')),
+            const SnackBar(content: Text('가고 싶은 장소가 성공적으로 추가되었습니다.')),
           );
         }
       },
@@ -649,7 +649,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
           Icon(Icons.map_outlined, size: 64, color: colors.borderDark),
           Gaps.h12,
           Text(
-            isTotalEmpty ? '가고싶은 장소가 없습니다.' : '선택한 카테고리에 해당하는 장소가 없습니다.',
+            isTotalEmpty ? '가고 싶은 곳이 없습니다.' : '선택한 카테고리에 해당하는 장소가 없습니다.',
             style: AppTextStyles.bodyMedium.copyWith(
               color: colors.textSecondary,
             ),
@@ -657,7 +657,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
           Gaps.h6,
           if (isTotalEmpty)
             Text(
-              '상단 "+ 장소 추가" 버튼으로 가고싶은 장소를 추가하고\n팀원들과 좋아요 투표를 진행해 보세요!',
+              '상단 "+ 장소 추가" 버튼으로 가고 싶은 장소를 추가하고\n팀원들과 좋아요 투표를 진행해 보세요!',
               textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(color: colors.textLight),
             ),
@@ -694,7 +694,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '가고싶은 장소 (${allWishlistSchedules.length}개)',
+                  '가고 싶은 곳 (${allWishlistSchedules.length}개)',
                   style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.textSecondary,

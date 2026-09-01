@@ -166,7 +166,7 @@ class ShoppingItemCard extends StatelessWidget {
                             Gaps.h6,
                             if (item.targetPrice != null)
                               Text(
-                                '참고가 약 ${CurrencyUtil.formatAmount(item.targetPrice!, item.currency)}대',
+                                '예상가 약 ${CurrencyUtil.formatAmount(item.targetPrice!, item.currency)}대',
                                 style: AppTextStyles.caption.copyWith(
                                   color: colors.textSecondary,
                                 ),

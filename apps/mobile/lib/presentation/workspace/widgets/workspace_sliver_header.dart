@@ -6,6 +6,7 @@ import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
@@ -20,7 +21,6 @@ const double kHeaderBlurCollapseThreshold = 0.6;
 class WorkspaceSliverHeader extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
   final String dDayText;
-  final bool isOwner;
   final ScrollController scrollController;
   final int selectedIndex;
   final ValueChanged<int> onTabSelected;
@@ -29,7 +29,6 @@ class WorkspaceSliverHeader extends ConsumerStatefulWidget {
     super.key,
     required this.workspace,
     required this.dDayText,
-    required this.isOwner,
     required this.scrollController,
     required this.selectedIndex,
     required this.onTabSelected,
@@ -77,6 +76,15 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
 
   @override
   Widget build(BuildContext context) {
+    final viewer = ref.watch(currentWorkspaceViewerProvider);
+    final currentUserId = ref.watch(currentUserProvider)?.id;
+    final isIdentityResolved = viewer != null && viewer.userId == currentUserId;
+    final isOwner =
+        isIdentityResolved &&
+        widget.workspace.members.any(
+          (member) => member.id == viewer.userId && member.role == 'owner',
+        );
+
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         final metrics = AdaptiveLayout.fromWidth(constraints.crossAxisExtent);
@@ -116,6 +124,10 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 metrics.isCompact ? AppSpacing.s20 : metrics.horizontalPadding;
             final double contentBottom = metrics.isCompact ? 80.0 : 88.0;
             final double collapsedTitleInset = metrics.isCompact ? 64.0 : 96.0;
+            final double collapsedTitleRightInset =
+                isIdentityResolved
+                    ? 272.0
+                    : collapsedTitleInset;
 
             // 스크롤 오프셋을 기반으로 비율을 직접 도출합니다.
             final double collapseDistance = expandedHeight - kToolbarHeight;
@@ -310,173 +322,65 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // 좌측 뒤로가기 버튼 (접혔을 땐 배경을 더욱 미니멀하게 투명화하여 아이콘에 집중)
-                        GestureDetector(
-                          onTap: () => Navigator.pop(context),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(
-                                alpha: (0.25 - (scrollRatio * 0.13)).clamp(
-                                  0.0,
-                                  1.0,
-                                ),
-                              ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          ),
+                        _HeaderActionButton(
+                          label: '뒤로가기',
+                          icon: Icons.arrow_back_ios_new_rounded,
+                          showLabel: false,
+                          onPressed: () => Navigator.pop(context),
                         ),
-                        // 우측 액션 버튼들 (스크롤에 따라 페이드아웃, 35% 시점에 조기 페이드아웃 및 터치 차단)
                         Expanded(
-                          child: Opacity(
-                            opacity: (1.0 - (scrollRatio / 0.35)).clamp(
-                              0.0,
-                              1.0,
-                            ),
-                            child: IgnorePointer(
-                              ignoring: scrollRatio > 0.35,
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      GestureDetector(
-                                        onTap:
-                                            () => Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder:
-                                                    (context) =>
-                                                        MemberManagementScreen(
-                                                          tripId:
-                                                              widget
-                                                                  .workspace
-                                                                  .trip
-                                                                  .id,
-                                                          isOwner:
-                                                              widget.isOwner,
-                                                        ),
-                                              ),
-                                            ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.s12,
-                                            vertical: AppSpacing.s6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.2,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              20,
-                                            ),
-                                          ),
-                                          child: const Text(
-                                            '설정/권한',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isIdentityResolved) ...[
+                                  _HeaderActionButton(
+                                    label: '멤버 권한 관리',
+                                    icon: Icons.manage_accounts_outlined,
+                                    onPressed:
+                                        () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder:
+                                                (context) =>
+                                                    MemberManagementScreen(
+                                                      tripId:
+                                                          widget
+                                                              .workspace
+                                                              .trip
+                                                              .id,
+                                                    ),
                                           ),
                                         ),
-                                      ),
-                                      Gaps.w8,
-                                      if (widget.isOwner)
-                                        GestureDetector(
-                                          onTap:
-                                              () => showWorkspaceSettingsDialog(
-                                                context,
-                                                ref,
-                                                widget.workspace,
-                                                widget.isOwner,
-                                              ),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.s12,
-                                              vertical: AppSpacing.s6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.2,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: const [
-                                                Icon(
-                                                  Icons.edit_outlined,
-                                                  size: 12,
-                                                  color: Colors.white,
-                                                ),
-                                                Gaps.w4,
-                                                Text(
-                                                  '여행 수정',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        )
-                                      else
-                                        GestureDetector(
-                                          onTap:
-                                              () => leaveTripWorkspace(
-                                                context,
-                                                ref,
-                                                widget.workspace.trip.id,
-                                              ),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.s12,
-                                              vertical: AppSpacing.s6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.red.withValues(
-                                                alpha: 0.8,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: const [
-                                                Icon(
-                                                  Icons.exit_to_app,
-                                                  size: 12,
-                                                  color: Colors.white,
-                                                ),
-                                                Gaps.w4,
-                                                Text(
-                                                  '여행 나가기',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                    ],
                                   ),
-                                ),
-                              ),
+                                  Gaps.w4,
+                                  if (isOwner)
+                                    _HeaderActionButton(
+                                      label: '여행 수정',
+                                      icon: Icons.edit_outlined,
+                                      onPressed:
+                                          () => showWorkspaceSettingsDialog(
+                                            context,
+                                            ref,
+                                            widget.workspace,
+                                            true,
+                                          ),
+                                    )
+                                  else
+                                    _HeaderActionButton(
+                                      label: '여행 나가기',
+                                      icon: Icons.exit_to_app,
+                                      isDestructive: true,
+                                      onPressed:
+                                          () => leaveTripWorkspace(
+                                            context,
+                                            ref,
+                                            widget.workspace.trip.id,
+                                          ),
+                                    ),
+                                ],
+                              ],
                             ),
                           ),
                         ),
@@ -487,56 +391,58 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                   Positioned(
                     top: actualStatusBarHeight,
                     left: collapsedTitleInset,
-                    right: collapsedTitleInset,
+                    right: collapsedTitleRightInset,
                     height: kToolbarHeight,
-                    child: Opacity(
-                      opacity: ((scrollRatio - 0.65) / 0.35).clamp(0.0, 1.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // 1층: 소형 메타 텍스트 (위치 정보 또는 일정 정보 + D-day)
-                          if (city.isNotEmpty || country.isNotEmpty)
-                            Text(
-                              '${city.isNotEmpty ? city : country} • ${widget.dDayText}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.65),
-                                letterSpacing: 0.8,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            )
-                          else
-                            Text(
-                              '${trip.startDate} — ${trip.endDate} • ${widget.dDayText}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.65),
-                                letterSpacing: 0.8,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          Gaps.h2,
-                          // 2층: 웅장한 볼드 타이틀
-                          Text(
-                            trip.title,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: -0.3,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black26,
-                                  offset: Offset(0, 1),
-                                  blurRadius: 3,
+                    child: IgnorePointer(
+                      child: Opacity(
+                        opacity: ((scrollRatio - 0.65) / 0.35).clamp(0.0, 1.0),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // 1층: 소형 메타 텍스트 (위치 정보 또는 일정 정보 + D-day)
+                            if (city.isNotEmpty || country.isNotEmpty)
+                              Text(
+                                '${city.isNotEmpty ? city : country} • ${widget.dDayText}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withValues(alpha: 0.65),
+                                  letterSpacing: 0.8,
                                 ),
-                              ],
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            else
+                              Text(
+                                '${trip.startDate} — ${trip.endDate} • ${widget.dDayText}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withValues(alpha: 0.65),
+                                  letterSpacing: 0.8,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            Gaps.h2,
+                            // 2층: 웅장한 볼드 타이틀
+                            Text(
+                              trip.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                letterSpacing: -0.3,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black26,
+                                    offset: Offset(0, 1),
+                                    blurRadius: 3,
+                                  ),
+                                ],
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -579,6 +485,77 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           },
         );
       },
+    );
+  }
+}
+
+class _HeaderActionButton extends StatelessWidget {
+  const _HeaderActionButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.isDestructive = false,
+    this.showLabel = true,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool isDestructive;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final backgroundColor =
+        isDestructive
+            ? Colors.red.withValues(alpha: 0.8)
+            : Colors.white.withValues(alpha: 0.2);
+
+    return Semantics(
+      label: label,
+      button: true,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child:
+            showLabel
+                ? TextButton.icon(
+                  onPressed: onPressed,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: backgroundColor,
+                    minimumSize: const Size(44, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s10,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: Icon(icon, size: 16),
+                  label: Text(
+                    label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+                : SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: backgroundColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      onPressed: onPressed,
+                      icon: Icon(icon, size: 20, color: Colors.white),
+                    ),
+                  ),
+                ),
+      ),
     );
   }
 }

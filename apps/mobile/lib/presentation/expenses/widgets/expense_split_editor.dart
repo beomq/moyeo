@@ -41,7 +41,9 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+      final controller = ref.read(
+        expenseSplitViewModelProvider(_splitKey).notifier,
+      );
       controller.initialize(
         expense: widget.expense,
         members: widget.workspace.members,
@@ -75,7 +77,9 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
   }
 
   void _selectMode(ExpenseSplitMode mode) {
-    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    final controller = ref.read(
+      expenseSplitViewModelProvider(_splitKey).notifier,
+    );
     controller.selectMode(
       mode: mode,
       expense: widget.expense,
@@ -87,7 +91,9 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
   }
 
   void _toggleMember(String memberId) {
-    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    final controller = ref.read(
+      expenseSplitViewModelProvider(_splitKey).notifier,
+    );
     controller.toggleMember(
       memberId: memberId,
       expense: widget.expense,
@@ -99,7 +105,9 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
   }
 
   void _pushRemainderToPayer() {
-    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    final controller = ref.read(
+      expenseSplitViewModelProvider(_splitKey).notifier,
+    );
     controller.pushRemainderToPayer(widget.expense);
     _syncAmountControllers(
       ref.read(expenseSplitViewModelProvider(_splitKey)).splits,
@@ -107,7 +115,9 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
   }
 
   void _distributeRemainder() {
-    final controller = ref.read(expenseSplitViewModelProvider(_splitKey).notifier);
+    final controller = ref.read(
+      expenseSplitViewModelProvider(_splitKey).notifier,
+    );
     controller.distributeRemainder(widget.expense);
     _syncAmountControllers(
       ref.read(expenseSplitViewModelProvider(_splitKey)).splits,
@@ -155,10 +165,7 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
           _SplitHeader(expense: expense, members: members),
           Gaps.h24,
         ],
-        _SplitModeSelector(
-          mode: state.mode,
-          onSelected: _selectMode,
-        ),
+        _SplitModeSelector(mode: state.mode, onSelected: _selectMode),
         Gaps.h16,
         _SplitHelpCard(
           text:
@@ -202,7 +209,9 @@ class _ExpenseSplitEditorState extends ConsumerState<ExpenseSplitEditor> {
             decoration: BoxDecoration(
               color: excluded ? colors.catBackground : colors.surface,
               borderRadius: AppDecorations.borderLarge,
-              border: Border.all(color: excluded ? Colors.transparent : colors.border),
+              border: Border.all(
+                color: excluded ? Colors.transparent : colors.border,
+              ),
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -274,7 +283,8 @@ class _SplitHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final payer = members.where((member) => member.id == expense.paidBy).firstOrNull;
+    final payer =
+        members.where((member) => member.id == expense.paidBy).firstOrNull;
     return Container(
       padding: AppSpacing.all20,
       decoration: BoxDecoration(
@@ -286,12 +296,16 @@ class _SplitHeader extends StatelessWidget {
         children: [
           Text(
             expense.title,
-            style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w700),
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           Gaps.h4,
           Text(
             '${expense.expenseDate.substring(0, 10)} · 결제인: ${payer?.name ?? ''}',
-            style: AppTextStyles.caption.copyWith(color: context.colors.textSecondary),
+            style: AppTextStyles.caption.copyWith(
+              color: context.colors.textSecondary,
+            ),
           ),
           Gaps.h16,
           Text(
@@ -380,7 +394,8 @@ class _SplitModeButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.caption.copyWith(
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? colors.textPrimary : colors.textSecondary,
+                      color:
+                          selected ? colors.textPrimary : colors.textSecondary,
                     ),
                   ),
                 ),
@@ -420,7 +435,9 @@ class _SplitHelpCard extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: AppTextStyles.caption.copyWith(color: colors.textSecondary),
+              style: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
             ),
           ),
         ],
@@ -520,7 +537,9 @@ class _MemberSplitInfo extends StatelessWidget {
           name: member.name,
           radius: 18,
           backgroundColor: colors.primary.withValues(alpha: 0.12),
-          textStyle: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w700),
+          textStyle: AppTextStyles.caption.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         Gaps.w12,
         Expanded(
@@ -571,7 +590,8 @@ class _CustomAmountField extends StatelessWidget {
       textAlign: TextAlign.right,
       decoration: InputDecoration(
         filled: true,
-        fillColor: isDark ? context.colors.catBackground : context.colors.background,
+        fillColor:
+            isDark ? context.colors.catBackground : context.colors.background,
         hintText: '0',
         border: OutlineInputBorder(
           borderRadius: AppDecorations.borderMedium,

@@ -1,0 +1,6 @@
+{
+  "NEXT_PUBLIC_SUPABASE_URL": "https://fixture.supabase.co",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_fixture_key",
+  "KAKAO_NATIVE_APP_KEY": "fixture-kakao-key",
+  "MOYEO_NATIVE_SCHEME": "com.beomseok.moyeo"
+}

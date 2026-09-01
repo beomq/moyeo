@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "states": {
+    "appleIdle": {
+      "visible": ["Apple로 계속하기"],
+      "absent": ["Apple 로그인 중", "error"],
+      "enabled": ["apple"],
+      "disabled": []
+    },
+    "appleLoading": {
+      "visible": ["Apple 로그인 중"],
+      "absent": ["error"],
+      "enabled": [],
+      "disabled": ["apple"]
+    },
+    "appleCancelled": {
+      "visible": ["Apple로 계속하기"],
+      "absent": ["Apple 로그인 중", "error", "snackbar"],
+      "enabled": ["apple"],
+      "disabled": []
+    },
+    "appleError": {
+      "visible": [
+        "Apple로 계속하기",
+        "Apple 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      ],
+      "absent": ["Apple 로그인 중"],
+      "enabled": ["apple"],
+      "disabled": []
+    },
+    "memberOwner": {
+      "visible": ["멤버 권한 관리", "권한 안내", "여행 수정", "여행장", "메이트", "게스트"],
+      "absent": ["여행 나가기", "권한 변경 중", "상태 다시 확인", "다시 시도"],
+      "enabled": ["back", "memberManagement", "tripEdit", "roleEditor", "roleViewer"],
+      "disabled": []
+    },
+    "memberNonOwner": {
+      "visible": ["멤버 권한 관리", "권한 안내", "여행 나가기"],
+      "absent": ["여행 수정", "역할 변경", "권한 변경 중"],
+      "enabled": ["back", "memberManagement", "leaveTrip"],
+      "disabled": ["roleEditor", "roleViewer"]
+    },
+    "memberPending": {
+      "visible": ["권한 변경 중"],
+      "absent": ["상태 다시 확인", "다시 시도"],
+      "enabled": ["back"],
+      "disabled": ["roleEditor", "roleViewer", "leaveTrip", "tripEdit"]
+    },
+    "memberTimeout": {
+      "visible": ["권한 변경 시간이 초과되었습니다.", "상태 다시 확인"],
+      "absent": ["권한 변경 중", "다시 시도"],
+      "enabled": ["back", "recheck"],
+      "disabled": ["roleEditor", "roleViewer"]
+    },
+    "memberUncertain": {
+      "visible": ["권한 변경 상태를 확인할 수 없습니다.", "상태 다시 확인"],
+      "absent": ["권한 변경 중", "다시 시도"],
+      "enabled": ["back", "recheck"],
+      "disabled": ["roleEditor", "roleViewer"]
+    },
+    "memberRetry": {
+      "visible": ["메이트", "다시 시도"],
+      "absent": ["권한 변경 중", "상태 다시 확인"],
+      "enabled": ["back", "retry"],
+      "disabled": ["roleEditor", "roleViewer"]
+    }
+  }
+}

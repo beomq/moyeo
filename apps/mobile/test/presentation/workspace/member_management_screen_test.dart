@@ -1,0 +1,223 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/local_cache_helper.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  testWidgets(
+    'Given an owner session that refreshes to an unresolved or mate identity, when the member screen rebuilds, then stale owner controls never render',
+    (tester) async {
+      // Given
+      final userProvider = StateProvider<User?>((ref) => _owner);
+      final viewerProvider = StateProvider<WorkspaceViewerIdentity?>(
+        (ref) => _ownerViewer,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => ref.watch(userProvider)),
+          currentWorkspaceViewerProvider.overrideWith(
+            (ref) => ref.watch(viewerProvider),
+          ),
+          tripRepositoryProvider.overrideWithValue(_SuccessTripRepository()),
+          workspaceCacheStoreProvider.overrideWithValue(
+            _EmptyWorkspaceCacheStore(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        _DynamicMemberScreenHarness(container: container),
+      );
+      await tester.pumpAndSettle();
+
+      // Then
+      expect(find.text('여행 홈'), findsOneWidget);
+      expect(find.text('멤버 권한 관리'), findsOneWidget);
+      expect(find.text('권한 안내'), findsOneWidget);
+      final roleDropdown = find.byType(CustomDropdownFormField<String>);
+      expect(roleDropdown, findsOneWidget);
+      expect(tester.getSize(roleDropdown).height, greaterThanOrEqualTo(44));
+
+      // When
+      container.read(userProvider.notifier).state = null;
+      await tester.pump();
+
+      // Then
+      expect(find.text('현재 권한을 확인하고 있습니다.'), findsOneWidget);
+      expect(find.byType(CustomDropdownFormField<String>), findsNothing);
+
+      // When
+      container.read(userProvider.notifier).state = _mate;
+      container.read(viewerProvider.notifier).state = _mateViewer;
+      await tester.pumpAndSettle();
+
+      // Then
+      expect(find.text('현재 권한을 확인하고 있습니다.'), findsNothing);
+      expect(find.text('여행장'), findsNWidgets(3));
+      expect(find.text('메이트'), findsNWidgets(2));
+      expect(find.text('게스트'), findsNothing);
+      expect(find.byType(CustomDropdownFormField<String>), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'member management derives authorization from the current workspace instead of the route-time owner flag',
+    (tester) async {
+      await tester.pumpWidget(
+        _MemberScreenHarness(user: _owner, viewer: _ownerViewer),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('여행 홈'), findsOneWidget);
+      expect(find.text('멤버 권한 관리'), findsOneWidget);
+      expect(find.text('권한 안내'), findsOneWidget);
+      expect(find.byType(CustomDropdownFormField<String>), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'light mode keeps member names visible and owner controls inside a phone width',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(() {
+        tester.view.resetDevicePixelRatio();
+        tester.view.resetPhysicalSize();
+      });
+
+      await tester.pumpWidget(
+        _MemberScreenHarness(user: _owner, viewer: _ownerViewer),
+      );
+      await tester.pumpAndSettle();
+
+      final memberName = tester.widget<Text>(find.text('메이트').first);
+      expect(
+        memberName.style?.color,
+        lightTheme.extension<AppColorsExtension>()!.textPrimary,
+      );
+      expect(find.text('메이트'), findsNWidgets(3));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+const _workspace = TripWorkspace(
+  trip: Trip(
+    id: 'trip-1',
+    title: '오사카 여행',
+    startDate: '2026-07-10',
+    endDate: '2026-07-12',
+    description: '',
+    baseCurrency: 'KRW',
+  ),
+  members: [
+    TripMember(id: 'owner-1', name: '여행장', role: 'owner', status: 'accepted'),
+    TripMember(id: 'mate-1', name: '메이트', role: 'editor', status: 'accepted'),
+  ],
+  places: [],
+  schedules: [],
+  expenses: [],
+  photos: [],
+  scheduleVotes: [],
+  shoppingItems: [],
+);
+
+const _owner = User(
+  id: 'owner-1',
+  appMetadata: <String, dynamic>{},
+  userMetadata: <String, dynamic>{},
+  aud: 'authenticated',
+  createdAt: '2026-07-01T00:00:00Z',
+);
+
+const _mate = User(
+  id: 'mate-1',
+  appMetadata: <String, dynamic>{},
+  userMetadata: <String, dynamic>{},
+  aud: 'authenticated',
+  createdAt: '2026-07-01T00:00:00Z',
+);
+
+const _ownerViewer = WorkspaceViewerIdentity(userId: 'owner-1', generation: 1);
+const _mateViewer = WorkspaceViewerIdentity(userId: 'mate-1', generation: 2);
+
+class _SuccessTripRepository implements TripRepository {
+  @override
+  Future<Result<TripWorkspace, Exception>> getTripWorkspace(
+    String tripId, {
+    bool includePhotos = true,
+  }) async => const Result.success(_workspace);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _EmptyWorkspaceCacheStore implements WorkspaceCacheStore {
+  @override
+  Future<void> deleteWorkspaceCache(ViewerWorkspaceKey key) async {}
+
+  @override
+  Future<TripWorkspace?> readWorkspaceCache(ViewerWorkspaceKey key) async =>
+      null;
+
+  @override
+  Future<void> saveWorkspaceCache(
+    ViewerWorkspaceKey key,
+    TripWorkspace workspace, {
+    required bool Function() isCurrent,
+  }) async {}
+}
+
+class _MemberScreenHarness extends StatelessWidget {
+  const _MemberScreenHarness({required this.user, required this.viewer});
+
+  final User? user;
+  final WorkspaceViewerIdentity? viewer;
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      key: ValueKey('${user?.id}-${viewer?.generation}'),
+      overrides: [
+        currentUserProvider.overrideWith((ref) => user),
+        currentWorkspaceViewerProvider.overrideWithValue(viewer),
+        tripRepositoryProvider.overrideWithValue(_SuccessTripRepository()),
+        workspaceCacheStoreProvider.overrideWithValue(
+          _EmptyWorkspaceCacheStore(),
+        ),
+      ],
+      child: MaterialApp(
+        theme: lightTheme,
+        home: const MemberManagementScreen(tripId: 'trip-1'),
+      ),
+    );
+  }
+}
+
+class _DynamicMemberScreenHarness extends StatelessWidget {
+  const _DynamicMemberScreenHarness({required this.container});
+
+  final ProviderContainer container;
+
+  @override
+  Widget build(BuildContext context) {
+    return UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: lightTheme,
+        home: const MemberManagementScreen(tripId: 'trip-1'),
+      ),
+    );
+  }
+}

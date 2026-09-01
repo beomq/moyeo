@@ -16,7 +16,10 @@ void main() {
 
       expect(sanitized.expenses, isEmpty);
       await tester.pumpWidget(
-        MaterialApp(theme: lightTheme, home: const Scaffold(body: ExpenseNotFoundState())),
+        MaterialApp(
+          theme: lightTheme,
+          home: const Scaffold(body: ExpenseNotFoundState()),
+        ),
       );
 
       expect(find.text(genericExpenseNotFoundCopy), findsOneWidget);

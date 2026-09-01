@@ -126,14 +126,14 @@ class _EmptyScheduleState extends StatelessWidget {
             ),
             Gaps.h16,
             Text(
-              isWishlist ? '등록된 가고싶은 곳이 없습니다' : '등록된 일정이 없습니다',
+              isWishlist ? '등록된 가고 싶은 곳이 없습니다' : '등록된 일정이 없습니다',
               style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
             Gaps.h6,
             Text(
-              isWishlist ? '가고싶은 장소를 추가하고 투표를 시작해보세요.' : '첫 번째 일정을 추가해보세요.',
+              isWishlist ? '가고 싶은 장소를 추가하고 투표를 시작해보세요.' : '첫 번째 일정을 추가해보세요.',
               style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,
               ),
@@ -143,7 +143,7 @@ class _EmptyScheduleState extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onAdd,
                 icon: const Icon(Icons.add_rounded),
-                label: Text(isWishlist ? '가고싶은 곳 추가' : '일정 추가'),
+                label: Text(isWishlist ? '가고 싶은 곳 추가' : '일정 추가'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(140, 48),
                   backgroundColor: AppColors.primary,

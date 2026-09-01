@@ -15,10 +15,7 @@ class ExpensesListState {
   final ExpensesListFilter filter;
   final bool isSettling;
 
-  ExpensesListState copyWith({
-    ExpensesListFilter? filter,
-    bool? isSettling,
-  }) {
+  ExpensesListState copyWith({ExpensesListFilter? filter, bool? isSettling}) {
     return ExpensesListState(
       filter: filter ?? this.filter,
       isSettling: isSettling ?? this.isSettling,
@@ -39,14 +36,13 @@ class ExpensesListViewModel
     return switch (state.filter) {
       ExpensesListFilter.all => expenses,
       ExpensesListFilter.outstanding => outstandingExpenses(expenses),
-      ExpensesListFilter.settled =>
-        expenses
-            .where(
-              (expense) =>
-                  isExpenseSettleable(expense) &&
-                  expense.settlementStatus == 'settled',
-            )
-            .toList(growable: false),
+      ExpensesListFilter.settled => expenses
+          .where(
+            (expense) =>
+                isExpenseSettleable(expense) &&
+                expense.settlementStatus == 'settled',
+          )
+          .toList(growable: false),
     };
   }
 
@@ -67,14 +63,15 @@ class ExpensesListViewModel
     state = state.copyWith(isSettling: true);
     final result = await ref
         .read(expensesViewModelProvider(arg).notifier)
-        .settleAllExpenses(expenseIds: outstanding.map((expense) => expense.id).toList());
+        .settleAllExpenses(
+          expenseIds: outstanding.map((expense) => expense.id).toList(),
+        );
     state = state.copyWith(isSettling: false);
     return result;
   }
 }
 
-final expensesListViewModelProvider = NotifierProvider.autoDispose.family<
-  ExpensesListViewModel,
-  ExpensesListState,
-  String
->(ExpensesListViewModel.new);
+final expensesListViewModelProvider = NotifierProvider.autoDispose
+    .family<ExpensesListViewModel, ExpensesListState, String>(
+      ExpensesListViewModel.new,
+    );

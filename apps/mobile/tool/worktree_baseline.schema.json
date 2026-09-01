@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Moyeo worktree baseline manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "repoRoot",
+    "mobileRoot",
+    "allowlistSha256",
+    "preEditSha256",
+    "originalFilesSha256",
+    "allowlistedPathCount",
+    "paths",
+    "plannedPaths"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "repoRoot": { "type": "string" },
+    "mobileRoot": { "type": "string" },
+    "allowlistSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "preEditSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "originalFilesSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "allowlistedPathCount": { "type": "integer", "minimum": 1 },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "type", "mode", "size", "sha256"],
+        "properties": {
+          "path": { "type": "string" },
+          "type": { "type": "string" },
+          "mode": { "type": "integer" },
+          "size": { "type": "integer" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "plannedPaths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "exists"],
+        "properties": {
+          "path": { "type": "string" },
+          "exists": { "type": "boolean" },
+          "type": { "type": "string" },
+          "mode": { "type": "integer" },
+          "size": { "type": "integer" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

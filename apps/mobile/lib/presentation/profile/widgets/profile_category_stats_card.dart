@@ -117,7 +117,7 @@ class ProfileCategoryStatsCard extends StatelessWidget {
                   Container(
                     height: 8,
                     decoration: BoxDecoration(
-                      color: AppColors.catBackground,
+                      color: AppColors.of(context).catBackground,
                       borderRadius: AppDecorations.borderSmall,
                       border: Border.all(
                         color: AppColors.of(

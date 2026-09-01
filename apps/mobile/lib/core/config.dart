@@ -1,19 +1,175 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:moyeo/core/client_key.dart';
 
-class Config {
-  // flutter_dotenv 패키지를 사용해 .env 파일의 값을 런타임에 로드합니다.
+/// Compile-time, client-safe configuration for the native app.
+///
+/// Values are supplied with `--dart-define-from-file`; they are intentionally
+/// not read from a packaged `.env` asset. This class contains no server-only
+/// credentials, signing material, or provider private keys.
+final class ClientConfig {
+  const ClientConfig({
+    required this.supabaseUrl,
+    required this.supabasePublishableKey,
+    required this.nativeScheme,
+    this.kakaoNativeAppKey = '',
+  });
 
-  static String get supabaseUrl => dotenv.env['NEXT_PUBLIC_SUPABASE_URL'] ?? '';
+  final String supabaseUrl;
+  final String supabasePublishableKey;
+  final String nativeScheme;
+  final String kakaoNativeAppKey;
 
-  static String get supabaseAnonKey =>
-      dotenv.env['NEXT_PUBLIC_SUPABASE_ANON_KEY'] ?? '';
+  /// Builds a config from compile-time defines. The raw values are safe to
+  /// read before validation; bootstrap validates before touching any SDK.
+  const ClientConfig.fromEnvironment()
+    : supabaseUrl = const String.fromEnvironment('NEXT_PUBLIC_SUPABASE_URL'),
+      supabasePublishableKey = const String.fromEnvironment(
+        'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      ),
+      kakaoNativeAppKey = const String.fromEnvironment(
+        'KAKAO_NATIVE_APP_KEY',
+        defaultValue: '',
+      ),
+      nativeScheme = const String.fromEnvironment('MOYEO_NATIVE_SCHEME');
 
-  static String get kakaoNativeAppKey =>
-      dotenv.env['KAKAO_NATIVE_APP_KEY'] ?? '';
+  /// Returns this config after validating all client-safe fields.
+  ClientConfig validated() {
+    _validateSupabaseUrl(supabaseUrl);
+    _validatePublishableKey(supabasePublishableKey);
+    if (nativeScheme != Config.nativeScheme) {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidNativeScheme,
+        field: 'MOYEO_NATIVE_SCHEME',
+      );
+    }
+    if (kakaoNativeAppKey.isNotEmpty) {
+      _validateKakaoKey(kakaoNativeAppKey);
+    }
+    return this;
+  }
 
-  static String get webBaseUrl =>
-      dotenv.env['MOYEO_WEB_BASE_URL'] ??
-      'https://trip-compass-moyeo.vercel.app';
+  static void _validateSupabaseUrl(String value) {
+    if (value.trim().isEmpty) {
+      throw const ConfigException(
+        code: ConfigErrorCode.missingSupabaseUrl,
+        field: 'NEXT_PUBLIC_SUPABASE_URL',
+      );
+    }
+    if (value != value.trim()) {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidSupabaseUrl,
+        field: 'NEXT_PUBLIC_SUPABASE_URL',
+      );
+    }
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidSupabaseUrl,
+        field: 'NEXT_PUBLIC_SUPABASE_URL',
+      );
+    }
+  }
+
+  static void _validatePublishableKey(String value) {
+    if (value.trim().isEmpty) {
+      throw const ConfigException(
+        code: ConfigErrorCode.missingSupabasePublishableKey,
+        field: 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      );
+    }
+    if (value != value.trim() || _containsDeniedMaterial(value)) {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidSupabasePublishableKey,
+        field: 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      );
+    }
+
+    // Supabase publishable keys are either the modern sb_publishable_ form or
+    // the legacy JWT-shaped anon key. Do not accept arbitrary strings here:
+    // a typo must stop startup before an SDK is initialized.
+    final isModern = value.startsWith('sb_publishable_') && value.length > 15;
+    final isLegacyJwt = isClientSafeLegacyPublishableKey(value);
+    if (!isModern && !isLegacyJwt) {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidSupabasePublishableKey,
+        field: 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      );
+    }
+  }
+
+  static void _validateKakaoKey(String value) {
+    if (value.trim().isEmpty ||
+        value != value.trim() ||
+        value == 'YOUR_KAKAO_NATIVE_APP_KEY' ||
+        _containsDeniedMaterial(value) ||
+        value.length < 8) {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidKakaoNativeAppKey,
+        field: 'KAKAO_NATIVE_APP_KEY',
+      );
+    }
+  }
+
+  static bool _containsDeniedMaterial(String value) {
+    final normalized = value.toLowerCase();
+    return normalized.contains('service_role') ||
+        normalized.contains('service-role') ||
+        normalized.contains('private key') ||
+        normalized.contains('private_key') ||
+        normalized.contains('password') ||
+        normalized.contains('secret') ||
+        normalized.contains('-----begin');
+  }
+}
+
+enum ConfigErrorCode {
+  missingSupabaseUrl,
+  invalidSupabaseUrl,
+  missingSupabasePublishableKey,
+  invalidSupabasePublishableKey,
+  invalidKakaoNativeAppKey,
+  invalidNativeScheme,
+}
+
+final class ConfigException implements Exception {
+  const ConfigException({required this.code, required this.field});
+
+  final ConfigErrorCode code;
+  final String field;
+
+  String get stableCode => switch (code) {
+    ConfigErrorCode.missingSupabaseUrl => 'missing_supabase_url',
+    ConfigErrorCode.invalidSupabaseUrl => 'invalid_supabase_url',
+    ConfigErrorCode.missingSupabasePublishableKey =>
+      'missing_supabase_publishable_key',
+    ConfigErrorCode.invalidSupabasePublishableKey =>
+      'invalid_supabase_publishable_key',
+    ConfigErrorCode.invalidKakaoNativeAppKey => 'invalid_kakao_native_key',
+    ConfigErrorCode.invalidNativeScheme => 'invalid_native_scheme',
+  };
+
+  @override
+  String toString() => 'ConfigException($stableCode)';
+}
+
+/// Backwards-compatible accessors used by repositories/widgets. All values
+/// still come from compile-time client-safe defines.
+final class Config {
+  static const nativeScheme = 'com.beomseok.moyeo';
+
+  static ClientConfig get current => const ClientConfig.fromEnvironment();
+
+  static String get supabaseUrl => current.supabaseUrl;
+
+  static String get supabaseAnonKey => current.supabasePublishableKey;
+
+  static String get kakaoNativeAppKey => current.kakaoNativeAppKey;
+
+  static String get loginCallbackDeepLink => '$nativeScheme://login-callback';
 
   static String googlePlacesPhotoUrl(String photoName) {
     return googlePlacesPhotoUrlFromEncodedName(Uri.encodeComponent(photoName));
@@ -33,20 +189,11 @@ class Config {
   }
 
   static String tripInviteDeepLink(String token) {
-    return 'io.moyeo://trips/invite/$token';
+    return '$nativeScheme://trips/invite/$token';
   }
 
-  static String tripInviteWebUrl(String token) {
-    return '$webBaseUrl/trips/invite/$token';
-  }
-
-  // 환경 변수 검증 함수
+  /// Throws a typed error without exposing a config value in logs or UI.
   static void validate() {
-    if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
-      throw Exception(
-        '환경 변수(NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY)가 로드되지 않았습니다.\n'
-        'pubspec.yaml에 .env 에셋 등록 여부 및 루트 디렉토리의 .env 파일 내용을 확인해 주세요.',
-      );
-    }
+    current.validated();
   }
 }

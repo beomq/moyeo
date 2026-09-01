@@ -107,7 +107,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     if (submission == null) {
       final message =
           ref.read(expenseFormViewModelProvider(_formKey)).validationMessage;
-      _showSnackBar(message ?? '입력값을 확인해주세요.');
+      _showSnackBar(message ?? '입력값을 확인해 주세요.');
       return;
     }
 

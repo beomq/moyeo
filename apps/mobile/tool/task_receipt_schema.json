@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Moyeo task evidence receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "task",
+    "phase",
+    "rule",
+    "planPath",
+    "planSha256",
+    "rulesPath",
+    "rulesSha256",
+    "cwdToken",
+    "logicalArgv",
+    "resolvedArgv",
+    "startedAtUtc",
+    "finishedAtUtc",
+    "exitCode",
+    "stdoutSha256",
+    "stderrSha256",
+    "stdoutArtifact",
+    "stderrArtifact",
+    "artifacts"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "task": { "type": "integer", "minimum": 1, "maximum": 8 },
+    "phase": { "enum": ["baseline", "red", "green"] },
+    "rule": { "type": "string" },
+    "planPath": { "type": "string" },
+    "planSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "rulesPath": { "type": "string" },
+    "rulesSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "cwdToken": { "const": "@mobileRoot" },
+    "logicalArgv": { "type": "array", "items": { "type": "string" } },
+    "resolvedArgv": { "type": "array", "items": { "type": "string" } },
+    "startedAtUtc": { "type": "string", "format": "date-time" },
+    "finishedAtUtc": { "type": "string", "format": "date-time" },
+    "exitCode": { "type": "integer" },
+    "stdoutSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "stderrSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "stdoutArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "size", "sha256"],
+      "properties": {
+        "path": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "stderrArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "size", "sha256"],
+      "properties": {
+        "path": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "size", "sha256"],
+        "properties": {
+          "path": { "type": "string" },
+          "size": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "redMarker": { "type": "string" },
+    "trustedInputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "size", "sha256"],
+        "properties": {
+          "path": { "type": "string" },
+          "size": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

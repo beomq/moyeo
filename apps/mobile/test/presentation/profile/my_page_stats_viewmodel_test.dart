@@ -33,34 +33,143 @@ void main() {
     expect(repository.listTripsCalls, 2);
   });
 
-  test('missing and zero required rates fail without numeric total', () async {
-    for (final rates in <Map<String, num>>[
-      {},
-      {'JPY': 0},
-    ]) {
-      var requests = 0;
+  test(
+    'missing and zero supported rates use a disclosed reference rate',
+    () async {
+      for (final rates in <Map<String, num>>[
+        {},
+        {'JPY': 0},
+      ]) {
+        var requests = 0;
+        final repository = _FakeStatsRepository(
+          listTripsHandler:
+              () async => Result.success([_trip(id: 'trip', base: 'JPY')]),
+          getProfileHandler: (_) async => Result.success(_profile()),
+          getWorkspaceHandler:
+              (_, {required includePhotos}) async =>
+                  Result.success(_workspace(base: 'JPY', personalBurden: 1000)),
+        );
+        final client = MockClient((_) async {
+          requests++;
+          return http.Response(jsonEncode({'rates': rates}), 200);
+        });
+        final container = _container(repository: repository, client: client);
+
+        await _waitForSettled(container);
+        final state = container.read(myPageStatsProvider);
+        expect(state.errorMessage, isNull);
+        expect(state.totalSpending, 9100);
+        expect(state.categorySpending['식비'], 9100);
+        expect(state.fallbackCurrencies, {'JPY'});
+        expect(requests, 1);
+        container.dispose();
+      }
+    },
+  );
+
+  test(
+    'valid live rates win and partial payloads fill only missing rates',
+    () async {
       final repository = _FakeStatsRepository(
         listTripsHandler:
-            () async => Result.success([_trip(id: 'trip', base: 'JPY')]),
+            () async => Result.success([
+              _trip(id: 'japan', base: 'JPY'),
+              _trip(id: 'usa', base: 'USD'),
+            ]),
+        getProfileHandler: (_) async => Result.success(_profile()),
+        getWorkspaceHandler:
+            (id, {required includePhotos}) async => Result.success(
+              _workspace(
+                base: id == 'japan' ? 'JPY' : 'USD',
+                personalBurden: id == 'japan' ? 1000 : 10,
+              ),
+            ),
+      );
+      final container = _container(
+        repository: repository,
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'rates': {'JPY': 0.1},
+            }),
+            200,
+          ),
+        ),
+      );
+      addTearDown(container.dispose);
+
+      await _waitForSettled(container);
+      final state = container.read(myPageStatsProvider);
+      expect(state.errorMessage, isNull);
+      expect(state.totalSpending, 23500);
+      expect(state.fallbackCurrencies, {'USD'});
+    },
+  );
+
+  test(
+    'an unrelated malformed rate does not discard a valid live rate',
+    () async {
+      final repository = _FakeStatsRepository(
+        listTripsHandler:
+            () async => Result.success([_trip(id: 'japan', base: 'JPY')]),
         getProfileHandler: (_) async => Result.success(_profile()),
         getWorkspaceHandler:
             (_, {required includePhotos}) async =>
                 Result.success(_workspace(base: 'JPY', personalBurden: 1000)),
       );
-      final client = MockClient((_) async {
-        requests++;
-        return http.Response(jsonEncode({'rates': rates}), 200);
-      });
-      final container = _container(repository: repository, client: client);
+      final container = _container(
+        repository: repository,
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'rates': {'JPY': 0.1, 'BROKEN': 'not-a-number'},
+            }),
+            200,
+          ),
+        ),
+      );
+      addTearDown(container.dispose);
 
       await _waitForSettled(container);
       final state = container.read(myPageStatsProvider);
-      expect(state.errorMessage, contains('환율'));
-      expect(state.totalSpending, 0);
-      expect(state.categorySpending, isEmpty);
-      expect(requests, 1);
-      container.dispose();
-    }
+      expect(state.errorMessage, isNull);
+      expect(state.totalSpending, 10000);
+      expect(state.fallbackCurrencies, isEmpty);
+    },
+  );
+
+  test('unsupported missing currency remains a strict visible error', () async {
+    final repository = _FakeStatsRepository(
+      listTripsHandler:
+          () async => Result.success([_trip(id: 'trip', base: 'CHF')]),
+      getProfileHandler: (_) async => Result.success(_profile()),
+      getWorkspaceHandler:
+          (_, {required includePhotos}) async => Result.success(
+            _workspace(
+              base: 'CHF',
+              personalBurden: 100,
+              description: '{"country":"일본","city":"도쿄"}',
+            ),
+          ),
+    );
+    final container = _container(
+      repository: repository,
+      client: MockClient(
+        (_) async => http.Response(jsonEncode({'rates': <String, num>{}}), 200),
+      ),
+    );
+    addTearDown(container.dispose);
+
+    await _waitForSettled(container);
+    final state = container.read(myPageStatsProvider);
+    expect(state.errorMessage, contains('CHF 환율'));
+    expect(state.totalSpending, 0);
+    expect(state.fallbackCurrencies, isEmpty);
+    expect(state.tripMapRegions, hasLength(1));
+    expect(state.tripMapRegions.single.cityName, '도쿄');
+
+    await container.read(myPageStatsProvider.notifier).loadStats();
+    expect(container.read(myPageStatsProvider).tripMapRegions, hasLength(1));
   });
 
   test('profile failure and workspace failure reject partial stats', () async {
@@ -288,7 +397,7 @@ void main() {
     },
   );
 
-  test('bounded FX timeout becomes a visible error without waiting', () async {
+  test('bounded FX timeout falls back without waiting', () async {
     final neverCompletes = Completer<http.Response>();
     final repository = _FakeStatsRepository(
       listTripsHandler:
@@ -307,9 +416,9 @@ void main() {
 
     await _waitForSettled(container);
     final state = container.read(myPageStatsProvider);
-    expect(state.errorMessage, contains('환율'));
-    expect(state.totalSpending, 0);
-    expect(state.categorySpending, isEmpty);
+    expect(state.errorMessage, isNull);
+    expect(state.totalSpending, 9100);
+    expect(state.fallbackCurrencies, {'JPY'});
   });
 }
 
@@ -417,8 +526,16 @@ TripWorkspace _workspace({
   String base = 'KRW',
   double personalBurden = 0,
   String userId = 'me',
+  String description = '',
 }) => TripWorkspace(
-  trip: _trip(id: 'workspace-$base-$personalBurden', base: base),
+  trip: Trip(
+    id: 'workspace-$base-$personalBurden',
+    title: '여행 workspace-$base-$personalBurden',
+    startDate: '2026-01-01',
+    endDate: '2026-01-02',
+    description: description,
+    baseCurrency: base,
+  ),
   members: [
     TripMember(id: userId, name: '나', role: 'member', status: 'accepted'),
     const TripMember(

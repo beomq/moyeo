@@ -1,9 +1,63 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
+import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
+import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+sealed class AppleAuthenticationResult {
+  const AppleAuthenticationResult();
+}
+
+class AppleAuthenticated extends AppleAuthenticationResult {
+  const AppleAuthenticated({
+    required this.userId,
+    required this.profileNameOutcome,
+  });
+
+  final AppleProfileNameWriteOutcome profileNameOutcome;
+  final String userId;
+}
+
+class AppleAuthenticationCancelled extends AppleAuthenticationResult {
+  const AppleAuthenticationCancelled();
+}
+
+class AppleAuthenticationFailed extends AppleAuthenticationResult {
+  const AppleAuthenticationFailed(this.code);
+
+  final AppleAuthenticationFailureCode code;
+}
 
 class AuthRepository {
-  final SupabaseClient _client = Supabase.instance.client;
+  AuthRepository({
+    SupabaseClient? client,
+    AppleSignInDataSource? appleSignInDataSource,
+    AppleProfileNameWriter? appleProfileNameWriter,
+  }) : this._(
+         client ?? Supabase.instance.client,
+         appleSignInDataSource,
+         appleProfileNameWriter,
+       );
+
+  AuthRepository._(
+    SupabaseClient client,
+    AppleSignInDataSource? appleSignInDataSource,
+    AppleProfileNameWriter? appleProfileNameWriter,
+  ) : _client = client,
+      _appleSignInDataSource =
+          appleSignInDataSource ??
+          AppleSignInDataSource(
+            credentialGateway: SignInWithAppleCredentialGateway(),
+            idTokenAuthenticator: SupabaseAppleIdTokenAuthenticator(client),
+          ),
+      _appleProfileNameWriter =
+          appleProfileNameWriter ??
+          AppleProfileNameWriter(store: SupabaseAppleProfileNameStore(client));
+
+  final AppleProfileNameWriter _appleProfileNameWriter;
+  final AppleSignInDataSource _appleSignInDataSource;
+  final SupabaseClient _client;
 
   // 현재 사용자 세션 가져오기
   Session? get currentSession => _client.auth.currentSession;
@@ -19,7 +73,7 @@ class AuthRepository {
     try {
       await _client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: 'io.moyeo://login-callback',
+        redirectTo: Config.loginCallbackDeepLink,
         authScreenLaunchMode: LaunchMode.externalApplication,
       );
       return const Result.success(true);
@@ -53,7 +107,7 @@ class AuthRepository {
       try {
         await _client.auth.signInWithOAuth(
           OAuthProvider.kakao,
-          redirectTo: 'io.moyeo://login-callback',
+          redirectTo: Config.loginCallbackDeepLink,
           authScreenLaunchMode: LaunchMode.externalApplication,
         );
         return const Result.success(true);
@@ -63,6 +117,47 @@ class AuthRepository {
         return Result.failure(Exception('카카오 로그인 오류: $err'));
       }
     }
+  }
+
+  Future<AppleAuthenticationResult> signInWithApple() async {
+    final nativeResult = await _appleSignInDataSource.authenticate();
+    return switch (nativeResult) {
+      AppleNativeAuthenticated(
+        :final userId,
+        :final givenName,
+        :final familyName,
+      ) =>
+        _persistAppleName(
+          userId: userId,
+          givenName: givenName,
+          familyName: familyName,
+        ),
+      AppleNativeCancelled() => const AppleAuthenticationCancelled(),
+      AppleNativeAuthenticationFailed(:final code) => AppleAuthenticationFailed(
+        code,
+      ),
+    };
+  }
+
+  Future<AppleAuthenticationResult> _persistAppleName({
+    required String userId,
+    required String? givenName,
+    required String? familyName,
+  }) async {
+    AppleProfileNameWriteOutcome profileNameOutcome;
+    try {
+      profileNameOutcome = await _appleProfileNameWriter.writeNameIfMissing(
+        userId: userId,
+        givenName: givenName,
+        familyName: familyName,
+      );
+    } catch (_) {
+      profileNameOutcome = AppleProfileNameWriteOutcome.warningWriteFailed;
+    }
+    return AppleAuthenticated(
+      userId: userId,
+      profileNameOutcome: profileNameOutcome,
+    );
   }
 
   // 로그아웃

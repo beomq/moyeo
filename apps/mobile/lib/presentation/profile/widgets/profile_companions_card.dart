@@ -70,10 +70,10 @@ class ProfileCompanionsCard extends StatelessWidget {
           companions.map((comp) {
             return Container(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.s10),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                    color: AppColors.border,
+                    color: colors.border,
                     width: 0.5,
                     style: BorderStyle.solid,
                   ),
@@ -85,7 +85,7 @@ class ProfileCompanionsCard extends StatelessWidget {
                     avatarUrl: comp.avatarUrl,
                     name: comp.name,
                     radius: 16,
-                    backgroundColor: AppColors.background,
+                    backgroundColor: colors.background,
                     textStyle: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.bold,
                     ),

@@ -49,7 +49,11 @@ class CurrencyUtil {
     required String target,
     required Map<String, double>? rates,
   }) {
-    final perUnit = baseValuePerTarget(base: base, target: target, rates: rates);
+    final perUnit = baseValuePerTarget(
+      base: base,
+      target: target,
+      rates: rates,
+    );
     if (perUnit == null) return '';
     final use100 = perUnit < 10;
     final unitLabel = use100 ? '100' : '1';
@@ -60,9 +64,10 @@ class CurrencyUtil {
   /// 천 단위 콤마 + 통화 기호. base가 KRW/JPY면 정수, 그 외엔 소수 2자리.
   static String formatAmount(double amount, String currency) {
     final noDecimal = currency == 'KRW' || currency == 'JPY';
-    final rounded = noDecimal
-        ? amount.roundToDouble()
-        : (amount * 100).roundToDouble() / 100;
+    final rounded =
+        noDecimal
+            ? amount.roundToDouble()
+            : (amount * 100).roundToDouble() / 100;
     final parts = rounded.abs().toStringAsFixed(noDecimal ? 0 : 2).split('.');
     final intPart = parts[0].replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+$)'),

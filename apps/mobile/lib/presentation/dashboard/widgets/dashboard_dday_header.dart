@@ -40,9 +40,8 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
       result.when(
         success: (token) async {
           final inviteLink = Config.tripInviteDeepLink(token);
-          final webInviteLink = Config.tripInviteWebUrl(token);
 
-          await Clipboard.setData(ClipboardData(text: webInviteLink));
+          await Clipboard.setData(ClipboardData(text: inviteLink));
 
           if (mounted) {
             showDialog(
@@ -57,8 +56,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                   title: const Text('초대 링크 복사 완료 🔗'),
                   content: Text(
                     '동행 친구에게 초대 링크가 복사되었습니다.\n\n'
-                    '웹 링크:\n$webInviteLink\n\n'
-                    '앱 딥링크:\n$inviteLink',
+                    '앱 초대 링크:\n$inviteLink',
                   ),
                   actions: [
                     TextButton(
@@ -166,7 +164,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
           ),
           Gaps.h16,
           SizedBox(
-            height: 90,
+            height: 104,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: widget.workspace.members.length,
@@ -428,7 +426,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                side: BorderSide(color: Colors.grey.shade300),
+                                side: BorderSide(color: colors.border),
                               ),
                               child: Text(
                                 '취소',

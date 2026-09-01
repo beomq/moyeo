@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/screens/trip_dashboard_tab.dart';
@@ -14,7 +14,6 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
-import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class TripWorkspaceScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -74,8 +73,24 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
     final workspaceState = ref.watch(
       currentUserTripWorkspaceProvider(widget.tripId),
     );
+    final retainedWorkspace =
+        ref.watch(currentUserWorkspaceMemoProvider(widget.tripId))?.workspace;
+    final displayState = workspaceState.when(
+      initial: () => const TripWorkspaceState.initial(),
+      loading:
+          () =>
+              retainedWorkspace == null
+                  ? const TripWorkspaceState.loading()
+                  : TripWorkspaceState.success(retainedWorkspace),
+      success: TripWorkspaceState.success,
+      error:
+          (message) =>
+              retainedWorkspace == null
+                  ? TripWorkspaceState.error(message)
+                  : TripWorkspaceState.success(retainedWorkspace),
+    );
 
-    return workspaceState.when(
+    return displayState.when(
       initial: () => const Scaffold(body: Center(child: LoadingIndicator())),
       loading:
           () => const Scaffold(
@@ -109,12 +124,6 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
           dDayText = 'D-$diff';
         }
 
-        final currentUserId = ref.watch(currentUserProvider)?.id;
-        final memo =
-            ref.watch(currentUserWorkspaceMemoProvider(widget.tripId)) ??
-            WorkspaceMemo(workspace);
-        final isOwner = memo.isOwner(currentUserId);
-
         return Scaffold(
           backgroundColor: colors.background,
           body: AdaptiveLayoutBuilder(
@@ -138,7 +147,6 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                         WorkspaceSliverHeader(
                           workspace: workspace,
                           dDayText: dDayText,
-                          isOwner: isOwner,
                           scrollController: _scrollController,
                           selectedIndex: _selectedIndex,
                           onTabSelected: (index) {

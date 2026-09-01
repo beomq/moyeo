@@ -70,7 +70,7 @@ class TripListViewModel extends Notifier<TripListState> {
       }
     }
 
-    mainTrip ??= trips.first;
+    mainTrip ??= _emptyTrip;
 
     final upcomingList =
         trips.where((t) {

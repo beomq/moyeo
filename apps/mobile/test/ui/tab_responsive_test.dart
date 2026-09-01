@@ -1,20 +1,60 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
+import 'package:moyeo/presentation/dashboard/screens/trip_dashboard_tab.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
+import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart';
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_filter_chips.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_item_card.dart';
+import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
+import 'package:moyeo/presentation/shopping/viewmodels/shopping_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
 import 'package:moyeo/core/constants.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  test('navigation copy migration retains category and role terminology', () {
+    expect(PlaceCategory.shopping.label, '쇼핑');
+    expect(placeCategoryLabel('shopping'), '쇼핑');
+    expect(TripRole.owner.label, '여행장');
+    expect(TripRole.editor.label, '메이트');
+    expect(TripRole.viewer.label, '게스트');
+  });
+
+  testWidgets(
+    '[RED:approved_navigation_copy_missing] workspace wishlist label opens index-4 shopping behavior',
+    (tester) async {
+      await tester.pumpResponsive(
+        width: 390,
+        child: ProviderScope(
+          overrides: [
+            shoppingListViewModelProvider.overrideWith(
+              _TestShoppingListViewModel.new,
+            ),
+          ],
+          child: const _WorkspaceNavigationHarness(),
+        ),
+      );
+
+      await tester.tap(find.text('위시리스트'));
+      await tester.pump();
+
+      expect(find.text('쇼핑 목록이 비어있습니다.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('photo grid chooses more columns as content width grows', () {
     expect(photoGridCrossAxisCountForWidth(288), 2);
     expect(photoGridCrossAxisCountForWidth(625), 5);
@@ -99,6 +139,55 @@ void main() {
 
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('dashboard weather and FX cards keep the same height', (
+    tester,
+  ) async {
+    await tester.pumpResponsive(
+      width: 390,
+      child: const DashboardSummaryCards(
+        state: TripDashboardState(
+          weatherLoading: true,
+          ratesLoading: false,
+          userBaseCurrency: 'KRW',
+          targetCurrency: 'JPY',
+          rates: {'KRW': 1, 'JPY': 0.11},
+        ),
+        trip: _trip,
+        stacked: false,
+      ),
+    );
+
+    await tester.pump();
+    expect(
+      tester.getSize(find.byType(DashboardWeatherCard)).height,
+      tester.getSize(find.byType(DashboardFxCalculatorCard)).height,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dashboard member summary keeps names visible without overflow', (
+    tester,
+  ) async {
+    await tester.pumpResponsive(
+      width: 320,
+      child: ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => _dashboardOwner),
+        ],
+        child: DashboardDdayHeader(
+          workspace: _workspace(scheduleVotes: const []),
+        ),
+      ),
+    );
+
+    final memberName = tester.widget<Text>(find.text(_owner.name));
+    expect(
+      memberName.style?.color,
+      lightTheme.extension<AppColorsExtension>()!.textPrimary,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('schedule timeline card keeps content bounded on mini width', (
@@ -190,6 +279,14 @@ const _owner = TripMember(
   status: 'accepted',
 );
 
+const _dashboardOwner = User(
+  id: 'owner',
+  appMetadata: <String, dynamic>{},
+  userMetadata: <String, dynamic>{},
+  aud: 'authenticated',
+  createdAt: '2026-07-01T00:00:00Z',
+);
+
 const _schedule = ScheduleItem(
   id: 'schedule',
   tripId: 'trip',
@@ -213,6 +310,53 @@ TripWorkspace _workspace({required List<ScheduleVote> scheduleVotes}) {
     scheduleVotes: scheduleVotes,
     shoppingItems: const [],
   );
+}
+
+class _TestShoppingListViewModel extends ShoppingListViewModel {
+  @override
+  List<ShoppingItem> build(String arg) => const [];
+
+  @override
+  void initialize(List<ShoppingItem> items) {
+    state = items;
+  }
+}
+
+class _WorkspaceNavigationHarness extends StatefulWidget {
+  const _WorkspaceNavigationHarness();
+
+  @override
+  State<_WorkspaceNavigationHarness> createState() =>
+      _WorkspaceNavigationHarnessState();
+}
+
+class _WorkspaceNavigationHarnessState
+    extends State<_WorkspaceNavigationHarness> {
+  var _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        WorkspaceTabBar(
+          selectedIndex: _selectedIndex,
+          onTabSelected: (index) {
+            setState(() {
+              _selectedIndex = index;
+            });
+          },
+        ),
+        Expanded(
+          child:
+              _selectedIndex == 4
+                  ? TripShoppingTab(
+                    workspace: _workspace(scheduleVotes: const []),
+                  )
+                  : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
 }
 
 extension on WidgetTester {

@@ -11,6 +11,8 @@ class GoRouterRefreshStream extends ChangeNotifier {
 
   late final StreamSubscription<dynamic> _subscription;
 
+  void refresh() => notifyListeners();
+
   @override
   void dispose() {
     _subscription.cancel();

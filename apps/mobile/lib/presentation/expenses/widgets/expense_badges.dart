@@ -24,7 +24,11 @@ class ExpenseBadges extends StatelessWidget {
 }
 
 class ExpenseUsageBadge extends StatelessWidget {
-  const ExpenseUsageBadge({super.key, required this.expense, this.compact = true});
+  const ExpenseUsageBadge({
+    super.key,
+    required this.expense,
+    this.compact = true,
+  });
 
   final Expense expense;
   final bool compact;
@@ -45,7 +49,11 @@ class ExpenseUsageBadge extends StatelessWidget {
 }
 
 class ExpenseVisibilityBadge extends StatelessWidget {
-  const ExpenseVisibilityBadge({super.key, required this.expense, this.compact = true});
+  const ExpenseVisibilityBadge({
+    super.key,
+    required this.expense,
+    this.compact = true,
+  });
 
   final Expense expense;
   final bool compact;
@@ -85,7 +93,10 @@ class _ExpenseBadge extends StatelessWidget {
     return Semantics(
       label: label,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.s6, vertical: vertical),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.s6,
+          vertical: vertical,
+        ),
         decoration: BoxDecoration(
           color: background,
           borderRadius: AppDecorations.borderSmall,

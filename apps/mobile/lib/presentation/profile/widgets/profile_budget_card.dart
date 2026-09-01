@@ -46,7 +46,7 @@ class ProfileBudgetCard extends StatelessWidget {
                   '내가 부담한 누적 여행비',
                   style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textSecondary,
+                    color: AppColors.of(context).textSecondary,
                   ),
                 ),
               ),
@@ -66,6 +66,18 @@ class ProfileBudgetCard extends StatelessWidget {
             '정산 배분액과 내 비공개 경비 합산 · 입금/공금/미배분 제외',
             style: AppTextStyles.caption,
           ),
+          if (stats.fallbackCurrencies.isNotEmpty) ...[
+            Gaps.h4,
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                '일부 환율은 기준 환율로 계산됨',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.of(context).textSecondary,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

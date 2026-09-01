@@ -2,11 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/lifecycle_response.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/core/util/photo_pipeline.dart';
 import 'package:moyeo/data/mappers/expense_mapper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+
+part 'trip_invite_repository.dart';
 
 typedef CurrentUserIdReader = String? Function();
 
@@ -84,16 +87,12 @@ class TripRepository {
     String tripId,
   ) async {
     try {
-      final List<dynamic> memberRows = await _client
-          .from('trip_members')
-          .select('*, profiles(name, email, avatar_url)')
-          .eq('trip_id', tripId)
-          .eq('status', 'accepted');
+      final memberRows = await _loadAcceptedTripMemberRows(tripId);
 
       final avatarPaths = <String>[];
       for (final row in memberRows) {
-        final profile = row['profiles'] as Map<String, dynamic>?;
-        final rawAvatar = profile?['avatar_url'] as String?;
+        final display = row['member_display'] as Map<String, dynamic>?;
+        final rawAvatar = display?['avatar_url'] as String?;
         final norm = normalizeAvatarPath(rawAvatar);
         if (norm != null) {
           avatarPaths.add(norm);
@@ -102,9 +101,7 @@ class TripRepository {
 
       final signedUrls = await _createSignedUrls(avatarPaths);
       final members =
-          memberRows
-              .map((row) => _mapMember(row as Map<String, dynamic>, signedUrls))
-              .toList();
+          memberRows.map((row) => _mapMember(row, signedUrls)).toList();
       return Result.success(members);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('여행 멤버 조회 실패: ${e.message}'));
@@ -193,11 +190,7 @@ class TripRepository {
       // Supabase 병렬 쿼리 실행
       final results = await Future.wait<dynamic>([
         _client.from('trips').select('*').eq('id', tripId).maybeSingle(),
-        _client
-            .from('trip_members')
-            .select('*, profiles(name, email, avatar_url)')
-            .eq('trip_id', tripId)
-            .eq('status', 'accepted'),
+        _loadAcceptedTripMemberRows(tripId),
         _client
             .from('places')
             .select('*')
@@ -278,8 +271,8 @@ class TripRepository {
 
       // 아바타 경로 수집
       for (final row in memberRows) {
-        final profile = row['profiles'] as Map<String, dynamic>?;
-        final rawAvatar = profile?['avatar_url'] as String?;
+        final display = row['member_display'] as Map<String, dynamic>?;
+        final rawAvatar = display?['avatar_url'] as String?;
         final norm = normalizeAvatarPath(rawAvatar);
         if (norm != null) {
           avatarPaths.add(norm);
@@ -517,7 +510,8 @@ class TripRepository {
     List<String> paths, {
     String bucket = 'trip-assets',
   }) async {
-    final uniquePaths = paths.toSet().toList();
+    final uniquePaths =
+        paths.where((path) => path.trim().isNotEmpty).toSet().toList();
     if (uniquePaths.isEmpty) return {};
 
     final storage = _client.storage.from(bucket);
@@ -553,19 +547,47 @@ class TripRepository {
     );
   }
 
+  Future<List<Map<String, dynamic>>> _loadAcceptedTripMemberRows(
+    String tripId,
+  ) async {
+    final responses = await Future.wait<dynamic>([
+      _client
+          .from('trip_members')
+          .select('user_id,role,status')
+          .eq('trip_id', tripId)
+          .eq('status', 'accepted'),
+      _client.rpc('list_trip_member_displays', params: {'p_trip_id': tripId}),
+    ]);
+    final memberRows = responses[0] as List<dynamic>;
+    final displayRows = responses[1] as List<dynamic>;
+    final displaysByUserId = <String, Map<String, dynamic>>{};
+    for (final row in displayRows) {
+      final display = row as Map<String, dynamic>;
+      displaysByUserId[display['id'] as String] = display;
+    }
+
+    return memberRows.map((row) {
+      final member = row as Map<String, dynamic>;
+      return {
+        ...member,
+        'member_display': displaysByUserId[member['user_id'] as String],
+      };
+    }).toList();
+  }
+
   TripMember _mapMember(
     Map<String, dynamic> row,
     Map<String, String> signedUrls,
   ) {
-    final profile = row['profiles'] as Map<String, dynamic>?;
-    final rawAvatar = profile?['avatar_url'] as String?;
+    final display = row['member_display'] as Map<String, dynamic>?;
+    final rawAvatar = display?['avatar_url'] as String?;
     final norm = normalizeAvatarPath(rawAvatar);
     final signedAvatar = (norm != null) ? signedUrls[norm] : null;
     final avatarUrl = signedAvatar ?? rawAvatar;
 
     return TripMember(
       id: row['user_id'] as String,
-      name: profile?['name'] ?? profile?['email'] ?? '여행 멤버',
+      name: display?['name'] as String? ?? '여행 멤버',
       avatarUrl: avatarUrl,
       role: row['role'] as String,
       status: row['status'] as String,
@@ -1161,21 +1183,40 @@ class TripRepository {
     String placeId,
   ) async {
     try {
-      final List<dynamic> data = await _client
-          .from('place_ratings')
-          .select('user_id, rating, profiles(name, avatar_url)')
-          .eq('place_id', placeId);
+      final Map<String, dynamic>? place =
+          await _client
+              .from('places')
+              .select('trip_id')
+              .eq('id', placeId)
+              .maybeSingle();
+      final tripId = place?['trip_id'] as String?;
+      if (tripId == null || tripId.isEmpty) {
+        return Result.failure(Exception('장소를 찾을 수 없거나 접근 권한이 없습니다.'));
+      }
+
+      final responses = await Future.wait<dynamic>([
+        _client
+            .from('place_ratings')
+            .select('user_id, rating')
+            .eq('place_id', placeId),
+        _client.rpc('list_trip_member_displays', params: {'p_trip_id': tripId}),
+      ]);
+      final data = responses[0] as List<dynamic>;
+      final displayRows = responses[1] as List<dynamic>;
+      final displaysByUserId = <String, Map<String, dynamic>>{};
+      for (final row in displayRows) {
+        final display = row as Map<String, dynamic>;
+        displaysByUserId[display['id'] as String] = display;
+      }
 
       final ratings =
           data.map((row) {
-            final profilesMap = row['profiles'] as Map<String, dynamic>?;
-            final name = profilesMap?['name'] as String? ?? '동행자';
-            final avatarUrl = profilesMap?['avatar_url'] as String? ?? '';
+            final display = displaysByUserId[row['user_id'] as String?];
             return PlaceRating(
               userId: row['user_id'] as String? ?? '',
               rating: row['rating'] as int? ?? 0,
-              name: name,
-              avatarUrl: avatarUrl,
+              name: display?['name'] as String? ?? '',
+              avatarUrl: display?['avatar_url'] as String? ?? '',
             );
           }).toList();
 
@@ -1871,6 +1912,10 @@ class TripRepository {
     String searchQuery,
   ) async {
     try {
+      final session = _client.auth.currentSession;
+      if (session == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
       final response = await _client.functions.invoke(
         'google-places',
         queryParameters: {'action': 'search'},
@@ -1878,8 +1923,24 @@ class TripRepository {
         headers: {'Content-Type': 'application/json'},
       );
 
-      if (response.data != null && response.data['results'] != null) {
-        return Result.success(response.data['results'] as List<dynamic>);
+      final data = response.data;
+      if (data is Map<String, dynamic> && data['results'] is List<dynamic>) {
+        final photoHeaders = <String, String>{
+          'Authorization': 'Bearer ${session.accessToken}',
+          'apikey': Config.supabaseAnonKey,
+        };
+        final results =
+            (data['results'] as List<dynamic>)
+                .whereType<Map<String, dynamic>>()
+                .map(
+                  (item) => <String, dynamic>{
+                    ...item,
+                    if (item['photoUrl'] is String)
+                      '_photoHeaders': photoHeaders,
+                  },
+                )
+                .toList();
+        return Result.success(results);
       }
       return const Result.success([]);
     } catch (e) {
@@ -1887,23 +1948,58 @@ class TripRepository {
     }
   }
 
-  // 멤버 역할(권한) 수정 API
-  Future<Result<void, Exception>> updateMemberRole({
+  // 멤버 역할(권한) 수정 API — compare-and-set with row confirmation
+  Future<MemberRoleCasResult> compareAndSetMemberRole({
     required String tripId,
     required String userId,
     required String role,
   }) async {
     try {
-      await _client
-          .from('trip_members')
-          .update({'role': role})
-          .eq('trip_id', tripId)
-          .eq('user_id', userId);
-      return const Result.success(null);
+      final row =
+          await _client
+              .from('trip_members')
+              .update({'role': role})
+              .eq('trip_id', tripId)
+              .eq('user_id', userId)
+              .select('user_id,role')
+              .maybeSingle();
+      if (row != null && row['role'] == role) {
+        return const MemberRoleCasResult.applied();
+      }
+      // successful-null: row not returned — recheck target
+      return const MemberRoleCasResult.needsRecheck();
     } on PostgrestException catch (e) {
-      return Result.failure(Exception('멤버 역할 수정 실패: ${e.message}'));
+      return MemberRoleCasResult.terminal(
+        Exception('멤버 역할 수정 실패: ${e.message}'),
+      );
     } catch (e) {
-      return Result.failure(Exception('멤버 역할 수정 중 오류 발생: $e'));
+      return MemberRoleCasResult.terminal(Exception('멤버 역할 수정 중 오류 발생: $e'));
+    }
+  }
+
+  /// Reads the current role of a member for reconciliation after ambiguous CAS.
+  Future<MemberRoleReadResult> readMemberRole({
+    required String tripId,
+    required String userId,
+  }) async {
+    try {
+      final row =
+          await _client
+              .from('trip_members')
+              .select('user_id,role')
+              .eq('trip_id', tripId)
+              .eq('user_id', userId)
+              .maybeSingle();
+      if (row == null) {
+        return const MemberRoleReadResult.missing();
+      }
+      return MemberRoleReadResult.found(row['role'] as String);
+    } on PostgrestException catch (e) {
+      return MemberRoleReadResult.terminal(
+        Exception('멤버 역할 확인 실패: ${e.message}'),
+      );
+    } catch (e) {
+      return MemberRoleReadResult.terminal(Exception('멤버 역할 확인 중 오류 발생: $e'));
     }
   }
 
@@ -1923,6 +2019,24 @@ class TripRepository {
       return Result.failure(Exception('여행 나가기 실패: ${e.message}'));
     } catch (e) {
       return Result.failure(Exception('여행 나가기 중 오류 발생: $e'));
+    }
+  }
+
+  Future<Result<void, Exception>> removeMember({
+    required String tripId,
+    required String userId,
+  }) async {
+    try {
+      await _client
+          .from('trip_members')
+          .delete()
+          .eq('trip_id', tripId)
+          .eq('user_id', userId);
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('멤버 내보내기 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('멤버 내보내기 중 오류 발생: $e'));
     }
   }
 
@@ -2006,36 +2120,6 @@ class TripRepository {
       return Result.failure(Exception('여행 정보 업데이트 실패: ${e.message}'));
     } catch (e) {
       return Result.failure(Exception('여행 정보 업데이트 중 오류 발생: $e'));
-    }
-  }
-
-  // 초대 링크 생성을 위한 DB Insert
-  Future<Result<String, Exception>> createTripInvite({
-    required String tripId,
-    required String role,
-  }) async {
-    try {
-      final currentUserId = _client.auth.currentUser?.id;
-      if (currentUserId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
-      }
-      final response =
-          await _client
-              .from('trip_invites')
-              .insert({
-                'trip_id': tripId,
-                'role': role,
-                'created_by': currentUserId,
-              })
-              .select('token')
-              .single();
-
-      final token = response['token'] as String;
-      return Result.success(token);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('초대 링크 생성 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('초대 링크 생성 중 오류 발생: $e'));
     }
   }
 
@@ -2196,4 +2280,63 @@ String? normalizeAvatarPath(String? stored) {
     return null;
   }
   return stored;
+}
+
+/// Outcome of a compare-and-set member role mutation.
+sealed class MemberRoleCasResult {
+  const MemberRoleCasResult();
+
+  /// Update returned exactly one row with the requested role.
+  const factory MemberRoleCasResult.applied() = MemberRoleCasApplied;
+
+  /// Update returned null — target must be rechecked.
+  const factory MemberRoleCasResult.needsRecheck() = MemberRoleCasNeedsRecheck;
+
+  /// RLS/network/auth failure — terminal, no retry.
+  const factory MemberRoleCasResult.terminal(Exception error) =
+      MemberRoleCasTerminal;
+}
+
+final class MemberRoleCasApplied extends MemberRoleCasResult {
+  const MemberRoleCasApplied();
+}
+
+final class MemberRoleCasNeedsRecheck extends MemberRoleCasResult {
+  const MemberRoleCasNeedsRecheck();
+}
+
+final class MemberRoleCasTerminal extends MemberRoleCasResult {
+  const MemberRoleCasTerminal(this.error);
+
+  final Exception error;
+}
+
+/// Outcome of reading a member's current role for reconciliation.
+sealed class MemberRoleReadResult {
+  const MemberRoleReadResult();
+
+  const factory MemberRoleReadResult.found(String role) = MemberRoleReadFound;
+
+  /// Target row absent — member missing or invisible.
+  const factory MemberRoleReadResult.missing() = MemberRoleReadMissing;
+
+  /// Read failed — terminal.
+  const factory MemberRoleReadResult.terminal(Exception error) =
+      MemberRoleReadTerminal;
+}
+
+final class MemberRoleReadFound extends MemberRoleReadResult {
+  const MemberRoleReadFound(this.role);
+
+  final String role;
+}
+
+final class MemberRoleReadMissing extends MemberRoleReadResult {
+  const MemberRoleReadMissing();
+}
+
+final class MemberRoleReadTerminal extends MemberRoleReadResult {
+  const MemberRoleReadTerminal(this.error);
+
+  final Exception error;
 }

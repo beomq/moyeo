@@ -21,7 +21,7 @@ class OcrParser {
     "amount",
     "合計",
     "税込",
-    "お会計"
+    "お会計",
   ];
 
   static List<String> _normalizedLines(String text) {
@@ -76,7 +76,9 @@ class OcrParser {
   static double? _parseTotalAmount(List<String> lines) {
     for (final line in lines) {
       final lower = line.toLowerCase();
-      final hasKeyword = totalKeywords.any((kw) => lower.contains(kw.toLowerCase()));
+      final hasKeyword = totalKeywords.any(
+        (kw) => lower.contains(kw.toLowerCase()),
+      );
       if (hasKeyword) {
         final val = _parseMoneyValue(line);
         if (val != null) {
@@ -86,7 +88,9 @@ class OcrParser {
     }
 
     // fallback: filter out lines with date, and find max money in rest
-    final nonDateLines = lines.where((line) => _parseDateCandidate(line) == null).join('\n');
+    final nonDateLines = lines
+        .where((line) => _parseDateCandidate(line) == null)
+        .join('\n');
     return _parseMoneyValue(nonDateLines);
   }
 

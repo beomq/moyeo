@@ -1,0 +1,49 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'materializes only client-safe defines for a normal development launch',
+    () async {
+      final tempDirectory = await Directory.systemTemp.createTemp(
+        'moyeo-client-config-',
+      );
+      addTearDown(() => tempDirectory.delete(recursive: true));
+      final source = File('${tempDirectory.path}/source.env');
+      final output = File('${tempDirectory.path}/client-config.json');
+      await source.writeAsString('''
+NEXT_PUBLIC_SUPABASE_URL=https://fixture.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_fixture_key
+SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
+''');
+
+      final result = await Process.run('.fvm/flutter_sdk/bin/dart', <String>[
+        'scripts/dev/materialize_client_config.dart',
+        '--source',
+        source.path,
+        '--output',
+        output.path,
+      ]);
+
+      expect(
+        result.exitCode,
+        0,
+        reason: 'development config should be materialized: ${result.stderr}',
+      );
+      final decoded = jsonDecode(await output.readAsString());
+      expect(decoded, <String, Object>{
+        'NEXT_PUBLIC_SUPABASE_URL': 'https://fixture.supabase.co',
+        'NEXT_PUBLIC_SUPABASE_ANON_KEY': 'sb_publishable_fixture_key',
+        'MOYEO_NATIVE_SCHEME': 'com.beomseok.moyeo',
+      });
+      expect(
+        await output.readAsString(),
+        isNot(contains('SUPABASE_SERVICE_ROLE_KEY')),
+      );
+      expect(result.stdout, isNot(contains('fixture.supabase.co')));
+      expect(result.stdout, isNot(contains('sb_publishable_fixture_key')));
+    },
+  );
+}

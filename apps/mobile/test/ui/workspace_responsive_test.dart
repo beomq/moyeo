@@ -5,6 +5,7 @@ import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/trip_list/widgets/main_trip_card.dart';
@@ -59,6 +60,24 @@ void main() {
     expect(tester.getSize(find.byType(WorkspaceTabBar)).width, 673);
   });
 
+  testWidgets('workspace tab index 4 keeps shopping-list behavior', (
+    tester,
+  ) async {
+    await tester.pumpResponsive(
+      const _WorkspaceTabSelectionHarness(),
+      width: 390,
+    );
+
+    final tabBarRect = tester.getRect(find.byType(WorkspaceTabBar));
+    await tester.tapAt(
+      Offset(tabBarRect.left + tabBarRect.width * 0.9, tabBarRect.center.dy),
+    );
+    await tester.pump();
+
+    expect(find.text('shopping-list-behavior'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('WorkspaceSliverHeader uses constrained tablet width', (
     tester,
   ) async {
@@ -103,6 +122,40 @@ const _workspace = TripWorkspace(
   shoppingItems: [],
 );
 
+class _WorkspaceTabSelectionHarness extends StatefulWidget {
+  const _WorkspaceTabSelectionHarness();
+
+  @override
+  State<_WorkspaceTabSelectionHarness> createState() =>
+      _WorkspaceTabSelectionHarnessState();
+}
+
+class _WorkspaceTabSelectionHarnessState
+    extends State<_WorkspaceTabSelectionHarness> {
+  var _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        WorkspaceTabBar(
+          selectedIndex: _selectedIndex,
+          onTabSelected: (index) {
+            setState(() {
+              _selectedIndex = index;
+            });
+          },
+        ),
+        Text(
+          _selectedIndex == 4
+              ? 'shopping-list-behavior'
+              : 'tab-$_selectedIndex-behavior',
+        ),
+      ],
+    );
+  }
+}
+
 class _WorkspaceHeaderHarness extends StatefulWidget {
   const _WorkspaceHeaderHarness({required this.workspace});
 
@@ -131,7 +184,6 @@ class _WorkspaceHeaderHarnessState extends State<_WorkspaceHeaderHarness> {
         WorkspaceSliverHeader(
           workspace: widget.workspace,
           dDayText: 'D-8',
-          isOwner: true,
           scrollController: _scrollController,
           selectedIndex: _selectedIndex,
           onTabSelected: (index) {
@@ -174,6 +226,8 @@ extension on WidgetTester {
     return pumpWidget(
       ProviderScope(
         overrides: [
+          currentUserProvider.overrideWith((ref) => null),
+          currentWorkspaceViewerProvider.overrideWith((ref) => null),
           tripListViewModelProvider.overrideWith(_TestTripListViewModel.new),
         ],
         child: MaterialApp(

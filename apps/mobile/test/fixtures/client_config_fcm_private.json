@@ -1,0 +1,6 @@
+{
+  "NEXT_PUBLIC_SUPABASE_URL": "https://fixture.supabase.co",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_fixture_key",
+  "MOYEO_NATIVE_SCHEME": "com.beomseok.moyeo",
+  "FCM_PRIVATE_KEY": "synthetic-fcm-private-key-do-not-echo"
+}

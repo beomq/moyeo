@@ -23,7 +23,10 @@ class ExpenseDetailKey {
 }
 
 class ExpenseDetailState {
-  const ExpenseDetailState({this.isSaving = false, this.isEditingSplit = false});
+  const ExpenseDetailState({
+    this.isSaving = false,
+    this.isEditingSplit = false,
+  });
 
   final bool isSaving;
   final bool isEditingSplit;
@@ -54,9 +57,8 @@ class ExpenseDetailViewModel
     final updatedSettled = Map<String, bool>.from(expense.settledSplits)
       ..[memberId] = settled;
     final updatedExpense = expense.copyWith(settledSplits: updatedSettled);
-    final status = isExpenseFullySettled(updatedExpense, members)
-        ? 'settled'
-        : 'unsplit';
+    final status =
+        isExpenseFullySettled(updatedExpense, members) ? 'settled' : 'unsplit';
 
     state = state.copyWith(isSaving: true);
     final result = await ref
@@ -85,8 +87,7 @@ class ExpenseDetailViewModel
   }
 }
 
-final expenseDetailViewModelProvider = NotifierProvider.autoDispose.family<
-  ExpenseDetailViewModel,
-  ExpenseDetailState,
-  ExpenseDetailKey
->(ExpenseDetailViewModel.new);
+final expenseDetailViewModelProvider = NotifierProvider.autoDispose
+    .family<ExpenseDetailViewModel, ExpenseDetailState, ExpenseDetailKey>(
+      ExpenseDetailViewModel.new,
+    );

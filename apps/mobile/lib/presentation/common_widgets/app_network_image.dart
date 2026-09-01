@@ -19,6 +19,7 @@ class AppNetworkImage extends StatelessWidget {
   final Widget? placeholder;
   final Widget? errorWidget;
   final bool fullRes;
+  final Map<String, String>? httpHeaders;
 
   AppNetworkImage({
     super.key,
@@ -29,6 +30,7 @@ class AppNetworkImage extends StatelessWidget {
     this.borderRadius,
     this.placeholder,
     this.errorWidget,
+    this.httpHeaders,
     this.fullRes = false,
   });
 
@@ -42,6 +44,7 @@ class AppNetworkImage extends StatelessWidget {
     this.borderRadius,
     this.placeholder,
     this.errorWidget,
+    this.httpHeaders,
   }) : fullRes = true;
 
   /// [CircleAvatar.backgroundImage]용 프로바이더.
@@ -116,6 +119,7 @@ class AppNetworkImage extends StatelessWidget {
       fit: fit,
       memCacheWidth: cacheWidth,
       memCacheHeight: cacheHeight,
+      httpHeaders: httpHeaders,
       placeholder: placeholder == null ? null : (context, url) => placeholder!,
       errorWidget:
           errorWidget == null ? null : (context, url, error) => errorWidget!,

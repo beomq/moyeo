@@ -2,10 +2,13 @@ import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
+import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
 import 'package:moyeo/data/repositories/receipt_download_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
+import 'package:moyeo/presentation/auth/viewmodels/post_login_registrar.dart';
 
 // 서비스 로케이터 인스턴스 정의
 final sl = GetIt.instance;
@@ -17,7 +20,36 @@ Future<void> initDI() async {
 
   // 2. Repository 의존성 주입
   // AuthRepository와 TripRepository를 싱글톤으로 등록합니다.
-  sl.registerLazySingleton<AuthRepository>(() => AuthRepository());
+  sl.registerLazySingleton<SecureNonceGenerator>(SecureNonceGenerator.new);
+  sl.registerLazySingleton<AppleCredentialGateway>(
+    SignInWithAppleCredentialGateway.new,
+  );
+  sl.registerLazySingleton<AppleIdTokenAuthenticator>(
+    () => SupabaseAppleIdTokenAuthenticator(sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<AppleSignInDataSource>(
+    () => AppleSignInDataSource(
+      nonceGenerator: sl<SecureNonceGenerator>(),
+      credentialGateway: sl<AppleCredentialGateway>(),
+      idTokenAuthenticator: sl<AppleIdTokenAuthenticator>(),
+    ),
+  );
+  sl.registerLazySingleton<AppleProfileNameStore>(
+    () => SupabaseAppleProfileNameStore(sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<AppleProfileNameWriter>(
+    () => AppleProfileNameWriter(store: sl<AppleProfileNameStore>()),
+  );
+  sl.registerLazySingleton<AuthRepository>(
+    () => AuthRepository(
+      client: sl<SupabaseClient>(),
+      appleSignInDataSource: sl<AppleSignInDataSource>(),
+      appleProfileNameWriter: sl<AppleProfileNameWriter>(),
+    ),
+  );
+  sl.registerLazySingleton<PostLoginRegistrar>(
+    PushNotificationPostLoginRegistrar.new,
+  );
   sl.registerLazySingleton<TripRepository>(() => TripRepository());
   sl.registerLazySingleton<ReceiptByteClient>(
     () => SupabaseReceiptByteClient(sl<SupabaseClient>()),

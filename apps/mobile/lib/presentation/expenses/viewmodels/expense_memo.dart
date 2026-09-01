@@ -36,9 +36,8 @@ String buildSettlementMemo({
   fields['payerType'] = expense.payerType;
   fields['payMethod'] = expense.payMethod;
   fields['isDeposit'] = expense.isDeposit;
-  fields['usageType'] = ExpenseUsageX.fromPaymentType(
-    expense.paymentType,
-  ).databaseUsageType;
+  fields['usageType'] =
+      ExpenseUsageX.fromPaymentType(expense.paymentType).databaseUsageType;
   fields['paymentType'] = expense.paymentType;
   fields['splitType'] = expense.splitType;
   fields['excludedMembers'] = expense.excludedMembers;
@@ -58,9 +57,8 @@ String buildSplitMemo({
   fields['payerType'] = expense.payerType;
   fields['payMethod'] = expense.payMethod;
   fields['isDeposit'] = expense.isDeposit;
-  fields['usageType'] = ExpenseUsageX.fromPaymentType(
-    expense.paymentType,
-  ).databaseUsageType;
+  fields['usageType'] =
+      ExpenseUsageX.fromPaymentType(expense.paymentType).databaseUsageType;
   fields['paymentType'] = expense.paymentType;
   fields['splitType'] = splitType;
   fields['excludedMembers'] = excludedMembers;

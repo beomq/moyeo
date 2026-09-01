@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/native_invite_link.dart';
 import 'package:moyeo/core/util/go_router_refresh_stream.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
 import 'package:moyeo/presentation/auth/screens/login_screen.dart';
@@ -15,6 +16,7 @@ import 'package:moyeo/presentation/trip_list/screens/trip_list_screen.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_detail_screen.dart';
 import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart';
 import 'package:moyeo/presentation/schedule/screens/schedule_reorder_screen.dart';
+import 'package:moyeo/presentation/invites/screens/invite_acceptance_screen.dart';
 
 /// Builds a short fade [CustomTransitionPage] for detail/add/edit routes.
 CustomTransitionPage<void> _buildFadePage({
@@ -24,146 +26,224 @@ CustomTransitionPage<void> _buildFadePage({
   return CustomTransitionPage<void>(
     key: key,
     child: child,
-    transitionsBuilder: (
-      context,
-      animation,
-      secondaryAnimation,
-      child,
-    ) {
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return FadeTransition(opacity: animation, child: child);
     },
     transitionDuration: const Duration(milliseconds: 200),
   );
 }
 
-final appRouter = GoRouter(
-  initialLocation: '/',
-  refreshListenable: GoRouterRefreshStream(
-    sl<AuthRepository>().authStateChanges,
-  ),
-  redirect: (context, state) {
-    final loggedIn = sl<AuthRepository>().currentSession != null;
-    final loc = state.matchedLocation;
-    final atLogin = loc == '/login';
-    final atSplash = loc == '/';
-
-    if (atSplash) return null;
-    if (!loggedIn && !atLogin) return '/login';
-    if (loggedIn && atLogin) return '/trips';
+String? _validatedInviteNext(Uri loginUri) {
+  final next = loginUri.queryParameters['next'];
+  if (next == null) return null;
+  final uri = Uri.tryParse(next);
+  if (uri == null ||
+      uri.hasScheme ||
+      uri.hasAuthority ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      uri.pathSegments.length != 2 ||
+      uri.pathSegments.first != 'invite') {
     return null;
-  },
-  routes: [
-    GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
-    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-    GoRoute(
-      path: '/notifications',
-      builder: (context, state) => const NotificationScreen(),
-    ),
-    GoRoute(
-      path: '/profile',
-      builder: (context, state) => const ProfileScreen(),
-    ),
-    GoRoute(
-      path: '/trips',
-      builder: (context, state) => const TripListScreen(),
-      routes: [
-        GoRoute(
-          path: ':tripId',
-          builder: (context, state) {
-            final tripId = state.pathParameters['tripId']!;
-            return TripWorkspaceScreen(tripId: tripId);
-          },
-          routes: [
-            GoRoute(
-              path: 'schedule/add',
-              pageBuilder: (context, state) {
-                final tripId = state.pathParameters['tripId']!;
-                final day = state.uri.queryParameters['day'] ?? '';
-                return _buildFadePage(
-                  key: state.pageKey,
-                  child: AddScheduleScreen(tripId: tripId, initialDay: day),
-                );
-              },
-            ),
-            GoRoute(
-              path: 'schedule/reorder',
-              pageBuilder: (context, state) {
-                final tripId = state.pathParameters['tripId']!;
-                final startDate = state.uri.queryParameters['startDate'] ?? '';
-                final endDate = state.uri.queryParameters['endDate'] ?? '';
-                return _buildFadePage(
-                  key: state.pageKey,
-                  child: ScheduleReorderScreen(
-                    tripId: tripId,
-                    tripStartDate: startDate,
-                    tripEndDate: endDate,
+  }
+  final canonical = Uri(
+    scheme: 'com.beomseok.moyeo',
+    host: 'trips',
+    path: uri.path,
+  );
+  return parseNativeInviteLink(canonical) == null ? null : uri.path;
+}
+
+GoRouter buildAppRouter(
+  AuthRepository repository, {
+  WidgetBuilder? loginBuilder,
+  WidgetBuilder? tripsBuilder,
+}) {
+  final refresh = GoRouterRefreshStream(repository.authStateChanges);
+  var splashReady = false;
+
+  void completeSplash() {
+    if (splashReady) return;
+    splashReady = true;
+    refresh.refresh();
+  }
+
+  return GoRouter(
+    initialLocation: '/',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final loggedIn = repository.currentSession != null;
+      final loc = state.matchedLocation;
+      final atLogin = loc == '/login';
+      final atSplash = loc == '/';
+      final atInvite = loc.startsWith('/invite/');
+
+      if (atInvite &&
+          state.uri.hasScheme &&
+          parseNativeInviteLink(state.uri) == null) {
+        return loggedIn ? '/trips' : '/login';
+      }
+
+      if (atSplash) {
+        if (!splashReady) return null;
+        return loggedIn ? '/trips' : '/login';
+      }
+      if (!loggedIn && !atLogin) {
+        return Uri(
+          path: '/login',
+          queryParameters: {'next': state.uri.path},
+        ).toString();
+      }
+      if (loggedIn && atLogin) {
+        return _validatedInviteNext(state.uri) ?? '/trips';
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => SplashScreen(onReady: completeSplash),
+      ),
+      GoRoute(
+        path: '/login',
+        builder:
+            (context, state) =>
+                loginBuilder?.call(context) ?? const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationScreen(),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: '/invite/:token',
+        builder: (context, state) {
+          final token = state.pathParameters['token'];
+          if (token == null) {
+            return const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.')));
+          }
+          final canonical = Uri(
+            scheme: 'com.beomseok.moyeo',
+            host: 'trips',
+            path: '/invite/$token',
+          );
+          return parseNativeInviteLink(canonical) == null
+              ? const Scaffold(
+                body: Center(child: Text('유효하지 않은 초대 링크입니다.')),
+              )
+              : InviteAcceptanceScreen(token: token);
+        },
+      ),
+      GoRoute(
+        path: '/trips',
+        builder:
+            (context, state) =>
+                tripsBuilder?.call(context) ?? const TripListScreen(),
+        routes: [
+          GoRoute(
+            path: ':tripId',
+            builder: (context, state) {
+              final tripId = state.pathParameters['tripId']!;
+              return TripWorkspaceScreen(tripId: tripId);
+            },
+            routes: [
+              GoRoute(
+                path: 'schedule/add',
+                pageBuilder: (context, state) {
+                  final tripId = state.pathParameters['tripId']!;
+                  final day = state.uri.queryParameters['day'] ?? '';
+                  return _buildFadePage(
+                    key: state.pageKey,
+                    child: AddScheduleScreen(tripId: tripId, initialDay: day),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'schedule/reorder',
+                pageBuilder: (context, state) {
+                  final tripId = state.pathParameters['tripId']!;
+                  final startDate =
+                      state.uri.queryParameters['startDate'] ?? '';
+                  final endDate = state.uri.queryParameters['endDate'] ?? '';
+                  return _buildFadePage(
+                    key: state.pageKey,
+                    child: ScheduleReorderScreen(
+                      tripId: tripId,
+                      tripStartDate: startDate,
+                      tripEndDate: endDate,
+                    ),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'schedule/:scheduleId',
+                pageBuilder: (context, state) {
+                  final tripId = state.pathParameters['tripId']!;
+                  final scheduleId = state.pathParameters['scheduleId']!;
+                  return _buildFadePage(
+                    key: state.pageKey,
+                    child: TripScheduleDetailScreen(
+                      tripId: tripId,
+                      scheduleId: scheduleId,
+                    ),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'expense/add',
+                pageBuilder: (context, state) {
+                  final tripId = state.pathParameters['tripId']!;
+                  final scheduleId = state.uri.queryParameters['scheduleId'];
+                  final expenseId = state.uri.queryParameters['expenseId'];
+                  return _buildFadePage(
+                    key: state.pageKey,
+                    child: AddExpenseScreen(
+                      tripId: tripId,
+                      scheduleId: scheduleId,
+                      expenseId: expenseId,
+                    ),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'expense/:expenseId',
+                pageBuilder: (context, state) {
+                  final tripId = state.pathParameters['tripId']!;
+                  final expenseId = state.pathParameters['expenseId']!;
+                  return _buildFadePage(
+                    key: state.pageKey,
+                    child: ExpenseDetailScreen(
+                      tripId: tripId,
+                      expenseId: expenseId,
+                    ),
+                  );
+                },
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    pageBuilder: (context, state) {
+                      final tripId = state.pathParameters['tripId']!;
+                      final expenseId = state.pathParameters['expenseId']!;
+                      return _buildFadePage(
+                        key: state.pageKey,
+                        child: AddExpenseScreen(
+                          tripId: tripId,
+                          expenseId: expenseId,
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            GoRoute(
-              path: 'schedule/:scheduleId',
-              pageBuilder: (context, state) {
-                final tripId = state.pathParameters['tripId']!;
-                final scheduleId = state.pathParameters['scheduleId']!;
-                return _buildFadePage(
-                  key: state.pageKey,
-                  child: TripScheduleDetailScreen(
-                    tripId: tripId,
-                    scheduleId: scheduleId,
-                  ),
-                );
-              },
-            ),
-            GoRoute(
-              path: 'expense/add',
-              pageBuilder: (context, state) {
-                final tripId = state.pathParameters['tripId']!;
-                final scheduleId = state.uri.queryParameters['scheduleId'];
-                final expenseId = state.uri.queryParameters['expenseId'];
-                return _buildFadePage(
-                  key: state.pageKey,
-                  child: AddExpenseScreen(
-                    tripId: tripId,
-                    scheduleId: scheduleId,
-                    expenseId: expenseId,
-                  ),
-                );
-              },
-            ),
-            GoRoute(
-              path: 'expense/:expenseId',
-              pageBuilder: (context, state) {
-                final tripId = state.pathParameters['tripId']!;
-                final expenseId = state.pathParameters['expenseId']!;
-                return _buildFadePage(
-                  key: state.pageKey,
-                  child: ExpenseDetailScreen(
-                    tripId: tripId,
-                    expenseId: expenseId,
-                  ),
-                );
-              },
-              routes: [
-                GoRoute(
-                  path: 'edit',
-                  pageBuilder: (context, state) {
-                    final tripId = state.pathParameters['tripId']!;
-                    final expenseId = state.pathParameters['expenseId']!;
-                    return _buildFadePage(
-                      key: state.pageKey,
-                      child: AddExpenseScreen(
-                        tripId: tripId,
-                        expenseId: expenseId,
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    ),
-  ],
-);
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+final appRouter = buildAppRouter(sl<AuthRepository>());

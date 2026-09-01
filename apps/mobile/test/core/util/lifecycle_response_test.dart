@@ -10,7 +10,10 @@ void main() {
     test('rejects nonterminal and detail-bearing responses', () {
       expect(isCompletedLifecycleResponse({'status': 'failed'}), isFalse);
       expect(
-        isCompletedLifecycleResponse({'status': 'completed', 'jobId': 'hidden'}),
+        isCompletedLifecycleResponse({
+          'status': 'completed',
+          'jobId': 'hidden',
+        }),
         isFalse,
       );
       expect(isCompletedLifecycleResponse(null), isFalse);

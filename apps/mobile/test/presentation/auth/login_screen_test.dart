@@ -1,0 +1,334 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/presentation/auth/screens/login_screen.dart';
+import 'package:moyeo/presentation/auth/viewmodels/apple_login_viewmodel.dart';
+import 'package:moyeo/presentation/auth/viewmodels/post_login_registrar.dart';
+import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/common_widgets/app_logo.dart';
+
+void main() {
+  group('retained Google/Kakao login characterization', () {
+    testWidgets('Kakao action calls Kakao auth once and surfaces its failure', (
+      tester,
+    ) async {
+      final repository = _CharacterizationAuthRepository();
+      await _pumpLogin(tester, repository);
+
+      await tester.tap(_buttonOfType(ButtonType.kakao));
+      await tester.pumpAndSettle();
+
+      expect(repository.kakaoCalls, 1);
+      expect(repository.googleCalls, 0);
+      expect(find.text('characterized Kakao failure'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Google action calls Google auth once and surfaces its failure',
+      (tester) async {
+        final repository = _CharacterizationAuthRepository();
+        await _pumpLogin(tester, repository);
+
+        await tester.tap(_buttonOfType(ButtonType.google));
+        await tester.pumpAndSettle();
+
+        expect(repository.googleCalls, 1);
+        expect(repository.kakaoCalls, 0);
+        expect(find.text('characterized Google failure'), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets(
+    '[RED:apple_button_or_single_router_missing] renders the official iOS Apple action',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpLogin(
+        tester,
+        _CharacterizationAuthRepository(),
+        appleAvailable: true,
+      );
+
+      expect(find.text('Apple로 계속하기'), findsOneWidget);
+      expect(find.byKey(const Key('apple')), findsOneWidget);
+      expect(_buttonOfType(ButtonType.apple), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('apple'))).height,
+        greaterThanOrEqualTo(44),
+      );
+      expect(
+        tester.getSemantics(find.byKey(const Key('apple'))),
+        matchesSemantics(
+          label: 'Apple로 계속하기',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('owns the exact Apple, Kakao, and Google login copy', (
+    tester,
+  ) async {
+    await _pumpLogin(
+      tester,
+      _CharacterizationAuthRepository(),
+      appleAvailable: true,
+    );
+
+    expect(find.text('Apple로 계속하기'), findsOneWidget);
+    expect(find.text('카카오로 계속하기'), findsOneWidget);
+    expect(find.text('Google로 계속하기'), findsOneWidget);
+    expect(find.text('카카오톡으로 시작하기'), findsNothing);
+    expect(find.text('Google 계정으로 시작하기'), findsNothing);
+  });
+
+  testWidgets('uses branded provider marks instead of generic Material icons', (
+    tester,
+  ) async {
+    await _pumpLogin(
+      tester,
+      _CharacterizationAuthRepository(),
+      appleAvailable: true,
+    );
+
+    expect(find.byIcon(Icons.flight_takeoff_rounded), findsNothing);
+    expect(find.byIcon(Icons.chat_bubble), findsNothing);
+    expect(find.byIcon(Icons.g_mobiledata), findsNothing);
+    expect(find.byType(AppLogo), findsOneWidget);
+  });
+
+  testWidgets('uses one typography scale across every social login action', (
+    tester,
+  ) async {
+    await _pumpLogin(
+      tester,
+      _CharacterizationAuthRepository(),
+      appleAvailable: true,
+    );
+
+    for (final label in const [
+      '카카오로 계속하기',
+      'Google로 계속하기',
+      'Apple로 계속하기',
+    ]) {
+      final text = tester.widget<Text>(find.text(label));
+      expect(text.style?.fontSize, 16, reason: '$label font size');
+      expect(text.style?.fontWeight, FontWeight.w600, reason: '$label weight');
+    }
+  });
+
+  testWidgets('renders the official Moyeo wordmark asset', (tester) async {
+    await _pumpLogin(tester, _CharacterizationAuthRepository());
+
+    expect(find.byKey(const Key('moyeo-official-wordmark')), findsOneWidget);
+    expect(find.byKey(const Key('moyeo-brand-mark')), findsNothing);
+  });
+
+  for (final theme in [lightTheme, darkTheme]) {
+    testWidgets(
+      'login surface follows ${theme.brightness.name} theme without losing provider copy',
+      (tester) async {
+        await _pumpLogin(
+          tester,
+          _CharacterizationAuthRepository(),
+          appleAvailable: true,
+          theme: theme,
+        );
+
+        expect(find.text('Apple로 계속하기'), findsOneWidget);
+        expect(find.text('카카오로 계속하기'), findsOneWidget);
+        expect(find.text('Google로 계속하기'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('hides the Apple control outside the overrideable iOS surface', (
+    tester,
+  ) async {
+    await _pumpLogin(
+      tester,
+      _CharacterizationAuthRepository(),
+      appleAvailable: false,
+    );
+
+    expect(find.byKey(const Key('apple')), findsNothing);
+    expect(_buttonOfType(ButtonType.apple), findsNothing);
+    expect(find.text('카카오로 계속하기'), findsOneWidget);
+    expect(find.text('Google로 계속하기'), findsOneWidget);
+  });
+
+  testWidgets(
+    'keeps one request in flight, disables every action, and cancels quietly',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final appleResult = Completer<AppleAuthenticationResult>();
+      final repository = _CharacterizationAuthRepository(
+        appleHandler: () => appleResult.future,
+      );
+      await _pumpLogin(tester, repository, appleAvailable: true);
+
+      await tester.tap(find.byKey(const Key('apple')));
+      await tester.tap(find.byKey(const Key('apple')));
+      await tester.pump();
+
+      expect(repository.appleCalls, 1);
+      expect(find.text('Apple 로그인 중'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester.widget<CustomButton>(_buttonOfType(ButtonType.apple)).enabled,
+        isFalse,
+      );
+      expect(
+        tester.widget<CustomButton>(_buttonOfType(ButtonType.kakao)).enabled,
+        isFalse,
+      );
+      expect(
+        tester.widget<CustomButton>(_buttonOfType(ButtonType.google)).enabled,
+        isFalse,
+      );
+      expect(
+        tester.getSemantics(find.byKey(const Key('apple'))),
+        matchesSemantics(
+          label: 'Apple 로그인 중',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+
+      appleResult.complete(const AppleAuthenticationCancelled());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apple로 계속하기'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(repository.appleCalls, 1);
+      semantics.dispose();
+    },
+  );
+
+  for (final code in AppleAuthenticationFailureCode.values) {
+    testWidgets('maps ${code.name} to the same sanitized Apple failure', (
+      tester,
+    ) async {
+      final repository = _CharacterizationAuthRepository(
+        appleHandler: () async => AppleAuthenticationFailed(code),
+      );
+      await _pumpLogin(tester, repository, appleAvailable: true);
+
+      await tester.tap(find.byKey(const Key('apple')));
+      await tester.pump();
+
+      expect(find.text(appleLoginFailureMessage), findsOneWidget);
+      expect(find.textContaining(code.name), findsNothing);
+      expect(find.text('Apple로 계속하기'), findsOneWidget);
+    });
+  }
+
+  testWidgets('redacts unexpected Apple exceptions from user feedback', (
+    tester,
+  ) async {
+    final repository = _CharacterizationAuthRepository(
+      appleHandler:
+          () =>
+              throw StateError(
+                'identityToken=private-token rawNonce=private-nonce',
+              ),
+    );
+    await _pumpLogin(tester, repository, appleAvailable: true);
+
+    await tester.tap(find.byKey(const Key('apple')));
+    await tester.pump();
+
+    expect(find.text(appleLoginFailureMessage), findsOneWidget);
+    expect(find.textContaining('private-token'), findsNothing);
+    expect(find.textContaining('private-nonce'), findsNothing);
+  });
+}
+
+Finder _buttonOfType(ButtonType type) => find.byWidgetPredicate(
+  (widget) => widget is CustomButton && widget.type == type,
+);
+
+Future<void> _pumpLogin(
+  WidgetTester tester,
+  AuthRepository repository, {
+  bool appleAvailable = false,
+  PostLoginRegistrar? registrar,
+  ThemeData? theme,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(repository),
+        postLoginRegistrarProvider.overrideWithValue(
+          registrar ?? _RecordingPostLoginRegistrar(),
+        ),
+        appleLoginAvailabilityProvider.overrideWithValue(
+          _FixedAppleLoginAvailability(appleAvailable),
+        ),
+      ],
+      child: MaterialApp(theme: theme ?? lightTheme, home: const LoginScreen()),
+    ),
+  );
+}
+
+class _CharacterizationAuthRepository extends AuthRepository {
+  _CharacterizationAuthRepository({this.appleHandler})
+    : super(
+        client: SupabaseClient(
+          'https://characterization.invalid',
+          'characterization-anon-key',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        ),
+      );
+
+  final Future<AppleAuthenticationResult> Function()? appleHandler;
+
+  int appleCalls = 0;
+  int googleCalls = 0;
+  int kakaoCalls = 0;
+
+  @override
+  Future<AppleAuthenticationResult> signInWithApple() async {
+    appleCalls += 1;
+    return appleHandler?.call() ?? const AppleAuthenticationCancelled();
+  }
+
+  @override
+  Future<Result<bool, Exception>> signInWithGoogle() async {
+    googleCalls += 1;
+    return Result.failure(Exception('characterized Google failure'));
+  }
+
+  @override
+  Future<Result<bool, Exception>> signInWithKakao() async {
+    kakaoCalls += 1;
+    return Result.failure(Exception('characterized Kakao failure'));
+  }
+}
+
+class _FixedAppleLoginAvailability implements AppleLoginAvailability {
+  const _FixedAppleLoginAvailability(this.isAvailable);
+
+  @override
+  final bool isAvailable;
+}
+
+class _RecordingPostLoginRegistrar implements PostLoginRegistrar {
+  @override
+  Future<void> register() async {}
+}

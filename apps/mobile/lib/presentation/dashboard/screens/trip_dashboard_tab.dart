@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_budget_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart';
@@ -87,31 +88,11 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (stackSummaryCards) ...[
-                          DashboardWeatherCard(
-                            state: dashboardState,
-                            trip: widget.workspace.trip,
-                          ),
-                          Gaps.h12,
-                          DashboardFxCalculatorCard(state: dashboardState),
-                        ] else
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: DashboardWeatherCard(
-                                  state: dashboardState,
-                                  trip: widget.workspace.trip,
-                                ),
-                              ),
-                              Gaps.w12,
-                              Expanded(
-                                child: DashboardFxCalculatorCard(
-                                  state: dashboardState,
-                                ),
-                              ),
-                            ],
-                          ),
+                        DashboardSummaryCards(
+                          state: dashboardState,
+                          trip: widget.workspace.trip,
+                          stacked: stackSummaryCards,
+                        ),
                         Gaps.h16,
                         DashboardDdayHeader(workspace: widget.workspace),
                         Gaps.h16,
@@ -129,6 +110,44 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class DashboardSummaryCards extends StatelessWidget {
+  const DashboardSummaryCards({
+    super.key,
+    required this.state,
+    required this.trip,
+    required this.stacked,
+  });
+
+  final TripDashboardState state;
+  final Trip trip;
+  final bool stacked;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DashboardWeatherCard(state: state, trip: trip),
+          Gaps.h12,
+          DashboardFxCalculatorCard(state: state),
+        ],
+      );
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: DashboardWeatherCard(state: state, trip: trip)),
+          Gaps.w12,
+          Expanded(child: DashboardFxCalculatorCard(state: state)),
+        ],
       ),
     );
   }

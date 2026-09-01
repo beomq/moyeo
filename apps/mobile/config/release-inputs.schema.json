@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Moyeo native release inputs",
+  "description": "Non-secret native identity and later store/privacy references. Local values belong in .omo/release-inputs.local.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "native"
+  ],
+  "propertyNames": {
+    "not": {
+      "pattern": "([Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ss][Ee][Rr][Vv][Ii][Cc][Ee][-_]?[Rr][Oo][Ll][Ee]|[Kk][Ee][Yy][Ss][Tt][Oo][Rr][Ee]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "native": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "android",
+        "ios"
+      ],
+      "propertyNames": {
+        "not": {
+          "pattern": "([Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ss][Ee][Rr][Vv][Ii][Cc][Ee][-_]?[Rr][Oo][Ll][Ee]|[Kk][Ee][Yy][Ss][Tt][Oo][Rr][Ee]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])"
+        }
+      },
+      "properties": {
+        "scheme": {
+          "const": "com.beomseok.moyeo"
+        },
+        "android": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "applicationId"
+          ],
+          "properties": {
+            "applicationId": {
+              "const": "com.beomseok.moyeo"
+            }
+          }
+        },
+        "ios": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bundleId",
+            "teamId"
+          ],
+          "properties": {
+            "bundleId": {
+              "const": "com.beomseok.moyeo"
+            },
+            "teamId": {
+              "const": "Q4E6NKD9VN"
+            }
+          }
+        }
+      }
+    },
+    "external": {
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": {
+        "not": {
+          "pattern": "([Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ss][Ee][Rr][Vv][Ii][Cc][Ee][-_]?[Rr][Oo][Ll][Ee]|[Kk][Ee][Yy][Ss][Tt][Oo][Rr][Ee]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])"
+        }
+      },
+      "properties": {
+        "privacyPolicyUrl": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "supportUrl": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "accountDeletionUrl": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "appleAppStoreId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "googlePlayPackageName": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+        }
+      }
+    }
+  }
+}

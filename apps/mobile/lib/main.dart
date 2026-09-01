@@ -7,7 +7,11 @@ import 'package:moyeo/app/app_bootstrap.dart';
 import 'package:moyeo/core/theme/theme_mode_provider.dart';
 
 void main() async {
-  await bootstrapApp();
+  final bootstrap = await bootstrapApp();
+  if (bootstrap case final BootstrapFailure failure) {
+    runApp(BootstrapFailureApp(failure: failure));
+    return;
+  }
   final initialThemeMode = await _loadInitialThemeMode();
   runApp(
     ProviderScope(

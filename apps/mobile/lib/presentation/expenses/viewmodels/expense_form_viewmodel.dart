@@ -70,14 +70,14 @@ class ExpenseFormViewModel
     required String fxRateText,
   }) {
     final trimmedTitle = title.trim();
-    if (trimmedTitle.isEmpty) return _invalid('지출 내용을 입력해주세요.');
+    if (trimmedTitle.isEmpty) return _invalid('지출 내용을 입력해 주세요.');
     final amount = double.tryParse(amountText.trim());
-    if (amount == null || amount <= 0) return _invalid('올바른 금액을 입력해주세요.');
+    if (amount == null || amount <= 0) return _invalid('올바른 금액을 입력해 주세요.');
     final fxRate = double.tryParse(fxRateText.trim());
-    if (fxRate == null || fxRate <= 0) return _invalid('올바른 환율을 입력해주세요.');
+    if (fxRate == null || fxRate <= 0) return _invalid('올바른 환율을 입력해 주세요.');
     final expenseDate = state.expenseDate;
     if (state.currency.isEmpty || expenseDate == null) {
-      return _invalid('통화와 결제 일자를 확인해주세요.');
+      return _invalid('통화와 결제 일자를 확인해 주세요.');
     }
     if (state.visibility == ExpenseVisibility.private &&
         state.usage != ExpenseUsage.private) {

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "native": {
+    "scheme": "com.beomseok.moyeo",
+    "android": {
+      "applicationId": "com.beomseok.moyeo"
+    },
+    "ios": {
+      "bundleId": "com.beomseok.moyeo",
+      "teamId": "Q4E6NKD9VN"
+    }
+  },
+  "external": {
+    "privacyPolicyUrl": "https://example.invalid/privacy",
+    "supportUrl": "https://example.invalid/support",
+    "accountDeletionUrl": "https://example.invalid/delete",
+    "appleAppStoreId": "1234567890",
+    "googlePlayPackageName": "com.beomseok.moyeo"
+  }
+}

@@ -45,7 +45,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
   );
 
   final Map<String, String> _categoryLabels = {
-    'restaurant': '식당',
+    'restaurant': '음식점',
     'cafe': '카페',
     'accommodation': '숙소',
     'landmark': '관광지',
@@ -136,7 +136,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
     if (title.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('장소 이름을 입력해주세요.')));
+      ).showSnackBar(const SnackBar(content: Text('장소 이름을 입력해 주세요.')));
       return;
     }
 

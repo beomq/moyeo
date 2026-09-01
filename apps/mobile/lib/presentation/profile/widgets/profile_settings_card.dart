@@ -276,7 +276,7 @@ class ProfileSettingsCard extends ConsumerWidget {
               vertical: AppSpacing.s4,
             ),
             title: Text(
-              '메인 여정 리스트로 가기',
+              '여행 목록으로 가기',
               style: AppTextStyles.bodySmall.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -313,9 +313,10 @@ class ProfileSettingsCard extends ConsumerWidget {
             onTap: () async {
               final confirm = await showDialog<bool>(
                 context: context,
-                builder:
-                    (dialogContext) => Dialog(
-                      backgroundColor: AppColors.surface,
+                builder: (dialogContext) {
+                  final dialogColors = AppColors.of(dialogContext);
+                  return Dialog(
+                      backgroundColor: dialogColors.surface,
                       elevation: 8,
                       shape: RoundedRectangleBorder(
                         borderRadius: AppDecorations.borderXLarge,
@@ -343,7 +344,9 @@ class ProfileSettingsCard extends ConsumerWidget {
                             Gaps.h20,
                             Text(
                               '로그아웃 하시겠습니까?',
-                              style: AppTextStyles.titleMedium,
+                              style: AppTextStyles.titleMedium.copyWith(
+                                color: dialogColors.textPrimary,
+                              ),
                             ),
                             Gaps.h8,
                             Text(
@@ -351,6 +354,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                               textAlign: TextAlign.center,
                               style: AppTextStyles.bodySmall.copyWith(
                                 height: 1.5,
+                                color: dialogColors.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 28),
@@ -363,19 +367,22 @@ class ProfileSettingsCard extends ConsumerWidget {
                                             Navigator.pop(dialogContext, false),
                                     style: OutlinedButton.styleFrom(
                                       padding: AppSpacing.v14,
-                                      side: const BorderSide(
-                                        color: AppColors.border,
+                                      side: BorderSide(
+                                        color: dialogColors.border,
                                         width: AppBorders.widthRegular,
                                       ),
                                       shape: RoundedRectangleBorder(
                                         borderRadius:
                                             AppDecorations.borderLarge,
                                       ),
-                                      foregroundColor: AppColors.textSecondary,
+                                      foregroundColor:
+                                          dialogColors.textSecondary,
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       '취소',
-                                      style: AppTextStyles.bodySmall,
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: dialogColors.textSecondary,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -406,7 +413,8 @@ class ProfileSettingsCard extends ConsumerWidget {
                           ],
                         ),
                       ),
-                    ),
+                    );
+                },
               );
               if (confirm == true) {
                 final result = await ref.read(authRepositoryProvider).signOut();

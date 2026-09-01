@@ -5,10 +5,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/local_cache_helper.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/presentation/auth/viewmodels/post_login_registrar.dart';
 
 // Auth Repository Provider
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return sl<AuthRepository>();
+});
+
+final postLoginRegistrarProvider = Provider<PostLoginRegistrar>((ref) {
+  return sl<PostLoginRegistrar>();
 });
 
 // Auth State Stream Provider (로그인 여부 실시간 구독)

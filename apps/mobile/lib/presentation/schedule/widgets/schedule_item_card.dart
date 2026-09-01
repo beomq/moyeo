@@ -66,14 +66,14 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const SizedBox(
+        SizedBox(
           width: 36,
           child: Center(
             child: SizedBox(
               width: 2,
               height: 40,
               child: DecoratedBox(
-                decoration: BoxDecoration(color: AppColors.border),
+                decoration: BoxDecoration(color: colors.border),
               ),
             ),
           ),

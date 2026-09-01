@@ -158,7 +158,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                           ),
                           Gaps.w12,
                           Text(
-                            '친메라로 촬영하기',
+                            '카메라로 촬영하기',
                             style: AppTextStyles.bodySmall.copyWith(
                               fontWeight: FontWeight.bold,
                             ),

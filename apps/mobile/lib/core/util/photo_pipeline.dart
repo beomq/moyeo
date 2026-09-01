@@ -9,11 +9,7 @@ class PhotoExif {
   final double? latitude;
   final double? longitude;
 
-  const PhotoExif({
-    this.takenAt,
-    this.latitude,
-    this.longitude,
-  });
+  const PhotoExif({this.takenAt, this.latitude, this.longitude});
 }
 
 class PhotoVariantFiles {
@@ -57,7 +53,10 @@ class PhotoPipeline {
 
       // 1) 촬영 일자 파싱
       DateTime? takenAt;
-      final dateTag = tags['Image DateTimeOriginal'] ?? tags['EXIF DateTimeOriginal'] ?? tags['Image DateTime'];
+      final dateTag =
+          tags['Image DateTimeOriginal'] ??
+          tags['EXIF DateTimeOriginal'] ??
+          tags['Image DateTime'];
       if (dateTag != null) {
         takenAt = _parseExifDate(dateTag.toString());
       }
@@ -93,7 +92,7 @@ class PhotoPipeline {
   static Future<PhotoVariantFiles> generateVariants(File originalFile) async {
     final tempDir = await getTemporaryDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    
+
     final compressedPath = '${tempDir.path}/${timestamp}_compressed.webp';
     final thumbnailPath = '${tempDir.path}/${timestamp}_thumb.webp';
 
@@ -139,10 +138,10 @@ class PhotoPipeline {
   }) {
     final photoId = _uuid.v4();
     final ext = originalFileName.split('.').last.toLowerCase();
-    
+
     // HEIC는 flutter_image_compress 등을 거쳐도 원본 저장은 HEIC 확장자로 진행하므로 확장자 보존
     final basePath = 'trips/$tripId/photos/$photoId';
-    
+
     return PhotoUploadPlan(
       photoId: photoId,
       originalPath: '$basePath/original.$ext',

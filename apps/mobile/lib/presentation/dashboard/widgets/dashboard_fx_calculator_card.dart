@@ -401,7 +401,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                       decoration: BoxDecoration(
                         color: colors.surface,
                         borderRadius: AppDecorations.borderMedium,
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: colors.border),
                       ),
                       child: Row(
                         children: [
@@ -486,7 +486,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                       decoration: BoxDecoration(
                         color: colors.surface,
                         borderRadius: AppDecorations.borderMedium,
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: colors.border),
                       ),
                       child: Row(
                         children: [

@@ -1,39 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
-import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_logo.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 
-class SplashScreen extends ConsumerStatefulWidget {
-  const SplashScreen({super.key});
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key, required this.onReady});
+
+  final VoidCallback onReady;
 
   @override
-  ConsumerState<SplashScreen> createState() => _SplashScreenState();
+  State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _checkAuth();
+    _completeSplash();
   }
 
-  Future<void> _checkAuth() async {
-    // 로고/브랜딩 최소 노출 시간을 보장하면서 auth 체크와 병렬 실행
-    final authRepo = ref.read(authRepositoryProvider);
-    final session = authRepo.currentSession;
+  Future<void> _completeSplash() async {
     await Future.delayed(const Duration(milliseconds: 150));
     if (!mounted) return;
-
-    if (session != null) {
-      context.go('/trips');
-    } else {
-      context.go('/login');
-    }
+    widget.onReady();
   }
 
   @override

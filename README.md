@@ -39,7 +39,13 @@ trip/
 cd apps/web && bun install && bun run dev
 
 # 모바일
-cd apps/mobile && fvm flutter pub get && fvm flutter run
+cd apps/mobile
+fvm flutter pub get
+fvm dart scripts/dev/materialize_client_config.dart \
+  --source ../web/.env.local \
+  --output .omo/client-config.local.json
+fvm flutter run \
+  --dart-define-from-file=.omo/client-config.local.json
 ```
 
 백엔드는 `supabase/` (Edge Functions·마이그레이션)에 있습니다. Supabase DB 부트스트랩의 유일한 소스는 `supabase/migrations/`입니다.
