@@ -46,4 +46,64 @@ SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
       expect(result.stdout, isNot(contains('sb_publishable_fixture_key')));
     },
   );
+
+  test(
+    'materializes the iOS Kakao callback scheme without logging it',
+    () async {
+      final tempDirectory = await Directory.systemTemp.createTemp(
+        'moyeo-ios-kakao-config-',
+      );
+      addTearDown(() => tempDirectory.delete(recursive: true));
+      final source = File('${tempDirectory.path}/source.env');
+      final output = File('${tempDirectory.path}/KakaoConfig.xcconfig');
+      await source.writeAsString('''
+KAKAO_NATIVE_APP_KEY=fixtureNativeKey
+SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
+''');
+
+      final result = await Process.run('.fvm/flutter_sdk/bin/dart', <String>[
+        'scripts/dev/materialize_ios_kakao_config.dart',
+        '--source',
+        source.path,
+        '--output',
+        output.path,
+      ]);
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(
+        await output.readAsString(),
+        'KAKAO_URL_SCHEME=kakaofixtureNativeKey\n',
+      );
+      expect(result.stdout, isNot(contains('fixtureNativeKey')));
+      expect(result.stdout, isNot(contains('synthetic-server-only-value')));
+    },
+  );
+
+  test('rejects iOS Kakao config when the native key is absent', () async {
+    final tempDirectory = await Directory.systemTemp.createTemp(
+      'moyeo-ios-kakao-config-missing-',
+    );
+    addTearDown(() => tempDirectory.delete(recursive: true));
+    final source = File('${tempDirectory.path}/source.env');
+    final output = File('${tempDirectory.path}/KakaoConfig.xcconfig');
+    await source.writeAsString(
+      'NEXT_PUBLIC_SUPABASE_URL=https://fixture.supabase.co\n',
+    );
+
+    final result = await Process.run(
+      '.fvm/flutter_sdk/bin/dart',
+      <String>[
+        'scripts/dev/materialize_ios_kakao_config.dart',
+        '--source',
+        source.path,
+        '--output',
+        output.path,
+      ],
+      environment: <String, String>{'KAKAO_NATIVE_APP_KEY': ''},
+    );
+
+    expect(result.exitCode, isNonZero);
+    expect(output.existsSync(), isFalse);
+    expect(result.stderr, contains('missing_kakao_native_key'));
+  });
 }

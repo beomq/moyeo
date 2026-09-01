@@ -58,6 +58,7 @@ app.*.map.json
 # Local native release inputs (never commit)
 .omo/release-inputs.local.json
 .omo/
+/ios/Flutter/KakaoConfig.xcconfig
 
 # Local design research/source downloads
 docs/design/

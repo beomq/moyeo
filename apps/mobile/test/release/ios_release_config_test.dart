@@ -14,10 +14,7 @@ void main() {
 
     // Then
     expect(hasCameraUsageDescription, isTrue);
-    expect(
-      infoPlist,
-      contains('여행 사진을 촬영하고 프로필 사진을 등록하려면 카메라 접근이 필요합니다.'),
-    );
+    expect(infoPlist, contains('여행 사진을 촬영하고 프로필 사진을 등록하려면 카메라 접근이 필요합니다.'));
   });
 
   test('iOS declares a Korean photo library usage description', () {
@@ -31,20 +28,17 @@ void main() {
 
     // Then
     expect(hasPhotoLibraryUsageDescription, isTrue);
-    expect(
-      infoPlist,
-      contains('여행 사진과 프로필 이미지를 선택하려면 사진 보관함 접근이 필요합니다.'),
-    );
+    expect(infoPlist, contains('여행 사진과 프로필 이미지를 선택하려면 사진 보관함 접근이 필요합니다.'));
   });
 
   test('iOS launch screen bundles and renders the official wordmark', () {
     // Given
-    final storyboard = File(
-      'ios/Runner/Base.lproj/LaunchScreen.storyboard',
-    ).readAsStringSync();
-    final project = File(
-      'ios/Runner.xcodeproj/project.pbxproj',
-    ).readAsStringSync();
+    final storyboard =
+        File(
+          'ios/Runner/Base.lproj/LaunchScreen.storyboard',
+        ).readAsStringSync();
+    final project =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
 
     // When
     final usesOfficialWordmark = storyboard.contains(
@@ -57,24 +51,19 @@ void main() {
     expect(project, contains('moyeo_wordmark.png in Resources'));
     expect(project, contains('../assets/brand/moyeo_wordmark.png'));
     expect(
-      Directory(
-        'ios/Runner/Assets.xcassets/LaunchImage.imageset',
-      ).existsSync(),
+      Directory('ios/Runner/Assets.xcassets/LaunchImage.imageset').existsSync(),
       isFalse,
     );
   });
 
   test('iOS Release uses production APNs entitlements only', () {
     // Given
-    final debugEntitlements = File(
-      'ios/Runner/Runner.entitlements',
-    ).readAsStringSync();
-    final releaseEntitlements = File(
-      'ios/Runner/RunnerRelease.entitlements',
-    ).readAsStringSync();
-    final project = File(
-      'ios/Runner.xcodeproj/project.pbxproj',
-    ).readAsStringSync();
+    final debugEntitlements =
+        File('ios/Runner/Runner.entitlements').readAsStringSync();
+    final releaseEntitlements =
+        File('ios/Runner/RunnerRelease.entitlements').readAsStringSync();
+    final project =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
 
     // When
     final releaseConfigurationUsesProductionEntitlements = project.contains(
@@ -90,12 +79,10 @@ void main() {
 
   test('iOS bundles an app privacy manifest with required API reasons', () {
     // Given
-    final privacyManifest = File(
-      'ios/Runner/PrivacyInfo.xcprivacy',
-    ).readAsStringSync();
-    final project = File(
-      'ios/Runner.xcodeproj/project.pbxproj',
-    ).readAsStringSync();
+    final privacyManifest =
+        File('ios/Runner/PrivacyInfo.xcprivacy').readAsStringSync();
+    final project =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
 
     // When
     final requiredApiCategories = <String>[
@@ -112,5 +99,20 @@ void main() {
       expect(privacyManifest, contains(category), reason: category);
     }
     expect(project, contains('PrivacyInfo.xcprivacy in Resources'));
+  });
+
+  test('iOS injects the Kakao callback scheme from ignored build config', () {
+    // Given
+    final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
+    final debugConfig = File('ios/Flutter/Debug.xcconfig').readAsStringSync();
+    final releaseConfig =
+        File('ios/Flutter/Release.xcconfig').readAsStringSync();
+    final gitignore = File('.gitignore').readAsStringSync();
+
+    // Then
+    expect(infoPlist, contains('<string>\$(KAKAO_URL_SCHEME)</string>'));
+    expect(debugConfig, contains('#include? "KakaoConfig.xcconfig"'));
+    expect(releaseConfig, contains('#include? "KakaoConfig.xcconfig"'));
+    expect(gitignore, contains('/ios/Flutter/KakaoConfig.xcconfig'));
   });
 }
