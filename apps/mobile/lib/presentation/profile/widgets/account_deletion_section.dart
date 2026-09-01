@@ -191,7 +191,7 @@ class _StatusPanel extends StatelessWidget {
         colors.info,
       ),
       AccountDeletionStatus.ownerTripBlocked => (
-        '여행장인 여행이 있습니다.\n여행을 삭제하거나 여행장을 변경해 주세요.',
+        '여행장인 여행이 있습니다.\n여행을 삭제하거나\n여행장을 변경해 주세요.',
         Icons.group_outlined,
         warningAccent,
       ),

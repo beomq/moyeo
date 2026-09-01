@@ -43,8 +43,8 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('여행장인 여행'), findsOneWidget);
-    expect(find.textContaining('삭제하거나 여행장을 변경'), findsOneWidget);
+    expect(find.byIcon(Icons.group_outlined), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
   });
 
   testWidgets('compact dark surface tolerates large accessible text', (
