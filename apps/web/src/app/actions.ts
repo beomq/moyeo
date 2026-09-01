@@ -597,30 +597,14 @@ export async function acceptInviteAction(formData: FormData): Promise<void> {
     throw new ServerActionError("accept_invite_failed", error.message);
   }
 
-  // Trigger push notification to other trip members in background
+  // The Edge Function derives recipients and copy after authorizing this user.
   try {
-    const { data: membersData } = await supabase
-      .from("trip_members")
-      .select("user_id")
-      .eq("trip_id", tripId);
-    
-    if (membersData) {
-      const otherMemberIds = membersData
-        .map((m: any) => m.user_id)
-        .filter((id): id is string => typeof id === "string" && id !== userId);
-      
-      if (otherMemberIds.length > 0) {
-        triggerPushNotification({
-          userIds: otherMemberIds,
-          title: "새로운 멤버 합류 🎉",
-          body: `${userName}님이 여행 동행자로 합류하셨습니다!`,
-          url: `/trips/${tripId}`,
-          type: "member_join",
-          dedupeKey: `member_join:${tripId}:${userId}`,
-          tripId
-        });
-      }
-    }
+    await triggerPushNotification(supabase, {
+      tripId,
+      eventType: "member_join",
+      entityId: userId,
+      dedupeKey: `member_join:${tripId}:${userId}`,
+    });
   } catch (pushErr) {
     console.error("멤버 합류 알림 발송 중 오류:", pushErr);
   }
@@ -954,41 +938,37 @@ export async function createDepositRequestAction(formData: FormData): Promise<vo
     requestStatus: "pending"
   });
 
-  const { error } = await supabase.from("expenses").insert({
-    trip_id: tripId,
-    title: `${note || "공금 회비 요청"}`,
-    total_amount: amount,
-    currency: "KRW",
-    fx_rate: 1,
-    paid_by: targetUserId,
-    split_type: "equal",
-    expense_date: expenseDate,
-    memo: packedMemo,
-    created_by: userId
-  } as any);
+  const { data: depositRequest, error } = await supabase
+    .from("expenses")
+    .insert({
+      trip_id: tripId,
+      title: `${note || "공금 회비 요청"}`,
+      total_amount: amount,
+      currency: "KRW",
+      fx_rate: 1,
+      paid_by: targetUserId,
+      split_type: "equal",
+      expense_date: expenseDate,
+      memo: packedMemo,
+      created_by: userId,
+    })
+    .select("id")
+    .single();
 
-  if (error !== null) {
-    throw new ServerActionError("create_deposit_request_failed", error.message);
+  if (error !== null || depositRequest === null) {
+    throw new ServerActionError(
+      "create_deposit_request_failed",
+      error?.message ?? "missing inserted expense",
+    );
   }
 
-  // Trigger push notification to targeted member
+  // The Edge Function verifies the expense and derives its recipient and copy.
   try {
-    const { data: senderProfile } = await supabase
-      .from("profiles")
-      .select("name")
-      .eq("id", userId)
-      .maybeSingle();
-    
-    const senderName = senderProfile?.name || "총무";
-
-    triggerPushNotification({
-      userIds: [targetUserId],
-      title: "공금 회비 납부 요청 💰",
-      body: `${senderName}님이 회비 ${amount.toLocaleString()}원 납부를 요청했습니다: "${note || '공금 회비 요청'}"`,
-      url: `/trips/${tripId}/expenses`,
-      type: "deposit_request",
+    await triggerPushNotification(supabase, {
+      tripId,
+      eventType: "deposit_request",
+      entityId: depositRequest.id,
       dedupeKey: `deposit_request:${tripId}:${targetUserId}`,
-      tripId
     });
   } catch (pushErr) {
     console.error("회비 납부 요청 알림 발송 중 오류:", pushErr);
@@ -1176,9 +1156,6 @@ export async function sendSettlementReminderAction(formData: FormData): Promise<
   const tripId = formData.get("tripId") as string;
   const toUserId = formData.get("toUserId") as string;
   const fromUserId = formData.get("fromUserId") as string;
-  const amountStr = formData.get("amount") as string;
-  const amount = Number(amountStr);
-
   const supabase = await createSupabaseServerClient();
   if (supabase === null) {
     return { ok: false, reason: "supabase_missing" };
@@ -1189,28 +1166,17 @@ export async function sendSettlementReminderAction(formData: FormData): Promise<
     return { ok: false, reason: "unauthorized" };
   }
 
-  const { data: senderProfile } = await supabase
-    .from("profiles")
-    .select("name")
-    .eq("id", toUserId)
-    .maybeSingle();
-
-  const senderName = senderProfile?.name || "결제자";
-
-  const result = await triggerPushNotification({
-    userIds: [fromUserId],
-    title: "여행 경비 정산 요청 💸",
-    body: `${senderName}님이 정산 금액 ${Math.round(amount).toLocaleString()}원 송금을 요청했습니다.`,
-    url: `/trips/${tripId}/expenses`,
-    type: "settlement",
+  const result = await triggerPushNotification(supabase, {
+    tripId,
+    eventType: "settlement",
+    entityId: fromUserId,
     dedupeKey: `settlement:${tripId}:${toUserId}`,
-    tripId
   });
 
   if (!result.ok) {
     return { ok: false, reason: result.reason };
   }
 
-  return { ok: true, detail: `${result.sent}/${result.total} subscriptions notified` };
+  return { ok: true, detail: "accepted" };
 }
 
