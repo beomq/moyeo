@@ -1,0 +1,231 @@
+import { describe, expect, it } from "bun:test";
+import {
+	createGooglePlacesHandler,
+	type GooglePlacesDependencies,
+	type GooglePlacesSession,
+} from "../functions/google-places/google_places_handler.ts";
+
+const authorization = "Bearer locally-valid-token";
+const userId = "00000000-0000-4000-8000-000000000021";
+const photoName = "places/ChIJ_test/photos/photo_ref";
+const signingKey = new TextEncoder().encode(
+	"test-signing-key-with-at-least-thirty-two-bytes",
+);
+
+type Fixture = {
+	readonly handler: (request: Request) => Promise<Response>;
+	readonly googleCalls: string[];
+	readonly quotaCalls: string[];
+	readonly setNow: (now: number) => void;
+};
+
+function fixture(options: {
+	readonly authenticated?: boolean;
+	readonly quotaAllowed?: boolean;
+	readonly now?: number;
+} = {}): Fixture {
+	const googleCalls: string[] = [];
+	const quotaCalls: string[] = [];
+	let now = options.now ?? 2_000_000_000;
+	const session: GooglePlacesSession = {
+		userId,
+		consumeQuota(kind) {
+			quotaCalls.push(kind);
+			return Promise.resolve(options.quotaAllowed ?? true);
+		},
+	};
+	const dependencies: GooglePlacesDependencies = {
+		authenticate() {
+			return Promise.resolve((options.authenticated ?? true) ? session : null);
+		},
+		searchGoogle(query, maxResultCount) {
+			googleCalls.push(`search:${query}:${maxResultCount}`);
+			return Promise.resolve([
+				{
+					name: "Gyeongbokgung",
+					address: "Seoul",
+					lat: 37.5796,
+					lng: 126.977,
+					category: "landmark",
+					coverImage: "https://images.example/fallback.jpg",
+					photoName,
+				},
+			]);
+		},
+		fetchGooglePhoto(name, width) {
+			googleCalls.push(`photo:${name}:${width}`);
+			return Promise.resolve("https://lh3.googleusercontent.com/photo");
+		},
+		nowEpochSeconds: () => now,
+		createNonce: () => "00112233445566778899aabbccddeeff",
+		signingKey,
+	};
+	return {
+		handler: createGooglePlacesHandler(dependencies),
+		googleCalls,
+		quotaCalls,
+		setNow(value) {
+			now = value;
+		},
+	};
+}
+
+function searchRequest(body: unknown, token = authorization): Request {
+	return new Request("https://project.supabase.co/functions/v1/google-places?action=search", {
+		method: "POST",
+		headers: { authorization: token, "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
+function authenticatedGet(url: string, token = authorization): Request {
+	return new Request(url, { headers: { authorization: token } });
+}
+
+function photoUrlFrom(value: unknown): string {
+	if (
+		typeof value !== "object" ||
+		value === null ||
+		!("results" in value) ||
+		!Array.isArray(value.results)
+	) {
+		throw new TypeError("search_response_shape");
+	}
+	const first: unknown = value.results[0];
+	if (
+		typeof first !== "object" ||
+		first === null ||
+		!("photoUrl" in first) ||
+		typeof first.photoUrl !== "string"
+	) {
+		throw new TypeError("photo_url_missing");
+	}
+	return first.photoUrl;
+}
+
+describe("Google Places authenticated boundary", () => {
+	it("returns bounded search results with a short-lived signed photo URL", async () => {
+		// Given
+		const testFixture = fixture();
+
+		// When
+		const response = await testFixture.handler(
+			searchRequest({ query: "  palace  ", maxResultCount: 3 }),
+		);
+		const body: unknown = await response.json();
+
+		// Then
+		expect(response.status).toBe(200);
+		expect(testFixture.googleCalls).toEqual(["search:palace:3"]);
+		expect(testFixture.quotaCalls).toEqual(["search"]);
+		expect(body).toEqual({
+			results: [
+				expect.objectContaining({
+					photoName,
+					photoUrl: expect.stringContaining("action=photo"),
+				}),
+			],
+		});
+		const signedUrl = new URL(photoUrlFrom(body));
+		expect(signedUrl.searchParams.get("width")).toBe("800");
+		expect(signedUrl.searchParams.get("expiry")).toBe("2000000300");
+		expect(signedUrl.searchParams.get("nonce")).toBe(
+			"00112233445566778899aabbccddeeff",
+		);
+		expect(signedUrl.searchParams.get("signature")).toHaveLength(43);
+	});
+
+	it("fetches a photo only after authentication signature and quota checks", async () => {
+		// Given
+		const testFixture = fixture();
+		const search = await testFixture.handler(searchRequest({ query: "palace" }));
+		const payload: unknown = await search.json();
+
+		// When
+		const response = await testFixture.handler(
+			authenticatedGet(photoUrlFrom(payload)),
+		);
+
+		// Then
+		expect(response.status).toBe(302);
+		expect(response.headers.get("location")).toBe(
+			"https://lh3.googleusercontent.com/photo",
+		);
+		expect(testFixture.googleCalls).toEqual([
+			"search:palace:5",
+			`photo:${photoName}:800`,
+		]);
+		expect(testFixture.quotaCalls).toEqual(["search", "photo"]);
+	});
+
+	it("rejects unauthenticated search before quota or Google access", async () => {
+		// Given
+		const testFixture = fixture({ authenticated: false });
+
+		// When
+		const response = await testFixture.handler(searchRequest({ query: "palace" }, ""));
+
+		// Then
+		expect(response.status).toBe(401);
+		expect(testFixture.quotaCalls).toEqual([]);
+		expect(testFixture.googleCalls).toEqual([]);
+	});
+
+	it("rejects malformed and oversized search input before quota or Google access", async () => {
+		// Given
+		const testFixture = fixture();
+		const requests = [
+			searchRequest({ query: " ", maxResultCount: 5 }),
+			searchRequest({ query: "x".repeat(101), maxResultCount: 5 }),
+			searchRequest({ query: "palace", maxResultCount: 11 }),
+		];
+
+		// When
+		const responses = await Promise.all(requests.map(testFixture.handler));
+
+		// Then
+		expect(responses.map((response) => response.status)).toEqual([400, 400, 400]);
+		expect(testFixture.quotaCalls).toEqual([]);
+		expect(testFixture.googleCalls).toEqual([]);
+	});
+
+	it("rejects tampered and expired photo URLs before quota or Google access", async () => {
+		// Given
+		const testFixture = fixture();
+		const search = await testFixture.handler(searchRequest({ query: "palace" }));
+		const payload: unknown = await search.json();
+		const signedUrl = photoUrlFrom(payload);
+		const tampered = new URL(signedUrl);
+		tampered.searchParams.set("width", "1200");
+		const tamperedResponse = await testFixture.handler(
+			authenticatedGet(tampered.toString()),
+		);
+
+		// When
+		testFixture.setNow(2_000_000_301);
+		const responses = [
+			tamperedResponse,
+			await testFixture.handler(authenticatedGet(signedUrl)),
+			await testFixture.handler(authenticatedGet(signedUrl, "")),
+		];
+
+		// Then
+		expect(responses.map((response) => response.status)).toEqual([403, 403, 401]);
+		expect(testFixture.quotaCalls).toEqual(["search"]);
+		expect(testFixture.googleCalls).toEqual(["search:palace:5"]);
+	});
+
+	it("rejects over-quota requests before Google access", async () => {
+		// Given
+		const testFixture = fixture({ quotaAllowed: false });
+
+		// When
+		const response = await testFixture.handler(searchRequest({ query: "palace" }));
+
+		// Then
+		expect(response.status).toBe(429);
+		expect(testFixture.quotaCalls).toEqual(["search"]);
+		expect(testFixture.googleCalls).toEqual([]);
+	});
+
+});
