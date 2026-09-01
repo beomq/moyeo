@@ -70,6 +70,15 @@ User-owned evidence still required:
 - Physical-device Google/Kakao regression.
 - App Store Connect agreements.
 
+Read-only external-state audit on 2026-09-01:
+
+- Xcode reports the registered iPhone and iPad as offline, so neither is an
+  available physical QA target.
+- App Store Connect JWT authentication succeeds with the available API
+  credential, but querying `com.beomseok.moyeo` returns zero app records for
+  that issuer. App record ownership/creation and agreement status therefore
+  remain owner-console gates.
+
 ## Production deployment state
 
 The source and local attack tests for `send-push` and `google-places` are complete.
