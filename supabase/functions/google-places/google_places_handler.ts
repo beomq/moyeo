@@ -2,6 +2,7 @@ import {
 	hasValidPhotoSignature,
 	parsePhotoInput,
 	parseSearchInput,
+	parseSignInput,
 	signPhotoInput,
 	type GooglePlace,
 	type QuotaKind,
@@ -151,6 +152,30 @@ export function createGooglePlacesHandler(
 					return jsonResponse({ error: "upstream_unavailable" }, 502);
 				throw error;
 			}
+		}
+
+		if (action === "sign") {
+			if (request.method !== "POST")
+				return jsonResponse({ error: "method_not_allowed" }, 405);
+			const input = parseSignInput(await requestJson(request));
+			if (input === null) return jsonResponse({ error: "invalid_request" }, 400);
+			const expiry = dependencies.nowEpochSeconds() + 300;
+			const photoUrls: Record<string, string> = {};
+			for (const name of input.names) {
+				const photo = {
+					name,
+					width: input.width,
+					expiry,
+					nonce: dependencies.createNonce(),
+				};
+				const signature = await signPhotoInput(
+					photo,
+					session.userId,
+					dependencies.signingKey,
+				);
+				photoUrls[name] = signedPhotoUrl(url, photo, signature);
+			}
+			return jsonResponse({ photoUrls, expiry }, 200);
 		}
 
 		if (action === "photo") {

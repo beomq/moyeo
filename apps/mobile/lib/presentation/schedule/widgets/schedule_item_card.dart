@@ -3,13 +3,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
-import 'package:moyeo/core/util/storage_url.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
-import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
@@ -159,10 +158,11 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     // 업로드된 사진 중 이 일정에 연결된 첫 번째 사진 사용
     final firstPhoto = memo.firstPhotoForSchedule(item.id);
 
-    // 커버 이미지 파싱 및 구글 플레스 사진 프록시 URL fallback 적용
-    String? placeImageUrl;
+    // 업로드된 사진이 있으면 그대로, 없으면 저장된 커버 값을 표시 위젯에 넘긴다.
+    // 구글 사진 이름은 위젯에서 서명된 URL로 교환된다.
+    String? placeCoverImage;
     if (firstPhoto != null) {
-      placeImageUrl =
+      placeCoverImage =
           firstPhoto.thumbnailUrl.isNotEmpty
               ? firstPhoto.thumbnailUrl
               : firstPhoto.displayUrl;
@@ -200,20 +200,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
         }
       }
 
-      if (rawCover.isNotEmpty) {
-        if (rawCover.startsWith('http') || rawCover.startsWith('file://')) {
-          placeImageUrl = rawCover;
-        } else if (rawCover.startsWith('/')) {
-          final pathOnly = rawCover.replaceFirst('/api/places/photo?name=', '');
-          placeImageUrl =
-              'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=$pathOnly';
-        } else {
-          placeImageUrl = toPublicStorageUrl(rawCover);
-        }
-      } else if (place != null) {
-        placeImageUrl =
-            'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=${Uri.encodeComponent(place.name)}';
-      }
+      placeCoverImage = rawCover.isEmpty ? null : rawCover;
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -293,16 +280,13 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                               height: thumbnailExtent,
                               color: colors.background,
                               child:
-                                  placeImageUrl != null
-                                      ? AppNetworkImage(
-                                        imageUrl: placeImageUrl,
+                                  placeCoverImage != null
+                                      ? PlacePhotoImage(
+                                        coverImage: placeCoverImage,
                                         width: thumbnailExtent,
                                         height: thumbnailExtent,
                                         fit: BoxFit.cover,
-                                        placeholder: Container(
-                                          color: colors.background,
-                                        ),
-                                        errorWidget: _buildPlaceIconPlaceholder(
+                                        fallback: _buildPlaceIconPlaceholder(
                                           place?.category,
                                           colors,
                                         ),
@@ -501,9 +485,9 @@ class ScheduleWishlistItemCard extends StatelessWidget {
 
     final firstPhoto = memo.firstPhotoForSchedule(item.id);
 
-    String? placeImageUrl;
+    String? placeCoverImage;
     if (firstPhoto != null) {
-      placeImageUrl =
+      placeCoverImage =
           firstPhoto.thumbnailUrl.isNotEmpty
               ? firstPhoto.thumbnailUrl
               : firstPhoto.displayUrl;
@@ -540,20 +524,7 @@ class ScheduleWishlistItemCard extends StatelessWidget {
         }
       }
 
-      if (rawCover.isNotEmpty) {
-        if (rawCover.startsWith('http') || rawCover.startsWith('file://')) {
-          placeImageUrl = rawCover;
-        } else if (rawCover.startsWith('/')) {
-          final pathOnly = rawCover.replaceFirst('/api/places/photo?name=', '');
-          placeImageUrl =
-              'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=$pathOnly';
-        } else {
-          placeImageUrl = toPublicStorageUrl(rawCover);
-        }
-      } else if (place != null) {
-        placeImageUrl =
-            'https://cxtswiucbejfbiycotss.supabase.co/functions/v1/google-places?action=photo&name=${Uri.encodeComponent(place.name)}';
-      }
+      placeCoverImage = rawCover.isEmpty ? null : rawCover;
     }
 
     final voteInfo = memo.wishlistVotes(item.id);
@@ -592,14 +563,13 @@ class ScheduleWishlistItemCard extends StatelessWidget {
                   height: 80,
                   color: colors.background,
                   child:
-                      placeImageUrl != null
-                          ? AppNetworkImage(
-                            imageUrl: placeImageUrl,
+                      placeCoverImage != null
+                          ? PlacePhotoImage(
+                            coverImage: placeCoverImage,
                             width: 80,
                             height: 80,
                             fit: BoxFit.cover,
-                            placeholder: Container(color: colors.background),
-                            errorWidget: _buildPlaceIconPlaceholder(
+                            fallback: _buildPlaceIconPlaceholder(
                               place?.category,
                               colors,
                             ),

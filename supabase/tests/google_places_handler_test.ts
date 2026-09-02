@@ -82,6 +82,29 @@ function authenticatedGet(url: string, token = authorization): Request {
 	return new Request(url, { headers: { authorization: token } });
 }
 
+function signRequest(body: unknown, token = authorization): Request {
+	return new Request("https://project.supabase.co/functions/v1/google-places?action=sign", {
+		method: "POST",
+		headers: { authorization: token, "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
+function signedUrlFor(value: unknown, name: string): string {
+	if (
+		typeof value !== "object" ||
+		value === null ||
+		!("photoUrls" in value) ||
+		typeof value.photoUrls !== "object" ||
+		value.photoUrls === null
+	) {
+		throw new TypeError("sign_response_shape");
+	}
+	const signed: unknown = (value.photoUrls as Record<string, unknown>)[name];
+	if (typeof signed !== "string") throw new TypeError("signed_url_missing");
+	return signed;
+}
+
 function photoUrlFrom(value: unknown): string {
 	if (
 		typeof value !== "object" ||
@@ -226,6 +249,42 @@ describe("Google Places authenticated boundary", () => {
 		expect(response.status).toBe(429);
 		expect(testFixture.quotaCalls).toEqual(["search"]);
 		expect(testFixture.googleCalls).toEqual([]);
+	});
+
+	it("signs a stored photo name for an authorized caller without calling Google", async () => {
+		// Given
+		const testFixture = fixture();
+
+		// When
+		const response = await testFixture.handler(
+			signRequest({ names: [photoName], width: 800 }),
+		);
+		const body: unknown = await response.json();
+		const signedUrl = signedUrlFor(body, photoName);
+		const redirect = await testFixture.handler(authenticatedGet(signedUrl));
+
+		// Then
+		expect(response.status).toBe(200);
+		expect(testFixture.googleCalls).toEqual([`photo:${photoName}:800`]);
+		expect(testFixture.quotaCalls).toEqual(["photo"]);
+		expect(redirect.status).toBe(302);
+	});
+
+	it("refuses signing for unauthenticated callers and malformed photo names", async () => {
+		// Given
+		const anonymous = fixture({ authenticated: false });
+		const authorized = fixture();
+
+		// When
+		const responses = [
+			await anonymous.handler(signRequest({ names: [photoName] })),
+			await authorized.handler(signRequest({ names: ["../escape"] })),
+			await authorized.handler(signRequest({ names: [] })),
+		];
+
+		// Then
+		expect(responses.map((response) => response.status)).toEqual([401, 400, 400]);
+		expect(authorized.googleCalls).toEqual([]);
 	});
 
 });

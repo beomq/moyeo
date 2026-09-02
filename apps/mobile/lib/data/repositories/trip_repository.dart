@@ -13,6 +13,22 @@ part 'trip_invite_repository.dart';
 
 typedef CurrentUserIdReader = String? Function();
 
+/// Short-lived signed Google Places photo URLs plus the headers required to
+/// fetch them. Signed URLs expire quickly, so callers must not persist them.
+class GooglePlacesPhotoUrls {
+  const GooglePlacesPhotoUrls({required this.urls, required this.headers});
+
+  static const empty = GooglePlacesPhotoUrls(
+    urls: <String, String>{},
+    headers: <String, String>{},
+  );
+
+  final Map<String, String> urls;
+  final Map<String, String> headers;
+
+  String? urlFor(String photoName) => urls[photoName];
+}
+
 class TripRepository {
   TripRepository({
     SupabaseClient? client,
@@ -1945,6 +1961,51 @@ class TripRepository {
       return const Result.success([]);
     } catch (e) {
       return Result.failure(Exception('구글 장소 검색 중 오류 발생: $e'));
+    }
+  }
+
+  /// Exchanges stored Google photo names for short-lived signed photo URLs.
+  ///
+  /// The Edge Function signs each URL for the current user, so a stored
+  /// `photoName` can never be turned into a working URL on the client.
+  Future<Result<GooglePlacesPhotoUrls, Exception>> signGooglePlacePhotos(
+    List<String> photoNames, {
+    int width = 800,
+  }) async {
+    final requested = photoNames.toSet().toList(growable: false);
+    if (requested.isEmpty) {
+      return const Result.success(GooglePlacesPhotoUrls.empty);
+    }
+    try {
+      final session = _client.auth.currentSession;
+      if (session == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final response = await _client.functions.invoke(
+        'google-places',
+        queryParameters: {'action': 'sign'},
+        body: {'names': requested, 'width': width},
+        headers: {'Content-Type': 'application/json'},
+      );
+      final data = response.data;
+      if (data is! Map<String, dynamic> || data['photoUrls'] is! Map) {
+        return Result.failure(Exception('사진 주소를 발급하지 못했습니다.'));
+      }
+      final urls = <String, String>{};
+      (data['photoUrls'] as Map).forEach((key, value) {
+        if (key is String && value is String) urls[key] = value;
+      });
+      return Result.success(
+        GooglePlacesPhotoUrls(
+          urls: urls,
+          headers: <String, String>{
+            'Authorization': 'Bearer ${session.accessToken}',
+            'apikey': Config.supabaseAnonKey,
+          },
+        ),
+      );
+    } catch (e) {
+      return Result.failure(Exception('사진 주소 발급 중 오류 발생: $e'));
     }
   }
 

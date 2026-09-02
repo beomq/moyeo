@@ -36,6 +36,11 @@ export type PhotoInput = {
 	readonly signature: string;
 };
 
+export type SignInput = {
+	readonly names: readonly string[];
+	readonly width: number;
+};
+
 const photoNamePattern = /^places\/[A-Za-z0-9_-]{1,256}\/photos\/[A-Za-z0-9_-]{1,512}$/u;
 const noncePattern = /^[a-f0-9]{32}$/u;
 const signaturePattern = /^[A-Za-z0-9_-]{43}$/u;
@@ -61,6 +66,31 @@ export function parseSearchInput(value: unknown): SearchInput | null {
 	return trimmed.length >= 1 && trimmed.length <= 100 && count >= 1 && count <= 10
 		? { query: trimmed, maxResultCount: count }
 		: null;
+}
+
+export function parseSignInput(value: unknown): SignInput | null {
+	if (!isRecord(value)) return null;
+	const keys = Object.keys(value);
+	if (keys.some((key) => key !== "names" && key !== "width")) return null;
+	const names = value.names;
+	const width = value.width ?? 800;
+	if (
+		!Array.isArray(names) ||
+		names.length < 1 ||
+		names.length > 20 ||
+		typeof width !== "number" ||
+		!Number.isInteger(width) ||
+		width < 64 ||
+		width > 1600
+	) {
+		return null;
+	}
+	const unique = new Set<string>();
+	for (const name of names) {
+		if (typeof name !== "string" || !photoNamePattern.test(name)) return null;
+		unique.add(name);
+	}
+	return { names: [...unique], width };
 }
 
 function parseCanonicalInteger(value: string | null): number | null {
