@@ -16,6 +16,6 @@ final signedPlacePhotoProvider = FutureProvider.autoDispose
       final result = await repository.signGooglePlacePhotos([photoName]);
       return result.when(
         success: (urls) => urls,
-        failure: (_) => GooglePlacesPhotoUrls.empty,
+        failure: (error) => throw error,
       );
     });

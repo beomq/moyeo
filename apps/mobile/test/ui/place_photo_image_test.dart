@@ -100,6 +100,34 @@ void main() {
       // Then
       expect(find.text('placeholder'), findsOneWidget);
     });
+
+    testWidgets('renders the fallback when signing fails', (tester) async {
+      // Given
+      const photoName = 'places/ChIJ_abc/photos/ref_123';
+
+      // When
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            signedPlacePhotoProvider.overrideWith(
+              (ref, name) async => throw Exception('signing failed'),
+            ),
+          ],
+          child: const MaterialApp(
+            home: PlacePhotoImage(
+              coverImage: photoName,
+              width: 80,
+              height: 80,
+              fallback: Text('placeholder'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Then
+      expect(find.text('placeholder'), findsOneWidget);
+    });
   });
 
   testWidgets('AppNetworkImage upgrades a legacy unsigned Google photo URL', (
