@@ -35,9 +35,25 @@ class ScreenshotSpec:
     capture_bottom: int = 2868
 
 
+@dataclass(frozen=True, slots=True)
+class AppStoreSize:
+    directory: str
+    width: int
+    height: int
+    card_width: int
+    headline_size: int
+    card_radius: int
+    card_top: int
+
+
 ROOT: Final = Path(__file__).resolve().parents[1]
 SOURCE_DIR: Final = ROOT / "portfolio" / "screens"
 OUTPUT_DIR: Final = ROOT / "store-assets"
+
+APP_STORE_SIZES: Final = (
+    AppStoreSize("ko-KR", 1320, 2868, 1140, 64, 52, 391),
+    AppStoreSize("6.5-ko-KR", 1284, 2778, 1110, 62, 50, 366),
+)
 
 SPECS: Final = (
     ScreenshotSpec(
@@ -80,17 +96,25 @@ SPECS: Final = (
 )
 
 
-def render_app_store(spec: ScreenshotSpec) -> Image.Image:
-    """Render one 6.9-inch App Store screenshot."""
+def render_app_store(spec: ScreenshotSpec, size: AppStoreSize) -> Image.Image:
+    """Render one App Store screenshot for the requested display size."""
     source = Image.open(SOURCE_DIR / spec.source_name).crop(
         (0, 0, 1320, spec.capture_bottom)
     )
-    canvas = vertical_gradient((1320, 2868))
-    draw_header(canvas, spec.headline, 64)
-    card_height = round(1140 * source.height / source.width)
-    card_y = max(391, (360 + 2868 - card_height) // 2)
-    card = rounded_screenshot(source, (1140, card_height), 52)
-    paste_card(canvas, card, CardPlacement(x=90, y=card_y, radius=52))
+    canvas = vertical_gradient((size.width, size.height))
+    draw_header(canvas, spec.headline, size.headline_size)
+    card_height = round(size.card_width * source.height / source.width)
+    card_y = max(size.card_top, (size.card_top + size.height - card_height) // 2)
+    card = rounded_screenshot(source, (size.card_width, card_height), size.card_radius)
+    paste_card(
+        canvas,
+        card,
+        CardPlacement(
+            x=(size.width - size.card_width) // 2,
+            y=card_y,
+            radius=size.card_radius,
+        ),
+    )
     return canvas
 
 
@@ -110,18 +134,19 @@ def render_google_play(spec: ScreenshotSpec) -> Image.Image:
 
 def main() -> None:
     """Generate both localized store screenshot sets and their alt text."""
-    app_store_dir = OUTPUT_DIR / "app-store" / "ko-KR"
     google_play_dir = OUTPUT_DIR / "google-play" / "ko-KR"
-    for directory in (app_store_dir, google_play_dir):
+    app_store_dirs = [
+        OUTPUT_DIR / "app-store" / size.directory for size in APP_STORE_SIZES
+    ]
+    for directory in (*app_store_dirs, google_play_dir):
         directory.mkdir(parents=True, exist_ok=True)
         for stale in directory.glob("*.png"):
             stale.unlink()
     manifest: list[dict[str, str]] = []
     for spec in SPECS:
-        app_store_path = app_store_dir / spec.output_name
-        google_play_path = google_play_dir / spec.output_name
-        save_rgb_png(render_app_store(spec), app_store_path)
-        save_rgb_png(render_google_play(spec), google_play_path)
+        for size, directory in zip(APP_STORE_SIZES, app_store_dirs, strict=True):
+            save_rgb_png(render_app_store(spec, size), directory / spec.output_name)
+        save_rgb_png(render_google_play(spec), google_play_dir / spec.output_name)
         manifest.append(
             {
                 "file": spec.output_name,
