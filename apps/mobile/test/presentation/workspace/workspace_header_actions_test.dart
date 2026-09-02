@@ -70,6 +70,21 @@ void main() {
     },
   );
 
+  testWidgets('back action and D-day badge do not overlap', (tester) async {
+    // Given
+    await tester.pumpWidget(
+      const _HeaderHarness(user: _owner, viewer: _ownerViewer),
+    );
+
+    // When
+    final backRect = tester.getRect(_action('뒤로가기'));
+    final dDayRect = tester.getRect(find.text('D-8'));
+
+    // Then
+    expect(backRect.overlaps(dDayRect), isFalse);
+    expect(backRect.right, lessThanOrEqualTo(dDayRect.left));
+  });
+
   testWidgets('workspace actions keep visible labels and enabled buttons', (
     tester,
   ) async {

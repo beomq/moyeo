@@ -125,9 +125,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
             final double contentBottom = metrics.isCompact ? 80.0 : 88.0;
             final double collapsedTitleInset = metrics.isCompact ? 64.0 : 96.0;
             final double collapsedTitleRightInset =
-                isIdentityResolved
-                    ? 272.0
-                    : collapsedTitleInset;
+                isIdentityResolved ? 272.0 : collapsedTitleInset;
 
             // 스크롤 오프셋을 기반으로 비율을 직접 도출합니다.
             final double collapseDistance = expandedHeight - kToolbarHeight;
@@ -252,21 +250,26 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // D-Day 배지
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.s10,
-                              vertical: AppSpacing.s4,
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              left: AppSpacing.s24 * 2,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              widget.dDayText,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.s10,
+                                vertical: AppSpacing.s4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.25),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                widget.dDayText,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
