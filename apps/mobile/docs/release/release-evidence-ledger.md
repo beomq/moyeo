@@ -6,8 +6,8 @@ Base commit: `bdce6a1`
 
 ## Release candidate
 
-- Version: `1.0.0+4`
-- Artifact source commit: `59f9b5d`
+- Version: `1.0.0+5`
+- Artifact source commit: `aa22edd`
 - iOS bundle: `com.beomseok.moyeo`
 - Android application ID: `com.beomseok.moyeo`
 - Apple team: `Q4E6NKD9VN`
@@ -26,7 +26,7 @@ Base commit: `bdce6a1`
 | Google photo signing | PASS | authenticated short-lived URL exchange; unauthenticated and anon requests return `401` |
 | System text scale | PASS | app pixels below the status area were identical at default and maximum iOS content sizes |
 | Store screenshots | PASS | 6 App Store, 6 Google Play, and one `1024x500` feature graphic; two independent full-set visual reviews |
-| iOS archive/export | PASS | App Store IPA, version `1.0.0` build `4` |
+| iOS archive/export | PASS | App Store IPA, version `1.0.0` build `5` |
 | iOS artifact verifier | PASS | production APNs, personal team, Apple `[Default]` entitlement |
 | Android artifact verifier | PASS | signed AAB, expected upload-certificate SHA-256 |
 | Kakao client configuration | PASS | production client ID injected into Dart and a 37-character iOS callback scheme |
@@ -36,8 +36,8 @@ Base commit: `bdce6a1`
 
 ## Final artifact hashes
 
-- IPA `moyeo.ipa`: `e426004915cc2edd975aae0409ee09d7600dc0effe0169bc99c64ded723103ed`
-- AAB `app-release.aab`: `a9fda59a62af1e77e7cb221b45a3ecdfa6d6ccb76deb58c45344eac5e99a0fbd`
+- IPA `moyeo.ipa`: `ac859cd3e90cdf0dbd600f898d18b03b47b8a21b5338169c0bdc32b3f8edf2a6`
+- AAB `app-release.aab`: `5466ba14808cc0c854f485660553676697328ab2dd516039b4b0a0b2f3dc8286`
 
 Artifacts and signing material remain ignored and are not committed.
 
