@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,6 +9,9 @@ import 'package:moyeo/core/theme/theme_mode_provider.dart';
 
 void main() async {
   final bootstrap = await bootstrapApp();
+  // The layout is designed for a single portrait column on every device, so
+  // rotation is locked here as well as in the platform manifests.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   if (bootstrap case final BootstrapFailure failure) {
     runApp(BootstrapFailureApp(failure: failure));
     return;
