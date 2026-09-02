@@ -6,8 +6,8 @@ Base commit: `bdce6a1`
 
 ## Release candidate
 
-- Version: `1.0.0+3`
-- Artifact source commit: `d2ac445`
+- Version: `1.0.0+4`
+- Artifact source commit: `59f9b5d`
 - iOS bundle: `com.beomseok.moyeo`
 - Android application ID: `com.beomseok.moyeo`
 - Apple team: `Q4E6NKD9VN`
@@ -18,7 +18,7 @@ Base commit: `bdce6a1`
 | Gate | Result | Evidence |
 | --- | --- | --- |
 | Flutter analyze | PASS | `fvm flutter analyze` — no issues |
-| Flutter tests | PASS | `fvm flutter test` — 421 tests |
+| Flutter tests | PASS | `fvm flutter test` — 428 tests |
 | Kakao key type | PASS | `verify_kakao_key_type.dart` rejects the Supabase REST API key; IPA scheme uses the native app key |
 | Web typecheck/tests/build | PASS | `bun run typecheck`, 79 Bun tests, `next build` |
 | Database security | PASS | 9 pgTAP files, 185 tests |
@@ -26,7 +26,7 @@ Base commit: `bdce6a1`
 | Google photo signing | PASS | authenticated short-lived URL exchange; unauthenticated and anon requests return `401` |
 | System text scale | PASS | app pixels below the status area were identical at default and maximum iOS content sizes |
 | Store screenshots | PASS | 6 App Store, 6 Google Play, and one `1024x500` feature graphic; two independent full-set visual reviews |
-| iOS archive/export | PASS | App Store IPA, version `1.0.0` build `3` |
+| iOS archive/export | PASS | App Store IPA, version `1.0.0` build `4` |
 | iOS artifact verifier | PASS | production APNs, personal team, Apple `[Default]` entitlement |
 | Android artifact verifier | PASS | signed AAB, expected upload-certificate SHA-256 |
 | Kakao client configuration | PASS | production client ID injected into Dart and a 37-character iOS callback scheme |
@@ -36,8 +36,8 @@ Base commit: `bdce6a1`
 
 ## Final artifact hashes
 
-- IPA `moyeo.ipa`: `f8210e13e33b020828cc1ebe5ccbbcd286120b67397ae8a544429a81e5c23c7f`
-- AAB `app-release.aab`: `a6ccc45b836da0b6e9d7655627276cf56e79879e7daf5495a8d9e8418ebe5389`
+- IPA `moyeo.ipa`: `e426004915cc2edd975aae0409ee09d7600dc0effe0169bc99c64ded723103ed`
+- AAB `app-release.aab`: `a9fda59a62af1e77e7cb221b45a3ecdfa6d6ccb76deb58c45344eac5e99a0fbd`
 
 Artifacts and signing material remain ignored and are not committed.
 
