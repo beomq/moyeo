@@ -7,6 +7,8 @@ portfolio captures.
 
 - App Store (iPhone 6.9", PNG, no alpha, `1320x2868`):
   `app-store/ko-KR/`
+- App Store (iPhone 6.5", PNG, no alpha, `1284x2778`):
+  `app-store/6.5-ko-KR/`
 - Google Play phone (PNG, no alpha, `1080x1920`, 9:16):
   `google-play/ko-KR/`
 - Google Play feature graphic (PNG, no alpha, `1024x500`):
@@ -17,8 +19,11 @@ portfolio captures.
 - App Store Korean metadata (name, subtitle, promo, description, keywords):
   `app-store/*-ko-KR.txt`
 - Korean headline and alt-text manifest: `ko-KR-manifest.json`
+- Privacy policy source: `legal/index.html`, `legal/privacy-policy-ko-KR.md`
+  Published at <https://beomq.github.io/moyeo-privacy/> from the public
+  `beomq/moyeo-privacy` repository; update both places together.
 
-Both sets contain the same six-feature flow:
+All sets contain the same six-feature flow:
 
 1. Trip list
 2. Trip dashboard
