@@ -6,8 +6,8 @@ Base commit: `bdce6a1`
 
 ## Release candidate
 
-- Version: `1.0.0+7`
-- Artifact source commit: `744735d`
+- Version: `1.0.0+8`
+- Artifact source commit: `55dbe2e`
 - iOS bundle: `com.beomseok.moyeo`
 - Android application ID: `com.beomseok.moyeo`
 - Apple team: `Q4E6NKD9VN`
@@ -18,7 +18,7 @@ Base commit: `bdce6a1`
 | Gate | Result | Evidence |
 | --- | --- | --- |
 | Flutter analyze | PASS | `fvm flutter analyze` — no issues |
-| Flutter tests | PASS | `fvm flutter test` — 436 tests |
+| Flutter tests | PASS | `fvm flutter test` — 434 tests |
 | Kakao key type | PASS | `verify_kakao_key_type.dart` rejects the Supabase REST API key; IPA scheme uses the native app key |
 | Web typecheck/tests/build | PASS | `bun run typecheck`, 79 Bun tests, `next build` |
 | Database security | PASS | 9 pgTAP files, 185 tests |
@@ -26,8 +26,9 @@ Base commit: `bdce6a1`
 | Google photo signing | PASS | authenticated short-lived URL exchange; unauthenticated and anon requests return `401` |
 | System text scale | PASS | app pixels below the status area were identical at default and maximum iOS content sizes |
 | Store screenshots | PASS | 6 App Store, 6 Google Play, and one `1024x500` feature graphic; two independent full-set visual reviews |
-| iOS archive/export | PASS | App Store IPA, version `1.0.0` build `7` |
+| iOS archive/export | PASS | App Store IPA, version `1.0.0` build `8` |
 | Portrait orientation | PASS | iPhone/iPad IPA supports portrait only; iPad full-screen required; Android launcher locked to portrait |
+| Startup appearance | PASS | Native-only splash includes wordmark and tagline; app follows OS theme with no persisted override |
 | iOS artifact verifier | PASS | production APNs, personal team, Apple `[Default]` entitlement |
 | Android artifact verifier | PASS | signed AAB, expected upload-certificate SHA-256 |
 | Kakao client configuration | PASS | production client ID injected into Dart and a 37-character iOS callback scheme |
@@ -37,8 +38,8 @@ Base commit: `bdce6a1`
 
 ## Final artifact hashes
 
-- IPA `moyeo.ipa`: `40d081aced3abf41bd399fd911ca5fb16bcbc0b9505b13479d0e48d22c89a607`
-- AAB `app-release.aab`: `65d5743dc4ded15a19edf22ce24da5346852dc58faebffcbcb840b9f754d39b0`
+- IPA `moyeo.ipa`: `648440e0dd9f2cf132700b61e9907e9f87fad8e8e422dce0f567f1f6048a76ab`
+- AAB `app-release.aab`: `b1ac681924bbd3446f6a0a361af78145308b8cbb3c8cd43eefa4a98528936d61`
 
 Artifacts and signing material remain ignored and are not committed.
 
