@@ -131,13 +131,16 @@ class CustomButton extends StatelessWidget {
         if (icon != null) iconWidget = Icon(icon, size: 20);
         break;
       case ButtonType.kakao:
+        // Kakao design guide: container #FEE500, symbol #000000, radius 12.
         backgroundColor = AppColors.kakaoYellow;
         foregroundColor = AppColors.kakaoText;
-        iconWidget = const SizedBox(
+        iconWidget = const Image(
           key: Key('kakao-brand-mark'),
+          image: AssetImage('assets/brand/social/kakao_mark.png'),
           width: 18,
           height: 18,
-          child: CustomPaint(painter: _KakaoBrandMarkPainter()),
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
         );
         break;
       case ButtonType.google:
@@ -146,14 +149,15 @@ class CustomButton extends StatelessWidget {
         foregroundColor =
             isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
         borderSide = BorderSide(
-          color:
-              isDark ? const Color(0xFF8E918F) : const Color(0xFF747775),
+          color: isDark ? const Color(0xFF8E918F) : const Color(0xFF747775),
         );
-        iconWidget = const SizedBox(
+        iconWidget = const Image(
           key: Key('google-brand-mark'),
+          image: AssetImage('assets/brand/social/google_mark.png'),
           width: 18,
           height: 18,
-          child: CustomPaint(painter: _GoogleBrandMarkPainter()),
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
         );
         break;
       case ButtonType.apple:
@@ -163,9 +167,7 @@ class CustomButton extends StatelessWidget {
           key: const Key('apple-brand-mark'),
           width: 18,
           height: 20,
-          child: CustomPaint(
-            painter: AppleLogoPainter(color: foregroundColor),
-          ),
+          child: CustomPaint(painter: AppleLogoPainter(color: foregroundColor)),
         );
         break;
     }
@@ -245,79 +247,4 @@ class CustomButton extends StatelessWidget {
       child: button,
     );
   }
-}
-
-class _KakaoBrandMarkPainter extends CustomPainter {
-  const _KakaoBrandMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bubble =
-        Path()
-          ..addOval(
-            Rect.fromLTWH(
-              size.width * 0.05,
-              size.height * 0.08,
-              size.width * 0.9,
-              size.height * 0.7,
-            ),
-          )
-          ..moveTo(size.width * 0.28, size.height * 0.68)
-          ..lineTo(size.width * 0.18, size.height * 0.95)
-          ..lineTo(size.width * 0.48, size.height * 0.76)
-          ..close();
-    canvas.drawPath(
-      bubble,
-      Paint()
-        ..color = AppColors.kakaoText
-        ..style = PaintingStyle.fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _KakaoBrandMarkPainter oldDelegate) => false;
-}
-
-class _GoogleBrandMarkPainter extends CustomPainter {
-  const _GoogleBrandMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(
-      size.width * 0.12,
-      size.height * 0.12,
-      size.width * 0.76,
-      size.height * 0.76,
-    );
-    final strokeWidth = size.width * 0.19;
-    void arc(Color color, double start, double sweep) {
-      canvas.drawArc(
-        rect,
-        start,
-        sweep,
-        false,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.butt,
-      );
-    }
-
-    arc(const Color(0xFF4285F4), -0.72, 1.55);
-    arc(const Color(0xFF34A853), 0.83, 1.1);
-    arc(const Color(0xFFFBBC05), 1.93, 0.95);
-    arc(const Color(0xFFEA4335), 2.88, 1.68);
-    canvas.drawLine(
-      Offset(size.width * 0.52, size.height * 0.5),
-      Offset(size.width * 0.92, size.height * 0.5),
-      Paint()
-        ..color = const Color(0xFF4285F4)
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.square,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _GoogleBrandMarkPainter oldDelegate) => false;
 }
