@@ -18,20 +18,13 @@
                         <subviews>
                             <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleAspectFit" image="moyeo_wordmark.png" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
                             </imageView>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="메이트와 함께하는 스마트한 여행" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Moyeo-Launch-Tagline">
-                                <fontDescription key="fontDescription" type="system" pointSize="14"/>
-                                <color key="textColor" name="LaunchText"/>
-                                <nil key="highlightedColor"/>
-                            </label>
                         </subviews>
                         <color key="backgroundColor" name="LaunchBackground"/>
                         <constraints>
                             <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="1a2-6s-vTC"/>
-                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" constant="-17" id="4X2-HB-R7a"/>
+                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="4X2-HB-R7a"/>
                             <constraint firstItem="YRO-k0-Ey4" firstAttribute="width" constant="267" id="B5q-vm-W01"/>
                             <constraint firstItem="YRO-k0-Ey4" firstAttribute="height" constant="92" id="B5q-vm-H01"/>
-                            <constraint firstItem="Moyeo-Launch-Tagline" firstAttribute="top" secondItem="YRO-k0-Ey4" secondAttribute="bottom" constant="14" id="Moyeo-Tagline-Top"/>
-                            <constraint firstItem="Moyeo-Launch-Tagline" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Moyeo-Tagline-CenterX"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -44,9 +37,6 @@
         <image name="moyeo_wordmark.png" width="1040" height="360"/>
         <namedColor name="LaunchBackground">
             <color red="0.976" green="0.98" blue="0.984" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-        </namedColor>
-        <namedColor name="LaunchText">
-            <color red="0.42" green="0.447" blue="0.502" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>
     </resources>
 </document>

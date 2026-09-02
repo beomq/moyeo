@@ -11,7 +11,7 @@ Release scope: the travel-map components and checked-in city-boundary snapshot a
 - Primary actions and focal accents use the themed `primary` token (`#4F46E5` light, `#6B66CC` dark).
 - Positive or secondary accents use `secondary`/`success` (`#10B981`). Information uses `info` (`#3B82F6`); warnings and errors use their semantic tokens.
 - Page backgrounds use `background` (`#F9FAFB` light, `#0D0D0F` dark). Cards use `surface` (white light, `#161619` dark).
-- App appearance always follows the operating-system light/dark setting. Moyeo does not expose or persist a separate theme override.
+- App appearance defaults to the operating-system setting and also offers explicit light/dark overrides. Android 12+ persists the selected override through `UiModeManager` so the system splash resolves the same `-night` resources.
 - Text must use `textPrimary`, `textSecondary`, or `textLight`; borders use the themed `border`. Never introduce fixed colors when a semantic theme token exists.
 - City travel regions use simplified OpenStreetMap administrative-boundary polygons with a translucent primary fill and visible border. Circular area approximations are not used. Map tiles remain third-party cartography and must retain visible attribution.
 
@@ -50,6 +50,8 @@ Release scope: the travel-map components and checked-in city-boundary snapshot a
 ## 7. Motion and interaction
 
 - Motion is restrained: platform scrolling, refresh, and standard theme transitions are sufficient.
+- iOS and Android 11-or-lower use one fixed dark Moyeo launch surface because those native launch stages cannot read the Flutter theme preference. Android 12+ selects light/dark launch resources from the persisted application night mode.
+- iOS and Android 11-or-lower use one fixed dark Moyeo launch surface because those native launch stages cannot read the Flutter theme preference. Android 12+ selects light/dark launch resources from the persisted application night mode.
 - The My Page map preview disables pan/zoom so its whole surface communicates navigation. The dedicated screen enables standard map pan and pinch zoom without decorative motion.
 - Neither map requests device location, infers a city from individual place coordinates, geocodes at runtime, prefetches tiles, or adds attention-seeking animation.
 - Pull-to-refresh remains the single refresh gesture for profile, stats, and map data. Repeated refreshes must not duplicate city regions.

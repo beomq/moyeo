@@ -65,7 +65,7 @@ void main() {
 
     expect(find.text('다시 시도'), findsOneWidget);
     expect(find.byType(AppErrorState), findsOneWidget);
-    expect(find.text('기준 통화'), findsOneWidget);
+    expect(find.text('화면 테마'), findsOneWidget);
     await tester.ensureVisible(find.text('여행 목록으로 가기'));
     await tester.tap(find.text('여행 목록으로 가기'));
     expect(wentToTrips, isTrue);
@@ -113,7 +113,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('늦게 도착한 오류'), findsNothing);
-    expect(find.text('기준 통화'), findsOneWidget);
+    expect(find.text('화면 테마'), findsOneWidget);
   });
 
   testWidgets('1차 배포 마이페이지에는 여행 지도를 노출하지 않는다', (tester) async {
