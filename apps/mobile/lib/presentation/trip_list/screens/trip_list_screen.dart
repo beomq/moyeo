@@ -170,7 +170,9 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                               child: AppEmptyState(
                                 icon: Icons.flight_takeoff,
                                 title: '등록된 여행이 없습니다.',
-                                subtitle: '새로운 여행에 참여해 보세요!',
+                                subtitle: '첫 여행을 만들거나 초대 링크로 참여해 보세요!',
+                                actionLabel: '여행 만들기',
+                                onAction: _showAddTripDialog,
                               ),
                             ),
                           ),
