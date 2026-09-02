@@ -25,12 +25,17 @@ void main() async {
   );
 }
 
+/// Resolves the startup theme before the first frame.
+///
+/// Defaults to [ThemeMode.system] so the very first Flutter frame matches the
+/// native launch screen, which already follows the OS appearance. Returning a
+/// fixed mode here makes a dark device flash light before settling.
 Future<ThemeMode> _loadInitialThemeMode() async {
   final prefs = await SharedPreferences.getInstance();
   final saved = prefs.getString('app_theme_mode');
-  if (saved == null) return ThemeMode.light;
+  if (saved == null) return ThemeMode.system;
   return ThemeMode.values.firstWhere(
     (e) => e.name == saved,
-    orElse: () => ThemeMode.light,
+    orElse: () => ThemeMode.system,
   );
 }
