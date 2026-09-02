@@ -87,4 +87,27 @@ void main() {
 
     expect(background, const Color(0xFFFEE500));
   });
+
+  testWidgets('google button stays white on the dark login surface', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme,
+        home: Scaffold(
+          body: CustomButton.google(
+            text: 'Google로 계속하기',
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+
+    final button = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+    final background = button.style?.backgroundColor?.resolve({});
+    final foreground = button.style?.foregroundColor?.resolve({});
+
+    expect(background, Colors.white);
+    expect(foreground, const Color(0xFF1F1F1F));
+  });
 }
