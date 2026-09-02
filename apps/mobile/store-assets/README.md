@@ -12,6 +12,8 @@ portfolio captures.
 - Google Play feature graphic (PNG, no alpha, `1024x500`):
   `google-play/feature-graphic.png`
 - Feature graphic alt text: `google-play/feature-graphic-alt.txt`
+- Korean short description: `google-play/short-description-ko-KR.txt`
+- Korean full description: `google-play/full-description-ko-KR.txt`
 - Korean headline and alt-text manifest: `ko-KR-manifest.json`
 
 Both sets contain the same six-feature flow:
