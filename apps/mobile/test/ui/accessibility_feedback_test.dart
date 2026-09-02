@@ -21,12 +21,15 @@ void main() {
   });
 
   test(
-    'theme mode provider defaults to system and persists every option',
+    'theme mode provider keeps its startup mode and persists every option',
     () async {
+      // The startup mode is resolved before runApp, so the notifier must keep
+      // it. Re-reading storage here would push a second theme frame and make
+      // launch flicker.
       final notifier = ThemeModeNotifier(initialMode: ThemeMode.light);
       await Future<void>.delayed(Duration.zero);
 
-      expect(notifier.state, ThemeMode.system);
+      expect(notifier.state, ThemeMode.light);
 
       await notifier.setThemeMode(ThemeMode.dark);
       var prefs = await SharedPreferences.getInstance();
