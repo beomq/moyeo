@@ -1,13 +1,13 @@
 # Mobile release evidence ledger
 
-Generated: 2026-09-01 KST  
+Generated: 2026-09-02 KST
 Branch: `fix/mobile-release-readiness`  
 Base commit: `bdce6a1`
 
 ## Release candidate
 
 - Version: `1.0.0+2`
-- Artifact source commit: `af91e6f`
+- Artifact source commit: `3843d66`
 - iOS bundle: `com.beomseok.moyeo`
 - Android application ID: `com.beomseok.moyeo`
 - Apple team: `Q4E6NKD9VN`
@@ -18,12 +18,13 @@ Base commit: `bdce6a1`
 | Gate | Result | Evidence |
 | --- | --- | --- |
 | Flutter analyze | PASS | `fvm flutter analyze` — no issues |
-| Flutter tests | PASS | `fvm flutter test` — 418 tests |
+| Flutter tests | PASS | `fvm flutter test` — 420 tests |
 | Web typecheck/tests/build | PASS | `bun run typecheck`, 79 Bun tests, `next build` |
 | Database security | PASS | 9 pgTAP files, 185 tests |
 | Edge Functions | PASS | Deno check/lint plus 190 Bun tests across 50 files |
 | Google photo signing | PASS | authenticated short-lived URL exchange; unauthenticated and anon requests return `401` |
 | System text scale | PASS | app pixels below the status area were identical at default and maximum iOS content sizes |
+| Store screenshots | PASS | 6 App Store and 6 Google Play images; two independent full-set visual reviews |
 | iOS archive/export | PASS | App Store IPA, version `1.0.0` build `2` |
 | iOS artifact verifier | PASS | production APNs, personal team, Apple `[Default]` entitlement |
 | Android artifact verifier | PASS | signed AAB, expected upload-certificate SHA-256 |
@@ -34,8 +35,8 @@ Base commit: `bdce6a1`
 
 ## Final artifact hashes
 
-- IPA `moyeo.ipa`: `7695f112ad1004f0aafd41ab1e950b6d8d9f21a6fac56d54b117e78a503e93ef`
-- AAB `app-release.aab`: `605f3601b448655070abaa4d70ff69f009c2c5a5496109e6201306abbae81711`
+- IPA `moyeo.ipa`: `5849d6da8154c2b1ba401f8d56c387c683fbe27ff8c8d5e48ef3465b05cbca59`
+- AAB `app-release.aab`: `5dab0f3282233f5c33967e22da3af871a482d88f32b516642596ef1749537607`
 
 Artifacts and signing material remain ignored and are not committed.
 
