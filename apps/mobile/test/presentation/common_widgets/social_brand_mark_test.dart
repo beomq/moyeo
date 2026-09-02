@@ -15,7 +15,10 @@ void main() {
     );
 
     final image = tester.widget<Image>(
-      find.byKey(const Key('kakao-brand-mark')),
+      find.descendant(
+        of: find.byKey(const Key('kakao-brand-mark')),
+        matching: find.byType(Image),
+      ),
     );
 
     expect(
@@ -37,13 +40,36 @@ void main() {
     );
 
     final image = tester.widget<Image>(
-      find.byKey(const Key('google-brand-mark')),
+      find.descendant(
+        of: find.byKey(const Key('google-brand-mark')),
+        matching: find.byType(Image),
+      ),
     );
 
     expect(
       (image.image as AssetImage).assetName,
       'assets/brand/social/google_mark.png',
     );
+  });
+
+  testWidgets('brand buttons use the OS system typeface, not the app font', (
+    tester,
+  ) async {
+    // Kakao requires the per-OS system typeface and Apple uses San Francisco,
+    // so these labels must not be forced onto the app's SUIT family.
+    for (final button in [
+      CustomButton.kakao(text: '카카오로 계속하기', onPressed: () {}),
+      CustomButton.google(text: 'Google로 계속하기', onPressed: () {}),
+      CustomButton.apple(text: 'Apple로 계속하기', onPressed: () {}),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(theme: lightTheme, home: Scaffold(body: button)),
+      );
+
+      final label = tester.widget<Text>(find.byType(Text));
+
+      expect(label.style?.fontFamily, isNull);
+    }
   });
 
   testWidgets('kakao container keeps the guideline colour', (tester) async {
