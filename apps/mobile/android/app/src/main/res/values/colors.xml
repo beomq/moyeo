@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches AppColors.background so the launch window and the Flutter
+         splash render the same colour with no white flash between them. -->
+    <color name="launch_background">#F9FAFB</color>
+</resources>
