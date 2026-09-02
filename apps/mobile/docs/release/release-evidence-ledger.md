@@ -18,7 +18,8 @@ Base commit: `bdce6a1`
 | Gate | Result | Evidence |
 | --- | --- | --- |
 | Flutter analyze | PASS | `fvm flutter analyze` — no issues |
-| Flutter tests | PASS | `fvm flutter test` — 420 tests |
+| Flutter tests | PASS | `fvm flutter test` — 421 tests |
+| Kakao key type | PASS | `verify_kakao_key_type.dart` rejects the Supabase REST API key; IPA scheme uses the native app key |
 | Web typecheck/tests/build | PASS | `bun run typecheck`, 79 Bun tests, `next build` |
 | Database security | PASS | 9 pgTAP files, 185 tests |
 | Edge Functions | PASS | Deno check/lint plus 190 Bun tests across 50 files |
@@ -35,8 +36,8 @@ Base commit: `bdce6a1`
 
 ## Final artifact hashes
 
-- IPA `moyeo.ipa`: `745fb7c5330105828d63e6150f184ca2b8f6e575e4ad8228b1e687845bd40011`
-- AAB `app-release.aab`: `23eb536678d68dccead3d881fc86d3e18271b7c5b7785e9a3254110388f9b6d0`
+- IPA `moyeo.ipa`: `15dc048b1e57f5d9ff98a7b20b2afd5dc322e08603f5cec1f52d66d6ef138bdf`
+- AAB `app-release.aab`: `c18ae880cf2854b107549dbd3fd1c74269e3a0e363599abdda453cbf2249af2d`
 
 Artifacts and signing material remain ignored and are not committed.
 
