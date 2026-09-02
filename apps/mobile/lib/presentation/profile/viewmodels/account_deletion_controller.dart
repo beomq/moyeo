@@ -41,7 +41,8 @@ final accountDeletionRepositoryProvider =
       (ref) => AccountDeletionRepository(),
     );
 
-class AccountDeletionController extends Notifier<AccountDeletionState> {
+class AccountDeletionController
+    extends AutoDisposeNotifier<AccountDeletionState> {
   AccountDeletionController({AccountDeletionRepositoryContract? repository})
     : _injectedRepository = repository;
 
@@ -199,7 +200,9 @@ class AccountDeletionController extends Notifier<AccountDeletionState> {
       error.toString().replaceAll('Exception: ', '');
 }
 
-final accountDeletionControllerProvider =
-    NotifierProvider<AccountDeletionController, AccountDeletionState>(
-      AccountDeletionController.new,
-    );
+/// Auto-disposed so a finished deletion never greets the next account with a
+/// stale "deletion completed" panel.
+final accountDeletionControllerProvider = NotifierProvider.autoDispose<
+  AccountDeletionController,
+  AccountDeletionState
+>(AccountDeletionController.new);

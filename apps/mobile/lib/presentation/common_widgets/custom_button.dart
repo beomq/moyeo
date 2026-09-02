@@ -7,6 +7,20 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 
 enum ButtonType { primary, outlined, destructive, kakao, google, apple }
 
+/// Shared layout box for every social brand mark. Each provider ships its
+/// symbol with different padding, so the marks are centred in one common box
+/// and scaled to a single optical height instead of being stretched to fit.
+const double _brandMarkBox = 20;
+const double _brandMarkGlyph = 18;
+
+/// Buttons whose label typography is dictated by the identity provider rather
+/// than by the app's design system.
+const Set<ButtonType> _brandTypes = {
+  ButtonType.kakao,
+  ButtonType.google,
+  ButtonType.apple,
+};
+
 enum ButtonSize {
   large(height: 52, fontSize: 16),
   medium(height: 44, fontSize: 15),
@@ -131,13 +145,21 @@ class CustomButton extends StatelessWidget {
         if (icon != null) iconWidget = Icon(icon, size: 20);
         break;
       case ButtonType.kakao:
+        // Kakao design guide: container #FEE500, symbol #000000, radius 12.
         backgroundColor = AppColors.kakaoYellow;
         foregroundColor = AppColors.kakaoText;
         iconWidget = const SizedBox(
           key: Key('kakao-brand-mark'),
-          width: 18,
-          height: 18,
-          child: CustomPaint(painter: _KakaoBrandMarkPainter()),
+          width: _brandMarkBox,
+          height: _brandMarkBox,
+          child: Center(
+            child: Image(
+              image: AssetImage('assets/brand/social/kakao_mark.png'),
+              height: _brandMarkGlyph,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+            ),
+          ),
         );
         break;
       case ButtonType.google:
@@ -146,14 +168,20 @@ class CustomButton extends StatelessWidget {
         foregroundColor =
             isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
         borderSide = BorderSide(
-          color:
-              isDark ? const Color(0xFF8E918F) : const Color(0xFF747775),
+          color: isDark ? const Color(0xFF8E918F) : const Color(0xFF747775),
         );
         iconWidget = const SizedBox(
           key: Key('google-brand-mark'),
-          width: 18,
-          height: 18,
-          child: CustomPaint(painter: _GoogleBrandMarkPainter()),
+          width: _brandMarkBox,
+          height: _brandMarkBox,
+          child: Center(
+            child: Image(
+              image: AssetImage('assets/brand/social/google_mark.png'),
+              height: _brandMarkGlyph,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+            ),
+          ),
         );
         break;
       case ButtonType.apple:
@@ -161,10 +189,18 @@ class CustomButton extends StatelessWidget {
         foregroundColor = isDark ? Colors.black : Colors.white;
         iconWidget = SizedBox(
           key: const Key('apple-brand-mark'),
-          width: 18,
-          height: 20,
-          child: CustomPaint(
-            painter: AppleLogoPainter(color: foregroundColor),
+          width: _brandMarkBox,
+          height: _brandMarkBox,
+          child: Center(
+            child: SizedBox(
+              // The Apple glyph is taller than wide; match its optical height
+              // to the other marks instead of its box.
+              height: _brandMarkGlyph,
+              width: _brandMarkGlyph * 0.82,
+              child: CustomPaint(
+                painter: AppleLogoPainter(color: foregroundColor),
+              ),
+            ),
           ),
         );
         break;
@@ -192,6 +228,10 @@ class CustomButton extends StatelessWidget {
                 Text(
                   text,
                   style: TextStyle(
+                    // Kakao and Apple require the OS system typeface on their
+                    // sign-in buttons, so brand buttons must not inherit the
+                    // app font. Passing null keeps the platform default.
+                    fontFamily: _brandTypes.contains(type) ? null : 'SUIT',
                     fontSize: size.fontSize,
                     fontWeight: FontWeight.w600,
                     letterSpacing: -0.2,
@@ -245,79 +285,4 @@ class CustomButton extends StatelessWidget {
       child: button,
     );
   }
-}
-
-class _KakaoBrandMarkPainter extends CustomPainter {
-  const _KakaoBrandMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bubble =
-        Path()
-          ..addOval(
-            Rect.fromLTWH(
-              size.width * 0.05,
-              size.height * 0.08,
-              size.width * 0.9,
-              size.height * 0.7,
-            ),
-          )
-          ..moveTo(size.width * 0.28, size.height * 0.68)
-          ..lineTo(size.width * 0.18, size.height * 0.95)
-          ..lineTo(size.width * 0.48, size.height * 0.76)
-          ..close();
-    canvas.drawPath(
-      bubble,
-      Paint()
-        ..color = AppColors.kakaoText
-        ..style = PaintingStyle.fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _KakaoBrandMarkPainter oldDelegate) => false;
-}
-
-class _GoogleBrandMarkPainter extends CustomPainter {
-  const _GoogleBrandMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(
-      size.width * 0.12,
-      size.height * 0.12,
-      size.width * 0.76,
-      size.height * 0.76,
-    );
-    final strokeWidth = size.width * 0.19;
-    void arc(Color color, double start, double sweep) {
-      canvas.drawArc(
-        rect,
-        start,
-        sweep,
-        false,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.butt,
-      );
-    }
-
-    arc(const Color(0xFF4285F4), -0.72, 1.55);
-    arc(const Color(0xFF34A853), 0.83, 1.1);
-    arc(const Color(0xFFFBBC05), 1.93, 0.95);
-    arc(const Color(0xFFEA4335), 2.88, 1.68);
-    canvas.drawLine(
-      Offset(size.width * 0.52, size.height * 0.5),
-      Offset(size.width * 0.92, size.height * 0.5),
-      Paint()
-        ..color = const Color(0xFF4285F4)
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.square,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _GoogleBrandMarkPainter oldDelegate) => false;
 }

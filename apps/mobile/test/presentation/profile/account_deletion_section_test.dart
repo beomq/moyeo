@@ -6,6 +6,16 @@ import 'package:moyeo/presentation/profile/widgets/account_deletion_section.dart
 
 void main() {
   testWidgets(
+    'account deletion stays collapsed until the user opens the section',
+    (tester) async {
+      await tester.pumpWidget(const _Harness(state: AccountDeletionState()));
+
+      expect(find.text('개인정보 및 계정'), findsOneWidget);
+      expect(find.text('회원 탈퇴'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'privacy section is discoverable and requires destructive confirmation',
     (tester) async {
       var requested = false;
@@ -17,6 +27,9 @@ void main() {
       );
 
       expect(find.text('개인정보 및 계정'), findsOneWidget);
+
+      await tester.tap(find.text('개인정보 및 계정'));
+      await tester.pumpAndSettle();
       expect(find.text('회원 탈퇴'), findsOneWidget);
 
       await tester.tap(find.text('회원 탈퇴'));

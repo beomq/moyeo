@@ -1,22 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import 'dart:convert';
 
 import '../../../../core/util/storage_url.dart';
 
+import '../../../../data/providers/auth_provider.dart';
+import '../../../../data/providers/trip_provider.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
 
 class TripListViewModel extends Notifier<TripListState> {
-  late final TripRepository _tripRepository;
+  late TripRepository _tripRepository;
 
   @override
   TripListState build() {
-    _tripRepository = sl<TripRepository>();
+    _tripRepository = ref.watch(tripRepositoryProvider);
 
-    // 빌드 직후 프레임에서 비동기로 여행 목록 로드 시작
+    // 세션 복원보다 화면이 먼저 마운트되면 첫 조회가 빈 결과를 돌려준다.
+    // 뷰어 정체성을 구독해 세션이 들어오면 자동으로 다시 조회한다.
+    ref.watch(currentWorkspaceViewerProvider);
+
     Future.microtask(() => loadTrips());
 
     return const TripListState.initial();
