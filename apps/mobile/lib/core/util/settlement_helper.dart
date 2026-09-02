@@ -74,7 +74,10 @@ List<String> resolveSplitTargetIds(Expense expense, List<TripMember> members) {
         .where((id) => !expense.excludedMembers.contains(id))
         .toList();
   }
-  return members.map((m) => m.id).where((id) => !expense.excludedMembers.contains(id)).toList();
+  return members
+      .map((m) => m.id)
+      .where((id) => !expense.excludedMembers.contains(id))
+      .toList();
 }
 
 /// 경비의 멤버별 분담 금액을 계산한다.
@@ -91,7 +94,10 @@ ExpenseSplitResult calculateExpenseSplits({
       for (final id in targetIds)
         if (expense.splits.containsKey(id)) id: expense.splits[id]!,
     };
-    final totalCustom = customSplits.values.fold<double>(0.0, (sum, v) => sum + v);
+    final totalCustom = customSplits.values.fold<double>(
+      0.0,
+      (sum, v) => sum + v,
+    );
     final remainder = expense.amountBase - totalCustom;
     return ExpenseSplitResult(splits: customSplits, remainder: remainder);
   }
@@ -102,9 +108,7 @@ ExpenseSplitResult calculateExpenseSplits({
   }
 
   final baseShare = expense.amountBase / targetIds.length;
-  final splits = {
-    for (final id in targetIds) id: baseShare,
-  };
+  final splits = {for (final id in targetIds) id: baseShare};
   // 소수점 보정: 마지막 사람에게 나머지 금액 조정
   final total = splits.values.fold<double>(0.0, (sum, v) => sum + v);
   final remainder = expense.amountBase - total;
@@ -125,7 +129,10 @@ double calculateMemberSplitNet({
 }) {
   if (!isExpenseSettleable(expense)) return 0.0;
 
-  final splitResult = calculateExpenseSplits(expense: expense, members: members);
+  final splitResult = calculateExpenseSplits(
+    expense: expense,
+    members: members,
+  );
   final splits = splitResult.splits;
   if (splits.isEmpty) return 0.0;
 
@@ -138,7 +145,10 @@ double calculateMemberSplitNet({
 bool isExpenseFullySettled(Expense expense, List<TripMember> members) {
   if (!isExpenseSettleable(expense)) return true;
 
-  final splitResult = calculateExpenseSplits(expense: expense, members: members);
+  final splitResult = calculateExpenseSplits(
+    expense: expense,
+    members: members,
+  );
   final splits = splitResult.splits;
   if (splits.isEmpty) return false;
 
@@ -151,7 +161,10 @@ bool isExpenseFullySettled(Expense expense, List<TripMember> members) {
 }
 
 /// 1. 멤버별 정산 밸런스 집계
-List<MemberBalance> summarizeBalances(List<Expense> expenses, List<TripMember> members) {
+List<MemberBalance> summarizeBalances(
+  List<Expense> expenses,
+  List<TripMember> members,
+) {
   final settleableExpenses = expenses.where(isExpenseSettleable).toList();
 
   return members.map((member) {
@@ -159,7 +172,10 @@ List<MemberBalance> summarizeBalances(List<Expense> expenses, List<TripMember> m
     double owedShare = 0.0;
 
     for (final expense in settleableExpenses) {
-      final splitResult = calculateExpenseSplits(expense: expense, members: members);
+      final splitResult = calculateExpenseSplits(
+        expense: expense,
+        members: members,
+      );
       final splits = splitResult.splits;
       if (splits.isEmpty) continue;
 
@@ -180,16 +196,20 @@ List<MemberBalance> summarizeBalances(List<Expense> expenses, List<TripMember> m
 }
 
 /// 2. 최종 송금 경로 생성 (최소 이체 알고리즘)
-List<SettlementTransfer> buildSettlementTransfers(List<MemberBalance> balances) {
-  final debtors = balances
-      .where((b) => b.net < -0.01)
-      .map((b) => _TempBalance(userId: b.userId, amount: b.net.abs()))
-      .toList();
+List<SettlementTransfer> buildSettlementTransfers(
+  List<MemberBalance> balances,
+) {
+  final debtors =
+      balances
+          .where((b) => b.net < -0.01)
+          .map((b) => _TempBalance(userId: b.userId, amount: b.net.abs()))
+          .toList();
 
-  final creditors = balances
-      .where((b) => b.net > 0.01)
-      .map((b) => _TempBalance(userId: b.userId, amount: b.net))
-      .toList();
+  final creditors =
+      balances
+          .where((b) => b.net > 0.01)
+          .map((b) => _TempBalance(userId: b.userId, amount: b.net))
+          .toList();
 
   final transfers = <SettlementTransfer>[];
   int debtorIndex = 0;
@@ -199,17 +219,26 @@ List<SettlementTransfer> buildSettlementTransfers(List<MemberBalance> balances) 
     final debtor = debtors[debtorIndex];
     final creditor = creditors[creditorIndex];
 
-    final amount = debtor.amount < creditor.amount ? debtor.amount : creditor.amount;
+    final amount =
+        debtor.amount < creditor.amount ? debtor.amount : creditor.amount;
     if (amount > 0.01) {
-      transfers.add(SettlementTransfer(
-        fromUserId: debtor.userId,
-        toUserId: creditor.userId,
-        amount: amount,
-      ));
+      transfers.add(
+        SettlementTransfer(
+          fromUserId: debtor.userId,
+          toUserId: creditor.userId,
+          amount: amount,
+        ),
+      );
     }
 
-    debtors[debtorIndex] = _TempBalance(userId: debtor.userId, amount: debtor.amount - amount);
-    creditors[creditorIndex] = _TempBalance(userId: creditor.userId, amount: creditor.amount - amount);
+    debtors[debtorIndex] = _TempBalance(
+      userId: debtor.userId,
+      amount: debtor.amount - amount,
+    );
+    creditors[creditorIndex] = _TempBalance(
+      userId: creditor.userId,
+      amount: creditor.amount - amount,
+    );
 
     if (debtors[debtorIndex].amount < 0.01) {
       debtorIndex++;

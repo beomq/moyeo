@@ -9,6 +9,7 @@ import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
@@ -20,6 +21,7 @@ import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   setUpAll(_loadSuitFonts);
@@ -113,7 +115,6 @@ class _WorkspaceGoldenSurfaceState extends State<_WorkspaceGoldenSurface> {
             WorkspaceSliverHeader(
               workspace: _workspace,
               dDayText: 'D-8',
-              isOwner: true,
               scrollController: _scrollController,
               selectedIndex: _selectedIndex,
               onTabSelected: (index) {
@@ -301,6 +302,8 @@ extension on WidgetTester {
       ProviderScope(
         overrides: [
           tripListViewModelProvider.overrideWith(_TestTripListViewModel.new),
+          currentUserProvider.overrideWith((ref) => _goldenOwner),
+          currentWorkspaceViewerProvider.overrideWithValue(_goldenViewer),
         ],
         child: MaterialApp(
           theme: lightTheme,
@@ -326,6 +329,16 @@ extension on WidgetTester {
     await pump();
   }
 }
+
+const _goldenOwner = User(
+  id: 'user-1',
+  appMetadata: <String, dynamic>{},
+  userMetadata: <String, dynamic>{},
+  aud: 'authenticated',
+  createdAt: '2026-07-01T00:00:00Z',
+);
+
+const _goldenViewer = WorkspaceViewerIdentity(userId: 'user-1', generation: 1);
 
 enum _GoldenSurface { workspace, tab }
 

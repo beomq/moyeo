@@ -87,6 +87,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     String dateStr,
     VoidCallback onTap,
   ) {
+    final colors = AppColors.of(context);
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -97,18 +98,16 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
             vertical: AppSpacing.s14,
           ),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
+            color: colors.catBackground,
             borderRadius: AppDecorations.borderLarge,
-            border: Border.all(
-              color: isDark ? const Color(0xFF2A2A38) : Colors.grey.shade100,
-            ),
+            border: Border.all(color: colors.border),
           ),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_today_outlined,
                 size: 16,
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
               Gaps.w8,
               Expanded(
@@ -117,18 +116,18 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                     Gaps.h2,
                     Text(
                       dateStr,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                   ],

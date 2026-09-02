@@ -18,7 +18,9 @@ class PushNotificationHelper {
       );
 
       if (kDebugMode) {
-        print('User granted notification permission: ${settings.authorizationStatus}');
+        print(
+          'User granted notification permission: ${settings.authorizationStatus}',
+        );
       }
 
       // 2. iOS 포그라운드 알림 프리젠테이션 옵션 세팅
@@ -63,15 +65,12 @@ class PushNotificationHelper {
         return;
       }
 
-      await _supabase.from('push_subscriptions').upsert(
-        {
-          'user_id': userId,
-          'endpoint': token,
-          'p256dh': 'fcm',
-          'auth': 'fcm',
-        },
-        onConflict: 'endpoint',
-      );
+      await _supabase.from('push_subscriptions').upsert({
+        'user_id': userId,
+        'endpoint': token,
+        'p256dh': 'fcm',
+        'auth': 'fcm',
+      }, onConflict: 'endpoint');
 
       if (kDebugMode) {
         print('FCM token successfully registered to Supabase.');

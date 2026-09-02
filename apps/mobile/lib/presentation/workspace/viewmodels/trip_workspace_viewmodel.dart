@@ -192,22 +192,19 @@ class _ViewerTripWorkspaceViewModel
     unawaited(_saveWorkspaceIfCurrent(sanitized, generation));
   }
 
-  Future<Result<void, Exception>> updateMemberRole({
+  Future<MemberRoleCasResult> compareAndSetMemberRole({
     required String userId,
     required String role,
-  }) async {
-    final result = await _tripRepository.updateMemberRole(
+  }) {
+    return _tripRepository.compareAndSetMemberRole(
       tripId: _key.tripId,
       userId: userId,
       role: role,
     );
-    return result.when(
-      success: (_) async {
-        await loadWorkspace(_key.tripId);
-        return const Result.success(null);
-      },
-      failure: Result.failure,
-    );
+  }
+
+  Future<MemberRoleReadResult> readMemberRole({required String userId}) {
+    return _tripRepository.readMemberRole(tripId: _key.tripId, userId: userId);
   }
 
   Future<Result<void, Exception>> leaveTrip(String userId) async {
@@ -270,9 +267,7 @@ class _ViewerTripWorkspaceViewModel
     );
   }
 
-  Future<Result<String, Exception>> createTripInvite({
-    required String role,
-  }) =>
+  Future<Result<String, Exception>> createTripInvite({required String role}) =>
       _tripRepository.createTripInvite(tripId: _key.tripId, role: role);
 
   Future<Result<void, Exception>> updateTreasurer({
@@ -365,9 +360,7 @@ class CurrentUserTripWorkspaceViewModel
     bool includePhotos = true,
   }) {
     if (targetTripId != tripId) {
-      return Future.value(
-        Result.failure(Exception('여행 정보 요청이 올바르지 않습니다.')),
-      );
+      return Future.value(Result.failure(Exception('여행 정보 요청이 올바르지 않습니다.')));
     }
     final delegate = _delegate();
     return delegate == null
@@ -379,14 +372,27 @@ class CurrentUserTripWorkspaceViewModel
     _delegate()?.replaceWorkspace(workspace);
   }
 
-  Future<Result<void, Exception>> updateMemberRole({
+  Future<MemberRoleCasResult> compareAndSetMemberRole({
     required String userId,
     required String role,
   }) {
     final delegate = _delegate();
-    return delegate == null
-        ? Future.value(_identityChanged())
-        : delegate.updateMemberRole(userId: userId, role: role);
+    if (delegate == null) {
+      return Future.value(
+        MemberRoleCasResult.terminal(Exception('로그인 세션이 만료되었습니다.')),
+      );
+    }
+    return delegate.compareAndSetMemberRole(userId: userId, role: role);
+  }
+
+  Future<MemberRoleReadResult> readMemberRole({required String userId}) {
+    final delegate = _delegate();
+    if (delegate == null) {
+      return Future.value(
+        MemberRoleReadResult.terminal(Exception('로그인 세션이 만료되었습니다.')),
+      );
+    }
+    return delegate.readMemberRole(userId: userId);
   }
 
   Future<Result<void, Exception>> leaveTrip(String userId) {
@@ -479,9 +485,29 @@ final currentUserTripWorkspaceProvider = NotifierProvider.family<
 >(CurrentUserTripWorkspaceViewModel.new);
 
 /// Lifecycle-bound memo derived from the current viewer's workspace state.
-final currentUserWorkspaceMemoProvider =
-    Provider.family.autoDispose<WorkspaceMemo?, String>((ref, tripId) {
-      return ref
-          .watch(currentUserTripWorkspaceProvider(tripId))
-          .whenOrNull(success: WorkspaceMemo.new);
-    });
+final currentUserWorkspaceMemoProvider = NotifierProvider.autoDispose
+    .family<_CurrentUserWorkspaceMemo, WorkspaceMemo?, String>(
+      _CurrentUserWorkspaceMemo.new,
+    );
+
+class _CurrentUserWorkspaceMemo
+    extends AutoDisposeFamilyNotifier<WorkspaceMemo?, String> {
+  final _retention = WorkspaceMemoRetention();
+
+  @override
+  WorkspaceMemo? build(String tripId) {
+    final identity = ref.watch(currentWorkspaceViewerProvider);
+    final state = ref.watch(currentUserTripWorkspaceProvider(tripId));
+    return _retention.resolve(
+      key:
+          identity == null
+              ? null
+              : WorkspaceMemoRetentionKey(
+                userId: identity.userId,
+                generation: identity.generation,
+                tripId: tripId,
+              ),
+      state: state,
+    );
+  }
+}

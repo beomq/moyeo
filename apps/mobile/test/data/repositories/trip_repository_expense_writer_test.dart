@@ -413,37 +413,43 @@ void main() {
       _expectFailure(result);
     });
 
-    test('trip deletion delegates hidden cleanup to the private lifecycle edge',
-        () async {
-      const tripId = '00000000-0000-4000-8000-0000000000d9';
-      final fixture = _fixture(
-        responder: (request) async => _json(
-          request.table == 'delete-trip-private'
-              ? {'status': 'completed'}
-              : [],
-        ),
-      );
-      addTearDown(fixture.client.dispose);
+    test(
+      'trip deletion delegates hidden cleanup to the private lifecycle edge',
+      () async {
+        const tripId = '00000000-0000-4000-8000-0000000000d9';
+        final fixture = _fixture(
+          responder:
+              (request) async => _json(
+                request.table == 'delete-trip-private'
+                    ? {'status': 'completed'}
+                    : [],
+              ),
+        );
+        addTearDown(fixture.client.dispose);
 
-      final result = await fixture.repository.deleteTrip(tripId);
+        final result = await fixture.repository.deleteTrip(tripId);
 
-      _expectSuccess(result);
-      expect(fixture.transport.requests.map((request) => request.table), [
-        'delete-trip-private',
-      ]);
-      final request = fixture.transport.requests.single;
-      expect(jsonDecode(request.body), {
-        'action': 'delete_trip',
-        'tripId': tripId,
-        'idempotencyKey': tripId,
-      });
-    });
+        _expectSuccess(result);
+        expect(fixture.transport.requests.map((request) => request.table), [
+          'delete-trip-private',
+        ]);
+        final request = fixture.transport.requests.single;
+        expect(jsonDecode(request.body), {
+          'action': 'delete_trip',
+          'tripId': tripId,
+          'idempotencyKey': tripId,
+        });
+      },
+    );
 
     test('trip deletion rejects a nonterminal lifecycle response', () async {
       final fixture = _fixture(
-        responder: (request) async => _json(
-          request.table == 'delete-trip-private' ? {'status': 'failed'} : [],
-        ),
+        responder:
+            (request) async => _json(
+              request.table == 'delete-trip-private'
+                  ? {'status': 'failed'}
+                  : [],
+            ),
       );
       addTearDown(fixture.client.dispose);
 
@@ -457,21 +463,23 @@ void main() {
       ]);
     });
 
-    test('trip deletion rejects a missing session before invoking the edge',
-        () async {
-      final fixture = _fixture(
-        currentUserId: null,
-        responder: _emptyResponse,
-      );
-      addTearDown(fixture.client.dispose);
+    test(
+      'trip deletion rejects a missing session before invoking the edge',
+      () async {
+        final fixture = _fixture(
+          currentUserId: null,
+          responder: _emptyResponse,
+        );
+        addTearDown(fixture.client.dispose);
 
-      final result = await fixture.repository.deleteTrip(
-        '00000000-0000-4000-8000-0000000000d9',
-      );
+        final result = await fixture.repository.deleteTrip(
+          '00000000-0000-4000-8000-0000000000d9',
+        );
 
-      _expectFailure(result);
-      expect(fixture.transport.requests, isEmpty);
-    });
+        _expectFailure(result);
+        expect(fixture.transport.requests, isEmpty);
+      },
+    );
   });
 }
 

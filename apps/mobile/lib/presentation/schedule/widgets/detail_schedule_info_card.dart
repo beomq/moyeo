@@ -68,7 +68,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  isWishlist ? '위시리스트' : '확정 일정',
+                  isWishlist ? '후보' : '확정 일정',
                   style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.w700,
                     color:

@@ -521,7 +521,7 @@ class _TripScheduleDetailScreenState
                         ),
                       ),
                       Text(
-                        voteItem.vote ? '가고싶음' : '보류',
+                        voteItem.vote ? '가고 싶음' : '보류',
                         style: AppTextStyles.bodySmall.copyWith(
                           fontWeight: FontWeight.bold,
                           color: voteItem.vote ? colors.primary : colors.danger,

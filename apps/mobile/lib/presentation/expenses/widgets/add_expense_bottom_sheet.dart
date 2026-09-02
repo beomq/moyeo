@@ -96,12 +96,11 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
       fxRateText: _fxRateController.text,
     );
     if (submission == null) {
-      final message = ref
-          .read(expenseFormViewModelProvider(_formKey))
-          .validationMessage;
+      final message =
+          ref.read(expenseFormViewModelProvider(_formKey)).validationMessage;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(message ?? '입력값을 확인해주세요.')));
+      ).showSnackBar(SnackBar(content: Text(message ?? '입력값을 확인해 주세요.')));
       return;
     }
 
@@ -111,9 +110,8 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
         .createScheduleExpense(
           scheduleId: widget.schedule.id,
           submission: submission,
-          splitMemberIds: ref
-              .read(expenseFormViewModelProvider(_formKey))
-              .splitMemberIds,
+          splitMemberIds:
+              ref.read(expenseFormViewModelProvider(_formKey)).splitMemberIds,
           note: _noteController.text,
         );
     if (!mounted) return;

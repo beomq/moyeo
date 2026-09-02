@@ -15,7 +15,7 @@ class WorkspaceTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = ['홈', '일정', '경비', '사진', '쇼핑'];
+    final tabs = ['홈', '일정', '경비', '사진', '위시리스트'];
     final colors = AppColors.of(context);
 
     return Container(
@@ -35,7 +35,7 @@ class WorkspaceTabBar extends StatelessWidget {
                   border: Border(
                     bottom: BorderSide(
                       color:
-                          isSelected ? AppColors.primary : Colors.transparent,
+                          isSelected ? colors.primary : Colors.transparent,
                       width: AppBorders.widthThick,
                     ),
                   ),
@@ -47,7 +47,7 @@ class WorkspaceTabBar extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color:
-                        isSelected ? AppColors.primary : colors.textSecondary,
+                        isSelected ? colors.primary : colors.textSecondary,
                   ),
                 ),
               ),

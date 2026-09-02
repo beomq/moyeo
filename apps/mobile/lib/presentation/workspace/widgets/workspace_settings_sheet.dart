@@ -653,7 +653,7 @@ Future<void> leaveTripWorkspace(
     builder:
         (context) => AlertDialog(
           title: const Text('여행 나가기 🚪'),
-          content: const Text('이 여행에서 나가시겠습니까? 참여 멤버에서 탈퇴처리 됩니다.'),
+          content: const Text('이 여행에서 나가시겠습니까? 참여 멤버에서 탈퇴 처리 됩니다.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),

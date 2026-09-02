@@ -1,0 +1,32 @@
+[
+  {
+    "file": "01-all-trips.png",
+    "headline": "여행의 시작부터 추억까지 한곳에",
+    "altText": "진행 중인 도쿄 여행과 지난 여행을 함께 보여주는 여행 목록"
+  },
+  {
+    "file": "02-trip-dashboard.png",
+    "headline": "여행 정보를 한눈에 확인하세요",
+    "altText": "날씨와 환율, 멤버, 공금 현황을 보여주는 여행 대시보드"
+  },
+  {
+    "file": "03-schedule.png",
+    "headline": "시간별 일정으로 동선을 놓치지 않게",
+    "altText": "사진과 이동 시간을 포함한 도쿄 여행 일정 타임라인"
+  },
+  {
+    "file": "04-wishlist.png",
+    "headline": "위시리스트로 준비물도 빠짐없이",
+    "altText": "선물과 여행 준비물을 정리한 여행 위시리스트"
+  },
+  {
+    "file": "05-expenses.png",
+    "headline": "복잡한 여행 경비도 정산까지 한눈에",
+    "altText": "실시간 환율과 멤버별 받을 금액을 보여주는 경비 정산"
+  },
+  {
+    "file": "06-member-permissions.png",
+    "headline": "멤버별 권한으로 여행 정보를 안전하게",
+    "altText": "여행장과 메이트, 게스트 권한을 관리하는 멤버 화면"
+  }
+]

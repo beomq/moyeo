@@ -4,13 +4,17 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:moyeo/core/util/place_photo_reference.dart';
+import 'package:moyeo/data/providers/place_photo_provider.dart';
 
 /// 공통 네트워크 이미지 위젯.
 ///
 /// [CachedNetworkImage]를 감싸 메모리 캐시 크기를 논리 픽셀 * 디바이스 픽셀 비율로
 /// 자동 계산해주며, `file://` 접두사를 가진 로컬 경로도 동일한 인터페이스로
 /// 표시할 수 있다.
-class AppNetworkImage extends StatelessWidget {
+class AppNetworkImage extends ConsumerWidget {
   final String imageUrl;
   final double? width;
   final double? height;
@@ -19,6 +23,7 @@ class AppNetworkImage extends StatelessWidget {
   final Widget? placeholder;
   final Widget? errorWidget;
   final bool fullRes;
+  final Map<String, String>? httpHeaders;
 
   AppNetworkImage({
     super.key,
@@ -29,6 +34,7 @@ class AppNetworkImage extends StatelessWidget {
     this.borderRadius,
     this.placeholder,
     this.errorWidget,
+    this.httpHeaders,
     this.fullRes = false,
   });
 
@@ -42,6 +48,7 @@ class AppNetworkImage extends StatelessWidget {
     this.borderRadius,
     this.placeholder,
     this.errorWidget,
+    this.httpHeaders,
   }) : fullRes = true;
 
   /// [CircleAvatar.backgroundImage]용 프로바이더.
@@ -62,16 +69,36 @@ class AppNetworkImage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final image = _buildImage(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photoName = googlePhotoNameFromUnsignedUrl(imageUrl);
+    if (photoName != null) {
+      final signed = ref.watch(signedPlacePhotoProvider(photoName));
+      return signed.maybeWhen(
+        data: (photos) {
+          final signedUrl = photos.urlFor(photoName);
+          return signedUrl == null
+              ? _wrap(errorWidget ?? const SizedBox.shrink())
+              : _wrap(_buildImage(context, signedUrl, photos.headers));
+        },
+        orElse: () => _wrap(placeholder ?? const SizedBox.shrink()),
+      );
+    }
 
+    return _wrap(_buildImage(context, imageUrl, httpHeaders));
+  }
+
+  Widget _wrap(Widget image) {
     if (borderRadius != null) {
       return ClipRRect(borderRadius: borderRadius!, child: image);
     }
     return image;
   }
 
-  Widget _buildImage(BuildContext context) {
+  Widget _buildImage(
+    BuildContext context,
+    String resolvedUrl,
+    Map<String, String>? resolvedHeaders,
+  ) {
     final int? cacheWidth;
     final int? cacheHeight;
     if (fullRes) {
@@ -89,9 +116,9 @@ class AppNetworkImage extends StatelessWidget {
               : null;
     }
 
-    if (imageUrl.startsWith('file://')) {
+    if (resolvedUrl.startsWith('file://')) {
       try {
-        final filePath = Uri.parse(imageUrl).toFilePath();
+        final filePath = Uri.parse(resolvedUrl).toFilePath();
         return Image.file(
           File(filePath),
           width: width,
@@ -110,12 +137,13 @@ class AppNetworkImage extends StatelessWidget {
     }
 
     return CachedNetworkImage(
-      imageUrl: imageUrl,
+      imageUrl: resolvedUrl,
       width: width,
       height: height,
       fit: fit,
       memCacheWidth: cacheWidth,
       memCacheHeight: cacheHeight,
+      httpHeaders: resolvedHeaders,
       placeholder: placeholder == null ? null : (context, url) => placeholder!,
       errorWidget:
           errorWidget == null ? null : (context, url, error) => errorWidget!,

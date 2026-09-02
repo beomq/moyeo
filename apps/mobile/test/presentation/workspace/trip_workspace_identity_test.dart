@@ -1,16 +1,22 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/local_cache_helper.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void _boundedTest(String description, FutureOr<void> Function() body) {
@@ -750,6 +756,264 @@ void main() {
       },
     );
   });
+
+  group('WorkspaceMemoRetention', () {
+    _boundedTest(
+      'Given cached A, when its refresh is loading or fails, then it remains only for the exact A generation and trip',
+      () {
+        // Given
+        final retention = WorkspaceMemoRetention();
+        const aTripOne = WorkspaceMemoRetentionKey(
+          userId: 'viewer-a',
+          generation: 1,
+          tripId: 'trip-1',
+        );
+        final aWorkspace = _workspace('trip-1', privateOwner: 'viewer-a');
+
+        // When
+        final cachedMemo = retention.resolve(
+          key: aTripOne,
+          state: TripWorkspaceState.success(aWorkspace),
+        );
+        final loadingMemo = retention.resolve(
+          key: aTripOne,
+          state: const TripWorkspaceState.loading(),
+        );
+        final errorMemo = retention.resolve(
+          key: aTripOne,
+          state: const TripWorkspaceState.error('offline'),
+        );
+
+        // Then
+        expect(_memoPrivateIds(cachedMemo), ['private-viewer-a']);
+        expect(_memoPrivateIds(loadingMemo), ['private-viewer-a']);
+        expect(_memoPrivateIds(errorMemo), ['private-viewer-a']);
+
+        // When
+        final bMemo = retention.resolve(
+          key: const WorkspaceMemoRetentionKey(
+            userId: 'viewer-b',
+            generation: 2,
+            tripId: 'trip-1',
+          ),
+          state: const TripWorkspaceState.loading(),
+        );
+        final newGenerationMemo = retention.resolve(
+          key: const WorkspaceMemoRetentionKey(
+            userId: 'viewer-a',
+            generation: 3,
+            tripId: 'trip-1',
+          ),
+          state: const TripWorkspaceState.error('offline'),
+        );
+        final otherTripMemo = retention.resolve(
+          key: const WorkspaceMemoRetentionKey(
+            userId: 'viewer-a',
+            generation: 1,
+            tripId: 'trip-2',
+          ),
+          state: const TripWorkspaceState.loading(),
+        );
+        final loggedOutMemo = retention.resolve(
+          key: null,
+          state: const TripWorkspaceState.loading(),
+        );
+
+        // Then
+        expect(bMemo, isNull);
+        expect(newGenerationMemo, isNull);
+        expect(otherTripMemo, isNull);
+        expect(loggedOutMemo, isNull);
+      },
+    );
+  });
+
+  group('TripWorkspaceScreen identity-bound snapshot', () {
+    testWidgets(
+      'retains the last success only for loading or error on the exact trip, user, and generation',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(() {
+          tester.view.resetDevicePixelRatio();
+          tester.view.resetPhysicalSize();
+        });
+
+        final userProvider = StateProvider<User?>(
+          (ref) => _viewerUser('viewer-a'),
+        );
+        final viewerProvider = StateProvider<WorkspaceViewerIdentity?>(
+          (ref) =>
+              const WorkspaceViewerIdentity(userId: 'viewer-a', generation: 1),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            currentUserProvider.overrideWith((ref) => ref.watch(userProvider)),
+            currentWorkspaceViewerProvider.overrideWith(
+              (ref) => ref.watch(viewerProvider),
+            ),
+            currentUserTripWorkspaceProvider.overrideWith(
+              _SurfaceWorkspaceViewModel.new,
+            ),
+            tripDashboardViewModelProvider.overrideWith(
+              _NoopDashboardViewModel.new,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final tripOneState = container.read(
+          _surfaceWorkspaceStateProvider('trip-1').notifier,
+        );
+        final tripTwoState = container.read(
+          _surfaceWorkspaceStateProvider('trip-2').notifier,
+        );
+        tripOneState.state = TripWorkspaceState.success(
+          _workspace('trip-1', privateOwner: 'viewer-a'),
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: lightTheme,
+              home: const _TripWorkspaceSurfaceHarness(),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-a'), findsWidgets);
+
+        tripOneState.state = const TripWorkspaceState.loading();
+        expect(
+          container
+              .read(currentUserWorkspaceMemoProvider('trip-1'))
+              ?.workspace
+              .trip
+              .title,
+          'trip-1-viewer-a',
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-a'), findsWidgets);
+
+        tripOneState.state = const TripWorkspaceState.error('offline');
+        await tester.pump();
+        expect(find.text('trip-1-viewer-a'), findsWidgets);
+        expect(find.text('offline'), findsNothing);
+
+        container.read(userProvider.notifier).state = null;
+        container.read(viewerProvider.notifier).state = null;
+        expect(
+          container.read(currentUserWorkspaceMemoProvider('trip-1')),
+          isNull,
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-a'), findsNothing);
+
+        container.read(userProvider.notifier).state = _viewerUser('viewer-a');
+        container.read(viewerProvider.notifier).state =
+            const WorkspaceViewerIdentity(userId: 'viewer-a', generation: 1);
+        tripOneState.state = TripWorkspaceState.success(
+          _workspace('trip-1', privateOwner: 'viewer-a'),
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-a'), findsWidgets);
+
+        tripOneState.state = const TripWorkspaceState.loading();
+        container.read(userProvider.notifier).state = _viewerUser('viewer-b');
+        container.read(viewerProvider.notifier).state =
+            const WorkspaceViewerIdentity(userId: 'viewer-b', generation: 2);
+        expect(
+          container.read(currentUserWorkspaceMemoProvider('trip-1')),
+          isNull,
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-a'), findsNothing);
+
+        tripOneState.state = TripWorkspaceState.success(
+          _workspace('trip-1', privateOwner: 'viewer-b'),
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-b'), findsWidgets);
+
+        tripOneState.state = const TripWorkspaceState.loading();
+        container.read(viewerProvider.notifier).state =
+            const WorkspaceViewerIdentity(userId: 'viewer-b', generation: 3);
+        expect(
+          container.read(currentUserWorkspaceMemoProvider('trip-1')),
+          isNull,
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-b'), findsNothing);
+
+        tripOneState.state = TripWorkspaceState.success(
+          _workspace('trip-1', privateOwner: 'viewer-b'),
+        );
+        await tester.pump();
+        expect(find.text('trip-1-viewer-b'), findsWidgets);
+
+        tripTwoState.state = const TripWorkspaceState.loading();
+        expect(
+          container.read(currentUserWorkspaceMemoProvider('trip-2')),
+          isNull,
+        );
+        tester
+            .state<_TripWorkspaceSurfaceHarnessState>(
+              find.byType(_TripWorkspaceSurfaceHarness),
+            )
+            .showTrip('trip-2');
+        await tester.pump();
+        expect(find.text('trip-1-viewer-b'), findsNothing);
+        expect(find.text('trip-2-viewer-b'), findsNothing);
+      },
+      timeout: const Timeout(Duration(seconds: 10)),
+    );
+  });
+}
+
+final _surfaceWorkspaceStateProvider =
+    StateProvider.family<TripWorkspaceState, String>(
+      (ref, tripId) => const TripWorkspaceState.loading(),
+    );
+
+class _SurfaceWorkspaceViewModel extends CurrentUserTripWorkspaceViewModel {
+  @override
+  TripWorkspaceState build(String tripId) =>
+      ref.watch(_surfaceWorkspaceStateProvider(tripId));
+
+  @override
+  Future<Result<TripWorkspace, Exception>> loadWorkspace(
+    String targetTripId, {
+    bool includePhotos = true,
+  }) async =>
+      Result.success(_workspace(targetTripId, privateOwner: 'surface-viewer'));
+}
+
+class _NoopDashboardViewModel extends TripDashboardViewModel {
+  @override
+  TripDashboardState build(String tripId) => const TripDashboardState();
+
+  @override
+  void initialize(TripWorkspace workspace) {}
+}
+
+class _TripWorkspaceSurfaceHarness extends StatefulWidget {
+  const _TripWorkspaceSurfaceHarness();
+
+  @override
+  State<_TripWorkspaceSurfaceHarness> createState() =>
+      _TripWorkspaceSurfaceHarnessState();
+}
+
+class _TripWorkspaceSurfaceHarnessState
+    extends State<_TripWorkspaceSurfaceHarness> {
+  String _tripId = 'trip-1';
+
+  void showTrip(String tripId) {
+    setState(() => _tripId = tripId);
+  }
+
+  @override
+  Widget build(BuildContext context) => TripWorkspaceScreen(tripId: _tripId);
 }
 
 ProviderContainer _container({
@@ -789,6 +1053,9 @@ List<String> _privateIds(Iterable<TripWorkspaceState> history) {
   ];
 }
 
+List<String> _memoPrivateIds(WorkspaceMemo? memo) =>
+    _privateIds([TripWorkspaceState.success(memo!.workspace)]);
+
 TripWorkspace _workspace(
   String tripId, {
   required String privateOwner,
@@ -797,7 +1064,7 @@ TripWorkspace _workspace(
   return TripWorkspace(
     trip: Trip(
       id: tripId,
-      title: tripId,
+      title: '$tripId-$privateOwner',
       startDate: '2026-07-16',
       endDate: '2026-07-17',
       description: '',

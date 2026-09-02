@@ -92,7 +92,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                             if (myRating > 0) ...[
                               Gaps.h2,
                               Text(
-                                '내 평점 $myRating점 · 같은 별을 다시 누른면 취소',
+                                '내 평점 $myRating점 · 같은 별을 다시 누르면 취소',
                                 style: AppTextStyles.caption.copyWith(
                                   color: colors.primary,
                                   fontWeight: FontWeight.w500,

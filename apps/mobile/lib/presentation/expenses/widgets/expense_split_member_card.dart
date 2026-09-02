@@ -156,7 +156,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color:
                               settled
-                                  ? Colors.green.withValues(alpha: 0.1)
+                                  ? AppColors.of(context).successLight
                                   : AppColors.of(context).primary,
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -165,7 +165,10 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                           style: AppTextStyles.caption.copyWith(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: settled ? Colors.green : Colors.white,
+                            color:
+                                settled
+                                    ? AppColors.of(context).success
+                                    : Colors.white,
                           ),
                         ),
                       ),

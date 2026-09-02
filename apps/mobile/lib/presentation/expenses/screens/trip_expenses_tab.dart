@@ -40,29 +40,31 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
   }
 
   Future<void> _settleAllExpenses(ExpensesListViewModel controller) async {
-    final unsplitExpenses = controller.outstandingExpenses(widget.workspace.expenses);
+    final unsplitExpenses = controller.outstandingExpenses(
+      widget.workspace.expenses,
+    );
     if (unsplitExpenses.isEmpty) return;
 
     final confirm = await showDialog<bool>(
-        context: context,
-        builder:
-            (context) => AlertDialog(
-              title: Text('정산 완료 처리'),
-              content: Text(
-                '아직 정산되지 않은 경비 ${unsplitExpenses.length}건을 정산 완료로 처리하시겠습니까?\n실제 송금은 완료된 후 눌러주세요.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text('취소'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text('확인'),
-                ),
-              ],
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text('정산 완료 처리'),
+            content: Text(
+              '아직 정산되지 않은 경비 ${unsplitExpenses.length}건을 정산 완료로 처리하시겠습니까?\n실제 송금은 완료된 후 눌러주세요.',
             ),
-      );
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text('취소'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text('확인'),
+              ),
+            ],
+          ),
+    );
     if (confirm != true) return;
 
     final result = await controller.settleAll(widget.workspace.expenses);
@@ -178,7 +180,9 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                   child: ExpensesSettlementCard(
                     workspace: widget.workspace,
                     onSettleAll:
-                        listState.isSettling ? () {} : () => _settleAllExpenses(list),
+                        listState.isSettling
+                            ? () {}
+                            : () => _settleAllExpenses(list),
                   ),
                 ),
               ),
@@ -211,7 +215,8 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                       ),
                       _buildTabChip(
                         label: '정산 완료 ($settledCount)',
-                        isSelected: listState.filter == ExpensesListFilter.settled,
+                        isSelected:
+                            listState.filter == ExpensesListFilter.settled,
                         onTap:
                             () => list.selectFilter(ExpensesListFilter.settled),
                       ),

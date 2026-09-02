@@ -1,0 +1,424 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/local_cache_helper.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  testWidgets(
+    'baseline: tapping the visible member action invokes its navigation callback once',
+    (tester) async {
+      // Given
+      final navigatorObserver = _CountingNavigatorObserver();
+      await tester.pumpWidget(
+        _HeaderHarness(
+          user: _owner,
+          viewer: _ownerViewer,
+          navigatorObserver: navigatorObserver,
+        ),
+      );
+      final pushesBeforeTap = navigatorObserver.pushCount;
+
+      // When
+      final memberAction = _action('멤버 권한 관리');
+      await tester.tap(memberAction);
+      await tester.pumpAndSettle();
+
+      // Then
+      expect(navigatorObserver.pushCount - pushesBeforeTap, 1);
+      expect(find.byType(MemberManagementScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'baseline: resolved owner and non-owner identities render distinct action matrices',
+    (tester) async {
+      await tester.pumpWidget(
+        const _HeaderHarness(
+          key: ValueKey('owner'),
+          user: _owner,
+          viewer: _ownerViewer,
+        ),
+      );
+
+      expect(_action('뒤로가기'), findsOneWidget);
+      expect(_action('멤버 권한 관리'), findsOneWidget);
+      expect(_action('여행 수정'), findsOneWidget);
+      expect(_action('여행 나가기'), findsNothing);
+
+      await tester.pumpWidget(
+        const _HeaderHarness(
+          key: ValueKey('mate'),
+          user: _mate,
+          viewer: _mateViewer,
+        ),
+      );
+
+      expect(_action('뒤로가기'), findsOneWidget);
+      expect(_action('멤버 권한 관리'), findsOneWidget);
+      expect(_action('여행 수정'), findsNothing);
+      expect(_action('여행 나가기'), findsOneWidget);
+    },
+  );
+
+  testWidgets('back action and D-day badge do not overlap', (tester) async {
+    // Given
+    await tester.pumpWidget(
+      const _HeaderHarness(user: _owner, viewer: _ownerViewer),
+    );
+
+    // When
+    final backRect = tester.getRect(_action('뒤로가기'));
+    final dDayRect = tester.getRect(find.text('D-8'));
+
+    // Then
+    expect(backRect.overlaps(dDayRect), isFalse);
+    expect(backRect.right, lessThanOrEqualTo(dDayRect.left));
+  });
+
+  testWidgets('workspace actions keep visible labels and enabled buttons', (
+    tester,
+  ) async {
+    // Given
+    const scenarios = <
+      ({
+        Key key,
+        User? user,
+        WorkspaceViewerIdentity? viewer,
+        List<String> actionLabels,
+        List<String> visibleLabels,
+      })
+    >[
+      (
+        key: ValueKey('semantic-owner'),
+        user: _owner,
+        viewer: _ownerViewer,
+        actionLabels: ['뒤로가기', '멤버 권한 관리', '여행 수정'],
+        visibleLabels: ['멤버 권한 관리', '여행 수정'],
+      ),
+      (
+        key: ValueKey('semantic-mate'),
+        user: _mate,
+        viewer: _mateViewer,
+        actionLabels: ['뒤로가기', '멤버 권한 관리', '여행 나가기'],
+        visibleLabels: ['멤버 권한 관리', '여행 나가기'],
+      ),
+      (
+        key: ValueKey('semantic-unresolved'),
+        user: null,
+        viewer: null,
+        actionLabels: ['뒤로가기'],
+        visibleLabels: [],
+      ),
+    ];
+
+    for (final scenario in scenarios) {
+      // When
+      await tester.pumpWidget(
+        _HeaderHarness(
+          key: scenario.key,
+          user: scenario.user,
+          viewer: scenario.viewer,
+        ),
+      );
+      final state = tester.state<_HeaderHarnessState>(
+        find.byType(_HeaderHarness),
+      );
+
+      for (final offset in [0.0, 120.0, 0.0]) {
+        state.scrollController.jumpTo(offset);
+        await tester.pump();
+
+        // Then
+        for (final label in scenario.actionLabels) {
+          final action = _action(label);
+          expect(action, findsOneWidget);
+          expect(action.hitTestable(), findsOneWidget);
+          final size = tester.getSize(action);
+          expect(size.width, greaterThanOrEqualTo(44));
+          expect(size.height, greaterThanOrEqualTo(44));
+          expect(
+            find.descendant(
+              of: action,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    (widget is IconButton && widget.onPressed != null) ||
+                    (widget is TextButton && widget.onPressed != null),
+              ),
+            ),
+            findsOneWidget,
+            reason: '$label must remain an enabled framework button',
+          );
+        }
+
+        for (final label in scenario.visibleLabels) {
+          expect(
+            find.descendant(of: _action(label), matching: find.text(label)),
+            findsOneWidget,
+            reason: '$label must be rendered visibly, not only in semantics',
+          );
+        }
+      }
+    }
+  });
+
+  testWidgets('unresolved identity exposes only the back action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const _HeaderHarness(
+        key: ValueKey('unresolved'),
+        user: null,
+        viewer: null,
+      ),
+    );
+
+    expect(_action('뒤로가기'), findsOneWidget);
+    expect(_action('멤버 권한 관리'), findsNothing);
+    expect(_action('여행 수정'), findsNothing);
+    expect(_action('여행 나가기'), findsNothing);
+  });
+
+  testWidgets(
+    '[RED:old_header_actions_inert_or_stale_owner] compact collapsed header keeps owner actions visible, tappable, and fresh after identity changes',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        const _HeaderHarness(
+          key: ValueKey('red-owner'),
+          user: _owner,
+          viewer: _ownerViewer,
+        ),
+      );
+      await tester.pump();
+
+      final state = tester.state<_HeaderHarnessState>(
+        find.byType(_HeaderHarness),
+      );
+
+      final expandedMemberManagement = _action('멤버 권한 관리');
+      expect(expandedMemberManagement, findsOneWidget);
+      expect(
+        tester.getSize(expandedMemberManagement).height,
+        greaterThanOrEqualTo(44),
+      );
+      await tester.tap(expandedMemberManagement);
+      await tester.pumpAndSettle();
+      expect(find.byType(MemberManagementScreen), findsOneWidget);
+
+      await tester.tap(find.text('여행 홈'));
+      await tester.pumpAndSettle();
+
+      state.scrollController.jumpTo(120);
+      await tester.pump();
+
+      final memberManagement = _action('멤버 권한 관리');
+      final tripEdit = _action('여행 수정');
+      expect(memberManagement, findsOneWidget);
+      expect(tripEdit, findsOneWidget);
+      expect(tester.getSize(memberManagement).height, greaterThanOrEqualTo(44));
+      expect(tester.getSize(tripEdit).height, greaterThanOrEqualTo(44));
+      final collapsedTitle = tester.getRect(find.text('오사카 여행').last);
+      expect(
+        collapsedTitle.overlaps(tester.getRect(memberManagement)),
+        isFalse,
+        reason:
+            'collapsed title $collapsedTitle must not overlap member management '
+            '${tester.getRect(memberManagement)}',
+      );
+      expect(
+        collapsedTitle.overlaps(tester.getRect(tripEdit)),
+        isFalse,
+        reason: 'the collapsed title must not overlap trip edit',
+      );
+
+      await tester.tap(memberManagement);
+      await tester.pumpAndSettle();
+      expect(find.byType(MemberManagementScreen), findsOneWidget);
+
+      await tester.tap(find.text('여행 홈'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        const _HeaderHarness(
+          key: ValueKey('fresh-mate'),
+          user: _mate,
+          viewer: _mateViewer,
+        ),
+      );
+      await tester.pump();
+
+      final freshState = tester.state<_HeaderHarnessState>(
+        find.byType(_HeaderHarness),
+      );
+      freshState.scrollController.jumpTo(120);
+      await tester.pump();
+
+      expect(_action('여행 수정'), findsNothing);
+      final leaveTrip = _action('여행 나가기');
+      expect(leaveTrip, findsOneWidget);
+      expect(tester.getSize(leaveTrip).height, greaterThanOrEqualTo(44));
+
+      freshState.scrollController.jumpTo(0);
+      await tester.pump();
+      expect(_action('멤버 권한 관리'), findsOneWidget);
+    },
+  );
+}
+
+const _workspace = TripWorkspace(
+  trip: Trip(
+    id: 'trip-1',
+    title: '오사카 여행',
+    startDate: '2026-07-10',
+    endDate: '2026-07-12',
+    description: '',
+    baseCurrency: 'KRW',
+  ),
+  members: [
+    TripMember(id: 'owner-1', name: '여행장', role: 'owner', status: 'accepted'),
+  ],
+  places: [],
+  schedules: [],
+  expenses: [],
+  photos: [],
+  scheduleVotes: [],
+  shoppingItems: [],
+);
+
+class _SuccessTripRepository implements TripRepository {
+  @override
+  Future<Result<TripWorkspace, Exception>> getTripWorkspace(
+    String tripId, {
+    bool includePhotos = true,
+  }) async => const Result.success(_workspace);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _EmptyWorkspaceCacheStore implements WorkspaceCacheStore {
+  @override
+  Future<void> deleteWorkspaceCache(ViewerWorkspaceKey key) async {}
+
+  @override
+  Future<TripWorkspace?> readWorkspaceCache(ViewerWorkspaceKey key) async =>
+      null;
+
+  @override
+  Future<void> saveWorkspaceCache(
+    ViewerWorkspaceKey key,
+    TripWorkspace workspace, {
+    required bool Function() isCurrent,
+  }) async {}
+}
+
+class _HeaderHarness extends StatefulWidget {
+  const _HeaderHarness({
+    super.key,
+    required this.user,
+    required this.viewer,
+    this.navigatorObserver,
+  });
+
+  final User? user;
+  final WorkspaceViewerIdentity? viewer;
+  final NavigatorObserver? navigatorObserver;
+
+  @override
+  State<_HeaderHarness> createState() => _HeaderHarnessState();
+}
+
+class _HeaderHarnessState extends State<_HeaderHarness> {
+  final _scrollController = ScrollController();
+
+  ScrollController get scrollController => _scrollController;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      key: ValueKey('${widget.user?.id}-${widget.viewer?.generation}'),
+      overrides: [
+        currentUserProvider.overrideWith((ref) => widget.user),
+        currentWorkspaceViewerProvider.overrideWithValue(widget.viewer),
+        tripRepositoryProvider.overrideWithValue(_SuccessTripRepository()),
+        workspaceCacheStoreProvider.overrideWithValue(
+          _EmptyWorkspaceCacheStore(),
+        ),
+      ],
+      child: MaterialApp(
+        theme: lightTheme,
+        navigatorObservers: [
+          if (widget.navigatorObserver case final observer?) observer,
+        ],
+        home: Scaffold(
+          body: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              WorkspaceSliverHeader(
+                workspace: _workspace,
+                dDayText: 'D-8',
+                scrollController: _scrollController,
+                selectedIndex: 0,
+                onTabSelected: (_) {},
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 600)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CountingNavigatorObserver extends NavigatorObserver {
+  int pushCount = 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushCount += 1;
+    super.didPush(route, previousRoute);
+  }
+}
+
+Finder _action(String label) => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == label,
+);
+
+const _owner = User(
+  id: 'owner-1',
+  appMetadata: <String, dynamic>{},
+  userMetadata: <String, dynamic>{},
+  aud: 'authenticated',
+  createdAt: '2026-07-01T00:00:00Z',
+);
+
+const _mate = User(
+  id: 'mate-1',
+  appMetadata: <String, dynamic>{},
+  userMetadata: <String, dynamic>{},
+  aud: 'authenticated',
+  createdAt: '2026-07-01T00:00:00Z',
+);
+
+const _ownerViewer = WorkspaceViewerIdentity(userId: 'owner-1', generation: 1);
+const _mateViewer = WorkspaceViewerIdentity(userId: 'mate-1', generation: 2);

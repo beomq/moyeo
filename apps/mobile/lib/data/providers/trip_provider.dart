@@ -13,54 +13,54 @@ final tripRepositoryProvider = Provider<TripRepository>((ref) {
 });
 
 // 여행 목록 데이터를 비동기 로드하는 FutureProvider (Result 패턴 적용)
-final tripListProvider = FutureProvider<Result<List<Trip>, Exception>>((ref) async {
+final tripListProvider = FutureProvider<Result<List<Trip>, Exception>>((
+  ref,
+) async {
   final repository = ref.watch(tripRepositoryProvider);
   return repository.listTrips();
 });
 
 final _viewerWorkspaceDataProvider =
-    FutureProvider.family<
-      Result<TripWorkspace, Exception>,
-      ViewerWorkspaceKey
-    >((ref, key) async {
-  final identity = ref.watch(currentWorkspaceViewerProvider);
-  if (identity == null || identity.userId != key.userId) {
-    return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
-  }
-  final generation = identity.generation;
-  final repository = ref.watch(tripRepositoryProvider);
-  final result = await repository.getTripWorkspace(key.tripId);
-  final currentIdentity = ref.read(currentWorkspaceViewerProvider);
-  if (currentIdentity == null ||
-      currentIdentity.userId != key.userId ||
-      currentIdentity.generation != generation) {
-    return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
-  }
+    FutureProvider.family<Result<TripWorkspace, Exception>, ViewerWorkspaceKey>(
+      (ref, key) async {
+        final identity = ref.watch(currentWorkspaceViewerProvider);
+        if (identity == null || identity.userId != key.userId) {
+          return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        }
+        final generation = identity.generation;
+        final repository = ref.watch(tripRepositoryProvider);
+        final result = await repository.getTripWorkspace(key.tripId);
+        final currentIdentity = ref.read(currentWorkspaceViewerProvider);
+        if (currentIdentity == null ||
+            currentIdentity.userId != key.userId ||
+            currentIdentity.generation != generation) {
+          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        }
 
-  return result.when(
-    success: (workspace) => Result.success(
-      sanitizeTripWorkspaceForViewer(
-        workspace: workspace,
-        viewerId: key.userId,
-      ),
-    ),
-    failure: Result.failure,
-  );
-});
+        return result.when(
+          success:
+              (workspace) => Result.success(
+                sanitizeTripWorkspaceForViewer(
+                  workspace: workspace,
+                  viewerId: key.userId,
+                ),
+              ),
+          failure: Result.failure,
+        );
+      },
+    );
 
 /// Public data boundary. Callers choose a trip only; the active viewer is
 /// derived centrally and cannot be supplied by a UI consumer.
 final currentUserTripWorkspaceDataProvider =
-    FutureProvider.family<Result<TripWorkspace, Exception>, String>(
-      (ref, tripId) async {
-        final identity = ref.watch(currentWorkspaceViewerProvider);
-        if (identity == null) {
-          return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
-        }
-        final key = ViewerWorkspaceKey(
-          userId: identity.userId,
-          tripId: tripId,
-        );
-        return ref.watch(_viewerWorkspaceDataProvider(key).future);
-      },
-    );
+    FutureProvider.family<Result<TripWorkspace, Exception>, String>((
+      ref,
+      tripId,
+    ) async {
+      final identity = ref.watch(currentWorkspaceViewerProvider);
+      if (identity == null) {
+        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      }
+      final key = ViewerWorkspaceKey(userId: identity.userId, tripId: tripId);
+      return ref.watch(_viewerWorkspaceDataProvider(key).future);
+    });

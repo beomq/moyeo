@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../../../../data/models/trip_models.dart';
+import 'trip_workspace_state.dart';
 
 /// {@template workspace_memo}
 /// A workspace-scoped memoization helper for O(1) lookups used by schedule and
@@ -16,6 +17,58 @@ import '../../../../data/models/trip_models.dart';
 /// `photos`) with new list instances when data changes, rather than mutating
 /// the existing lists in place.
 /// {@endtemplate}
+
+/// The exact identity scope allowed to retain a workspace memo during a
+/// refresh. A new viewer, auth generation, or trip starts with no memo.
+class WorkspaceMemoRetentionKey {
+  const WorkspaceMemoRetentionKey({
+    required this.userId,
+    required this.generation,
+    required this.tripId,
+  });
+
+  final String userId;
+  final int generation;
+  final String tripId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkspaceMemoRetentionKey &&
+      other.userId == userId &&
+      other.generation == generation &&
+      other.tripId == tripId;
+
+  @override
+  int get hashCode => Object.hash(userId, generation, tripId);
+}
+
+/// Retains the last workspace memo only across a refresh for the same viewer,
+/// auth generation, and trip.
+class WorkspaceMemoRetention {
+  WorkspaceMemoRetentionKey? _key;
+  WorkspaceMemo? _memo;
+
+  WorkspaceMemo? resolve({
+    required WorkspaceMemoRetentionKey? key,
+    required TripWorkspaceState state,
+  }) {
+    if (key == null) {
+      _key = null;
+      _memo = null;
+      return null;
+    }
+
+    if (_key != key) {
+      _key = key;
+      _memo = null;
+    }
+
+    return state.whenOrNull(
+          success: (workspace) => _memo = WorkspaceMemo(workspace),
+        ) ??
+        _memo;
+  }
+}
 
 class WorkspaceMemo {
   WorkspaceMemo(this.workspace) {

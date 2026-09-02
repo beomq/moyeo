@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "status": "CODE_COMPLETE_USER_GATES_PENDING",
+  "gates": [
+    {
+      "id": "apple_app_id_capability",
+      "description": "Sign in with Apple capability is enabled for the production App ID",
+      "authority": "owner_console",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "distribution_provisioning_profile",
+      "description": "Distribution provisioning profile contains com.apple.developer.applesignin = [Default]",
+      "authority": "owner_signing",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "supabase_apple_provider",
+      "description": "Apple provider is enabled for the production Supabase project",
+      "authority": "owner_console",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "signed_release_ipa",
+      "description": "Release IPA app and embedded profile pass the local Apple entitlement verifier",
+      "authority": "owner_artifact",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "first_authorization_hide_my_email",
+      "description": "First authorization succeeds with Hide My Email and creates no leaked identifier",
+      "authority": "owner_device",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "returning_authorization_profile_preservation",
+      "description": "Returning authorization succeeds without replacing the existing profile name",
+      "authority": "owner_device",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "cancel_flow",
+      "description": "Apple authorization cancellation returns to idle without error or navigation",
+      "authority": "owner_device",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "single_router_redirect",
+      "description": "A completed sign-in causes exactly one router redirect",
+      "authority": "agent_automated_and_owner_device",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "google_kakao_regression",
+      "description": "Google and Kakao sign-in still complete through the auth router",
+      "authority": "agent_automated_and_owner_device",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    },
+    {
+      "id": "app_store_agreements",
+      "description": "Apple Developer and App Store agreements required for release are active",
+      "authority": "owner_console",
+      "status": "pending",
+      "evidence": null,
+      "verifiedAt": null
+    }
+  ]
+}

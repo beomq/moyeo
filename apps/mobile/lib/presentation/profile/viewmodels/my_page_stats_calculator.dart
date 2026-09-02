@@ -27,13 +27,15 @@ Set<String> requiredPersonalBurdenCurrencies({
   required String userId,
   required String userBaseCurrency,
 }) {
+  final normalizedBase = userBaseCurrency.trim().toUpperCase();
   final requiredCurrencies = <String>{};
   for (final workspace in workspaces) {
-    if (workspace.trip.baseCurrency == userBaseCurrency) continue;
+    final tripCurrency = workspace.trip.baseCurrency.trim().toUpperCase();
+    if (tripCurrency == normalizedBase) continue;
     for (final expense in workspace.expenses) {
       final burden = calculatePersonalBurden(expense: expense, userId: userId);
       if (burden != 0) {
-        requiredCurrencies.add(workspace.trip.baseCurrency);
+        requiredCurrencies.add(tripCurrency);
         break;
       }
     }
@@ -47,13 +49,14 @@ MyPageStatsCalculation calculateMyPageStats({
   required String userBaseCurrency,
   required Map<String, double> rates,
 }) {
+  final normalizedBase = userBaseCurrency.trim().toUpperCase();
   final categorySpending = <String, double>{
     for (final category in _categoryNames) category: 0,
   };
   var totalSpending = 0.0;
 
   for (final workspace in workspaces) {
-    final tripCurrency = workspace.trip.baseCurrency;
+    final tripCurrency = workspace.trip.baseCurrency.trim().toUpperCase();
     for (final expense in workspace.expenses) {
       final burden = calculatePersonalBurden(expense: expense, userId: userId);
       if (burden == 0) continue;
@@ -61,7 +64,7 @@ MyPageStatsCalculation calculateMyPageStats({
       final converted = _convertStrict(
         amount: burden,
         fromCurrency: tripCurrency,
-        userBaseCurrency: userBaseCurrency,
+        userBaseCurrency: normalizedBase,
         rates: rates,
       );
       totalSpending += converted;

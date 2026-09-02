@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
@@ -219,12 +218,13 @@ class _GooglePlaceSearchSectionState
                     ),
                 itemBuilder: (context, index) {
                   final item = _searchResults[index];
-                  final photoName = item['photoName'] as String?;
                   final coverImage = item['coverImage'] ?? '';
-                  final finalPhoto =
-                      photoName != null
-                          ? Config.googlePlacesPhotoUrl(photoName)
-                          : coverImage;
+                  final photoUrl = item['photoUrl'] as String?;
+                  final photoHeaders = switch (item['_photoHeaders']) {
+                    final Map<String, String> headers => headers,
+                    _ => null,
+                  };
+                  final finalPhoto = photoUrl ?? coverImage;
 
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -235,6 +235,7 @@ class _GooglePlaceSearchSectionState
                       borderRadius: AppDecorations.borderSmall,
                       child: AppNetworkImage(
                         imageUrl: finalPhoto,
+                        httpHeaders: photoHeaders,
                         width: 36,
                         height: 36,
                         fit: BoxFit.cover,

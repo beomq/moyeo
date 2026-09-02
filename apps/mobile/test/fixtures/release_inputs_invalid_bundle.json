@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "native": {
+    "scheme": "com.beomseok.moyeo",
+    "android": {
+      "applicationId": "com.beomseok.moyeo"
+    },
+    "ios": {
+      "bundleId": "com.example.moyeo",
+      "teamId": "Q4E6NKD9VN"
+    }
+  }
+}

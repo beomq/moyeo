@@ -86,13 +86,14 @@ class ExpenseDetailScreen extends ConsumerWidget {
     );
 
     if (confirm != true) return;
-    final result = await ref
-        .read(
-          expenseDetailViewModelProvider(
-            ExpenseDetailKey(tripId: tripId, expenseId: expense.id),
-          ).notifier,
-        )
-        .deleteExpense();
+    final result =
+        await ref
+            .read(
+              expenseDetailViewModelProvider(
+                ExpenseDetailKey(tripId: tripId, expenseId: expense.id),
+              ).notifier,
+            )
+            .deleteExpense();
     if (!context.mounted) return;
     result.when(
       success: (_) => context.pop(),
@@ -105,9 +106,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final workspaceState = ref.watch(
-      currentUserTripWorkspaceProvider(tripId),
-    );
+    final workspaceState = ref.watch(currentUserTripWorkspaceProvider(tripId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
     final metrics = AdaptiveLayout.of(context);
@@ -157,8 +156,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
             ),
           if (canEdit)
             TextButton(
-              onPressed:
-                  () => _deleteExpense(context, ref, activeExpense),
+              onPressed: () => _deleteExpense(context, ref, activeExpense),
               child: Text(
                 '삭제',
                 style: AppTextStyles.bodyMedium.copyWith(
@@ -187,18 +185,12 @@ class ExpenseDetailScreen extends ConsumerWidget {
               message: msg,
               onRetry:
                   () => ref
-                      .read(
-                        currentUserTripWorkspaceProvider(
-                          tripId,
-                        ).notifier,
-                      )
+                      .read(currentUserTripWorkspaceProvider(tripId).notifier)
                       .loadWorkspace(tripId),
             ),
         success: (workspace) {
           final expense =
-              workspace.expenses
-                  .where((e) => e.id == expenseId)
-                  .firstOrNull;
+              workspace.expenses.where((e) => e.id == expenseId).firstOrNull;
           if (expense == null) {
             return const ExpenseNotFoundState();
           }
@@ -319,7 +311,8 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                   ? Icons.lock_outline
                                   : Icons.group_outlined,
                               color:
-                                  expense.visibility == ExpenseVisibility.private
+                                  expense.visibility ==
+                                          ExpenseVisibility.private
                                       ? colors.warning
                                       : colors.textSecondary,
                             ),

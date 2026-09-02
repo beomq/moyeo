@@ -96,7 +96,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               ),
               ListTile(
                 leading: const Icon(Icons.camera_alt),
-                title: const Text('친메라로 촬영'),
+                title: const Text('카메라로 촬영'),
                 onTap: () {
                   Navigator.pop(context);
                   _pickAvatarImage(ImageSource.camera);

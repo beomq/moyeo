@@ -33,7 +33,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
         return '숙소';
       case 'restaurant':
       case 'food':
-        return '식당';
+        return '음식점';
       case 'cafe':
         return '카페';
       case 'landmark':

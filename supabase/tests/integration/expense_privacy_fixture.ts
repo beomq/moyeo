@@ -23,11 +23,13 @@ export type ReadyPrivacyFixture = {
 	readonly b: SupabaseClient;
 	readonly c: SupabaseClient;
 	readonly nonmember: SupabaseClient;
+	readonly pending: SupabaseClient;
 	readonly anonymous: SupabaseClient;
 	readonly aId: string;
 	readonly bId: string;
 	readonly cId: string;
 	readonly nonmemberId: string;
+	readonly pendingId: string;
 	readonly tripId: string;
 	readonly webIndividualExpenseId: string;
 };
@@ -39,6 +41,7 @@ export class PrivacyFixture {
 	private b: SupabaseClient | undefined;
 	private c: SupabaseClient | undefined;
 	private nonmember: SupabaseClient | undefined;
+	private pending: SupabaseClient | undefined;
 	private anonymous: SupabaseClient | undefined;
 	private readonly userIds: string[] = [];
 	private readonly objectPaths: string[] = [];
@@ -64,13 +67,24 @@ export class PrivacyFixture {
 			status.anonKey,
 			clientOptions,
 		);
+		this.pending = createClient(
+			status.apiUrl.href,
+			status.anonKey,
+			clientOptions,
+		);
 		this.anonymous = createClient(
 			status.apiUrl.href,
 			status.anonKey,
 			clientOptions,
 		);
 
-		const signedInClients = [this.a, this.b, this.c, this.nonmember] as const;
+		const signedInClients = [
+			this.a,
+			this.b,
+			this.c,
+			this.nonmember,
+			this.pending,
+		] as const;
 		for (const client of signedInClients) {
 			const userId = crypto.randomUUID();
 			await registerRunResource(this.runMarker, { kind: "user", id: userId });
@@ -156,6 +170,7 @@ export class PrivacyFixture {
 			this.b === undefined ||
 			this.c === undefined ||
 			this.nonmember === undefined ||
+			this.pending === undefined ||
 			this.anonymous === undefined ||
 			this.tripId === undefined ||
 			this.webIndividualExpenseId === undefined
@@ -168,6 +183,7 @@ export class PrivacyFixture {
 			b: this.b,
 			c: this.c,
 			nonmember: this.nonmember,
+			pending: this.pending,
 			anonymous: this.anonymous,
 			...users,
 			tripId: this.tripId,
@@ -194,7 +210,13 @@ export class PrivacyFixture {
 	async cleanup(): Promise<number> {
 		return cleanupPrivacyFixture({
 			admin: this.admin,
-			signedInClients: [this.a, this.b, this.c, this.nonmember],
+			signedInClients: [
+				this.a,
+				this.b,
+				this.c,
+				this.nonmember,
+				this.pending,
+			],
 			resources: {
 				userIds: this.userIds,
 				tripIds: [
@@ -214,19 +236,22 @@ export class PrivacyFixture {
 		readonly bId: string;
 		readonly cId: string;
 		readonly nonmemberId: string;
+		readonly pendingId: string;
 	} {
 		const aId = this.userIds[0];
 		const bId = this.userIds[1];
 		const cId = this.userIds[2];
 		const nonmemberId = this.userIds[3];
+		const pendingId = this.userIds[4];
 		if (
 			aId === undefined ||
 			bId === undefined ||
 			cId === undefined ||
-			nonmemberId === undefined
+			nonmemberId === undefined ||
+			pendingId === undefined
 		) {
 			throw new HarnessSetupError("incomplete_fixture");
 		}
-		return { aId, bId, cId, nonmemberId };
+		return { aId, bId, cId, nonmemberId, pendingId };
 	}
 }

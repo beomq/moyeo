@@ -365,6 +365,7 @@ class _WishlistShoppingContentState
       context: context,
       isScrollControlled: true,
       builder: (context) {
+        final colors = AppColors.of(context);
         return Padding(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.s20,
@@ -386,7 +387,7 @@ class _WishlistShoppingContentState
               Text(
                 '${item.name} 실제 산 가격을 입력하면 기준가와 비교됩니다.',
                 style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.textSecondary,
+                  color: colors.textSecondary,
                   height: 1.4,
                 ),
               ),
@@ -417,8 +418,8 @@ class _WishlistShoppingContentState
                       },
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 48),
-                        foregroundColor: AppColors.textPrimary,
-                        side: const BorderSide(color: AppColors.border),
+                        foregroundColor: colors.textPrimary,
+                        side: BorderSide(color: colors.border),
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,
                         ),
@@ -436,7 +437,7 @@ class _WishlistShoppingContentState
                       },
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: colors.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,
@@ -463,6 +464,7 @@ class _WishlistShoppingContentState
     showDialog(
       context: context,
       builder: (context) {
+        final colors = AppColors.of(context);
         return AlertDialog(
           title: Text('${item.name} 실제 구매가'),
           content: TextField(
@@ -476,9 +478,9 @@ class _WishlistShoppingContentState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
+              child: Text(
                 '취소',
-                style: TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: colors.textSecondary),
               ),
             ),
             TextButton(
@@ -495,10 +497,10 @@ class _WishlistShoppingContentState
                 }
                 Navigator.pop(context);
               },
-              child: const Text(
+              child: Text(
                 '확인',
                 style: TextStyle(
-                  color: AppColors.primary,
+                  color: colors.primary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -510,6 +512,7 @@ class _WishlistShoppingContentState
   }
 
   Widget _buildShoppingCard(ShoppingItem item) {
+    final colors = AppColors.of(context);
     final viewModel = ref.read(
       shoppingListViewModelProvider(widget.workspace.trip.id).notifier,
     );
@@ -540,7 +543,7 @@ class _WishlistShoppingContentState
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
         decoration: BoxDecoration(
-          color: AppColors.danger,
+          color: colors.danger,
           borderRadius: AppDecorations.borderMedium,
         ),
         child: const Icon(Icons.delete_outline, color: Colors.white),
@@ -550,11 +553,11 @@ class _WishlistShoppingContentState
       },
       child: Card(
         elevation: 0,
-        color: AppColors.surface,
+        color: colors.surface,
         margin: EdgeInsets.only(bottom: AppSpacing.s8),
         shape: RoundedRectangleBorder(
           borderRadius: AppDecorations.borderMedium,
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: colors.border),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -565,7 +568,7 @@ class _WishlistShoppingContentState
             children: [
               Checkbox(
                 value: item.isPurchased,
-                activeColor: AppColors.primary,
+                activeColor: colors.primary,
                 onChanged:
                     _isViewer
                         ? null
@@ -590,14 +593,14 @@ class _WishlistShoppingContentState
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withAlpha(20),
+                            color: colors.primary.withAlpha(20),
                             borderRadius: AppDecorations.borderSmall,
                           ),
                           child: Text(
                             _getShoppingCategoryName(item.category),
                             style: AppTextStyles.caption.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              color: colors.primary,
                             ),
                           ),
                         ),
@@ -609,8 +612,8 @@ class _WishlistShoppingContentState
                               fontWeight: FontWeight.bold,
                               color:
                                   item.isPurchased
-                                      ? AppColors.textLight
-                                      : AppColors.textPrimary,
+                                      ? colors.textLight
+                                      : colors.textPrimary,
                               decoration:
                                   item.isPurchased
                                       ? TextDecoration.lineThrough
@@ -628,7 +631,7 @@ class _WishlistShoppingContentState
                         child: Text(
                           item.memo!,
                           style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -646,7 +649,7 @@ class _WishlistShoppingContentState
                     Text(
                       '예산: ${priceLabel(item.targetPrice!, item.currency)}',
                       style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                   if (item.isPurchased) ...[
@@ -662,7 +665,7 @@ class _WishlistShoppingContentState
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.secondary.withAlpha(25),
+                          color: colors.secondary.withAlpha(25),
                           borderRadius: AppDecorations.borderSmall,
                         ),
                         child: Text(
@@ -671,7 +674,7 @@ class _WishlistShoppingContentState
                               : '가격 입력',
                           style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.secondary,
+                            color: colors.secondary,
                           ),
                         ),
                       ),
@@ -730,16 +733,16 @@ class _WishlistShoppingContentState
                 ),
                 TextButton.icon(
                   onPressed: () => showAddShoppingItemDialog(context),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.add_shopping_cart_outlined,
                     size: 16,
-                    color: AppColors.primary,
+                    color: colors.primary,
                   ),
                   label: Text(
                     '물건 추가',
                     style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: colors.primary,
                     ),
                   ),
                   style: TextButton.styleFrom(
@@ -747,7 +750,7 @@ class _WishlistShoppingContentState
                       horizontal: AppSpacing.s12,
                       vertical: AppSpacing.s6,
                     ),
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                    backgroundColor: colors.primary.withValues(alpha: 0.08),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
@@ -781,7 +784,7 @@ class _WishlistShoppingContentState
                   ),
                   decoration: BoxDecoration(
                     color:
-                        isSelected ? AppColors.primary : colors.catBackground,
+                        isSelected ? colors.primary : colors.catBackground,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   alignment: Alignment.center,

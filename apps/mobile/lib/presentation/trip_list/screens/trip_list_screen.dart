@@ -106,12 +106,12 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
             BottomNavigationBarItem(
               icon: Icon(Icons.explore_outlined),
               activeIcon: Icon(Icons.explore),
-              label: '여정들',
+              label: '여행',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_outline),
               activeIcon: Icon(Icons.person),
-              label: '마이 페이지',
+              label: '마이페이지',
             ),
           ],
         ),
@@ -231,10 +231,12 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     List<Trip> upcomingList,
     List<Trip> pastList,
   ) {
+    final hasMainTrip = mainTrip.id.isNotEmpty;
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       itemCount:
-          4 +
+          2 +
+          (hasMainTrip ? 2 : 0) +
           (upcomingList.isNotEmpty ? upcomingList.length + 1 : 0) +
           (pastList.isNotEmpty ? pastList.length + 1 : 0),
       itemBuilder:
@@ -260,25 +262,27 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     List<Trip> pastList,
   ) {
     var offset = 0;
-    if (index == offset) {
-      return _constrainListItem(
-        metrics,
-        AppSectionHeader(
-          title: '진행 중 / 가장 가까운 여정',
-          style: AppSectionHeaderStyle.tab,
-          isActive: true,
-          padding: _sectionPadding(metrics),
-        ),
-      );
+    if (mainTrip.id.isNotEmpty) {
+      if (index == offset) {
+        return _constrainListItem(
+          metrics,
+          AppSectionHeader(
+            title: '진행 중 / 가장 가까운 여행',
+            style: AppSectionHeaderStyle.tab,
+            isActive: true,
+            padding: _sectionPadding(metrics),
+          ),
+        );
+      }
+      offset++;
+      if (index == offset) {
+        return _constrainListItem(
+          metrics,
+          MainTripCard(trip: mainTrip, todayMidnight: todayMidnight),
+        );
+      }
+      offset++;
     }
-    offset++;
-    if (index == offset) {
-      return _constrainListItem(
-        metrics,
-        MainTripCard(trip: mainTrip, todayMidnight: todayMidnight),
-      );
-    }
-    offset++;
     if (index == offset) {
       return _constrainListItem(
         metrics,
@@ -291,7 +295,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         return _constrainListItem(
           metrics,
           AppSectionHeader(
-            title: '다가오는 여정 (${upcomingList.length})',
+            title: '다가오는 여행 (${upcomingList.length})',
             style: AppSectionHeaderStyle.tab,
             isActive: false,
             padding: _sectionPadding(metrics),
@@ -313,7 +317,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         return _constrainListItem(
           metrics,
           AppSectionHeader(
-            title: '지난 여정 (${pastList.length})',
+            title: '지난 여행 (${pastList.length})',
             style: AppSectionHeaderStyle.tab,
             isActive: false,
             padding: _sectionPadding(metrics),
@@ -340,7 +344,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         _constrainListItem(
           metrics,
           AppSectionHeader(
-            title: '진행 중 / 가장 가까운 여정',
+            title: '진행 중 / 가장 가까운 여행',
             style: AppSectionHeaderStyle.tab,
             isActive: true,
             padding: _sectionPadding(metrics),
@@ -410,7 +414,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                     ),
                     Gaps.h4,
                     Text(
-                      '나의 여정들',
+                      '나의 여행',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

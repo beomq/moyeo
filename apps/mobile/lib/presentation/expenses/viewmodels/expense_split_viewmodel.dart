@@ -39,7 +39,8 @@ class ExpenseSplitState {
   final bool isSaving;
 
   double remainderFor(Expense expense) =>
-      expense.totalAmount - splits.values.fold(0.0, (sum, value) => sum + value);
+      expense.totalAmount -
+      splits.values.fold(0.0, (sum, value) => sum + value);
 
   ExpenseSplitState copyWith({
     ExpenseSplitMode? mode,
@@ -63,20 +64,25 @@ class ExpenseSplitViewModel
   @override
   ExpenseSplitState build(ExpenseSplitKey arg) => const ExpenseSplitState();
 
-  void initialize({required Expense expense, required List<TripMember> members}) {
+  void initialize({
+    required Expense expense,
+    required List<TripMember> members,
+  }) {
     if (state.isInitialized) return;
-    final mode = expense.splitType == 'custom'
-        ? ExpenseSplitMode.custom
-        : ExpenseSplitMode.equal;
+    final mode =
+        expense.splitType == 'custom'
+            ? ExpenseSplitMode.custom
+            : ExpenseSplitMode.equal;
     final fx = expense.fxRate;
     final converted = {
       for (final entry in expense.splits.entries)
         entry.key: fx > 0 && fx != 1 ? entry.value / fx : entry.value,
     };
     final excluded = List<String>.unmodifiable(expense.excludedMembers);
-    final initialSplits = mode == ExpenseSplitMode.equal && converted.isEmpty
-        ? _equalSplits(expense, members, excluded)
-        : converted;
+    final initialSplits =
+        mode == ExpenseSplitMode.equal && converted.isEmpty
+            ? _equalSplits(expense, members, excluded)
+            : converted;
     state = ExpenseSplitState(
       mode: mode,
       excludedMemberIds: excluded,
@@ -90,12 +96,14 @@ class ExpenseSplitViewModel
     required Expense expense,
     required List<TripMember> members,
   }) {
-    final splits = mode == ExpenseSplitMode.equal
-        ? _equalSplits(expense, members, state.excludedMemberIds)
-        : {
-            for (final member in members)
-              if (!state.excludedMemberIds.contains(member.id)) member.id: 0.0,
-          };
+    final splits =
+        mode == ExpenseSplitMode.equal
+            ? _equalSplits(expense, members, state.excludedMemberIds)
+            : {
+              for (final member in members)
+                if (!state.excludedMemberIds.contains(member.id))
+                  member.id: 0.0,
+            };
     state = state.copyWith(mode: mode, splits: splits);
   }
 
@@ -110,9 +118,10 @@ class ExpenseSplitViewModel
     } else {
       excluded.add(memberId);
     }
-    final splits = state.mode == ExpenseSplitMode.equal
-        ? _equalSplits(expense, members, excluded)
-        : Map<String, double>.from(state.splits);
+    final splits =
+        state.mode == ExpenseSplitMode.equal
+            ? _equalSplits(expense, members, excluded)
+            : Map<String, double>.from(state.splits);
     state = state.copyWith(
       excludedMemberIds: List.unmodifiable(excluded),
       splits: splits,
@@ -196,9 +205,8 @@ class ExpenseSplitViewModel
         .where((id) => !excludedMemberIds.contains(id))
         .toList(growable: false);
     if (targets.isEmpty) return const {};
-    final factor = expense.currency == 'KRW' || expense.currency == 'JPY'
-        ? 1.0
-        : 100.0;
+    final factor =
+        expense.currency == 'KRW' || expense.currency == 'JPY' ? 1.0 : 100.0;
     final share =
         ((expense.totalAmount / targets.length) * factor).floorToDouble() /
         factor;
@@ -213,8 +221,7 @@ class ExpenseSplitViewModel
   }
 }
 
-final expenseSplitViewModelProvider = NotifierProvider.autoDispose.family<
-  ExpenseSplitViewModel,
-  ExpenseSplitState,
-  ExpenseSplitKey
->(ExpenseSplitViewModel.new);
+final expenseSplitViewModelProvider = NotifierProvider.autoDispose
+    .family<ExpenseSplitViewModel, ExpenseSplitState, ExpenseSplitKey>(
+      ExpenseSplitViewModel.new,
+    );

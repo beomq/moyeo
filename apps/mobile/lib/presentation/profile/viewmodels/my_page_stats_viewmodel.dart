@@ -6,7 +6,9 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/util/result.dart';
+import 'my_page_fx_rates.dart';
 import 'my_page_stats_calculator.dart';
+import 'my_page_trip_map_locations.dart';
 
 class MyPageStats {
   final int totalTrips;
@@ -15,6 +17,8 @@ class MyPageStats {
   final List<CompanionInfo> companions;
   final bool isLoading;
   final String? errorMessage;
+  final Set<String> fallbackCurrencies;
+  final List<TripMapRegion> tripMapRegions;
 
   /// 통계 합산·표시에 사용하는 사용자 기준 통화.
   final String baseCurrency;
@@ -26,6 +30,8 @@ class MyPageStats {
     this.companions = const [],
     this.isLoading = false,
     this.errorMessage,
+    this.fallbackCurrencies = const {},
+    this.tripMapRegions = const [],
     this.baseCurrency = 'KRW',
   });
 
@@ -36,6 +42,8 @@ class MyPageStats {
     List<CompanionInfo>? companions,
     bool? isLoading,
     String? errorMessage,
+    Set<String>? fallbackCurrencies,
+    List<TripMapRegion>? tripMapRegions,
     String? baseCurrency,
   }) {
     return MyPageStats(
@@ -45,6 +53,8 @@ class MyPageStats {
       companions: companions ?? this.companions,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage ?? this.errorMessage,
+      fallbackCurrencies: fallbackCurrencies ?? this.fallbackCurrencies,
+      tripMapRegions: tripMapRegions ?? this.tripMapRegions,
       baseCurrency: baseCurrency ?? this.baseCurrency,
     );
   }
@@ -183,11 +193,16 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
           .timeout(_fxTimeout);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        final ratesMap = data['rates'] as Map<String, dynamic>?;
-        if (ratesMap != null) {
-          return ratesMap.map(
-            (key, value) => MapEntry(key, (value as num).toDouble()),
-          );
+        if (data is Map<String, dynamic>) {
+          final ratesMap = data['rates'];
+          if (ratesMap is Map<String, dynamic>) {
+            final parsedRates = <String, double>{};
+            for (final entry in ratesMap.entries) {
+              final value = entry.value;
+              if (value is num) parsedRates[entry.key] = value.toDouble();
+            }
+            return parsedRates;
+          }
         }
       }
     } catch (_) {}
@@ -197,7 +212,14 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
   Future<void> loadStats() async {
     final generation = ++_loadGeneration;
     final userId = _currentUserId();
-    _publish(const MyPageStats(isLoading: true));
+    var resolvedTripMapRegions = _latestState.tripMapRegions;
+    _publish(
+      MyPageStats(
+        isLoading: true,
+        tripMapRegions: _latestState.tripMapRegions,
+        baseCurrency: _latestState.baseCurrency,
+      ),
+    );
 
     if (userId == null) {
       _commitError(
@@ -227,7 +249,7 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
       final profileResult = await _repository.getProfile(userId);
       if (!_isCurrent(generation, userId)) return;
       final (userBase, profileError) = profileResult.when(
-        success: (value) => (value.baseCurrency.trim(), null),
+        success: (value) => (value.baseCurrency.trim().toUpperCase(), null),
         failure: (exception) => ('', exception),
       );
       if (profileError != null) {
@@ -277,17 +299,23 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
         userId: userId,
         userBaseCurrency: userBase,
       );
-      final rates =
+      resolvedTripMapRegions = resolveMyPageTripMapRegions(workspaces);
+      final liveRates =
           requiredCurrencies.isEmpty
               ? const <String, double>{}
               : await _fetchRates(userBase);
       if (!_isCurrent(generation, userId)) return;
+      final rateResolution = resolveMyPageFxRates(
+        userBaseCurrency: userBase,
+        requiredCurrencies: requiredCurrencies,
+        liveRates: liveRates,
+      );
 
       final spending = calculateMyPageStats(
         workspaces: workspaces,
         userId: userId,
         userBaseCurrency: userBase,
-        rates: rates,
+        rates: rateResolution.rates,
       );
       final companions = _buildCompanions(workspaces, userId);
 
@@ -299,6 +327,8 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
             categorySpending: spending.categorySpending,
             companions: companions,
             isLoading: false,
+            fallbackCurrencies: rateResolution.fallbackCurrencies,
+            tripMapRegions: resolvedTripMapRegions,
             baseCurrency: userBase,
           ),
         );
@@ -311,6 +341,7 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
             e is MyPageStatsCalculationException
                 ? e.message
                 : '통계 정보를 계산하는 중 오류가 발생했습니다.',
+        tripMapRegions: resolvedTripMapRegions,
       );
     }
   }
@@ -323,12 +354,14 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
     required String? userId,
     required String message,
     String baseCurrency = 'KRW',
+    List<TripMapRegion>? tripMapRegions,
   }) {
     if (!_isCurrent(generation, userId)) return;
     _publish(
       MyPageStats(
         isLoading: false,
         errorMessage: message,
+        tripMapRegions: tripMapRegions ?? _latestState.tripMapRegions,
         baseCurrency: baseCurrency,
       ),
     );
