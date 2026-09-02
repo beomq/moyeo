@@ -35,8 +35,8 @@ Base commit: `bdce6a1`
 
 ## Final artifact hashes
 
-- IPA `moyeo.ipa`: `5849d6da8154c2b1ba401f8d56c387c683fbe27ff8c8d5e48ef3465b05cbca59`
-- AAB `app-release.aab`: `5dab0f3282233f5c33967e22da3af871a482d88f32b516642596ef1749537607`
+- IPA `moyeo.ipa`: `745fb7c5330105828d63e6150f184ca2b8f6e575e4ad8228b1e687845bd40011`
+- AAB `app-release.aab`: `23eb536678d68dccead3d881fc86d3e18271b7c5b7785e9a3254110388f9b6d0`
 
 Artifacts and signing material remain ignored and are not committed.
 
