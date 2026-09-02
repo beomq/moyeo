@@ -24,7 +24,7 @@ Base commit: `bdce6a1`
 | Edge Functions | PASS | Deno check/lint plus 190 Bun tests across 50 files |
 | Google photo signing | PASS | authenticated short-lived URL exchange; unauthenticated and anon requests return `401` |
 | System text scale | PASS | app pixels below the status area were identical at default and maximum iOS content sizes |
-| Store screenshots | PASS | 6 App Store and 6 Google Play images; two independent full-set visual reviews |
+| Store screenshots | PASS | 6 App Store, 6 Google Play, and one `1024x500` feature graphic; two independent full-set visual reviews |
 | iOS archive/export | PASS | App Store IPA, version `1.0.0` build `2` |
 | iOS artifact verifier | PASS | production APNs, personal team, Apple `[Default]` entitlement |
 | Android artifact verifier | PASS | signed AAB, expected upload-certificate SHA-256 |

@@ -9,6 +9,9 @@ portfolio captures.
   `app-store/ko-KR/`
 - Google Play phone (PNG, no alpha, `1080x1920`, 9:16):
   `google-play/ko-KR/`
+- Google Play feature graphic (PNG, no alpha, `1024x500`):
+  `google-play/feature-graphic.png`
+- Feature graphic alt text: `google-play/feature-graphic-alt.txt`
 - Korean headline and alt-text manifest: `ko-KR-manifest.json`
 
 Both sets contain the same six-feature flow:
@@ -24,7 +27,7 @@ Both sets contain the same six-feature flow:
 
 ```bash
 cd apps/mobile
-uv run tool/generate_store_screenshots.py
+uv run --with "pillow>=11,<13" -m tool.generate_store_screenshots
 ```
 
 Sources are read from `portfolio/screens/`. The generator always writes
