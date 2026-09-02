@@ -9,6 +9,11 @@ portfolio captures.
   `app-store/ko-KR/`
 - App Store (iPhone 6.5", PNG, no alpha, `1284x2778`):
   `app-store/6.5-ko-KR/`
+- App Store (iPad 13", PNG, no alpha, `2064x2752`):
+  `app-store/ipad-13-ko-KR/`
+  Required because the app ships with `TARGETED_DEVICE_FAMILY = "1,2"`.
+  The app constrains tablet content to one centred column, so these reuse the
+  same captures rather than a separate tablet layout.
 - Google Play phone (PNG, no alpha, `1080x1920`, 9:16):
   `google-play/ko-KR/`
 - Google Play feature graphic (PNG, no alpha, `1024x500`):

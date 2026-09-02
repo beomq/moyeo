@@ -53,6 +53,9 @@ OUTPUT_DIR: Final = ROOT / "store-assets"
 APP_STORE_SIZES: Final = (
     AppStoreSize("ko-KR", 1320, 2868, 1140, 64, 52, 391),
     AppStoreSize("6.5-ko-KR", 1284, 2778, 1110, 62, 50, 366),
+    # iPad 13". The app constrains tablet content to a single centred column,
+    # so the phone capture is presented as a card on the wider canvas.
+    AppStoreSize("ipad-13-ko-KR", 2064, 2752, 1300, 76, 56, 470),
 )
 
 SPECS: Final = (
