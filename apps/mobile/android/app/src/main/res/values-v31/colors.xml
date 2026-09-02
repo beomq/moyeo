@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ resolves this using the application night mode persisted
+         by UiModeManager before the system splash is drawn. -->
+    <color name="launch_background">#F9FAFB</color>
+</resources>

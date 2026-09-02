@@ -16,14 +16,9 @@ import 'package:moyeo/presentation/profile/viewmodels/profile_state.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-  });
-
   testWidgets('screen starts the stats load exactly once', (tester) async {
     final repository = _FakeStatsRepository(
       listTripsHandler: () async => const Result.success([]),

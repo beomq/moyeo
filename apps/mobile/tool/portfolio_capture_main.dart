@@ -25,10 +25,10 @@ Future<void> main() async {
     accessToken: accessToken,
   );
   final prefs = await SharedPreferences.getInstance();
-  final saved = prefs.getString('app_theme_mode');
+  final saved = prefs.getString(themeModePreferenceKey);
   final initialThemeMode = ThemeMode.values.firstWhere(
     (mode) => mode.name == saved,
-    orElse: () => ThemeMode.light,
+    orElse: () => ThemeMode.system,
   );
 
   runApp(

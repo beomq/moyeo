@@ -163,13 +163,11 @@ class CustomButton extends StatelessWidget {
         );
         break;
       case ButtonType.google:
-        backgroundColor =
-            isDark ? const Color(0xFF131314) : const Color(0xFFFFFFFF);
-        foregroundColor =
-            isDark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
-        borderSide = BorderSide(
-          color: isDark ? const Color(0xFF8E918F) : const Color(0xFF747775),
-        );
+        // Use Google's light button treatment on both app themes: the dark
+        // login surface remains black while the Google rectangle stays white.
+        backgroundColor = Colors.white;
+        foregroundColor = const Color(0xFF1F1F1F);
+        borderSide = const BorderSide(color: Color(0xFF747775));
         iconWidget = const SizedBox(
           key: Key('google-brand-mark'),
           width: _brandMarkBox,

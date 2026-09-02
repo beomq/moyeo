@@ -6,7 +6,6 @@ import 'package:moyeo/core/util/native_invite_link.dart';
 import 'package:moyeo/core/util/go_router_refresh_stream.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
 import 'package:moyeo/presentation/auth/screens/login_screen.dart';
-import 'package:moyeo/presentation/auth/screens/splash_screen.dart';
 import 'package:moyeo/presentation/notification/screens/notification_screen.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
 import 'package:moyeo/presentation/expenses/screens/add_expense_screen.dart';
@@ -60,13 +59,6 @@ GoRouter buildAppRouter(
   WidgetBuilder? tripsBuilder,
 }) {
   final refresh = GoRouterRefreshStream(repository.authStateChanges);
-  var splashReady = false;
-
-  void completeSplash() {
-    if (splashReady) return;
-    splashReady = true;
-    refresh.refresh();
-  }
 
   return GoRouter(
     initialLocation: '/',
@@ -85,7 +77,6 @@ GoRouter buildAppRouter(
       }
 
       if (atSplash) {
-        if (!splashReady) return null;
         return loggedIn ? '/trips' : '/login';
       }
       if (!loggedIn && !atLogin) {
@@ -102,7 +93,9 @@ GoRouter buildAppRouter(
     routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => SplashScreen(onReady: completeSplash),
+        // The native launch screen already owns app startup branding.
+        // This builder is only a redirect anchor and is never presented.
+        builder: (context, state) => const SizedBox.shrink(),
       ),
       GoRoute(
         path: '/login',
