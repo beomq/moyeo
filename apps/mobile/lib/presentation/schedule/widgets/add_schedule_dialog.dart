@@ -272,6 +272,10 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
         final isWishlist = widget.initialDay == 'wishlist';
         return Dialog(
           backgroundColor: colors.surface,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 24,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: AppDecorations.borderXLarge,
           ),
@@ -409,11 +413,12 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                               Row(
                                 children: [
                                   Expanded(
+                                    flex: 4,
                                     child: CustomDropdownFormField<String?>(
                                       value: _pickedAmpm,
                                       decoration: _timeInputDeco(),
                                       buttonPadding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.s6,
+                                        horizontal: AppSpacing.s4,
                                       ),
                                       iconSize: 14,
                                       items:
@@ -438,11 +443,12 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                   ),
                                   Gaps.w6,
                                   Expanded(
+                                    flex: 3,
                                     child: CustomDropdownFormField<String?>(
                                       value: _pickedHour,
                                       decoration: _timeInputDeco(),
                                       buttonPadding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.s6,
+                                        horizontal: AppSpacing.s4,
                                       ),
                                       iconSize: 14,
                                       hint: Text(
@@ -474,11 +480,12 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                   ),
                                   Gaps.w6,
                                   Expanded(
+                                    flex: 3,
                                     child: CustomDropdownFormField<String?>(
                                       value: _pickedMinute,
                                       decoration: _timeInputDeco(),
                                       buttonPadding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.s6,
+                                        horizontal: AppSpacing.s4,
                                       ),
                                       iconSize: 14,
                                       hint: Text(

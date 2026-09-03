@@ -584,6 +584,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                               CustomDropdownFormField<String>(
                                 value: formState.currency,
                                 decoration: _inputDeco(''),
+                                buttonPadding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.s8,
+                                ),
+                                iconSize: 14,
                                 items:
                                     ['KRW', 'JPY', 'USD']
                                         .map(
@@ -632,9 +636,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(flex: 2, child: amountField),
+                              Expanded(flex: 3, child: amountField),
                               Gaps.w12,
-                              Expanded(child: currencyField),
+                              Expanded(flex: 2, child: currencyField),
                             ],
                           );
                         },

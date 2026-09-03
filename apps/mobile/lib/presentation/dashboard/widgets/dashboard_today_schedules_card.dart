@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../core/config.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/util/storage_url.dart';
 import '../../../../data/models/trip_models.dart';
-import '../../common_widgets/app_network_image.dart';
+import '../../common_widgets/place_photo_image.dart';
 
 class DashboardTodaySchedulesCard extends StatelessWidget {
   final TripWorkspace workspace;
@@ -221,32 +219,16 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                 } catch (_) {}
 
                 final place = _placeFor(item);
-                String? placeImageUrl;
+                String placeCoverRef = '';
                 if (place != null) {
                   final memo = place.memo;
-                  String rawCover = '';
                   if (memo.startsWith('[coverImage:')) {
                     final match = RegExp(
                       r'^\[coverImage:\s*([^\]]+)\]',
                     ).firstMatch(memo);
                     if (match != null && match.groupCount >= 1) {
-                      rawCover = match.group(1) ?? '';
+                      placeCoverRef = match.group(1) ?? '';
                     }
-                  }
-
-                  if (rawCover.isNotEmpty) {
-                    if (rawCover.startsWith('/')) {
-                      final pathOnly = rawCover.replaceFirst(
-                        '/api/places/photo?name=',
-                        '',
-                      );
-                      placeImageUrl =
-                          Config.googlePlacesPhotoUrlFromEncodedName(pathOnly);
-                    } else {
-                      placeImageUrl = toPublicStorageUrl(rawCover);
-                    }
-                  } else {
-                    placeImageUrl = Config.googlePlacesPhotoUrl(place.name);
                   }
                 }
 
@@ -287,13 +269,13 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                           height: 60,
                           color: colors.surface,
                           child:
-                              placeImageUrl != null
-                                  ? AppNetworkImage(
-                                    imageUrl: placeImageUrl,
+                              placeCoverRef.isNotEmpty
+                                  ? PlacePhotoImage(
+                                    coverImage: placeCoverRef,
                                     width: 60,
                                     height: 60,
                                     fit: BoxFit.cover,
-                                    errorWidget: _buildPlaceIconPlaceholder(
+                                    fallback: _buildPlaceIconPlaceholder(
                                       context,
                                       place?.category,
                                     ),

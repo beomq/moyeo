@@ -20,6 +20,7 @@ class CustomDropdownFormField<T> extends StatelessWidget {
   final EdgeInsetsGeometry? buttonPadding;
   final double? iconSize;
   final double? borderRadius;
+  final DropdownButtonBuilder? selectedItemBuilder;
 
   CustomDropdownFormField({
     super.key,
@@ -35,6 +36,7 @@ class CustomDropdownFormField<T> extends StatelessWidget {
     this.buttonPadding,
     this.iconSize,
     this.borderRadius,
+    this.selectedItemBuilder,
   });
 
   @override
@@ -80,6 +82,18 @@ class CustomDropdownFormField<T> extends StatelessWidget {
               ? Text(hintText!, style: AppTextStyles.bodySmall)
               : null),
       items: items,
+      // 선택값은 DropdownMenuItem 기본 패딩(좌우 32px) 없이 렌더링한다.
+      // 좁은 버튼(오전/오후·통화 등)에서 텍스트가 세로로 줄바꿈되는 것을 방지.
+      selectedItemBuilder:
+          selectedItemBuilder ??
+          (context) => [
+            for (final item in items)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                heightFactor: 1.0,
+                child: item.child,
+              ),
+          ],
       onChanged: onChanged,
       validator: validator,
       buttonStyleData: ButtonStyleData(
@@ -114,7 +128,10 @@ class CustomDropdownFormField<T> extends StatelessWidget {
       ),
       menuItemStyleData: MenuItemStyleData(
         height: 48,
-        padding: AppSpacing.h16,
+        // 메뉴 항목 패딩의 절반이 선택값 버튼의 추가 inset으로 들어간다.
+        // 좁은 버튼(오전/오후·통화 등)에서 선택 텍스트가 세로로 줄바꿈되지
+        // 않도록 기본 패딩(좌우 16)을 줄인다.
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
         selectedMenuItemBuilder:
             (context, child) => Container(
               color: colors.primary.withValues(alpha: isDark ? 0.18 : 0.10),
