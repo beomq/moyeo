@@ -9,7 +9,6 @@ import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -18,6 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 
 void showWorkspaceSettingsDialog(
   BuildContext context,
@@ -61,10 +61,6 @@ void showWorkspaceSettingsDialog(
 
   // Helper to get remote cover image URL
   String getCoverImageUrl(String path) {
-    if (path.startsWith('/api/places/photo')) {
-      final encodedName = Uri.parse(path).queryParameters['name'] ?? '';
-      return Config.googlePlacesPhotoUrlFromEncodedName(encodedName);
-    }
     if (path.startsWith('/api')) {
       return path;
     }
@@ -447,28 +443,52 @@ void showWorkspaceSettingsDialog(
                                       )
                                       : LayoutBuilder(
                                         builder:
-                                            (
-                                              context,
-                                              constraints,
-                                            ) => AppNetworkImage(
-                                              imageUrl: getCoverImageUrl(
-                                                existingCoverPath ?? '',
-                                              ),
-                                              width: constraints.maxWidth,
-                                              height: 120,
-                                              fit: BoxFit.cover,
-                                              errorWidget: Container(
-                                                decoration: BoxDecoration(
-                                                  color: colors.catBackground,
-                                                ),
-                                                child: Center(
-                                                  child: Icon(
-                                                    Icons.broken_image,
-                                                    color: colors.textSecondary,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
+                                            (context, constraints) =>
+                                                (existingCoverPath ?? '')
+                                                        .startsWith(
+                                                          '/api/places/photo',
+                                                        )
+                                                    ? PlacePhotoImage(
+                                                      coverImage:
+                                                          existingCoverPath,
+                                                      width:
+                                                          constraints.maxWidth,
+                                                      height: 120,
+                                                      fit: BoxFit.cover,
+                                                      fallback: Container(
+                                                        decoration: BoxDecoration(
+                                                          color:
+                                                              colors
+                                                                  .catBackground,
+                                                        ),
+                                                      ),
+                                                    )
+                                                    : AppNetworkImage(
+                                                      imageUrl:
+                                                          getCoverImageUrl(
+                                                            existingCoverPath ??
+                                                                '',
+                                                          ),
+                                                      width:
+                                                          constraints.maxWidth,
+                                                      height: 120,
+                                                      fit: BoxFit.cover,
+                                                      errorWidget: Container(
+                                                        decoration: BoxDecoration(
+                                                          color:
+                                                              colors
+                                                                  .catBackground,
+                                                        ),
+                                                        child: Center(
+                                                          child: Icon(
+                                                            Icons.broken_image,
+                                                            color:
+                                                                colors
+                                                                    .textSecondary,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
                                       ),
                             ),
                           ),

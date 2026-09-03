@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
-import 'package:moyeo/core/config.dart';
-import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/core/util/settlement_helper.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -213,13 +211,13 @@ class _TripScheduleDetailScreenState
             associatedPhotos.isNotEmpty ? associatedPhotos.first : null;
 
         String? resolvedHeroImageUrl;
+        String heroCoverRef = '';
         if (firstSchedulePhoto != null) {
           resolvedHeroImageUrl =
               firstSchedulePhoto.displayUrl.isNotEmpty
                   ? firstSchedulePhoto.displayUrl
                   : firstSchedulePhoto.thumbnailUrl;
         } else {
-          String rawCover = '';
           final scheduleDesc = schedule.description;
           if (scheduleDesc.startsWith('{') && scheduleDesc.endsWith('}')) {
             try {
@@ -228,35 +226,17 @@ class _TripScheduleDetailScreenState
               final match = RegExp(
                 r'^\[coverImage:\s*([^\]]+)\]',
               ).firstMatch(memoStr);
-              if (match != null) rawCover = match.group(1) ?? '';
+              if (match != null) heroCoverRef = match.group(1) ?? '';
             } catch (_) {}
           } else {
             final match = RegExp(
               r'^\[coverImage:\s*([^\]]+)\]',
             ).firstMatch(scheduleDesc);
-            if (match != null) rawCover = match.group(1) ?? '';
+            if (match != null) heroCoverRef = match.group(1) ?? '';
           }
 
-          if (rawCover.isEmpty && associatedPlace != null) {
-            rawCover = _getPlaceCoverPath(associatedPlace);
-          }
-
-          if (rawCover.isNotEmpty) {
-            if (rawCover.startsWith('/')) {
-              final pathOnly = rawCover.replaceFirst(
-                '/api/places/photo?name=',
-                '',
-              );
-              resolvedHeroImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(
-                pathOnly,
-              );
-            } else {
-              resolvedHeroImageUrl = toPublicStorageUrl(rawCover);
-            }
-          } else if (associatedPlace != null) {
-            resolvedHeroImageUrl = Config.googlePlacesPhotoUrl(
-              associatedPlace.name,
-            );
+          if (heroCoverRef.isEmpty && associatedPlace != null) {
+            heroCoverRef = _getPlaceCoverPath(associatedPlace);
           }
         }
 
@@ -285,6 +265,7 @@ class _TripScheduleDetailScreenState
                 schedule: schedule,
                 workspace: workspace,
                 heroImageUrl: resolvedHeroImageUrl,
+                heroCoverRef: heroCoverRef,
                 canEditOrDelete: canEditOrDelete,
                 isViewer: isViewer,
                 associatedPlace: associatedPlace,

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
@@ -12,6 +11,7 @@ import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 
 /// 헤더 블러를 제거하는 스크롤 비율 임계값.
@@ -94,6 +94,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
             final trip = widget.workspace.trip;
             final colors = AppColors.of(context);
             String coverUrl = "";
+            String coverRef = "";
             Map<String, dynamic> descMap = {};
             try {
               if (trip.description.startsWith("{")) {
@@ -101,11 +102,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 final path = descMap['coverImageUrl'] ?? "";
                 if (path.isNotEmpty) {
                   if (path.startsWith('/api/places/photo')) {
-                    final encodedName =
-                        Uri.parse(path).queryParameters['name'] ?? '';
-                    coverUrl = Config.googlePlacesPhotoUrlFromEncodedName(
-                      encodedName,
-                    );
+                    // 서명이 필요한 Google Places 사진: PlacePhotoImage가 교환한다.
+                    coverRef = path;
                   } else if (path.startsWith('/api')) {
                     coverUrl = path;
                   } else {
@@ -171,7 +169,26 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                     ),
                   ),
                   // 커버 이미지 레이어 (스크롤 비율에 따라 페이드아웃, 로컬 file:// 대응)
-                  if (coverUrl.isNotEmpty)
+                  if (coverRef.isNotEmpty)
+                    Opacity(
+                      opacity: imageOpacity,
+                      child: PlacePhotoImage(
+                        coverImage: coverRef,
+                        width: metrics.width,
+                        height: expandedHeight,
+                        fit: BoxFit.cover,
+                        fallback: Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (coverUrl.isNotEmpty)
                     Opacity(
                       opacity: imageOpacity,
                       child: AppNetworkImage(

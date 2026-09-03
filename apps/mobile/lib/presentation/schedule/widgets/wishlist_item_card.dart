@@ -1,6 +1,5 @@
 // ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
-import '../../../../core/config.dart';
 import '../../../../core/constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -10,6 +9,7 @@ import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
+import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class WishlistItemCard extends StatelessWidget {
@@ -165,33 +165,22 @@ class WishlistItemCard extends StatelessWidget {
 
     final firstPhoto = memo.firstPhotoForSchedule(schedule.id);
 
-    String? placeImageUrl;
+    String? photoDisplayUrl;
+    String placeCoverRef = '';
     if (firstPhoto != null) {
-      placeImageUrl =
+      photoDisplayUrl =
           firstPhoto.thumbnailUrl.isNotEmpty
               ? firstPhoto.thumbnailUrl
               : firstPhoto.displayUrl;
     } else if (linkedPlace != null) {
       final placeMemo = linkedPlace.memo;
-      String rawCover = '';
       if (placeMemo.startsWith('[coverImage:')) {
         final match = RegExp(
           r'^\[coverImage:\s*([^\]]+)\]',
         ).firstMatch(placeMemo);
         if (match != null) {
-          rawCover = match.group(1) ?? '';
+          placeCoverRef = match.group(1) ?? '';
         }
-      }
-
-      if (rawCover.isNotEmpty) {
-        if (rawCover.startsWith('/')) {
-          final pathOnly = rawCover.replaceFirst('/api/places/photo?name=', '');
-          placeImageUrl = Config.googlePlacesPhotoUrlFromEncodedName(pathOnly);
-        } else {
-          placeImageUrl = toPublicStorageUrl(rawCover);
-        }
-      } else {
-        placeImageUrl = Config.googlePlacesPhotoUrl(linkedPlace.name);
       }
     }
 
@@ -225,14 +214,24 @@ class WishlistItemCard extends StatelessWidget {
                   height: imageExtent,
                   color: colors.background,
                   child:
-                      placeImageUrl != null
+                      photoDisplayUrl != null
                           ? AppNetworkImage(
-                            imageUrl: placeImageUrl,
+                            imageUrl: photoDisplayUrl,
                             width: imageExtent,
                             height: imageExtent,
                             fit: BoxFit.cover,
                             placeholder: Container(color: colors.background),
                             errorWidget: _buildPlaceIconPlaceholder(
+                              linkedPlace?.category,
+                              colors,
+                            ),
+                          )
+                          : placeCoverRef.isNotEmpty
+                          ? PlacePhotoImage(
+                            coverImage: placeCoverRef,
+                            width: imageExtent,
+                            height: imageExtent,
+                            fallback: _buildPlaceIconPlaceholder(
                               linkedPlace?.category,
                               colors,
                             ),

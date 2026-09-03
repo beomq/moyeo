@@ -12,11 +12,13 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/edit_schedule_bottom_sheet.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 
 class DetailSliverHeader extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
   final TripWorkspace workspace;
   final String? heroImageUrl;
+  final String heroCoverRef;
   final bool canEditOrDelete;
   final bool isViewer;
   final Place? associatedPlace;
@@ -26,6 +28,7 @@ class DetailSliverHeader extends ConsumerStatefulWidget {
     required this.schedule,
     required this.workspace,
     required this.heroImageUrl,
+    this.heroCoverRef = '',
     required this.canEditOrDelete,
     required this.isViewer,
     required this.associatedPlace,
@@ -112,7 +115,10 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SliverAppBar(
-      expandedHeight: widget.heroImageUrl != null ? 260.0 : 120.0,
+      expandedHeight:
+          widget.heroImageUrl != null || widget.heroCoverRef.isNotEmpty
+              ? 260.0
+              : 120.0,
       floating: false,
       pinned: true,
       backgroundColor: colors.primary,
@@ -205,6 +211,14 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                       isDark ? AppCard.darkElevatedSurface : colors.background,
                 ),
                 errorWidget: Container(color: colors.primary),
+              )
+            else if (widget.heroCoverRef.isNotEmpty)
+              PlacePhotoImage(
+                coverImage: widget.heroCoverRef,
+                width: MediaQuery.of(context).size.width,
+                height: 260.0,
+                fit: BoxFit.cover,
+                fallback: Container(color: colors.primary),
               )
             else
               Container(color: colors.primary),

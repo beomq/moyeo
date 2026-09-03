@@ -353,18 +353,22 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                                       as Map<String, dynamic>;
                               final name = item['name'] ?? '';
                               final address = item['address'] ?? '';
-                              final photoName = item['photoName'] as String?;
                               final coverImage = item['coverImage'] ?? '';
-                              final finalPhoto =
-                                  photoName != null
-                                      ? Config.googlePlacesPhotoUrl(photoName)
-                                      : coverImage;
+                              final photoUrl = item['photoUrl'] as String?;
+                              final photoHeaders =
+                                  switch (item['_photoHeaders']) {
+                                    final Map<String, String> headers =>
+                                      headers,
+                                    _ => null,
+                                  };
+                              final finalPhoto = photoUrl ?? coverImage;
 
                               return ListTile(
                                 leading: ClipRRect(
                                   borderRadius: AppDecorations.borderSmall,
                                   child: AppNetworkImage(
                                     imageUrl: finalPhoto,
+                                    httpHeaders: photoHeaders,
                                     width: 40,
                                     height: 40,
                                     fit: BoxFit.cover,
