@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
 import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart' show closeInAppWebView;
 
 sealed class AppleAuthenticationResult {
   const AppleAuthenticationResult();
@@ -58,6 +62,8 @@ class AuthRepository {
   final AppleProfileNameWriter _appleProfileNameWriter;
   final AppleSignInDataSource _appleSignInDataSource;
   final SupabaseClient _client;
+  StreamSubscription<AuthState>? _oauthReturnSubscription;
+  var _oauthBrowserOpen = false;
 
   // 현재 사용자 세션 가져오기
   Session? get currentSession => _client.auth.currentSession;
@@ -71,11 +77,7 @@ class AuthRepository {
   // 1. Google OAuth Login
   Future<Result<bool, Exception>> signInWithGoogle() async {
     try {
-      await _client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: Config.loginCallbackDeepLink,
-        authScreenLaunchMode: LaunchMode.externalApplication,
-      );
+      await _launchOAuth(OAuthProvider.google);
       return const Result.success(true);
     } on AuthException catch (e) {
       return Result.failure(Exception('구글 로그인 실패: ${e.message}'));
@@ -105,11 +107,7 @@ class AuthRepository {
     } catch (e) {
       // 네이티브 SDK 실패 시 웹 리다이렉트 시도
       try {
-        await _client.auth.signInWithOAuth(
-          OAuthProvider.kakao,
-          redirectTo: Config.loginCallbackDeepLink,
-          authScreenLaunchMode: LaunchMode.externalApplication,
-        );
+        await _launchOAuth(OAuthProvider.kakao);
         return const Result.success(true);
       } on AuthException catch (ae) {
         return Result.failure(Exception('카카오 로그인 실패: ${ae.message}'));
@@ -117,6 +115,51 @@ class AuthRepository {
         return Result.failure(Exception('카카오 로그인 오류: $err'));
       }
     }
+  }
+
+  Future<void> _launchOAuth(OAuthProvider provider) async {
+    await _stopWaitingForOAuthReturn();
+    _oauthBrowserOpen = true;
+    _oauthReturnSubscription = _client.auth.onAuthStateChange.listen(
+      _handleAuthState,
+      onError: _handleAuthError,
+    );
+    try {
+      final launched = await _client.auth.signInWithOAuth(
+        provider,
+        redirectTo: Config.loginCallbackDeepLink,
+        authScreenLaunchMode: LaunchMode.inAppBrowserView,
+      );
+      if (!launched) await _stopWaitingForOAuthReturn();
+    } catch (_) {
+      await _stopWaitingForOAuthReturn();
+      rethrow;
+    }
+  }
+
+  void _handleAuthState(AuthState state) {
+    if (_oauthBrowserOpen && state.event == AuthChangeEvent.signedIn) {
+      unawaited(_dismissOAuthBrowser());
+    }
+  }
+
+  void _handleAuthError(Object _) {
+    if (_oauthBrowserOpen) unawaited(_dismissOAuthBrowser());
+  }
+
+  Future<void> _dismissOAuthBrowser() async {
+    await _stopWaitingForOAuthReturn();
+    try {
+      await closeInAppWebView();
+    } catch (_) {
+      debugPrint('OAuth browser dismissal failed');
+    }
+  }
+
+  Future<void> _stopWaitingForOAuthReturn() async {
+    _oauthBrowserOpen = false;
+    await _oauthReturnSubscription?.cancel();
+    _oauthReturnSubscription = null;
   }
 
   Future<AppleAuthenticationResult> signInWithApple() async {
