@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,6 +7,7 @@ import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/native_invite_link.dart';
 import 'package:moyeo/core/util/go_router_refresh_stream.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/data/repositories/pending_invite_repository.dart';
 import 'package:moyeo/presentation/auth/screens/login_screen.dart';
 import 'package:moyeo/presentation/notification/screens/notification_screen.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
@@ -55,6 +58,7 @@ String? _validatedInviteNext(Uri loginUri) {
 
 GoRouter buildAppRouter(
   AuthRepository repository, {
+  required PendingInviteStore pendingInviteStore,
   WidgetBuilder? loginBuilder,
   WidgetBuilder? tripsBuilder,
 }) {
@@ -68,25 +72,42 @@ GoRouter buildAppRouter(
       final loc = state.matchedLocation;
       final atLogin = loc == '/login';
       final atSplash = loc == '/';
-      final atInvite = loc.startsWith('/invite/');
+      final incomingInvite = parseInviteLink(state.uri);
 
-      if (atInvite &&
-          state.uri.hasScheme &&
-          parseNativeInviteLink(state.uri) == null) {
+      if (incomingInvite != null) {
+        final internalPath = '/invite/${incomingInvite.token}';
+        if (state.uri.hasScheme || state.uri.path != internalPath) {
+          return internalPath;
+        }
+      }
+
+      final internalToken = _internalInviteToken(state.uri);
+      final atInviteEntry =
+          loc == '/invite' || loc.startsWith('/trips/invite/');
+      if (atInviteEntry && incomingInvite == null) {
         return loggedIn ? '/trips' : '/login';
       }
 
       if (atSplash) {
-        return loggedIn ? '/trips' : '/login';
+        final pending = pendingInviteStore.token;
+        if (pending == null) return loggedIn ? '/trips' : '/login';
+        final path = '/invite/$pending';
+        return loggedIn
+            ? path
+            : Uri(path: '/login', queryParameters: {'next': path}).toString();
       }
-      if (!loggedIn && !atLogin) {
+      if (!loggedIn && internalToken != null) {
+        unawaited(_rememberPending(pendingInviteStore, internalToken));
         return Uri(
           path: '/login',
-          queryParameters: {'next': state.uri.path},
+          queryParameters: {'next': '/invite/$internalToken'},
         ).toString();
       }
+      if (!loggedIn && !atLogin) return '/login';
       if (loggedIn && atLogin) {
-        return _validatedInviteNext(state.uri) ?? '/trips';
+        final next = _validatedInviteNext(state.uri);
+        final pending = pendingInviteStore.token;
+        return next ?? (pending == null ? '/trips' : '/invite/$pending');
       }
       return null;
     },
@@ -112,11 +133,25 @@ GoRouter buildAppRouter(
         builder: (context, state) => const ProfileScreen(),
       ),
       GoRoute(
+        path: '/invite',
+        builder:
+            (context, state) =>
+                const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.'))),
+      ),
+      GoRoute(
+        path: '/trips/invite/:token',
+        builder:
+            (context, state) =>
+                const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.'))),
+      ),
+      GoRoute(
         path: '/invite/:token',
         builder: (context, state) {
           final token = state.pathParameters['token'];
           if (token == null) {
-            return const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.')));
+            return const Scaffold(
+              body: Center(child: Text('유효하지 않은 초대 링크입니다.')),
+            );
           }
           final canonical = Uri(
             scheme: 'com.beomseok.moyeo',
@@ -124,9 +159,7 @@ GoRouter buildAppRouter(
             path: '/invite/$token',
           );
           return parseNativeInviteLink(canonical) == null
-              ? const Scaffold(
-                body: Center(child: Text('유효하지 않은 초대 링크입니다.')),
-              )
+              ? const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.')))
               : InviteAcceptanceScreen(token: token);
         },
       ),
@@ -239,4 +272,28 @@ GoRouter buildAppRouter(
   );
 }
 
-final appRouter = buildAppRouter(sl<AuthRepository>());
+String? _internalInviteToken(Uri uri) {
+  if (uri.hasScheme ||
+      uri.hasAuthority ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      uri.pathSegments.length != 2 ||
+      uri.pathSegments.first != 'invite') {
+    return null;
+  }
+  final parsed = parseInviteInput(uri.pathSegments.last);
+  return parsed?.token == uri.pathSegments.last ? parsed?.token : null;
+}
+
+Future<void> _rememberPending(PendingInviteStore store, String token) async {
+  final result = await store.remember(token);
+  result.when(
+    success: (_) {},
+    failure: (_) => debugPrint('Pending invite persistence failed'),
+  );
+}
+
+final appRouter = buildAppRouter(
+  sl<AuthRepository>(),
+  pendingInviteStore: sl<PendingInviteStore>(),
+);

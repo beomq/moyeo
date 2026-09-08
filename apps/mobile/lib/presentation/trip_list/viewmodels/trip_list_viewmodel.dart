@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/util/native_invite_link.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import 'dart:convert';
@@ -165,15 +166,7 @@ class TripListViewModel extends Notifier<TripListState> {
     );
   }
 
-  String? _extractInviteToken(String input) {
-    final trimmed = input.trim();
-    if (trimmed.isEmpty) return null;
-
-    final match = RegExp(
-      r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
-    ).firstMatch(trimmed);
-    return match?.group(0) ?? trimmed;
-  }
+  String? _extractInviteToken(String input) => parseInviteInput(input)?.token;
 }
 
 // Riverpod NotifierProvider 정의

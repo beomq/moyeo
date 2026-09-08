@@ -12,6 +12,7 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/data/repositories/pending_invite_repository.dart';
 import 'package:moyeo/presentation/auth/viewmodels/apple_login_viewmodel.dart';
 import 'package:moyeo/presentation/auth/viewmodels/post_login_registrar.dart';
 
@@ -161,6 +162,7 @@ Future<_RouterSurface> _pumpRouter(
   late final _RouterSurface surface;
   final router = buildAppRouter(
     repository,
+    pendingInviteStore: _EmptyPendingInviteStore(),
     tripsBuilder: (context) {
       surface.tripBuilds += 1;
       return const Scaffold(body: Text('trips-route'));
@@ -182,6 +184,22 @@ Future<_RouterSurface> _pumpRouter(
   );
   await tester.pumpAndSettle();
   return surface;
+}
+
+class _EmptyPendingInviteStore implements PendingInviteStore {
+  @override
+  String? get token => null;
+
+  @override
+  Future<Result<bool, Exception>> clear() async => const Result.success(true);
+
+  @override
+  Future<Result<bool, Exception>> clearIfMatches(String token) async =>
+      const Result.success(false);
+
+  @override
+  Future<Result<bool, Exception>> remember(String token) async =>
+      const Result.success(true);
 }
 
 class _AvailableOnIOS implements AppleLoginAvailability {

@@ -160,6 +160,7 @@ final class ConfigException implements Exception {
 /// still come from compile-time client-safe defines.
 final class Config {
   static const nativeScheme = 'com.beomseok.moyeo';
+  static const inviteHttpsHost = 'moyeo-invite.pages.dev';
 
   static ClientConfig get current => const ClientConfig.fromEnvironment();
 
@@ -188,8 +189,13 @@ final class Config {
     return '/api/places/photo?name=$encodedName$widthQuery';
   }
 
+  /// Canonical share URL for the deployed and verified invite origin.
   static String tripInviteDeepLink(String token) {
-    return '$nativeScheme://trips/invite/$token';
+    return tripInviteHttpsLink(token);
+  }
+
+  static String tripInviteHttpsLink(String token) {
+    return Uri.https(inviteHttpsHost, '/invite/', {'token': token}).toString();
   }
 
   /// Throws a typed error without exposing a config value in logs or UI.

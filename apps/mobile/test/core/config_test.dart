@@ -200,18 +200,22 @@ void main() {
     expect(_configFor(_legacyJwt(accepted)).validated, returnsNormally);
   });
 
-  test('native invite links never use a web origin', () {
+  test('shared invite links use the verified canonical HTTPS origin', () {
     expect(
-      Config.tripInviteDeepLink('fixture-token'),
-      startsWith('com.beomseok.moyeo://'),
+      Config.tripInviteDeepLink('abcdefghijklmnopqrstuv'),
+      'https://moyeo-invite.pages.dev/invite/?token=abcdefghijklmnopqrstuv',
+    );
+  });
+
+  test('builds the gated canonical HTTPS invite contract', () {
+    expect(
+      Config.tripInviteHttpsLink('abcdefghijklmnopqrstuv'),
+      'https://moyeo-invite.pages.dev/invite/?token=abcdefghijklmnopqrstuv',
     );
   });
 
   test('OAuth callback uses the canonical native scheme', () {
-    expect(
-      Config.loginCallbackDeepLink,
-      'com.beomseok.moyeo://login-callback',
-    );
+    expect(Config.loginCallbackDeepLink, 'com.beomseok.moyeo://login-callback');
   });
 }
 
