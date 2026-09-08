@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import {
 	createReceiptObjectMigrationGateway,
@@ -14,6 +15,7 @@ import { PrivacyFixture } from "./expense_privacy_fixture";
 import { readLocalSupabaseStatus } from "./local_supabase_status";
 
 const sourcePayload = new Uint8Array([2, 7, 1, 8]);
+const projectRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 function legacyPath(tripId: string, receiptId: string): string {
 	return `trips/${tripId}/receipts/${receiptId}.jpg`;
@@ -24,11 +26,11 @@ function runMigrationCli(argumentsList: readonly string[]) {
 	return Bun.spawnSync(
 		[
 			"bun",
-			"../../supabase/scripts/migrate_private_receipt_objects.ts",
+			"supabase/scripts/migrate_private_receipt_objects.ts",
 			...argumentsList,
 		],
 		{
-			cwd: "/Users/beomseok/Desktop/프로젝트/trip/apps/web",
+			cwd: projectRoot,
 			stdout: "pipe",
 			stderr: "pipe",
 			env: {

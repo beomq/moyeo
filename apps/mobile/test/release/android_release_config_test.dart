@@ -46,10 +46,17 @@ void main() {
     },
   );
 
-  test('Android custom-scheme links are exact and have no web association', () {
-    expect(manifest, isNot(contains('android:autoVerify')));
+  test('Android preserves custom schemes and allowlists the HTTPS invite', () {
+    expect(manifest, contains('<intent-filter android:autoVerify="true">'));
     expect(manifest, isNot(contains('android:scheme="http"')));
-    expect(manifest, isNot(contains('android:scheme="https"')));
+    expect(
+      manifest,
+      contains(
+        'android:scheme="https" android:host="moyeo-invite.pages.dev" '
+        'android:pathPrefix="/invite/"',
+      ),
+    );
+    expect(manifest, isNot(contains('android:host="beomq.github.io"')));
     expect(
       manifest,
       contains(

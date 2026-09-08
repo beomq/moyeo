@@ -1,4 +1,4 @@
-import { z } from "../../../apps/web/node_modules/zod/index.js";
+import { z } from "zod";
 
 const statusOutputSchema = z
 	.object({

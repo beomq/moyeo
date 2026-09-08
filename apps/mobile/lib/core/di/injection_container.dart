@@ -1,10 +1,15 @@
+import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:moyeo/core/navigation/invite_link_controller.dart';
 import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
 import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/data/repositories/pending_invite_repository.dart';
 import 'package:moyeo/data/repositories/receipt_download_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
@@ -20,6 +25,19 @@ Future<void> initDI() async {
 
   // 2. Repository 의존성 주입
   // AuthRepository와 TripRepository를 싱글톤으로 등록합니다.
+  final preferences = await SharedPreferences.getInstance();
+  sl.registerSingleton<PendingInviteStore>(
+    SharedPreferencesPendingInviteStore(preferences),
+  );
+  sl.registerLazySingleton<InviteUriSource>(
+    () => AppLinksInviteUriSource(AppLinks()),
+  );
+  sl.registerLazySingleton<InviteLinkController>(
+    () => InviteLinkController(
+      source: sl<InviteUriSource>(),
+      pendingInviteStore: sl<PendingInviteStore>(),
+    ),
+  );
   sl.registerLazySingleton<SecureNonceGenerator>(SecureNonceGenerator.new);
   sl.registerLazySingleton<AppleCredentialGateway>(
     SignInWithAppleCredentialGateway.new,
@@ -45,6 +63,13 @@ Future<void> initDI() async {
       client: sl<SupabaseClient>(),
       appleSignInDataSource: sl<AppleSignInDataSource>(),
       appleProfileNameWriter: sl<AppleProfileNameWriter>(),
+      onSignedOut: () async {
+        final result = await sl<PendingInviteStore>().clear();
+        result.when(
+          success: (_) {},
+          failure: (_) => debugPrint('Pending invite logout cleanup failed'),
+        );
+      },
     ),
   );
   sl.registerLazySingleton<PostLoginRegistrar>(

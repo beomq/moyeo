@@ -1,4 +1,4 @@
-import { z } from "../../../apps/web/node_modules/zod/index.js";
+import { z } from "zod";
 import type { MigrationScratchDatabase } from "./migration_scratch_support";
 
 const TRIP_ID = "71000000-0000-4000-8000-000000000100";

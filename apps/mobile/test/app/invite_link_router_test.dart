@@ -9,6 +9,7 @@ import 'package:moyeo/app/app_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/data/repositories/pending_invite_repository.dart';
 import 'package:moyeo/presentation/invites/screens/invite_acceptance_screen.dart';
 
 void main() {
@@ -19,8 +20,10 @@ void main() {
     const token = 'abcdefghijklmnopqrstuv';
     final repository = _InviteRouterAuthRepository();
     final acceptor = _RecordingInviteAcceptor();
+    final pendingStore = _MemoryPendingInviteStore();
     final router = buildAppRouter(
       repository,
+      pendingInviteStore: pendingStore,
       loginBuilder: (_) => const Scaffold(body: Text('login-route')),
       tripsBuilder: (_) => const Scaffold(body: Text('trips-route')),
     );
@@ -47,6 +50,7 @@ void main() {
       '/invite/$token',
     );
     expect(acceptor.tokens, isEmpty);
+    expect(pendingStore.token, token);
 
     // When
     repository.publishSignedIn();
@@ -56,6 +60,68 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/invite/$token');
     expect(acceptor.tokens, [token]);
   });
+
+  testWidgets('persisted invite is resumed after login on a later launch', (
+    tester,
+  ) async {
+    const token = 'abcdefghijklmnopqrstuv';
+    final repository = _InviteRouterAuthRepository();
+    final acceptor = _RecordingInviteAcceptor();
+    final pendingStore = _MemoryPendingInviteStore(token: token);
+    final router = buildAppRouter(
+      repository,
+      pendingInviteStore: pendingStore,
+      loginBuilder: (_) => const Scaffold(body: Text('login-route')),
+      tripsBuilder: (_) => const Scaffold(body: Text('trips-route')),
+    );
+    addTearDown(() async {
+      router.dispose();
+      await repository.close();
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [inviteAcceptorProvider.overrideWithValue(acceptor)],
+        child: MaterialApp.router(theme: lightTheme, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+    expect(pendingStore.token, token);
+    expect(acceptor.tokens, isEmpty);
+
+    repository.publishSignedIn();
+    await tester.pumpAndSettle();
+
+    expect(router.routeInformationProvider.value.uri.path, '/invite/$token');
+    expect(acceptor.tokens, [token]);
+  });
+}
+
+class _MemoryPendingInviteStore implements PendingInviteStore {
+  _MemoryPendingInviteStore({this.token});
+
+  @override
+  String? token;
+
+  @override
+  Future<Result<bool, Exception>> clear() async {
+    token = null;
+    return const Result.success(true);
+  }
+
+  @override
+  Future<Result<bool, Exception>> clearIfMatches(String expectedToken) async {
+    if (token != expectedToken) return const Result.success(false);
+    token = null;
+    return const Result.success(true);
+  }
+
+  @override
+  Future<Result<bool, Exception>> remember(String token) async {
+    this.token = token;
+    return const Result.success(true);
+  }
 }
 
 class _RecordingInviteAcceptor implements InviteAcceptor {

@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "../../../apps/web/node_modules/@supabase/supabase-js/dist/index.mjs";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
 	type RunMarker,
 	removeRunMarker,

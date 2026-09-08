@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { z } from "../../../apps/web/node_modules/zod/index.js";
+import { z } from "zod";
 import {
 	PrivacyFixture,
 	type ReadyPrivacyFixture,

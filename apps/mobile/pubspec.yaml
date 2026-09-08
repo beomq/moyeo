@@ -42,6 +42,7 @@ dependencies:
   flutter_riverpod: ^2.6.1
   shared_preferences: ^2.3.0
   go_router: ^14.2.0
+  app_links: ^6.4.1
 
   # Models & JSON Serialization
   freezed_annotation: ^2.4.4

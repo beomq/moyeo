@@ -74,6 +74,16 @@ void main() {
     expect(debugEntitlements, contains('<string>development</string>'));
     expect(releaseEntitlements, contains('<string>production</string>'));
     expect(releaseEntitlements, contains('com.apple.developer.applesignin'));
+    expect(
+      debugEntitlements,
+      contains('<string>applinks:moyeo-invite.pages.dev</string>'),
+    );
+    expect(
+      releaseEntitlements,
+      contains('<string>applinks:moyeo-invite.pages.dev</string>'),
+    );
+    expect(debugEntitlements, isNot(contains('applinks:beomq.github.io')));
+    expect(releaseEntitlements, isNot(contains('applinks:beomq.github.io')));
     expect(releaseConfigurationUsesProductionEntitlements, isTrue);
   });
 

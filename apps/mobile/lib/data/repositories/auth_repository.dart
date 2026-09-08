@@ -38,16 +38,19 @@ class AuthRepository {
     SupabaseClient? client,
     AppleSignInDataSource? appleSignInDataSource,
     AppleProfileNameWriter? appleProfileNameWriter,
+    Future<void> Function()? onSignedOut,
   }) : this._(
          client ?? Supabase.instance.client,
          appleSignInDataSource,
          appleProfileNameWriter,
+         onSignedOut,
        );
 
   AuthRepository._(
     SupabaseClient client,
     AppleSignInDataSource? appleSignInDataSource,
     AppleProfileNameWriter? appleProfileNameWriter,
+    Future<void> Function()? onSignedOut,
   ) : _client = client,
       _appleSignInDataSource =
           appleSignInDataSource ??
@@ -57,11 +60,13 @@ class AuthRepository {
           ),
       _appleProfileNameWriter =
           appleProfileNameWriter ??
-          AppleProfileNameWriter(store: SupabaseAppleProfileNameStore(client));
+          AppleProfileNameWriter(store: SupabaseAppleProfileNameStore(client)),
+      _onSignedOut = onSignedOut;
 
   final AppleProfileNameWriter _appleProfileNameWriter;
   final AppleSignInDataSource _appleSignInDataSource;
   final SupabaseClient _client;
+  final Future<void> Function()? _onSignedOut;
   StreamSubscription<AuthState>? _oauthReturnSubscription;
   var _oauthBrowserOpen = false;
 
@@ -207,6 +212,11 @@ class AuthRepository {
   Future<Result<bool, Exception>> signOut() async {
     try {
       await _client.auth.signOut();
+      try {
+        await _onSignedOut?.call();
+      } catch (_) {
+        debugPrint('Post-logout cleanup failed');
+      }
       return const Result.success(true);
     } on AuthException catch (e) {
       return Result.failure(Exception('로그아웃 실패: ${e.message}'));

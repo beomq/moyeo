@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/pending_invite_repository.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 
@@ -17,16 +19,35 @@ final class RepositoryInviteAcceptor implements InviteAcceptor {
   final Ref ref;
 
   @override
-  Future<Result<String, Exception>> accept(String token) =>
-      ref.read(tripRepositoryProvider).acceptTripInvite(token);
+  Future<Result<String, Exception>> accept(String token) async {
+    final result = await ref
+        .read(tripRepositoryProvider)
+        .acceptTripInvite(token);
+    var accepted = false;
+    result.when(success: (_) => accepted = true, failure: (_) {});
+    if (accepted) {
+      final cleared = await ref
+          .read(pendingInviteStoreProvider)
+          .clearIfMatches(token);
+      cleared.when(
+        success: (_) {},
+        failure: (_) => debugPrint('Pending invite cleanup failed'),
+      );
+    }
+    return result;
+  }
 }
+
+final pendingInviteStoreProvider = Provider<PendingInviteStore>(
+  (ref) => sl<PendingInviteStore>(),
+);
 
 final inviteAcceptorProvider = Provider<InviteAcceptor>(
   RepositoryInviteAcceptor.new,
 );
 
-final inviteAcceptanceProvider =
-    FutureProvider.autoDispose.family<Result<String, Exception>, String>(
+final inviteAcceptanceProvider = FutureProvider.autoDispose
+    .family<Result<String, Exception>, String>(
       (ref, token) => ref.watch(inviteAcceptorProvider).accept(token),
     );
 

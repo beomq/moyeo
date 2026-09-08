@@ -1,0 +1,19 @@
+{
+  "name": "moyeo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun run test:backend && bun run test:links",
+    "test:backend": "bun test --max-concurrency 1 tests/supabaseMigrations.test.ts supabase/tests",
+    "test:links": "bun run --cwd apps/links test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.57.4",
+    "ky": "1.10.0",
+    "web-push": "3.6.7",
+    "zod": "4.1.5"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.14"
+  }
+}

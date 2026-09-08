@@ -73,13 +73,9 @@ web_modules/
 # mvnd local variables
 .mvnd
 
-# development double-entry logs
-.next/
+# Build output
 out/
 build/
-
-# next.js check files
-.next
 
 # IDEs and editors
 .idea/
@@ -111,4 +107,3 @@ apps/mobile/supabase/.temp/
 
 # Design drafts and mockup assets
 docs/design/
-.vercel
