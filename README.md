@@ -1,56 +1,40 @@
 # 모여행 (moyeo)
 
-**모여행(moyeo)**은 동행들과 함께 실시간으로 일정, 장소, 경비, 사진을 기록하고 정산하는 PWA(프로그레시브 웹 앱) 기반 여행 플래너 서비스입니다.
+**모여행(moyeo)**은 동행들과 일정, 장소, 경비, 사진을 공유하고 정산하는 모바일 여행 플래너입니다.
 
-## 주요 기능
-* **👥 실시간 동행 초대 및 공유**: 초대 링크를 통해 친구들을 여행 계획에 합류시킵니다.
-* **📅 직관적인 일정 및 장소 관리**: 여행 날짜별 장소를 Google Maps 연동과 순서 변경으로 손쉽게 구성합니다.
-* **💰 똑똑한 공금 및 개인 경비 정산**:
-  * 공금 예산 회비 충전 관리.
-  * 총무만 공금을 등록하고, 일반 멤버는 개인돈(현금/카드)만 기록하도록 권한 제어.
-  * 일정 연동 시 결제 장소 및 날짜 자동 Pre-fill.
-  * 수동 기입이 필요 없는 실시간 자동 환율 연동 및 백그라운드 환산.
-* **🌦️ 실시간 날씨 및 단일 환율 노출**: 대시보드에서 여행지의 실시간 날씨와 현재 국가의 환율을 1초 만에 확인합니다.
-* **🖼️ 추억 사진 업로드**: Storage 연동을 통해 현지에서 찍은 고품질의 사진을 함께 소장합니다.
+## 구성
 
-## 기술 스택
-* **Frontend**: Next.js 16 (App Router), TypeScript, Vanilla CSS
-* **Database / Auth**: Supabase (PostgreSQL)
-* **Storage**: Supabase Storage
-* **Mobile**: Flutter (fvm 핀 고정)
-* **Deployment / Runtime**: Bun / Next Server (Vercel)
+- **모바일 앱**: Flutter (`apps/mobile`)
+- **백엔드**: Supabase PostgreSQL, Auth, Storage, Edge Functions (`supabase`)
+- **초대 링크**: 앱 열기와 스토어 안내만 담당하는 정적 사이트 (`apps/links`)
 
-## 저장소 구조 (모노레포)
+초대 사이트의 운영 주소는 <https://moyeo-invite.pages.dev>이며 Cloudflare Pages 프로젝트 `moyeo-invite`는 `apps/links`를 배포 루트로 사용합니다. 배포된 association 응답과 Apple/Google 검증 서비스 확인 후 공유 링크는 이 HTTPS 주소를 사용합니다. 실제 서명 빌드의 물리 기기 링크 디스패치는 별도 릴리스 점검 항목입니다.
 
-```
+Next.js 웹 애플리케이션은 운영하지 않습니다. 제품 기능은 Flutter 앱에서 제공하고, 초대 사이트에는 제품 UI나 서버 로직을 두지 않습니다.
+
+## 저장소 구조
+
+```text
 trip/
 ├── apps/
-│   ├── web/        # Next.js 웹 (trip-compass) — Vercel 배포
-│   └── mobile/     # Flutter 앱 (moyeo)
-├── supabase/       # 백엔드: Edge Functions, DB 마이그레이션, 스키마
-├── docs/           # 기획서·PRD·디자인 시안(HTML)·계획 문서
-└── AGENTS.md       # 에이전트 작업 지침
+│   ├── mobile/    # Flutter 앱
+│   └── links/     # 작은 정적 초대 랜딩
+├── supabase/      # Edge Functions, DB 마이그레이션, 스키마, 백엔드 테스트
+├── tests/         # 저장소 수준 회귀 테스트
+└── docs/          # 기획서, 이전 설계 기록, 디자인 자료
 ```
 
 ## 개발
 
-```bash
-# 웹
-cd apps/web && bun install && bun run dev
+```sh
+# 저장소 수준 백엔드 테스트/도구 의존성
+bun install
+bun run test
 
 # 모바일
 cd apps/mobile
 fvm flutter pub get
-fvm dart scripts/dev/materialize_client_config.dart \
-  --source ../web/.env.local \
-  --output .omo/client-config.local.json
-fvm flutter run \
-  --dart-define-from-file=.omo/client-config.local.json
+fvm flutter run
 ```
 
-백엔드는 `supabase/` (Edge Functions·마이그레이션)에 있습니다. Supabase DB 부트스트랩의 유일한 소스는 `supabase/migrations/`입니다.
-
-## 배포 (Vercel) — 중요
-
-모노레포 전환으로 웹이 `apps/web` 하위로 이동했습니다. Vercel 프로젝트(`moyeo`)의
-**Settings → Build & Development → Root Directory** 를 `apps/web` 로 변경해야 빌드가 정상 동작합니다.
+Supabase DB 부트스트랩의 유일한 소스는 `supabase/migrations/`입니다. 로컬 백엔드 실행과 배포에는 Supabase CLI를 사용합니다. 모바일 배포, Supabase 배포, 정적 초대 사이트 배포는 서로 독립적이며 이 저장소의 명령은 원격 서비스 설정을 변경하지 않습니다.

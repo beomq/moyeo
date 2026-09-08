@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { z } from "../../../apps/web/node_modules/zod/index.js";
+import { z } from "zod";
 import { readLocalSupabaseStatus } from "./local_supabase_status";
 import {
 	listPreTargetMigrations,

@@ -1,7 +1,7 @@
 import { unlinkSync } from "node:fs";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { z } from "../../../apps/web/node_modules/zod/index.js";
+import { z } from "zod";
 
 const databaseNameSchema = z
 	.string()

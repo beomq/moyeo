@@ -1,7 +1,7 @@
 import {
 	createClient,
 	type SupabaseClient,
-} from "../../../apps/web/node_modules/@supabase/supabase-js/dist/index.mjs";
+} from "@supabase/supabase-js";
 import { readLocalSupabaseStatus } from "./local_supabase_status";
 import {
 	createRunMarker,

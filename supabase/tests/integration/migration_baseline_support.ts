@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { z } from "../../../apps/web/node_modules/zod/index.js";
+import { z } from "zod";
 
 const migrationNameSchema = z.string().regex(/^\d{12}_[a-z0-9_]+\.sql$/);
 

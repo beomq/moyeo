@@ -4,20 +4,27 @@ import { describe, expect, it } from "bun:test";
 
 describe("supabase migration policy repairs", () => {
   it("restricts schedule vote writes to wishlist schedules", () => {
-    // Given
-    const migrationPath = fileURLToPath(new URL("../../../../supabase/migrations/202606050003_schedule_votes_wishlist_policy_repair.sql", import.meta.url));
-    const broadPolicyRepairPath = fileURLToPath(new URL("../../../../supabase/migrations/202606050004_schedule_votes_broad_policy_repair.sql", import.meta.url));
-    const legacyPlaceVotesRepairPath = fileURLToPath(new URL("../../../../supabase/migrations/202606050005_place_votes_policy_repair.sql", import.meta.url));
+    const migrationPath = fileURLToPath(
+      new URL("../supabase/migrations/202606050003_schedule_votes_wishlist_policy_repair.sql", import.meta.url),
+    );
+    const broadPolicyRepairPath = fileURLToPath(
+      new URL("../supabase/migrations/202606050004_schedule_votes_broad_policy_repair.sql", import.meta.url),
+    );
+    const legacyPlaceVotesRepairPath = fileURLToPath(
+      new URL("../supabase/migrations/202606050005_place_votes_policy_repair.sql", import.meta.url),
+    );
 
-    // When
     const exists = existsSync(migrationPath);
     const broadPolicyRepairExists = existsSync(broadPolicyRepairPath);
     const legacyPlaceVotesRepairExists = existsSync(legacyPlaceVotesRepairPath);
     const migrationSql = exists ? readFileSync(migrationPath, "utf8") : "";
-    const broadPolicyRepairSql = broadPolicyRepairExists ? readFileSync(broadPolicyRepairPath, "utf8") : "";
-    const legacyPlaceVotesRepairSql = legacyPlaceVotesRepairExists ? readFileSync(legacyPlaceVotesRepairPath, "utf8") : "";
+    const broadPolicyRepairSql = broadPolicyRepairExists
+      ? readFileSync(broadPolicyRepairPath, "utf8")
+      : "";
+    const legacyPlaceVotesRepairSql = legacyPlaceVotesRepairExists
+      ? readFileSync(legacyPlaceVotesRepairPath, "utf8")
+      : "";
 
-    // Then
     expect(exists).toBe(true);
     expect(broadPolicyRepairExists).toBe(true);
     expect(legacyPlaceVotesRepairExists).toBe(true);

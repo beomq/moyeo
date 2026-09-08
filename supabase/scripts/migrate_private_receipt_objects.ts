@@ -1,6 +1,5 @@
-import { createClient } from "../../apps/web/node_modules/@supabase/supabase-js/dist/index.mjs";
-import { type SupabaseClient } from "../../apps/web/node_modules/@supabase/supabase-js/dist/index.mjs";
-import { z } from "../../apps/web/node_modules/zod/index.js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import {
 	parseCanonicalLoopbackSupabaseUrl,
 	requireMigrationServiceRoleKey,

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "bun:test";
-import { createClient } from "../../../apps/web/node_modules/@supabase/supabase-js/dist/index.mjs";
+import { createClient } from "@supabase/supabase-js";
 import { runLocalSql } from "./local_database_support";
 import { readLocalSupabaseStatus } from "./local_supabase_status";
 import {

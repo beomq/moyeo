@@ -1,5 +1,5 @@
-import { type SupabaseClient } from "../../apps/web/node_modules/@supabase/supabase-js/dist/index.mjs";
-import { z } from "../../apps/web/node_modules/zod/index.js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 export const receiptIdSchema = z.string().uuid();
 const fileNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u);

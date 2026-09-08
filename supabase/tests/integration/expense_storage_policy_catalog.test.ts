@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { z } from "../../../apps/web/node_modules/zod/index.js";
+import { z } from "zod";
 import { runLocalSql } from "./local_database_support";
 
 const policySchema = z.array(
