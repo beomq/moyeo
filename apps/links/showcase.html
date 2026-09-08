@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Moyeo 링크 프리미티브</title>
+    <link rel="stylesheet" href="assets/styles.css">
+  </head>
+  <body>
+    <main class="showcase content-limiter" aria-labelledby="showcase-title">
+      <div class="stack stack--tight">
+        <p class="eyebrow">Primitive showcase</p>
+        <h1 id="showcase-title">링크 페이지 구성요소</h1>
+      </div>
+
+      <section class="showcase__section stack" aria-labelledby="buttons-title">
+        <h2 id="buttons-title">동작 버튼</h2>
+        <div class="showcase__grid">
+          <a class="action-button action-button--primary" href="#buttons-title">기본 동작</a>
+          <button class="action-button action-button--secondary" type="button">보조 동작</button>
+          <button class="action-button action-button--unavailable" type="button" disabled>사용할 수 없음</button>
+          <button class="action-button action-button--secondary" data-state="success" type="button">
+            <span class="action-button__swap">
+              <span class="action-button__label action-button__label--idle">복사</span>
+              <span class="action-button__label action-button__label--success">완료</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section class="showcase__section stack" aria-labelledby="code-title">
+        <h2 id="code-title">초대 코드</h2>
+        <div class="code-well">
+          <code class="invite-code">AbCdEfGhIjKlMnOpQrSt_1</code>
+          <button class="action-button action-button--secondary copy-button" type="button">복사</button>
+        </div>
+      </section>
+
+      <section class="showcase__section stack" aria-labelledby="panels-title">
+        <h2 id="panels-title">상태 패널</h2>
+        <div class="status-panel">
+          <span class="status-panel__icon" aria-hidden="true"></span>
+          <div class="stack stack--tight"><h2>안내</h2><p>다음 행동을 짧고 분명하게 설명합니다.</p></div>
+        </div>
+        <div class="status-panel status-panel--error">
+          <span class="status-panel__icon" aria-hidden="true"></span>
+          <div class="stack stack--tight"><h2>오류</h2><p>문제와 사용자가 취할 수 있는 복구 행동을 함께 설명합니다.</p></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

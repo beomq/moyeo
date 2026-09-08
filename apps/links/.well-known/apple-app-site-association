@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "Q4E6NKD9VN.com.beomseok.moyeo",
+        "paths": [
+          "/invite/*",
+          "/trips/invite/*"
+        ]
+      }
+    ]
+  }
+}

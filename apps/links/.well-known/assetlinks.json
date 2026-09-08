@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.beomseok.moyeo",
+      "sha256_cert_fingerprints": [
+        "42:EE:47:D0:41:54:A8:40:C9:6D:3A:06:10:47:40:0E:F8:EE:03:F4:C8:A7:83:66:36:BD:64:FB:92:EF:33:63"
+      ]
+    }
+  }
+]

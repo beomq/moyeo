@@ -1,0 +1,21 @@
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
+  X-Content-Type-Options: nosniff
+
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
+  X-Content-Type-Options: nosniff
+
+/invite
+  Cache-Control: private, no-store, max-age=0
+  Referrer-Policy: no-referrer
+
+/invite/*
+  Cache-Control: private, no-store, max-age=0
+  Referrer-Policy: no-referrer
+
+/trips/invite/*
+  Cache-Control: private, no-store, max-age=0
+  Referrer-Policy: no-referrer

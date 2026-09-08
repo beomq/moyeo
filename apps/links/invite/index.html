@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#F9FAFB">
+    <meta name="description" content="Moyeo 여행 초대 링크를 앱에서 열거나 초대 코드를 복사하세요.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:site_name" content="Moyeo">
+    <meta property="og:title" content="Moyeo 여행 초대">
+    <meta property="og:description" content="함께할 여행 초대가 도착했어요.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Moyeo 여행 초대">
+    <meta name="twitter:description" content="함께할 여행 초대가 도착했어요.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'">
+    <title>여행 초대 | Moyeo</title>
+    <link rel="canonical" href="https://moyeo-invite.pages.dev/invite/">
+    <link rel="stylesheet" href="../assets/styles.css">
+    <script src="../config.js"></script>
+    <script type="module" src="../assets/app.js"></script>
+  </head>
+  <body>
+    <div class="cover">
+      <header class="site-header content-limiter">
+        <div class="brand-lockup">
+          <img src="../assets/moyeo-wordmark.png" width="520" height="180" alt="Moyeo">
+        </div>
+      </header>
+
+      <main class="page-main content-limiter">
+        <article class="invitation-card stack" data-valid-view hidden aria-labelledby="invite-title">
+          <div class="stack stack--tight">
+            <p class="eyebrow">Travel invitation</p>
+            <h1 id="invite-title">함께할 여행에 초대받았어요</h1>
+          </div>
+          <p class="lead">Moyeo 앱에서 초대를 확인하고 여행 준비를 시작하세요.</p>
+
+          <div class="action-stack stack">
+            <a class="action-button action-button--primary" data-open-app href="#">
+              <span>앱에서 초대 열기</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+            <button class="action-button action-button--unavailable" data-store-action type="button" disabled>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
+              <span>앱 스토어 등록 준비 중</span>
+            </button>
+            <p class="store-note">공개 스토어 등록이 확인되면 기기에 맞는 다운로드 링크가 표시됩니다.</p>
+          </div>
+
+          <hr class="divider">
+
+          <section class="code-region stack stack--tight" aria-labelledby="code-label">
+            <div class="code-region__header cluster">
+              <p class="code-label" id="code-label">초대 코드</p>
+              <p class="feedback" data-copy-feedback aria-live="polite"></p>
+            </div>
+            <div class="code-well">
+              <code class="invite-code" data-invite-code></code>
+              <button class="action-button action-button--secondary copy-button" data-copy data-state="idle" type="button" aria-label="초대 코드 복사">
+                <span class="action-button__swap" aria-hidden="true">
+                  <span class="action-button__label action-button__label--idle">복사</span>
+                  <span class="action-button__label action-button__label--success">완료</span>
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <aside class="status-panel" aria-labelledby="install-guide-title">
+            <span class="status-panel__icon">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            </span>
+            <div class="stack stack--tight">
+              <h2 id="install-guide-title">앱을 처음 설치하셨나요?</h2>
+              <p><strong>설치 후 이 초대 링크를 다시 눌러주세요.</strong> 앱이 자동으로 초대 화면을 열어드려요.</p>
+            </div>
+          </aside>
+        </article>
+
+        <article class="invitation-card stack" data-invalid-view hidden aria-labelledby="invalid-title">
+          <div class="status-panel status-panel--error">
+            <span class="status-panel__icon">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 17h.01"/></svg>
+            </span>
+            <div class="stack stack--tight">
+              <h1 class="invalid-heading" id="invalid-title">유효하지 않은 초대 링크예요</h1>
+              <p>링크가 잘렸거나 만료된 형식일 수 있어요. 초대를 보낸 분에게 새 링크를 요청해 주세요.</p>
+            </div>
+          </div>
+        </article>
+      </main>
+
+      <footer class="site-footer content-limiter">
+        <span>© Moyeo</span>
+        <span aria-hidden="true">·</span>
+        <a href="https://beomq.github.io/moyeo-privacy/">개인정보 처리방침</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://beomq.github.io/moyeo-privacy/">계정 삭제 안내</a>
+      </footer>
+    </div>
+  </body>
+</html>

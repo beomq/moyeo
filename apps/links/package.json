@@ -1,0 +1,11 @@
+{
+  "name": "moyeo-invite-links",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "check": "bun run scripts/validate-static.mjs",
+    "generate:apple-association": "bun run scripts/generate-apple-association.mjs",
+    "generate:android-assetlinks": "bun run scripts/generate-android-assetlinks.mjs"
+  }
+}
