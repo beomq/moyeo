@@ -82,7 +82,13 @@ class AppleLoginViewModel extends Notifier<AppleLoginState> {
     try {
       final result = await _repository.signInWithKakao();
       await result.when(
-        success: (_) => _completeAuthenticated(),
+        success: (authenticated) async {
+          if (authenticated) {
+            await _completeAuthenticated();
+          } else {
+            state = const AppleLoginState();
+          }
+        },
         failure: (error) async => _completeFailure(_messageFor(error)),
       );
     } catch (error) {

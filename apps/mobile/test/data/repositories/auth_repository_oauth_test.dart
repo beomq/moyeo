@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -67,9 +68,13 @@ void main() {
     );
   });
 
-  test('Kakao SDK failure falls back to the in-app browser', () async {
-    await repository.signInWithKakao();
+  test('Kakao SDK failure launches OAuth without claiming a session', () async {
+    final result = await repository.signInWithKakao();
 
+    result.when(
+      success: (authenticated) => expect(authenticated, isFalse),
+      failure: (error) => fail('expected OAuth launch, got $error'),
+    );
     expect(launcher.launches, hasLength(1));
     expect(
       launcher.launches.single.options.mode,
@@ -80,6 +85,65 @@ void main() {
       containsPair('provider', 'kakao'),
     );
   });
+
+  test('Kakao fallback reports when no login screen can be opened', () async {
+    launcher.launchResult = false;
+
+    final result = await repository.signInWithKakao();
+
+    result.when(
+      success: (_) => fail('an unopened login screen must not report success'),
+      failure: (error) => expect(error, isA<Exception>()),
+    );
+    expect(launcher.launches, hasLength(1));
+    expect(client.auth.currentSession, isNull);
+  });
+
+  test(
+    'Kakao token exchange failure is reported instead of hidden by OAuth',
+    () async {
+      final exchangeClient = SupabaseClient(
+        'https://fixture.supabase.co',
+        'fixture-anon-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          expect(request.method, 'POST');
+          expect(request.url.path, '/auth/v1/token');
+          expect(request.url.queryParameters['grant_type'], 'id_token');
+          return http.Response(
+            jsonEncode({'message': 'provider token rejected'}),
+            400,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(exchangeClient.dispose);
+      final exchangeRepository = AuthRepository(
+        client: exchangeClient,
+        kakaoLogin:
+            () async => kakao.OAuthToken(
+              'fixture-access-token',
+              DateTime(2026, 1, 1),
+              null,
+              null,
+              const [],
+              idToken: 'fixture-id-token',
+            ),
+      );
+
+      final result = await exchangeRepository.signInWithKakao();
+
+      result.when(
+        success:
+            (_) => fail('a rejected token must not be reported as success'),
+        failure:
+            (error) =>
+                expect(error.toString(), contains('provider token rejected')),
+      );
+      expect(launcher.launches, isEmpty);
+      expect(exchangeClient.auth.currentSession, isNull);
+    },
+  );
 
   test('OAuth callback dismisses the in-app browser', () async {
     await repository.signInWithGoogle();
@@ -110,6 +174,7 @@ class _LaunchRecord {
 class _RecordingUrlLauncher extends UrlLauncherPlatform {
   final launches = <_LaunchRecord>[];
   var closeCount = 0;
+  var launchResult = true;
   Completer<void> _nextClose = Completer<void>();
 
   @override
@@ -120,7 +185,7 @@ class _RecordingUrlLauncher extends UrlLauncherPlatform {
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     launches.add(_LaunchRecord(url, options));
-    return true;
+    return launchResult;
   }
 
   @override

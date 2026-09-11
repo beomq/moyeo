@@ -9,6 +9,15 @@ import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart' show closeInAppWebView;
 
+typedef KakaoLogin = Future<kakao.OAuthToken> Function();
+
+Future<kakao.OAuthToken> _loginWithKakaoSdk() async {
+  final isInstalled = await kakao.isKakaoTalkInstalled();
+  return isInstalled
+      ? kakao.UserApi.instance.loginWithKakaoTalk()
+      : kakao.UserApi.instance.loginWithKakaoAccount();
+}
+
 sealed class AppleAuthenticationResult {
   const AppleAuthenticationResult();
 }
@@ -39,11 +48,13 @@ class AuthRepository {
     AppleSignInDataSource? appleSignInDataSource,
     AppleProfileNameWriter? appleProfileNameWriter,
     Future<void> Function()? onSignedOut,
+    KakaoLogin? kakaoLogin,
   }) : this._(
          client ?? Supabase.instance.client,
          appleSignInDataSource,
          appleProfileNameWriter,
          onSignedOut,
+         kakaoLogin,
        );
 
   AuthRepository._(
@@ -51,6 +62,7 @@ class AuthRepository {
     AppleSignInDataSource? appleSignInDataSource,
     AppleProfileNameWriter? appleProfileNameWriter,
     Future<void> Function()? onSignedOut,
+    KakaoLogin? kakaoLogin,
   ) : _client = client,
       _appleSignInDataSource =
           appleSignInDataSource ??
@@ -61,12 +73,14 @@ class AuthRepository {
       _appleProfileNameWriter =
           appleProfileNameWriter ??
           AppleProfileNameWriter(store: SupabaseAppleProfileNameStore(client)),
-      _onSignedOut = onSignedOut;
+      _onSignedOut = onSignedOut,
+      _kakaoLogin = kakaoLogin ?? _loginWithKakaoSdk;
 
   final AppleProfileNameWriter _appleProfileNameWriter;
   final AppleSignInDataSource _appleSignInDataSource;
   final SupabaseClient _client;
   final Future<void> Function()? _onSignedOut;
+  final KakaoLogin _kakaoLogin;
   StreamSubscription<AuthState>? _oauthReturnSubscription;
   var _oauthBrowserOpen = false;
 
@@ -93,32 +107,42 @@ class AuthRepository {
 
   // 2. Kakao OAuth Login
   Future<Result<bool, Exception>> signInWithKakao() async {
+    kakao.OAuthToken token;
     try {
-      bool isInstalled = await kakao.isKakaoTalkInstalled();
-      kakao.OAuthToken token;
+      token = await _kakaoLogin();
+    } catch (_) {
+      // The web flow is a fallback only when the native SDK cannot acquire a
+      // token. A backend rejection must remain visible to the caller.
+      return _launchKakaoOAuthFallback();
+    }
 
-      if (isInstalled) {
-        token = await kakao.UserApi.instance.loginWithKakaoTalk();
-      } else {
-        token = await kakao.UserApi.instance.loginWithKakaoAccount();
-      }
+    final idToken = token.idToken;
+    if (idToken == null) return _launchKakaoOAuthFallback();
 
+    try {
       await _client.auth.signInWithIdToken(
         provider: OAuthProvider.kakao,
-        idToken: token.idToken!,
+        idToken: idToken,
         accessToken: token.accessToken,
       );
       return const Result.success(true);
-    } catch (e) {
-      // 네이티브 SDK 실패 시 웹 리다이렉트 시도
-      try {
-        await _launchOAuth(OAuthProvider.kakao);
-        return const Result.success(true);
-      } on AuthException catch (ae) {
-        return Result.failure(Exception('카카오 로그인 실패: ${ae.message}'));
-      } catch (err) {
-        return Result.failure(Exception('카카오 로그인 오류: $err'));
-      }
+    } on AuthException catch (error) {
+      return Result.failure(Exception('카카오 로그인 실패: ${error.message}'));
+    } catch (error) {
+      return Result.failure(Exception('카카오 로그인 오류: $error'));
+    }
+  }
+
+  Future<Result<bool, Exception>> _launchKakaoOAuthFallback() async {
+    try {
+      await _launchOAuth(OAuthProvider.kakao);
+      // Launching OAuth is not authentication. The auth-state callback owns
+      // session creation and router navigation after the browser returns.
+      return const Result.success(false);
+    } on AuthException catch (error) {
+      return Result.failure(Exception('카카오 로그인 실패: ${error.message}'));
+    } catch (error) {
+      return Result.failure(Exception('카카오 로그인 오류: $error'));
     }
   }
 
@@ -135,7 +159,10 @@ class AuthRepository {
         redirectTo: Config.loginCallbackDeepLink,
         authScreenLaunchMode: LaunchMode.inAppBrowserView,
       );
-      if (!launched) await _stopWaitingForOAuthReturn();
+      if (!launched) {
+        await _stopWaitingForOAuthReturn();
+        throw const AuthException('로그인 화면을 열 수 없습니다. 잠시 후 다시 시도해 주세요.');
+      }
     } catch (_) {
       await _stopWaitingForOAuthReturn();
       rethrow;

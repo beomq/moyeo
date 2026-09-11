@@ -18,6 +18,27 @@ import 'package:moyeo/presentation/common_widgets/app_logo.dart';
 
 void main() {
   group('retained Google/Kakao login characterization', () {
+    testWidgets('Kakao OAuth launch clears loading without registering push', (
+      tester,
+    ) async {
+      final repository = _CharacterizationAuthRepository(
+        kakaoResult: const Result.success(false),
+      );
+      final registrar = _NeverCompletingPostLoginRegistrar();
+      await _pumpLogin(tester, repository, registrar: registrar);
+
+      await tester.tap(_buttonOfType(ButtonType.kakao));
+      await tester.pump();
+
+      expect(repository.kakaoCalls, 1);
+      expect(registrar.calls, 0);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        tester.widget<CustomButton>(_buttonOfType(ButtonType.kakao)).enabled,
+        isTrue,
+      );
+    });
+
     testWidgets('Kakao action calls Kakao auth once and surfaces its failure', (
       tester,
     ) async {
@@ -119,11 +140,7 @@ void main() {
       appleAvailable: true,
     );
 
-    for (final label in const [
-      '카카오로 계속하기',
-      'Google로 계속하기',
-      'Apple로 계속하기',
-    ]) {
+    for (final label in const ['카카오로 계속하기', 'Google로 계속하기', 'Apple로 계속하기']) {
       final text = tester.widget<Text>(find.text(label));
       expect(text.style?.fontSize, 16, reason: '$label font size');
       expect(text.style?.fontWeight, FontWeight.w600, reason: '$label weight');
@@ -287,7 +304,7 @@ Future<void> _pumpLogin(
 }
 
 class _CharacterizationAuthRepository extends AuthRepository {
-  _CharacterizationAuthRepository({this.appleHandler})
+  _CharacterizationAuthRepository({this.appleHandler, this.kakaoResult})
     : super(
         client: SupabaseClient(
           'https://characterization.invalid',
@@ -297,6 +314,7 @@ class _CharacterizationAuthRepository extends AuthRepository {
       );
 
   final Future<AppleAuthenticationResult> Function()? appleHandler;
+  final Result<bool, Exception>? kakaoResult;
 
   int appleCalls = 0;
   int googleCalls = 0;
@@ -317,7 +335,8 @@ class _CharacterizationAuthRepository extends AuthRepository {
   @override
   Future<Result<bool, Exception>> signInWithKakao() async {
     kakaoCalls += 1;
-    return Result.failure(Exception('characterized Kakao failure'));
+    return kakaoResult ??
+        Result.failure(Exception('characterized Kakao failure'));
   }
 }
 
@@ -331,4 +350,14 @@ class _FixedAppleLoginAvailability implements AppleLoginAvailability {
 class _RecordingPostLoginRegistrar implements PostLoginRegistrar {
   @override
   Future<void> register() async {}
+}
+
+class _NeverCompletingPostLoginRegistrar implements PostLoginRegistrar {
+  int calls = 0;
+
+  @override
+  Future<void> register() {
+    calls += 1;
+    return Completer<void>().future;
+  }
 }
