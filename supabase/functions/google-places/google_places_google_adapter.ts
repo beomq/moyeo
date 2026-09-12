@@ -2,6 +2,7 @@ import { z } from "https://esm.sh/zod@4.4.3";
 import {
 	placeCategories,
 	type GooglePlace,
+	type GoogleSearchOptions,
 	type PlaceCategory,
 } from "./google_places_contract.ts";
 
@@ -16,12 +17,20 @@ const fallbackCoverImages: Record<PlaceCategory, string> = {
 	etc: "https://images.unsplash.com/photo-1506012787146-f92b2d7d6d96?q=80&w=400",
 };
 
+const addressComponentSchema = z.object({
+	longText: z.string().optional(),
+	shortText: z.string().optional(),
+	types: z.array(z.string()),
+});
+
 const placeSchema = z.object({
+	id: z.string().min(1),
 	displayName: z.object({ text: z.string().min(1) }).optional(),
 	formattedAddress: z.string().optional(),
 	location: z.object({ latitude: z.number(), longitude: z.number() }),
 	primaryType: z.string().optional(),
 	types: z.array(z.string()).optional(),
+	addressComponents: z.array(addressComponentSchema).optional(),
 	photos: z
 		.array(
 			z.object({
@@ -35,12 +44,14 @@ const placeSchema = z.object({
 const searchResponseSchema = z.object({ places: z.array(placeSchema).optional() });
 const photoResponseSchema = z.object({ photoUri: z.string().url() });
 const fieldMask = [
+	"places.id",
 	"places.displayName",
 	"places.formattedAddress",
 	"places.location",
 	"places.primaryType",
 	"places.types",
 	"places.photos.name",
+	"places.addressComponents",
 ].join(",");
 
 export class GooglePlacesUpstreamError extends Error {
@@ -88,12 +99,30 @@ async function upstreamJson(response: Response): Promise<unknown> {
 	}
 }
 
+function addressIdentity(
+	components: readonly z.infer<typeof addressComponentSchema>[],
+): Pick<GooglePlace, "countryIso2" | "admin1Name" | "cityName"> {
+	const component = (type: string) =>
+		components.find((candidate) => candidate.types.includes(type));
+	const country = component("country")?.shortText;
+	return {
+		countryIso2:
+			typeof country === "string" && /^[A-Z]{2}$/u.test(country) ? country : null,
+		admin1Name: component("administrative_area_level_1")?.longText ?? null,
+		cityName: component("locality")?.longText ?? null,
+	};
+}
+
 export function createGooglePlacesUpstream(apiKey: string): {
-	readonly searchGoogle: (query: string, count: number) => Promise<readonly GooglePlace[]>;
+	readonly searchGoogle: (
+		query: string,
+		count: number,
+		options?: GoogleSearchOptions,
+	) => Promise<readonly GooglePlace[]>;
 	readonly fetchGooglePhoto: (name: string, width: number) => Promise<string>;
 } {
 	return {
-		async searchGoogle(query, count) {
+		async searchGoogle(query, count, options) {
 			const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
 				method: "POST",
 				headers: {
@@ -101,7 +130,17 @@ export function createGooglePlacesUpstream(apiKey: string): {
 					"x-goog-api-key": apiKey,
 					"x-goog-fieldmask": fieldMask,
 				},
-				body: JSON.stringify({ textQuery: query, languageCode: "ko", maxResultCount: count }),
+				body: JSON.stringify({
+					textQuery: query,
+					languageCode: "ko",
+					maxResultCount: count,
+					...(options?.includedType === undefined
+						? {}
+						: { includedType: options.includedType }),
+					...(options?.locationBias === undefined
+						? {}
+						: { locationBias: options.locationBias }),
+				}),
 				signal: AbortSignal.timeout(8_000),
 			});
 			const parsed = searchResponseSchema.safeParse(await upstreamJson(response));
@@ -116,6 +155,9 @@ export function createGooglePlacesUpstream(apiKey: string): {
 					category,
 					coverImage: fallbackCoverImages[category],
 					photoName: place.photos?.[0]?.name ?? null,
+					provider: "google_places",
+					providerPlaceId: place.id,
+					...addressIdentity(place.addressComponents ?? []),
 				};
 			});
 		},

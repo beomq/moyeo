@@ -21,11 +21,43 @@ export type GooglePlace = {
 	readonly category: PlaceCategory;
 	readonly coverImage: string;
 	readonly photoName: string | null;
+	readonly provider?: "google_places";
+	readonly providerPlaceId?: string;
+	readonly countryIso2?: string | null;
+	readonly admin1Name?: string | null;
+	readonly cityName?: string | null;
+};
+
+export type SearchKind = "place" | "city";
+
+export type SearchContext = {
+	readonly tripId: string;
+	readonly stopId?: string;
+	readonly cityId?: string;
+};
+
+export type ResolvedSearchContext = {
+	readonly searchContext: SearchContext;
+	readonly latitude: number | null;
+	readonly longitude: number | null;
+};
+
+export type GoogleSearchOptions = {
+	readonly searchKind: SearchKind;
+	readonly includedType?: "locality";
+	readonly locationBias?: {
+		readonly circle: {
+			readonly center: { readonly latitude: number; readonly longitude: number };
+			readonly radius: 50_000;
+		};
+	};
 };
 
 export type SearchInput = {
 	readonly query: string;
 	readonly maxResultCount: number;
+	readonly searchKind?: SearchKind;
+	readonly context?: SearchContext;
 };
 
 export type PhotoInput = {
@@ -49,22 +81,65 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const uuidPattern =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+function parseSearchContext(value: unknown): SearchContext | null {
+	if (!isRecord(value)) return null;
+	const keys = Object.keys(value);
+	if (keys.some((key) => key !== "tripId" && key !== "stopId" && key !== "cityId"))
+		return null;
+	if (typeof value.tripId !== "string" || !uuidPattern.test(value.tripId)) return null;
+	if (
+		(value.stopId !== undefined &&
+			(typeof value.stopId !== "string" || !uuidPattern.test(value.stopId))) ||
+		(value.cityId !== undefined &&
+			(typeof value.cityId !== "string" || !uuidPattern.test(value.cityId)))
+	) {
+		return null;
+	}
+	return {
+		tripId: value.tripId,
+		...(value.stopId === undefined ? {} : { stopId: value.stopId }),
+		...(value.cityId === undefined ? {} : { cityId: value.cityId }),
+	};
+}
+
 export function parseSearchInput(value: unknown): SearchInput | null {
 	if (!isRecord(value)) return null;
 	const keys = Object.keys(value);
-	if (keys.some((key) => key !== "query" && key !== "maxResultCount")) return null;
+	if (
+		keys.some(
+			(key) =>
+				key !== "query" &&
+				key !== "maxResultCount" &&
+				key !== "searchKind" &&
+				key !== "context",
+		)
+	) {
+		return null;
+	}
 	const query = value.query;
 	const count = value.maxResultCount ?? 5;
+	const searchKind = value.searchKind;
+	const context = value.context === undefined ? undefined : parseSearchContext(value.context);
 	if (
 		typeof query !== "string" ||
 		typeof count !== "number" ||
-		!Number.isInteger(count)
+		!Number.isInteger(count) ||
+		(searchKind !== undefined && searchKind !== "place" && searchKind !== "city") ||
+		(value.context !== undefined && context === null)
 	) {
 		return null;
 	}
 	const trimmed = query.trim();
 	return trimmed.length >= 1 && trimmed.length <= 100 && count >= 1 && count <= 10
-		? { query: trimmed, maxResultCount: count }
+		? {
+			query: trimmed,
+			maxResultCount: count,
+			...(searchKind === undefined ? {} : { searchKind }),
+			...(context === undefined || context === null ? {} : { context }),
+		}
 		: null;
 }
 

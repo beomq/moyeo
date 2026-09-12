@@ -5,12 +5,18 @@ import {
 	parseSignInput,
 	signPhotoInput,
 	type GooglePlace,
+	type GoogleSearchOptions,
 	type QuotaKind,
+	type ResolvedSearchContext,
+	type SearchContext,
 } from "./google_places_contract.ts";
 
 export type GooglePlacesSession = {
 	readonly userId: string;
 	readonly consumeQuota: (kind: QuotaKind) => Promise<boolean>;
+	readonly resolveSearchContext?: (
+		context: SearchContext,
+	) => Promise<ResolvedSearchContext | null>;
 };
 
 export type GooglePlacesDependencies = {
@@ -18,6 +24,7 @@ export type GooglePlacesDependencies = {
 	readonly searchGoogle: (
 		query: string,
 		maxResultCount: number,
+		options?: GoogleSearchOptions,
 	) => Promise<readonly GooglePlace[]>;
 	readonly fetchGooglePhoto: (name: string, width: number) => Promise<string>;
 	readonly nowEpochSeconds: () => number;
@@ -119,16 +126,66 @@ export function createGooglePlacesHandler(
 				return jsonResponse({ error: "method_not_allowed" }, 405);
 			const input = parseSearchInput(await requestJson(request));
 			if (input === null) return jsonResponse({ error: "invalid_request" }, 400);
+
+			let resolvedContext: ResolvedSearchContext | null = null;
+			if (input.context !== undefined) {
+				if (session.resolveSearchContext === undefined)
+					return jsonResponse({ error: "service_unavailable" }, 503);
+				try {
+					resolvedContext = await session.resolveSearchContext(input.context);
+				} catch (error) {
+					if (error instanceof Error)
+						return jsonResponse({ error: "service_unavailable" }, 503);
+					throw error;
+				}
+				if (resolvedContext === null)
+					return jsonResponse({ error: "context_not_found" }, 404);
+			}
+
 			const rejection = await quotaRejection(session, "search");
 			if (rejection !== null) return rejection;
 			try {
+				let searchOptions: GoogleSearchOptions | undefined;
+				if (input.searchKind !== undefined || resolvedContext !== null) {
+					const searchKind = input.searchKind ?? "place";
+					const locationBias =
+						searchKind === "place" &&
+						resolvedContext !== null &&
+						resolvedContext.latitude !== null &&
+						resolvedContext.longitude !== null
+							? {
+								circle: {
+									center: {
+										latitude: resolvedContext.latitude,
+										longitude: resolvedContext.longitude,
+									},
+									radius: 50_000 as const,
+								},
+							}
+							: undefined;
+					searchOptions = {
+						searchKind,
+						...(searchKind === "city" ? { includedType: "locality" as const } : {}),
+						...(locationBias === undefined ? {} : { locationBias }),
+					};
+				}
 				const places = await dependencies.searchGoogle(
 					input.query,
 					input.maxResultCount,
+					searchOptions,
 				);
 				const results = await Promise.all(
 					places.map(async (place) => {
-						if (place.photoName === null) return { ...place, photoUrl: null };
+						const identity = {
+							...place,
+							provider: "google_places" as const,
+							providerPlaceId: place.providerPlaceId ?? null,
+							countryIso2: place.countryIso2 ?? null,
+							admin1Name: place.admin1Name ?? null,
+							cityName: place.cityName ?? null,
+							searchContext: resolvedContext?.searchContext ?? null,
+						};
+						if (place.photoName === null) return { ...identity, photoUrl: null };
 						const photo = {
 							name: place.photoName,
 							width: 800,
@@ -141,7 +198,7 @@ export function createGooglePlacesHandler(
 							dependencies.signingKey,
 						);
 						return {
-							...place,
+							...identity,
 							photoUrl: signedPhotoUrl(url, photo, signature),
 						};
 					}),

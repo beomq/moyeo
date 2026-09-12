@@ -12,9 +12,21 @@ const signingKey = new TextEncoder().encode(
 	"test-signing-key-with-at-least-thirty-two-bytes",
 );
 
+type ResolvedSearchContext = {
+	readonly searchContext: {
+		readonly tripId: string;
+		readonly stopId?: string;
+		readonly cityId?: string;
+	};
+	readonly latitude: number | null;
+	readonly longitude: number | null;
+};
+
 type Fixture = {
 	readonly handler: (request: Request) => Promise<Response>;
+	readonly contextCalls: unknown[];
 	readonly googleCalls: string[];
+	readonly googleOptions: unknown[];
 	readonly quotaCalls: string[];
 	readonly setNow: (now: number) => void;
 };
@@ -23,23 +35,31 @@ function fixture(options: {
 	readonly authenticated?: boolean;
 	readonly quotaAllowed?: boolean;
 	readonly now?: number;
+	readonly resolvedContext?: ResolvedSearchContext | null;
 } = {}): Fixture {
+	const contextCalls: unknown[] = [];
 	const googleCalls: string[] = [];
+	const googleOptions: unknown[] = [];
 	const quotaCalls: string[] = [];
 	let now = options.now ?? 2_000_000_000;
-	const session: GooglePlacesSession = {
+	const session = {
 		userId,
-		consumeQuota(kind) {
+		consumeQuota(kind: "search" | "photo") {
 			quotaCalls.push(kind);
 			return Promise.resolve(options.quotaAllowed ?? true);
 		},
-	};
+		resolveSearchContext(context: unknown) {
+			contextCalls.push(context);
+			return Promise.resolve(options.resolvedContext ?? null);
+		},
+	} as GooglePlacesSession;
 	const dependencies: GooglePlacesDependencies = {
 		authenticate() {
 			return Promise.resolve((options.authenticated ?? true) ? session : null);
 		},
-		searchGoogle(query, maxResultCount) {
+		searchGoogle(query, maxResultCount, searchOptions?: unknown) {
 			googleCalls.push(`search:${query}:${maxResultCount}`);
+			googleOptions.push(searchOptions);
 			return Promise.resolve([
 				{
 					name: "Gyeongbokgung",
@@ -62,7 +82,9 @@ function fixture(options: {
 	};
 	return {
 		handler: createGooglePlacesHandler(dependencies),
+		contextCalls,
 		googleCalls,
+		googleOptions,
 		quotaCalls,
 		setNow(value) {
 			now = value;
@@ -186,7 +208,16 @@ describe("Google Places authenticated boundary", () => {
 		const testFixture = fixture({ authenticated: false });
 
 		// When
-		const response = await testFixture.handler(searchRequest({ query: "palace" }, ""));
+		const response = await testFixture.handler(
+			searchRequest(
+				{
+					query: "Seoul",
+					searchKind: "city",
+					context: { tripId: crypto.randomUUID() },
+				},
+				"",
+			),
+		);
 
 		// Then
 		expect(response.status).toBe(401);
@@ -197,18 +228,134 @@ describe("Google Places authenticated boundary", () => {
 	it("rejects malformed and oversized search input before quota or Google access", async () => {
 		// Given
 		const testFixture = fixture();
+		const tripId = crypto.randomUUID();
 		const requests = [
 			searchRequest({ query: " ", maxResultCount: 5 }),
 			searchRequest({ query: "x".repeat(101), maxResultCount: 5 }),
 			searchRequest({ query: "palace", maxResultCount: 11 }),
+			searchRequest({ query: "palace", searchKind: "neighborhood" }),
+			searchRequest({ query: "palace", context: { stopId: crypto.randomUUID() } }),
+			searchRequest({ query: "palace", context: { tripId: "not-a-uuid" } }),
+			searchRequest({ query: "palace", context: { tripId, latitude: 37.5 } }),
+			searchRequest({ query: "palace", context: { tripId, longitude: 127 } }),
 		];
 
 		// When
 		const responses = await Promise.all(requests.map(testFixture.handler));
 
 		// Then
-		expect(responses.map((response) => response.status)).toEqual([400, 400, 400]);
+		expect(responses.map((response) => response.status)).toEqual([
+			400, 400, 400, 400, 400, 400, 400, 400,
+		]);
+		expect(testFixture.contextCalls).toEqual([]);
 		expect(testFixture.quotaCalls).toEqual([]);
+		expect(testFixture.googleCalls).toEqual([]);
+	});
+
+	it("keeps query-only search compatible while adding locality city search", async () => {
+		// Given
+		const legacy = fixture();
+		const city = fixture();
+
+		// When
+		const legacyResponse = await legacy.handler(searchRequest({ query: "palace" }));
+		const cityResponse = await city.handler(
+			searchRequest({ query: "Seoul", searchKind: "city" }),
+		);
+
+		// Then
+		expect(legacyResponse.status).toBe(200);
+		expect(legacy.googleCalls).toEqual(["search:palace:5"]);
+		expect(cityResponse.status).toBe(200);
+		expect(city.googleCalls).toEqual(["search:Seoul:5"]);
+		expect(city.googleOptions[0]).toEqual(
+			expect.objectContaining({ searchKind: "city", includedType: "locality" }),
+		);
+	});
+
+	it("resolves a stop to a server-owned 50km place bias before consuming quota", async () => {
+		// Given
+		const tripId = crypto.randomUUID();
+		const stopId = crypto.randomUUID();
+		const searchContext = { tripId, stopId };
+		const testFixture = fixture({
+			resolvedContext: {
+				searchContext,
+				latitude: 37.5665,
+				longitude: 126.978,
+			},
+		});
+
+		// When
+		const response = await testFixture.handler(
+			searchRequest({ query: "museum", searchKind: "place", context: searchContext }),
+		);
+		const body: unknown = await response.json();
+
+		// Then
+		expect(response.status).toBe(200);
+		expect(testFixture.contextCalls).toEqual([searchContext]);
+		expect(testFixture.quotaCalls).toEqual(["search"]);
+		expect(testFixture.googleOptions[0]).toEqual(
+			expect.objectContaining({
+				searchKind: "place",
+				locationBias: {
+					circle: {
+						center: { latitude: 37.5665, longitude: 126.978 },
+						radius: 50_000,
+					},
+				},
+			}),
+		);
+		expect(body).toEqual({
+			results: [expect.objectContaining({ searchContext })],
+		});
+	});
+
+	it("returns context_not_found for a foreign trip or stop before quota and Google", async () => {
+		// Given
+		const tripId = crypto.randomUUID();
+		const stopId = crypto.randomUUID();
+		const testFixture = fixture({ resolvedContext: null });
+
+		// When
+		const response = await testFixture.handler(
+			searchRequest({
+				query: "museum",
+				searchKind: "place",
+				context: { tripId, stopId },
+			}),
+		);
+
+		// Then
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: "context_not_found" });
+		expect(testFixture.contextCalls).toEqual([{ tripId, stopId }]);
+		expect(testFixture.quotaCalls).toEqual([]);
+		expect(testFixture.googleCalls).toEqual([]);
+	});
+
+	it("checks an authorized context before applying the unchanged search quota gate", async () => {
+		// Given
+		const tripId = crypto.randomUUID();
+		const testFixture = fixture({
+			quotaAllowed: false,
+			resolvedContext: {
+				searchContext: { tripId },
+				latitude: null,
+				longitude: null,
+			},
+		});
+
+		// When
+		const response = await testFixture.handler(
+			searchRequest({ query: "Seoul", searchKind: "city", context: { tripId } }),
+		);
+
+		// Then
+		expect(response.status).toBe(429);
+		expect(testFixture.contextCalls).toEqual([{ tripId }]);
+		expect(testFixture.quotaCalls).toEqual(["search"]);
 		expect(testFixture.googleCalls).toEqual([]);
 	});
 
