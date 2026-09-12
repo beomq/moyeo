@@ -18,13 +18,13 @@ import 'package:moyeo/presentation/common_widgets/app_logo.dart';
 
 void main() {
   group('retained Google/Kakao login characterization', () {
-    testWidgets('Kakao OAuth launch clears loading without registering push', (
+    testWidgets('Kakao cancellation clears loading without registering push', (
       tester,
     ) async {
       final repository = _CharacterizationAuthRepository(
         kakaoResult: const Result.success(false),
       );
-      final registrar = _NeverCompletingPostLoginRegistrar();
+      final registrar = _RecordingPostLoginRegistrar();
       await _pumpLogin(tester, repository, registrar: registrar);
 
       await tester.tap(_buttonOfType(ButtonType.kakao));
@@ -43,14 +43,34 @@ void main() {
       tester,
     ) async {
       final repository = _CharacterizationAuthRepository();
-      await _pumpLogin(tester, repository);
+      final registrar = _RecordingPostLoginRegistrar();
+      await _pumpLogin(tester, repository, registrar: registrar);
 
       await tester.tap(_buttonOfType(ButtonType.kakao));
       await tester.pumpAndSettle();
 
       expect(repository.kakaoCalls, 1);
       expect(repository.googleCalls, 0);
+      expect(registrar.calls, 0);
       expect(find.text('characterized Kakao failure'), findsOneWidget);
+    });
+
+    testWidgets('Kakao never registers push without a Supabase session', (
+      tester,
+    ) async {
+      final repository = _CharacterizationAuthRepository(
+        kakaoResult: const Result.success(true),
+      );
+      final registrar = _RecordingPostLoginRegistrar();
+      await _pumpLogin(tester, repository, registrar: registrar);
+
+      await tester.tap(_buttonOfType(ButtonType.kakao));
+      await tester.pump();
+
+      expect(repository.currentSession, isNull);
+      expect(registrar.calls, 0);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.textContaining('세션'), findsOneWidget);
     });
 
     testWidgets(
@@ -348,16 +368,10 @@ class _FixedAppleLoginAvailability implements AppleLoginAvailability {
 }
 
 class _RecordingPostLoginRegistrar implements PostLoginRegistrar {
-  @override
-  Future<void> register() async {}
-}
-
-class _NeverCompletingPostLoginRegistrar implements PostLoginRegistrar {
   int calls = 0;
 
   @override
-  Future<void> register() {
+  Future<void> register() async {
     calls += 1;
-    return Completer<void>().future;
   }
 }

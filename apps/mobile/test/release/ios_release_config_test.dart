@@ -3,6 +3,22 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('iOS allows querying the KakaoTalk authentication scheme', () {
+    // Given the schemes iOS permits UIApplication.canOpenURL to query.
+    final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
+    final queryArray = RegExp(
+      r'<key>LSApplicationQueriesSchemes</key>\s*<array>([\s\S]*?)</array>',
+    ).firstMatch(infoPlist);
+    final schemes =
+        RegExp(r'<string>([^<]+)</string>')
+            .allMatches(queryArray?.group(1) ?? '')
+            .map((match) => match.group(1))
+            .toSet();
+
+    // Then the SDK can detect an installed KakaoTalk app.
+    expect(schemes, contains('kakaokompassauth'));
+  });
+
   test('iOS declares a Korean camera usage description', () {
     // Given
     final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
