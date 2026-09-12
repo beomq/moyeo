@@ -38,9 +38,11 @@ ScheduleMeta parseScheduleMeta(String description) {
 
 String cleanScheduleMemo(String memo) {
   var result = memo;
-  final coverMatch = RegExp(r'^\[coverImage:\s*[^\]]+\]\s*').firstMatch(result);
-  if (coverMatch != null) {
-    result = result.substring(coverMatch.end);
+  if (result.startsWith('[coverImage:')) {
+    final closingBracket = result.indexOf(']');
+    if (closingBracket >= 0) {
+      result = result.substring(closingBracket + 1).trimLeft();
+    }
   }
   if (result.startsWith('wishlist_memo:')) {
     result = result.substring('wishlist_memo:'.length);
@@ -65,7 +67,7 @@ List<DateTime> getTripDays(String startDate, String endDate) {
 
     return days.isEmpty ? [start] : days;
   } catch (_) {
-    return [DateTime.now()];
+    return const [];
   }
 }
 
@@ -80,70 +82,81 @@ String weekdayKo(DateTime date) {
   return weekdays[date.weekday - 1];
 }
 
-String scheduleDateKey(ScheduleItem schedule, String fallbackDate) {
-  if (schedule.startAt.isEmpty) return fallbackDate;
-  try {
-    final parsed = DateTime.parse(schedule.startAt);
-    final kst = parsed.toUtc().add(const Duration(hours: 9));
-    final month = kst.month.toString().padLeft(2, '0');
-    final day = kst.day.toString().padLeft(2, '0');
-    return '${kst.year}-$month-$day';
-  } catch (_) {
-    if (schedule.startAt.length >= 10) {
-      return schedule.startAt.substring(0, 10);
-    }
-  }
-  return fallbackDate;
+const undatedScheduleDateKey = 'undated';
+
+/// Returns the schedule's canonical civil date without converting it through
+/// the device timezone. [fallbackDate] remains accepted for source
+/// compatibility but is deliberately ignored: an undated item must never be
+/// inferred to occur on the trip's first day.
+String scheduleDateKey(ScheduleItem schedule, [String? fallbackDate]) {
+  final localDate = _nonEmpty(schedule.localStartDate);
+  if (localDate != null) return localDate;
+  return _legacyCivilDate(schedule.startAt) ?? undatedScheduleDateKey;
 }
 
+/// Explicit display state for a schedule's civil time.
+///
+/// Canonical local fields win. A canonical date with no time is all-day. A
+/// missing date is undated. Legacy instants retain the wall date/time encoded
+/// in their source string; midnight is a real `00:00`, not an all-day marker.
 String scheduleTimeLabel(ScheduleItem schedule) {
-  if (schedule.startAt.isEmpty) return '';
-  try {
-    final parsed = DateTime.parse(schedule.startAt);
-
-    // ISO 8601 형식 문자열에 타임존 표시(Z 또는 +/-)가 없다면 그대로 시간 추출
-    if (!schedule.startAt.contains('Z') &&
-        !schedule.startAt.contains('+') &&
-        schedule.startAt.split('-').length < 4) {
-      final tIndex = schedule.startAt.indexOf('T');
-      if (tIndex >= 0 && schedule.startAt.length >= tIndex + 6) {
-        final timePart = schedule.startAt.substring(tIndex + 1, tIndex + 6);
-        if (timePart == '00:00') return '';
-        return timePart;
-      }
-      return '';
-    }
-
-    final kst = parsed.toUtc().add(const Duration(hours: 9));
-    if (kst.hour == 0 && kst.minute == 0) {
-      return '';
-    }
-    final hour = kst.hour.toString().padLeft(2, '0');
-    final minute = kst.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  } catch (_) {}
-  return '';
+  final localDate = _nonEmpty(schedule.localStartDate);
+  if (localDate != null) {
+    return _nonEmpty(schedule.localStartTime) ?? '종일';
+  }
+  if (_legacyCivilDate(schedule.startAt) == null) return '날짜 미정';
+  return _legacyCivilTime(schedule.startAt) ?? '시간 미정';
 }
 
 String scheduleFullDateLabel(ScheduleItem schedule) {
-  if (schedule.startAt.isEmpty) return '날짜 미정';
+  final day =
+      _nonEmpty(schedule.localStartDate) ?? _legacyCivilDate(schedule.startAt);
+  if (day == null) return '날짜 미정';
   try {
-    final parsed = DateTime.parse(schedule.startAt);
-    final kst = parsed.toUtc().add(const Duration(hours: 9));
-    final month = kst.month.toString().padLeft(2, '0');
-    final day = kst.day.toString().padLeft(2, '0');
-    return '${kst.year}.$month.$day (${weekdayKo(kst)})';
+    final parsed = DateTime.parse(day);
+    final month = parsed.month.toString().padLeft(2, '0');
+    final date = parsed.day.toString().padLeft(2, '0');
+    return '${parsed.year}.$month.$date (${weekdayKo(parsed)})';
   } catch (_) {
-    if (schedule.startAt.length < 10) return '날짜 미정';
-    try {
-      final parsed = DateTime.parse(schedule.startAt.substring(0, 10));
-      final month = parsed.month.toString().padLeft(2, '0');
-      final day = parsed.day.toString().padLeft(2, '0');
-      return '${parsed.year}.$month.$day (${weekdayKo(parsed)})';
-    } catch (_) {
-      return '날짜 형식 오류';
-    }
+    return '날짜 형식 오류';
   }
+}
+
+bool scheduleIsUndated(ScheduleItem schedule) =>
+    scheduleDateKey(schedule) == undatedScheduleDateKey;
+
+bool scheduleIsAllDay(ScheduleItem schedule) =>
+    _nonEmpty(schedule.localStartDate) != null &&
+    _nonEmpty(schedule.localStartTime) == null;
+
+String? _nonEmpty(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+String? _legacyCivilDate(String? value) {
+  if (value == null || value.length < 10) return null;
+  final candidate = value.substring(0, 10);
+  try {
+    final parsed = DateTime.parse(candidate);
+    if (parsed.toIso8601String().substring(0, 10) != candidate) return null;
+    return candidate;
+  } catch (_) {
+    return null;
+  }
+}
+
+String? _legacyCivilTime(String? value) {
+  if (value == null || value.length < 16) return null;
+  final separator = value[10];
+  if (separator != 'T' && separator != ' ') return null;
+  final candidate = value.substring(11, 16);
+  final parts = candidate.split(':');
+  if (parts.length != 2) return null;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null || hour > 23 || minute > 59) return null;
+  return candidate;
 }
 
 String buildScheduleDateTime(String day, String? time) {

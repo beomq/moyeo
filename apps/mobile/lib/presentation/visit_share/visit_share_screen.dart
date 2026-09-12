@@ -1,0 +1,435 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/models/personal_visit.dart';
+import 'package:moyeo/presentation/common_widgets/app_card.dart';
+import 'package:moyeo/presentation/common_widgets/app_chip.dart';
+import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/visit_map/country_visit_map.dart';
+import 'package:moyeo/presentation/visit_share/visit_share_controller.dart';
+import 'package:moyeo/presentation/visit_share/visit_share_service.dart';
+
+class VisitShareScreen extends ConsumerStatefulWidget {
+  const VisitShareScreen({
+    super.key,
+    this.summary,
+    this.destinations,
+    this.nickname,
+  });
+
+  /// Supplying neither value loads the confirmed personal ledger. Supplying
+  /// both supports route extras and deterministic previews without trip data.
+  final PersonalVisitSummary? summary;
+  final List<PersonalVisitDestination>? destinations;
+  final String? nickname;
+
+  @override
+  ConsumerState<VisitShareScreen> createState() => _VisitShareScreenState();
+}
+
+class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
+  final _boundaryKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(
+      () => ref
+          .read(visitShareControllerProvider.notifier)
+          .initialize(
+            summary: widget.summary,
+            destinations: widget.destinations,
+            nickname: widget.nickname,
+          ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(visitShareControllerProvider);
+    final colors = AppColors.of(context);
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: AppBar(title: const Text('공유 미리보기')),
+      body: switch (state.loadStatus) {
+        VisitShareLoadStatus.loading => const Center(
+          child: CircularProgressIndicator(),
+        ),
+        VisitShareLoadStatus.error => _LoadMessage(
+          icon: Icons.error_outline_rounded,
+          title: state.errorMessage ?? '공유 정보를 불러오지 못했어요.',
+          actionLabel: '다시 시도',
+          onAction: ref.read(visitShareControllerProvider.notifier).load,
+        ),
+        VisitShareLoadStatus.empty => const _LoadMessage(
+          icon: Icons.public_off_rounded,
+          title: '공유할 방문 국가가 아직 없어요.',
+        ),
+        VisitShareLoadStatus.ready => _readyBody(state),
+      },
+    );
+  }
+
+  Widget _readyBody(VisitShareState state) {
+    final metrics = AdaptiveLayout.of(context);
+    final content = ListView(
+      padding: EdgeInsets.fromLTRB(
+        metrics.horizontalPadding,
+        AppSpacing.s16,
+        metrics.horizontalPadding,
+        AppSpacing.s24,
+      ),
+      children: [
+        _RatioControls(state: state),
+        Gaps.h12,
+        _ScopeControls(state: state),
+        Gaps.h16,
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AdaptiveLayoutMetrics.compactContentMaxWidth,
+            ),
+            child: _KeptAlivePreview(boundaryKey: _boundaryKey, state: state),
+          ),
+        ),
+        Gaps.h16,
+        _InclusionControls(state: state),
+        Gaps.h16,
+        Builder(
+          builder:
+              (buttonContext) => CustomButton(
+                text:
+                    state.actionStatus == VisitShareActionStatus.rendering ||
+                            state.actionStatus == VisitShareActionStatus.sharing
+                        ? '공유 이미지 만드는 중...'
+                        : '공유 이미지 만들기',
+                icon: Icons.ios_share_rounded,
+                enabled: state.canShare,
+                isLoading:
+                    state.actionStatus == VisitShareActionStatus.rendering ||
+                    state.actionStatus == VisitShareActionStatus.sharing,
+                onPressed: () => _share(buttonContext),
+              ),
+        ),
+      ],
+    );
+    if (!metrics.supportsTwoPane) return content;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AdaptiveLayoutMetrics.mediumContentMaxWidth,
+        ),
+        child: content,
+      ),
+    );
+  }
+
+  Future<void> _share(BuildContext buttonContext) async {
+    final buttonBox = buttonContext.findRenderObject() as RenderBox?;
+    final origin =
+        buttonBox == null || !buttonBox.hasSize
+            ? null
+            : buttonBox.localToGlobal(Offset.zero) & buttonBox.size;
+    if (origin == null) return;
+    final result = await ref
+        .read(visitShareControllerProvider.notifier)
+        .renderAndShare(() async {
+          await WidgetsBinding.instance.endOfFrame;
+          final boundary =
+              _boundaryKey.currentContext?.findRenderObject()
+                  as RenderRepaintBoundary?;
+          if (boundary == null || !boundary.hasSize) {
+            throw StateError('Share preview is not renderable');
+          }
+          return ref.read(visitShareImageRendererProvider).renderPng(boundary);
+        }, origin);
+    if (!mounted || result == null) return;
+    final message = switch (result) {
+      VisitShareActionStatus.success => '공유를 완료했어요.',
+      VisitShareActionStatus.dismissed => '공유가 취소됐어요.',
+      VisitShareActionStatus.unavailable => '공유 결과를 확인할 수 없어요.',
+      VisitShareActionStatus.error => '이미지를 공유하지 못했어요.',
+      _ => null,
+    };
+    if (message != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+}
+
+class _RatioControls extends ConsumerWidget {
+  const _RatioControls({required this.state});
+  final VisitShareState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+    label: '공유 이미지 비율',
+    child: Wrap(
+      spacing: AppSpacing.s8,
+      children: [
+        AppChip(
+          key: const ValueKey('share-ratio-4-5'),
+          label: '세로형 4:5',
+          variant: AppChipVariant.primary,
+          selected: state.ratio == VisitShareRatio.portrait,
+          onTap:
+              () => ref
+                  .read(visitShareControllerProvider.notifier)
+                  .selectRatio(VisitShareRatio.portrait),
+        ),
+        AppChip(
+          key: const ValueKey('share-ratio-1-1'),
+          label: '정사각형 1:1',
+          variant: AppChipVariant.primary,
+          selected: state.ratio == VisitShareRatio.square,
+          onTap:
+              () => ref
+                  .read(visitShareControllerProvider.notifier)
+                  .selectRatio(VisitShareRatio.square),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ScopeControls extends ConsumerWidget {
+  const _ScopeControls({required this.state});
+  final VisitShareState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(visitShareControllerProvider.notifier);
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+      child: RadioGroup<VisitShareScope>(
+        groupValue: state.scope,
+        onChanged: (value) {
+          if (value != null) notifier.selectScope(value);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s20,
+                AppSpacing.s8,
+                AppSpacing.s20,
+                AppSpacing.s4,
+              ),
+              child: Text('공유 범위', style: AppTextStyles.titleMedium),
+            ),
+            const RadioListTile<VisitShareScope>(
+              key: ValueKey('share-countries-only'),
+              value: VisitShareScope.countriesOnly,
+              title: Text('국가만 공유 (기본)'),
+              subtitle: Text('도시 핀과 도시 이름을 포함하지 않아요.'),
+            ),
+            const RadioListTile<VisitShareScope>(
+              key: ValueKey('share-countries-cities'),
+              value: VisitShareScope.countriesAndCities,
+              title: Text('국가와 도시 공유'),
+              subtitle: Text('도시 핀과 도시 이름을 포함해요.'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InclusionControls extends ConsumerWidget {
+  const _InclusionControls({required this.state});
+  final VisitShareState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(visitShareControllerProvider.notifier);
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+      child: Column(
+        children: [
+          _switch('지도', state.includeMap, notifier.setIncludeMap),
+          _switch(
+            '국가 수',
+            state.includeCountryCount,
+            notifier.setIncludeCountryCount,
+          ),
+          _switch(
+            '여행 수',
+            state.includeJourneyCount,
+            notifier.setIncludeJourneyCount,
+          ),
+          _switch(
+            '서비스 이름',
+            state.includeServiceName,
+            notifier.setIncludeServiceName,
+          ),
+          _switch(
+            state.nickname == null ? '닉네임 (설정된 닉네임 없음)' : '닉네임 포함',
+            state.includeNickname,
+            state.nickname == null ? null : notifier.setIncludeNickname,
+            key: const ValueKey('share-nickname-control'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _switch(
+    String title,
+    bool value,
+    ValueChanged<bool>? onChanged, {
+    Key? key,
+  }) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 44),
+    child: SwitchListTile(
+      key: key,
+      title: Text(title),
+      value: value,
+      onChanged: onChanged,
+    ),
+  );
+}
+
+class _KeptAlivePreview extends StatefulWidget {
+  const _KeptAlivePreview({required this.boundaryKey, required this.state});
+
+  final GlobalKey boundaryKey;
+  final VisitShareState state;
+
+  @override
+  State<_KeptAlivePreview> createState() => _KeptAlivePreviewState();
+}
+
+class _KeptAlivePreviewState extends State<_KeptAlivePreview>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RepaintBoundary(
+      key: widget.boundaryKey,
+      child: AspectRatio(
+        key: const ValueKey('visit-share-export-aspect-ratio'),
+        aspectRatio: widget.state.ratio.value,
+        child: _VisitShareExport(state: widget.state),
+      ),
+    );
+  }
+}
+
+class _VisitShareExport extends StatelessWidget {
+  const _VisitShareExport({required this.state});
+  final VisitShareState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final showCities = state.scope == VisitShareScope.countriesAndCities;
+    return AppCard(
+      key: const ValueKey('visit-share-export'),
+      margin: EdgeInsets.zero,
+      padding: AppSpacing.all20,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            state.includeNickname ? '${state.nickname}의 여행 지도' : '나의 여행 지도',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.titleLarge,
+          ),
+          Gaps.h12,
+          if (state.includeMap)
+            Expanded(
+              child: ClipRRect(
+                borderRadius: AppDecorations.borderMedium,
+                child: CountryVisitMap(
+                  countryVisitCounts: state.countryVisitCounts,
+                  cityMarkers: showCities ? state.cityMarkers : const [],
+                  showCityMarkers: showCities,
+                ),
+              ),
+            )
+          else
+            const Spacer(),
+          if (showCities && state.cityMarkers.isNotEmpty) ...[
+            Gaps.h8,
+            Text(
+              state.cityMarkers
+                  .map((marker) => '${marker.label} ${marker.visitCount}회')
+                  .join(' · '),
+              key: const ValueKey('visit-share-city-names'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+          ],
+          if (state.includeCountryCount || state.includeJourneyCount) ...[
+            Gaps.h12,
+            Text(
+              [
+                if (state.includeCountryCount) '${state.countryCount}개 국가',
+                if (showCities) '${state.cityCount}개 도시',
+                if (state.includeJourneyCount) '${state.journeyCount}번의 여행',
+              ].join(' · '),
+              style: AppTextStyles.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+          if (state.includeServiceName) ...[
+            Gaps.h8,
+            Text(
+              'Moyeo · Natural Earth',
+              style: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadMessage extends StatelessWidget {
+  const _LoadMessage({
+    required this.icon,
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+  });
+  final IconData icon;
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: AppSpacing.all24,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: AppColors.of(context).textSecondary),
+          Gaps.h12,
+          Text(title, textAlign: TextAlign.center),
+          if (onAction != null) ...[
+            Gaps.h12,
+            OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
+      ),
+    ),
+  );
+}

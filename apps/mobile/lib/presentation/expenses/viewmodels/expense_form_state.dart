@@ -79,6 +79,7 @@ class ExpenseFormState {
     this.currency = '',
     this.expenseDate,
     this.splitMemberIds = const [],
+    this.paidBy,
     this.editingExpense,
     this.isInitialized = false,
     this.isSaving = false,
@@ -90,6 +91,7 @@ class ExpenseFormState {
   final String currency;
   final String? expenseDate;
   final List<String> splitMemberIds;
+  final String? paidBy;
   final Expense? editingExpense;
   final bool isInitialized;
   final bool isSaving;
@@ -104,6 +106,7 @@ class ExpenseFormState {
     String? currency,
     String? expenseDate,
     List<String>? splitMemberIds,
+    Object? paidBy = _unset,
     Object? editingExpense = _unset,
     bool? isInitialized,
     bool? isSaving,
@@ -114,7 +117,8 @@ class ExpenseFormState {
       visibility: visibility ?? this.visibility,
       currency: currency ?? this.currency,
       expenseDate: expenseDate ?? this.expenseDate,
-      splitMemberIds: splitMemberIds ?? this.splitMemberIds,
+      splitMemberIds: List.unmodifiable(splitMemberIds ?? this.splitMemberIds),
+      paidBy: identical(paidBy, _unset) ? this.paidBy : paidBy as String?,
       editingExpense:
           identical(editingExpense, _unset)
               ? this.editingExpense
@@ -131,8 +135,7 @@ class ExpenseFormState {
   ExpenseFormState selectUsage(ExpenseUsage nextUsage) {
     return copyWith(
       usage: nextUsage,
-      splitMemberIds:
-          nextUsage == ExpenseUsage.shared ? splitMemberIds : const [],
+      splitMemberIds: splitMemberIds,
       validationMessage: null,
     );
   }

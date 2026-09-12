@@ -23,6 +23,8 @@ import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dar
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   setUpAll(_loadSuitFonts);
 
@@ -68,11 +70,8 @@ Future<void> _loadSuitFonts() async {
         ..addFont(rootBundle.load('assets/fonts/SUIT-Bold.ttf'));
   await suitLoader.load();
 
-  final materialLoader = FontLoader('MaterialIcons')..addFont(
-    _loadFontFile(
-      '.fvm/flutter_sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-    ),
-  );
+  final materialLoader = FontLoader('MaterialIcons')
+    ..addFont(_loadFontFile(materialIconsFontPath));
   await materialLoader.load();
 }
 

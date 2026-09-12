@@ -5,11 +5,13 @@ import '../../../../core/theme/app_spacing.dart';
 class ScheduleHeader extends StatelessWidget {
   final bool isViewer;
   final VoidCallback onOpenReorder;
+  final VoidCallback? onOpenGlobal;
 
   const ScheduleHeader({
     super.key,
     required this.isViewer,
     required this.onOpenReorder,
+    this.onOpenGlobal,
   });
 
   @override
@@ -34,6 +36,14 @@ class ScheduleHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (onOpenGlobal != null) ...[
+            TextButton.icon(
+              onPressed: onOpenGlobal,
+              icon: const Icon(Icons.public, size: 18),
+              label: const Text('전체 여정'),
+            ),
+            Gaps.w4,
+          ],
           if (!isViewer) ...[
             GestureDetector(
               behavior: HitTestBehavior.opaque,

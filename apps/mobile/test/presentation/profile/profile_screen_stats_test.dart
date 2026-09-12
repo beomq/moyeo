@@ -19,6 +19,35 @@ import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  testWidgets('personal history entries remain usable when statistics fail', (
+    tester,
+  ) async {
+    var mapOpened = false;
+    var historyOpened = false;
+    final repository = _FakeStatsRepository(
+      listTripsHandler: () async => const Result.success([]),
+    );
+    await tester.pumpProfile(
+      repository,
+      fixedStats: const MyPageStats(errorMessage: '통계 조회 실패'),
+      onOpenVisitMap: () => mapOpened = true,
+      onOpenVisitHistory: () => historyOpened = true,
+    );
+
+    final mapEntry = find.byKey(const ValueKey('profile-visit-map'));
+    final historyEntry = find.byKey(const ValueKey('profile-visit-history'));
+    expect(mapEntry, findsOneWidget);
+    expect(historyEntry, findsOneWidget);
+    await tester.ensureVisible(mapEntry);
+    await tester.tap(mapEntry);
+    await tester.ensureVisible(historyEntry);
+    await tester.tap(historyEntry);
+
+    expect(mapOpened, isTrue);
+    expect(historyOpened, isTrue);
+    expect(find.text('통계 조회 실패'), findsOneWidget);
+  });
+
   testWidgets('screen starts the stats load exactly once', (tester) async {
     final repository = _FakeStatsRepository(
       listTripsHandler: () async => const Result.success([]),
@@ -220,6 +249,8 @@ extension on WidgetTester {
   Future<void> pumpProfile(
     _FakeStatsRepository repository, {
     VoidCallback? onGoToTrips,
+    VoidCallback? onOpenVisitMap,
+    VoidCallback? onOpenVisitHistory,
     MyPageStats? fixedStats,
     TextScaler textScaler = TextScaler.noScaling,
   }) async {
@@ -247,7 +278,11 @@ extension on WidgetTester {
           theme: lightTheme,
           home: MediaQuery(
             data: MediaQueryData(textScaler: textScaler),
-            child: ProfileScreen(onGoToTrips: onGoToTrips),
+            child: ProfileScreen(
+              onGoToTrips: onGoToTrips,
+              onOpenVisitMap: onOpenVisitMap,
+              onOpenVisitHistory: onOpenVisitHistory,
+            ),
           ),
         ),
       ),

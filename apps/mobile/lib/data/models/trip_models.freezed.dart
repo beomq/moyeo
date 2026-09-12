@@ -980,11 +980,20 @@ mixin _$ScheduleItem {
   String? get placeId => throw _privateConstructorUsedError;
   String get title => throw _privateConstructorUsedError;
   String get description => throw _privateConstructorUsedError;
-  String get startAt => throw _privateConstructorUsedError;
-  String get endAt => throw _privateConstructorUsedError;
+  String? get startAt => throw _privateConstructorUsedError;
+  String? get endAt => throw _privateConstructorUsedError;
   int get sortOrder => throw _privateConstructorUsedError;
   String get createdBy => throw _privateConstructorUsedError;
   String get status => throw _privateConstructorUsedError;
+  String? get stopId => throw _privateConstructorUsedError;
+  String? get departureStopId => throw _privateConstructorUsedError;
+  String? get arrivalStopId => throw _privateConstructorUsedError;
+  String? get localStartDate => throw _privateConstructorUsedError;
+  String? get localStartTime => throw _privateConstructorUsedError;
+  String? get timezone => throw _privateConstructorUsedError;
+  String? get localEndDate => throw _privateConstructorUsedError;
+  String? get localEndTime => throw _privateConstructorUsedError;
+  String? get endTimezone => throw _privateConstructorUsedError;
 
   /// Serializes this ScheduleItem to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -1009,11 +1018,20 @@ abstract class $ScheduleItemCopyWith<$Res> {
     String? placeId,
     String title,
     String description,
-    String startAt,
-    String endAt,
+    String? startAt,
+    String? endAt,
     int sortOrder,
     String createdBy,
     String status,
+    String? stopId,
+    String? departureStopId,
+    String? arrivalStopId,
+    String? localStartDate,
+    String? localStartTime,
+    String? timezone,
+    String? localEndDate,
+    String? localEndTime,
+    String? endTimezone,
   });
 }
 
@@ -1037,11 +1055,20 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
     Object? placeId = freezed,
     Object? title = null,
     Object? description = null,
-    Object? startAt = null,
-    Object? endAt = null,
+    Object? startAt = freezed,
+    Object? endAt = freezed,
     Object? sortOrder = null,
     Object? createdBy = null,
     Object? status = null,
+    Object? stopId = freezed,
+    Object? departureStopId = freezed,
+    Object? arrivalStopId = freezed,
+    Object? localStartDate = freezed,
+    Object? localStartTime = freezed,
+    Object? timezone = freezed,
+    Object? localEndDate = freezed,
+    Object? localEndTime = freezed,
+    Object? endTimezone = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -1071,15 +1098,15 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
                     : description // ignore: cast_nullable_to_non_nullable
                         as String,
             startAt:
-                null == startAt
+                freezed == startAt
                     ? _value.startAt
                     : startAt // ignore: cast_nullable_to_non_nullable
-                        as String,
+                        as String?,
             endAt:
-                null == endAt
+                freezed == endAt
                     ? _value.endAt
                     : endAt // ignore: cast_nullable_to_non_nullable
-                        as String,
+                        as String?,
             sortOrder:
                 null == sortOrder
                     ? _value.sortOrder
@@ -1095,6 +1122,51 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
                     ? _value.status
                     : status // ignore: cast_nullable_to_non_nullable
                         as String,
+            stopId:
+                freezed == stopId
+                    ? _value.stopId
+                    : stopId // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            departureStopId:
+                freezed == departureStopId
+                    ? _value.departureStopId
+                    : departureStopId // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            arrivalStopId:
+                freezed == arrivalStopId
+                    ? _value.arrivalStopId
+                    : arrivalStopId // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            localStartDate:
+                freezed == localStartDate
+                    ? _value.localStartDate
+                    : localStartDate // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            localStartTime:
+                freezed == localStartTime
+                    ? _value.localStartTime
+                    : localStartTime // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            timezone:
+                freezed == timezone
+                    ? _value.timezone
+                    : timezone // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            localEndDate:
+                freezed == localEndDate
+                    ? _value.localEndDate
+                    : localEndDate // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            localEndTime:
+                freezed == localEndTime
+                    ? _value.localEndTime
+                    : localEndTime // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            endTimezone:
+                freezed == endTimezone
+                    ? _value.endTimezone
+                    : endTimezone // ignore: cast_nullable_to_non_nullable
+                        as String?,
           )
           as $Val,
     );
@@ -1116,11 +1188,20 @@ abstract class _$$ScheduleItemImplCopyWith<$Res>
     String? placeId,
     String title,
     String description,
-    String startAt,
-    String endAt,
+    String? startAt,
+    String? endAt,
     int sortOrder,
     String createdBy,
     String status,
+    String? stopId,
+    String? departureStopId,
+    String? arrivalStopId,
+    String? localStartDate,
+    String? localStartTime,
+    String? timezone,
+    String? localEndDate,
+    String? localEndTime,
+    String? endTimezone,
   });
 }
 
@@ -1143,11 +1224,20 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
     Object? placeId = freezed,
     Object? title = null,
     Object? description = null,
-    Object? startAt = null,
-    Object? endAt = null,
+    Object? startAt = freezed,
+    Object? endAt = freezed,
     Object? sortOrder = null,
     Object? createdBy = null,
     Object? status = null,
+    Object? stopId = freezed,
+    Object? departureStopId = freezed,
+    Object? arrivalStopId = freezed,
+    Object? localStartDate = freezed,
+    Object? localStartTime = freezed,
+    Object? timezone = freezed,
+    Object? localEndDate = freezed,
+    Object? localEndTime = freezed,
+    Object? endTimezone = freezed,
   }) {
     return _then(
       _$ScheduleItemImpl(
@@ -1177,15 +1267,15 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
                 : description // ignore: cast_nullable_to_non_nullable
                     as String,
         startAt:
-            null == startAt
+            freezed == startAt
                 ? _value.startAt
                 : startAt // ignore: cast_nullable_to_non_nullable
-                    as String,
+                    as String?,
         endAt:
-            null == endAt
+            freezed == endAt
                 ? _value.endAt
                 : endAt // ignore: cast_nullable_to_non_nullable
-                    as String,
+                    as String?,
         sortOrder:
             null == sortOrder
                 ? _value.sortOrder
@@ -1201,6 +1291,51 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
                 ? _value.status
                 : status // ignore: cast_nullable_to_non_nullable
                     as String,
+        stopId:
+            freezed == stopId
+                ? _value.stopId
+                : stopId // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        departureStopId:
+            freezed == departureStopId
+                ? _value.departureStopId
+                : departureStopId // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        arrivalStopId:
+            freezed == arrivalStopId
+                ? _value.arrivalStopId
+                : arrivalStopId // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        localStartDate:
+            freezed == localStartDate
+                ? _value.localStartDate
+                : localStartDate // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        localStartTime:
+            freezed == localStartTime
+                ? _value.localStartTime
+                : localStartTime // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        timezone:
+            freezed == timezone
+                ? _value.timezone
+                : timezone // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        localEndDate:
+            freezed == localEndDate
+                ? _value.localEndDate
+                : localEndDate // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        localEndTime:
+            freezed == localEndTime
+                ? _value.localEndTime
+                : localEndTime // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        endTimezone:
+            freezed == endTimezone
+                ? _value.endTimezone
+                : endTimezone // ignore: cast_nullable_to_non_nullable
+                    as String?,
       ),
     );
   }
@@ -1220,6 +1355,15 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     required this.sortOrder,
     required this.createdBy,
     required this.status,
+    this.stopId,
+    this.departureStopId,
+    this.arrivalStopId,
+    this.localStartDate,
+    this.localStartTime,
+    this.timezone,
+    this.localEndDate,
+    this.localEndTime,
+    this.endTimezone,
   });
 
   factory _$ScheduleItemImpl.fromJson(Map<String, dynamic> json) =>
@@ -1236,19 +1380,37 @@ class _$ScheduleItemImpl implements _ScheduleItem {
   @override
   final String description;
   @override
-  final String startAt;
+  final String? startAt;
   @override
-  final String endAt;
+  final String? endAt;
   @override
   final int sortOrder;
   @override
   final String createdBy;
   @override
   final String status;
+  @override
+  final String? stopId;
+  @override
+  final String? departureStopId;
+  @override
+  final String? arrivalStopId;
+  @override
+  final String? localStartDate;
+  @override
+  final String? localStartTime;
+  @override
+  final String? timezone;
+  @override
+  final String? localEndDate;
+  @override
+  final String? localEndTime;
+  @override
+  final String? endTimezone;
 
   @override
   String toString() {
-    return 'ScheduleItem(id: $id, tripId: $tripId, placeId: $placeId, title: $title, description: $description, startAt: $startAt, endAt: $endAt, sortOrder: $sortOrder, createdBy: $createdBy, status: $status)';
+    return 'ScheduleItem(id: $id, tripId: $tripId, placeId: $placeId, title: $title, description: $description, startAt: $startAt, endAt: $endAt, sortOrder: $sortOrder, createdBy: $createdBy, status: $status, stopId: $stopId, departureStopId: $departureStopId, arrivalStopId: $arrivalStopId, localStartDate: $localStartDate, localStartTime: $localStartTime, timezone: $timezone, localEndDate: $localEndDate, localEndTime: $localEndTime, endTimezone: $endTimezone)';
   }
 
   @override
@@ -1268,12 +1430,29 @@ class _$ScheduleItemImpl implements _ScheduleItem {
                 other.sortOrder == sortOrder) &&
             (identical(other.createdBy, createdBy) ||
                 other.createdBy == createdBy) &&
-            (identical(other.status, status) || other.status == status));
+            (identical(other.status, status) || other.status == status) &&
+            (identical(other.stopId, stopId) || other.stopId == stopId) &&
+            (identical(other.departureStopId, departureStopId) ||
+                other.departureStopId == departureStopId) &&
+            (identical(other.arrivalStopId, arrivalStopId) ||
+                other.arrivalStopId == arrivalStopId) &&
+            (identical(other.localStartDate, localStartDate) ||
+                other.localStartDate == localStartDate) &&
+            (identical(other.localStartTime, localStartTime) ||
+                other.localStartTime == localStartTime) &&
+            (identical(other.timezone, timezone) ||
+                other.timezone == timezone) &&
+            (identical(other.localEndDate, localEndDate) ||
+                other.localEndDate == localEndDate) &&
+            (identical(other.localEndTime, localEndTime) ||
+                other.localEndTime == localEndTime) &&
+            (identical(other.endTimezone, endTimezone) ||
+                other.endTimezone == endTimezone));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     id,
     tripId,
@@ -1285,7 +1464,16 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     sortOrder,
     createdBy,
     status,
-  );
+    stopId,
+    departureStopId,
+    arrivalStopId,
+    localStartDate,
+    localStartTime,
+    timezone,
+    localEndDate,
+    localEndTime,
+    endTimezone,
+  ]);
 
   /// Create a copy of ScheduleItem
   /// with the given fields replaced by the non-null parameter values.
@@ -1308,11 +1496,20 @@ abstract class _ScheduleItem implements ScheduleItem {
     final String? placeId,
     required final String title,
     required final String description,
-    required final String startAt,
-    required final String endAt,
+    required final String? startAt,
+    required final String? endAt,
     required final int sortOrder,
     required final String createdBy,
     required final String status,
+    final String? stopId,
+    final String? departureStopId,
+    final String? arrivalStopId,
+    final String? localStartDate,
+    final String? localStartTime,
+    final String? timezone,
+    final String? localEndDate,
+    final String? localEndTime,
+    final String? endTimezone,
   }) = _$ScheduleItemImpl;
 
   factory _ScheduleItem.fromJson(Map<String, dynamic> json) =
@@ -1329,15 +1526,33 @@ abstract class _ScheduleItem implements ScheduleItem {
   @override
   String get description;
   @override
-  String get startAt;
+  String? get startAt;
   @override
-  String get endAt;
+  String? get endAt;
   @override
   int get sortOrder;
   @override
   String get createdBy;
   @override
   String get status;
+  @override
+  String? get stopId;
+  @override
+  String? get departureStopId;
+  @override
+  String? get arrivalStopId;
+  @override
+  String? get localStartDate;
+  @override
+  String? get localStartTime;
+  @override
+  String? get timezone;
+  @override
+  String? get localEndDate;
+  @override
+  String? get localEndTime;
+  @override
+  String? get endTimezone;
 
   /// Create a copy of ScheduleItem
   /// with the given fields replaced by the non-null parameter values.

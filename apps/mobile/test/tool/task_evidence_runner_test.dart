@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   test('task receipt schema requires runner rules identity fields', () {
     final schema =
@@ -30,7 +32,7 @@ void main() {
       final plan = File('${temporary.path}/plan.md')
         ..writeAsStringSync('- [ ] 1. Baseline\n');
       _writeTaskOneVerifierFixture(temporary, plan);
-      final dart = File('.fvm/flutter_sdk/bin/dart').absolute.path;
+      final dart = flutterDartExecutable;
 
       final baselineOnly = await Process.run(dart, <String>[
         'tool/verify_task_receipts.dart',
@@ -89,7 +91,7 @@ void main() {
         ..writeAsStringSync('- [ ] 1. Baseline\n');
       final child = File('${temporary.path}/child.dart')
         ..writeAsStringSync('void main() {}\n');
-      final dart = File('.fvm/flutter_sdk/bin/dart').absolute.path;
+      final dart = flutterDartExecutable;
       final rules = File('${temporary.path}/rules.json')..writeAsStringSync(
         jsonEncode(<String, Object?>{
           'schemaVersion': 1,
@@ -99,10 +101,7 @@ void main() {
               'task': 1,
               'phase': 'baseline',
               'expectExit': 'zero',
-              'argv': <String>[
-                File('.fvm/flutter_sdk/bin/dart').absolute.path,
-                child.path,
-              ],
+              'argv': <String>[flutterDartExecutable, child.path],
               'artifacts': <Object?>[],
             },
             <String, Object?>{
@@ -276,7 +275,7 @@ void main() {
       final failure = File('${temporary.path}/failure.dart')..writeAsStringSync(
         "import 'dart:io'; void main() { stderr.write('API_KEY=do-not-leak https://example.test/callback?access_token=query-secret&safe=1 [RED:fixture_marker]'); exit(64); }",
       );
-      final dart = File('.fvm/flutter_sdk/bin/dart').absolute.path;
+      final dart = flutterDartExecutable;
       final rules = File('${temporary.path}/rules.json')..writeAsStringSync(
         jsonEncode(<String, Object?>{
           'schemaVersion': 1,
@@ -370,7 +369,7 @@ void main() {
         ..writeAsStringSync('- [ ] 1. Baseline\n');
       final child = File('${temporary.path}/child.dart')
         ..writeAsStringSync('void main() {}\n');
-      final dart = File('.fvm/flutter_sdk/bin/dart').absolute.path;
+      final dart = flutterDartExecutable;
       final rules = File('${temporary.path}/rules.json')..writeAsStringSync(
         jsonEncode(<String, Object?>{
           'schemaVersion': 1,
@@ -428,7 +427,7 @@ void main() {
         ..writeAsStringSync('- [ ] 1. Baseline\n');
       final child = File('${temporary.path}/child.dart')
         ..writeAsStringSync('void main() {}\n');
-      final dart = File('.fvm/flutter_sdk/bin/dart').absolute.path;
+      final dart = flutterDartExecutable;
       final argv = <String>[dart, child.path];
       final rules = File('${temporary.path}/rules.json')..writeAsStringSync(
         jsonEncode(<String, Object?>{

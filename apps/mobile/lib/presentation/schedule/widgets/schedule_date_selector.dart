@@ -7,12 +7,14 @@ class ScheduleDateSelector extends StatelessWidget {
   final List<DateTime> days;
   final String selectedDate;
   final ValueChanged<String> onSelect;
+  final bool showUndated;
 
   const ScheduleDateSelector({
     super.key,
     required this.days,
     required this.selectedDate,
     required this.onSelect,
+    this.showUndated = false,
   });
 
   @override
@@ -81,6 +83,37 @@ class ScheduleDateSelector extends StatelessWidget {
                 ),
               ),
             ),
+            if (showUndated)
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.s4),
+                child: GestureDetector(
+                  onTap: () => onSelect(undatedScheduleDateKey),
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 70),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s10,
+                      vertical: AppSpacing.s8,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          selectedDate == undatedScheduleDateKey
+                              ? colors.primary
+                              : Colors.transparent,
+                      borderRadius: AppDecorations.borderMedium,
+                    ),
+                    child: Text(
+                      '날짜 미정',
+                      style: AppTextStyles.caption.copyWith(
+                        color:
+                            selectedDate == undatedScheduleDateKey
+                                ? Colors.white
+                                : colors.textSecondary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             // 2. 날짜 칩들
             ...days.map((day) {
               final key = dateKey(day);

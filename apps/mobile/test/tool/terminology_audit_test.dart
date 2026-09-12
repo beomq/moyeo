@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   test(
     '[RED:terminology_or_harness_contract_missing] emits canonical baseline inventory from the immutable oracle',
@@ -62,7 +64,7 @@ void main() {
       };
       final rules = File('${temporary.path}/rules.json')
         ..writeAsStringSync('${_canonicalJson(projection)}\n');
-      final dart = File('.fvm/flutter_sdk/bin/dart').absolute.path;
+      final dart = flutterDartExecutable;
       final baseline = await Process.run(dart, <String>[
         'tool/terminology_audit.dart',
         '--mode',

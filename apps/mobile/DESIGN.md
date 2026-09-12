@@ -4,7 +4,7 @@
 
 Moyeo is a calm, mobile-first Korean travel companion. Interfaces should feel trustworthy and organized, with travel data presented as a personal record rather than a gamified dashboard. New work preserves the existing SUIT typography, indigo primary color, white or near-black surfaces, and restrained elevation.
 
-Release scope: the travel-map components and checked-in city-boundary snapshot are retained as deferred work, but the first release does not register the travel-map route or render a map preview on My Page.
+Global-trip implementation uses a new confirmed-personal-history map and history entry. The old trip-description-derived map remains deferred and must not become evidence of a personal visit.
 
 ## 2. Color system
 
@@ -71,3 +71,19 @@ Release scope: the travel-map components and checked-in city-boundary snapshot a
 - Each supported city keeps the boundary polygon containing the app’s canonical city center. Remote islands and disconnected administrative fragments are intentionally omitted so the highlighted area stays aligned with the city record and map framing.
 - Unknown or malformed city metadata remains unhighlighted rather than falling back to a place coordinate or fabricated polygon.
 - Account-erasure reauthentication is available only when the authenticated identity/session supports Supabase reauthentication. OAuth-only identities that cannot complete the in-app nonce flow are not falsely presented with a working reauthentication control; stale unsupported sessions receive an explicit sign-in-again recovery message. This is accepted provider-capability debt, not a claim that recent authentication was performed.
+
+## 10. Global-trip implementation contract
+
+Reference: `design/moyeo_design_system.pen`, `07_Global_Trip_Flows`, with current country/city selector export `.omo/evidence/global-trip/city-selector-exports/s9lFM.png`. Preserve the existing theme in both light and dark modes.
+
+- New phone surfaces use 24 dp content inset, neutral bordered 16 dp cards, 52 dp primary actions and at least 44 dp interaction targets. Cards have no decorative colored left stripe.
+- Country navigation is its own left column; continents never appear as country rows. City results belong to the active country. Ordered multi-selection survives country changes, search and paging; removable summary pills and the add action show the full selected count.
+- Compact chips have an intrinsic 32 dp visual pill, 13 pt type and approximately 10.5 dp horizontal padding inside a separate 44 dp touch target. Long country/city names must wrap or disclose their full accessible label.
+- Stop cards support ordered/repeated destinations, atomic reorder and nullable dates. Overlaps are explained, not rejected. A transfer is one schedule between two stops, never two duplicated events.
+- Schedule and wishlist controls keep scope filtering separate from category filtering. Wishlist confirmation retains its identity, memo and votes.
+- Membership, stop attendance, event attendance and expense beneficiaries are distinct. An 18:00 arrival must not silently attend a 09:00 event or rewrite its financial split.
+- Currency cards show original amount/code, explicit direct rate, base amount and provenance. Missing FX stays a draft; incomplete summaries are visibly labelled and never presented as final settlement. Use exact minor units.
+- Personal history is private. Manual entry collects destinations and one overall day/month/year/unknown period, not another collaborative trip, per-city dates, members or expenses. Imported records remain immutable after their source trip disappears.
+- The global map consumes confirmed personal visit data only. Frequency color depends on visit count; selecting a country adds an outline rather than changing that frequency. Unknown geometry is not replaced with a fabricated polygon.
+- Share previews default to countries only and nickname off. City pins/names appear only after explicit country-and-city selection; trip titles, dates, companions, expenses and memos never enter the export. Support 4:5 and 1:1 previews.
+- Loading, empty, retryable error, validation, saving and completed states are explicit. New global-feature failures must not hide independently available legacy trip/profile data.

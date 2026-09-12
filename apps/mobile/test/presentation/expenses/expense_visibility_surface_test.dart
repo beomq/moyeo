@@ -144,6 +144,40 @@ void main() {
     );
 
     testWidgets(
+      'schedule-linked expense uses the explicit local date without requiring an instant',
+      (tester) async {
+        final schedule = _schedule.copyWith(
+          startAt: null,
+          endAt: null,
+          localStartDate: '2026-07-02',
+        );
+        await _pumpSurface(
+          tester,
+          ProviderScope(
+            child: AddExpenseBottomSheet(
+              schedule: schedule,
+              workspace: _workspace,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(AddExpenseBottomSheet)),
+        );
+        const key = ExpenseFormKey(
+          tripId: 'trip-a',
+          scheduleId: 'schedule-a',
+          surface: 'schedule',
+        );
+        expect(
+          container.read(expenseFormViewModelProvider(key)).expenseDate,
+          '2026-07-02',
+        );
+      },
+    );
+
+    testWidgets(
       'Given standard creation, when the real screen initializes, then it defaults to trip visibility and keeps both selectors independent',
       (tester) async {
         tester.view.devicePixelRatio = 1;
