@@ -1,0 +1,64 @@
+{
+  "source": "GeoNames",
+  "license": "CC BY 4.0",
+  "snapshotDate": "2026-09-11",
+  "dataset": "cities500",
+  "minimumCountries": 240,
+  "minimumCities": 100000,
+  "files": {
+    "countryInfo": {
+      "file": "countryInfo.txt",
+      "url": "https://download.geonames.org/export/dump/countryInfo.txt",
+      "sha256": "93bafc525813f22e4711ff9ed6d626343094ce48c26388dc7c49189b3d7d5512"
+    },
+    "admin1CodesASCII": {
+      "file": "admin1CodesASCII.txt",
+      "url": "https://download.geonames.org/export/dump/admin1CodesASCII.txt",
+      "sha256": "590651498043f674accda2b7f46d21286cda0e290b02f8561c5005eee9a5448c"
+    },
+    "cities500": {
+      "file": "cities500.zip",
+      "url": "https://download.geonames.org/export/dump/cities500.zip",
+      "sha256": "060245a4f6914e253d87a09a1344ed274c659ba736f5d445ab0c7ca4effeee1e"
+    },
+    "alternateNamesV2": {
+      "file": "alternateNamesV2.zip",
+      "url": "https://download.geonames.org/export/dump/alternateNamesV2.zip",
+      "sha256": "cd875d6a58e7efc32b9e26154af0c7f88f6e8ec31cd11ce0144d0edcf79d635a"
+    }
+  },
+  "timezoneExclusions": [
+    {
+      "sourceCityId": "3874982",
+      "timezone": "America/Coyhaique"
+    },
+    {
+      "sourceCityId": "3874997",
+      "timezone": "America/Coyhaique"
+    },
+    {
+      "sourceCityId": "3885847",
+      "timezone": "America/Coyhaique"
+    },
+    {
+      "sourceCityId": "3894426",
+      "timezone": "America/Coyhaique"
+    },
+    {
+      "sourceCityId": "3894483",
+      "timezone": "America/Coyhaique"
+    },
+    {
+      "sourceCityId": "3895113",
+      "timezone": "America/Coyhaique"
+    },
+    {
+      "sourceCityId": "3950166",
+      "timezone": "America/Coyhaique"
+    },
+    {
+      "sourceCityId": "3969755",
+      "timezone": "America/Coyhaique"
+    }
+  ]
+}

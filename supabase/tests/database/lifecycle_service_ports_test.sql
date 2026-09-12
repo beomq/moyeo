@@ -76,7 +76,16 @@ select ok(
     ) ~ 'private\.account_erasure_jobs'
     and pg_get_functiondef(
       to_regprocedure('public.drain_account_erasure_queues(uuid,uuid[])')
-    ) !~ 'private\.account_erasure_jobs',
+    ) !~ 'private\.account_erasure_jobs'
+    and pg_get_functiondef(
+      to_regprocedure('public.drain_account_erasure_queues(uuid,uuid[])')
+    ) ~ 'public\.personal_visit_journeys'
+    and pg_get_functiondef(
+      to_regprocedure('public.account_erasure_queue_residue(uuid,uuid[])')
+    ) ~ 'public\.personal_visit_journeys'
+    and pg_get_functiondef(
+      to_regprocedure('public.account_erasure_queue_residue(uuid,uuid[])')
+    ) ~ 'public\.personal_visit_destinations',
   'ports preserve terminal retry state while reconciling only required lifecycle data'
 );
 

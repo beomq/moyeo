@@ -1,0 +1,7 @@
+GeoNames Gazetteer extract data is licensed under the Creative Commons Attribution 4.0 International License.
+
+License: https://creativecommons.org/licenses/by/4.0/
+Source: https://www.geonames.org/
+Dump documentation: https://download.geonames.org/export/dump/readme.txt
+
+The data is provided "as is" without warranty or any representation of accuracy, timeliness, or completeness. This repository's importer code is governed by the repository license; this notice applies to the imported GeoNames data.

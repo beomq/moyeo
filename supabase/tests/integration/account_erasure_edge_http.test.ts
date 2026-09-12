@@ -4,6 +4,7 @@ import {
 	seedPrivateExpense,
 } from "./expense_privacy_contract_support";
 import { PrivacyFixture } from "./expense_privacy_fixture";
+import { waitForStreamMatch } from "./global_trip_test_support";
 import { runLocalSql } from "./local_database_support";
 import { readLocalSupabaseStatus } from "./local_supabase_status";
 
@@ -18,19 +19,6 @@ async function accessToken(
 	const token = data.session?.access_token;
 	if (token === undefined) throw new TypeError("synthetic_session_missing");
 	return token;
-}
-
-async function waitForEdge(): Promise<void> {
-	for (let attempt = 0; attempt < 30; attempt += 1) {
-		try {
-			const response = await fetch(edgeUrl, { method: "POST" });
-			if (response.status === 404) return;
-		} catch (error) {
-			if (!(error instanceof Error)) throw error;
-		}
-		await Bun.sleep(100);
-	}
-	throw new TypeError("local_account_erasure_edge_unavailable");
 }
 
 function accountRequest(token: string): Request {
@@ -58,6 +46,10 @@ function countAccountResidue(subjectId: string, ownedTripId: string): string {
       (select count(*) from storage.objects
         where bucket_id = 'trip-assets' and owner_id = '${subjectId}'),
       (select count(*) from private.trip_deletion_jobs where requested_by = '${subjectId}'),
+      (select count(*) from public.personal_visit_journeys where owner_id = '${subjectId}'),
+      (select count(*) from public.personal_visit_destinations destination
+        join public.personal_visit_journeys journey on journey.id = destination.journey_id
+        where journey.owner_id = '${subjectId}'),
       (select count(*) from private.account_erasure_jobs where subject_id = '${subjectId}')
     );
   `);
@@ -101,7 +93,7 @@ describe("Todo 9 local account-erasure Edge lifecycle", () => {
 				"supabase/functions/delete-trip-private/index.ts",
 			],
 			{
-				cwd: "/Users/beomseok/Desktop/프로젝트/trip",
+				cwd: decodeURIComponent(new URL("../../..", import.meta.url).pathname),
 				stdout: "pipe",
 				stderr: "pipe",
 				env: {
@@ -113,7 +105,12 @@ describe("Todo 9 local account-erasure Edge lifecycle", () => {
 				},
 			},
 		);
-		await waitForEdge();
+		await waitForStreamMatch(
+			edge.stderr,
+			/^Listening on https?:\/\/\S+/m,
+			30_000,
+			"local_account_erasure_edge_unavailable",
+		);
 		await fixture.initialize();
 	}, 60_000);
 
@@ -240,6 +237,24 @@ describe("Todo 9 local account-erasure Edge lifecycle", () => {
 			.upload(counterpartyReceiptPath, new Uint8Array([1]));
 		expect(counterpartyObject.error).toBeNull();
 		await fixture.trackObject(counterpartyReceiptPath);
+		const personalVisit = await ready.a.rpc("create_manual_visit", {
+			p_title: crypto.randomUUID(),
+			p_date_precision: "unknown",
+			p_start_date: null,
+			p_end_date: null,
+			p_destinations: [{ country_iso2: "PE", raw_label: "Lima" }],
+			p_idempotency_key: crypto.randomUUID(),
+		});
+		expect(personalVisit.error).toBeNull();
+		const preErasureResidue = await ready.admin.rpc(
+			"account_erasure_queue_residue",
+			{
+				p_subject_id: ready.aId,
+				p_owned_trip_ids: [ownedTripId],
+			},
+		);
+		expect(preErasureResidue.error).toBeNull();
+		expect(preErasureResidue.data).toBeTrue();
 		const token = await accessToken(ready.a);
 
 		// When
@@ -270,7 +285,7 @@ describe("Todo 9 local account-erasure Edge lifecycle", () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ status: "completed" });
 		expect(countAccountResidue(ready.aId, ownedTripId)).toBe(
-			"0|0|0|0|0|0|0|0|0|0|1",
+			"0|0|0|0|0|0|0|0|0|0|0|0|1",
 		);
 		const preservedCrossOwnerExpense = await ready.admin
 			.from("expenses")

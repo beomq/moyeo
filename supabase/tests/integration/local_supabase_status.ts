@@ -20,6 +20,8 @@ export type LocalSupabaseStatus = {
 	readonly databaseUrl: URL | null;
 };
 
+export const LOCAL_SUPABASE_WORKDIR_ENV = "MOYEO_LOCAL_SUPABASE_WORKDIR";
+
 const LOCAL_API_HOSTS = ["127.0.0.1", "localhost"] as const;
 const localApiHostSchema = z.enum(LOCAL_API_HOSTS);
 
@@ -128,10 +130,21 @@ export function parseLocalSupabaseStatus(
 	};
 }
 
+export function resolveLocalSupabaseStatusWorkdir(
+	environment: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+	const configured = environment[LOCAL_SUPABASE_WORKDIR_ENV];
+	return configured === undefined || configured.length === 0
+		? undefined
+		: configured;
+}
+
 export function readLocalSupabaseStatus(): LocalSupabaseStatus {
+	const workdir = resolveLocalSupabaseStatusWorkdir(Bun.env);
 	const statusProcess = Bun.spawnSync(["supabase", "status", "-o", "json"], {
 		stdout: "pipe",
 		stderr: "pipe",
+		...(workdir === undefined ? {} : { cwd: workdir }),
 	});
 	if (statusProcess.exitCode !== 0) {
 		throw new LocalStatusError(

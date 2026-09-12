@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
+	LOCAL_SUPABASE_WORKDIR_ENV,
 	LocalStatusError,
 	parseLocalSupabaseStatus,
+	resolveLocalSupabaseStatusWorkdir,
 } from "./local_supabase_status";
 
 const hostileHostCases = [
@@ -83,6 +85,12 @@ describe("expense privacy local harness guard", () => {
 
 			// Then
 			expect(parsed.apiUrl.hostname).toBe(new URL(hostCase.apiUrl).hostname);
+			expect(
+				resolveLocalSupabaseStatusWorkdir({
+					[LOCAL_SUPABASE_WORKDIR_ENV]: "/tmp/isolated-supabase",
+				}),
+			).toBe("/tmp/isolated-supabase");
+			expect(resolveLocalSupabaseStatusWorkdir({})).toBeUndefined();
 		});
 	}
 
