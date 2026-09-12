@@ -1,12 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/injection_container.dart';
 import '../../../core/util/result.dart';
+import '../../../data/models/global_currency_models.dart';
+import '../../../data/models/global_currency_requests.dart';
 import '../../../data/models/trip_models.dart';
 import '../../../data/providers/auth_provider.dart';
+import '../../../data/providers/currency_provider.dart';
 import '../../../data/repositories/trip_repository.dart';
 import 'expense_form_state.dart';
 import 'expense_memo.dart';
 import '../../workspace/viewmodels/trip_workspace_viewmodel.dart';
+import '../../global_currency/viewmodels/global_currency_expense_plan.dart';
+import 'package:uuid/uuid.dart';
 
 class ExpensesViewModel
     extends FamilyNotifier<AsyncValue<List<Expense>>, String> {
@@ -62,6 +67,101 @@ class ExpensesViewModel
         return const Result.success(null);
       },
       failure: (e) => Result.failure(e),
+    );
+  }
+
+  Future<Result<void, Exception>> createPublicExpenseV2({
+    required GlobalCurrencyExpensePlan plan,
+    required String? scheduleId,
+    required String expenseDate,
+    required ExpenseUsage usage,
+    String? note,
+  }) async {
+    final currentUserId = ref.read(currentUserProvider)?.id;
+    if (currentUserId == null) {
+      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+    }
+    const uuid = Uuid();
+    final repository = ref.read(currencyRepositoryProvider);
+    final Result<String, Exception> result =
+        plan.isDraft
+            ? await repository.saveDraft(
+              ExpenseCurrencyDraftCreate(
+                tripId: tripId,
+                scheduleId: scheduleId,
+                title: plan.title,
+                originalAmountMinor: plan.originalAmountMinor,
+                originalCurrency: plan.originalCurrency,
+                paidBy: plan.paidBy,
+                expenseDate: expenseDate,
+                memo: buildExpenseMemo(usage: usage, note: note),
+                usageType: _globalUsageType(usage),
+                participantIds: plan.participantIds,
+                idempotencyKey: uuid.v4(),
+              ),
+            )
+            : await repository.createExpenseV2(
+              ExpenseV2Create(
+                tripId: tripId,
+                scheduleId: scheduleId,
+                title: plan.title,
+                originalAmountMinor: plan.originalAmountMinor,
+                originalCurrency: plan.originalCurrency,
+                baseAmountMinor: plan.baseAmountMinor!,
+                fx: plan.fx!,
+                paidBy: plan.paidBy,
+                expenseDate: expenseDate,
+                memo: buildExpenseMemo(usage: usage, note: note),
+                usageType: _globalUsageType(usage),
+                participantIds: plan.participantIds,
+                participantAmountsMinor: plan.participantAmountsMinor,
+                idempotencyKey: uuid.v4(),
+              ),
+            );
+    return result.when(
+      success: (_) async {
+        await _refreshAllCurrencyState();
+        return const Result.success(null);
+      },
+      failure: Result.failure,
+    );
+  }
+
+  Future<Result<void, Exception>> updatePublicExpenseV2({
+    required String expenseId,
+    required Expense currentExpense,
+    required ExpenseCurrencyLedger ledger,
+    required GlobalCurrencyExpensePlan plan,
+  }) async {
+    final currentUserId = ref.read(currentUserProvider)?.id;
+    if (currentUserId == null || currentExpense.createdBy != currentUserId) {
+      return Result.failure(Exception('경비를 찾을 수 없습니다.'));
+    }
+    if (plan.isDraft) {
+      return Result.failure(Exception('확정된 경비의 환율을 비울 수 없습니다.'));
+    }
+    if (ledger.expenseId != expenseId) {
+      return Result.failure(Exception('통화 원장을 확인할 수 없습니다.'));
+    }
+    final result = await ref
+        .read(currencyRepositoryProvider)
+        .updateExpenseV2Amounts(
+          ExpenseV2Update(
+            expenseId: expenseId,
+            originalAmountMinor: plan.originalAmountMinor,
+            originalCurrency: plan.originalCurrency,
+            baseAmountMinor: plan.baseAmountMinor!,
+            fx: plan.fx!,
+            participantIds: plan.participantIds,
+            participantAmountsMinor: plan.participantAmountsMinor,
+          ),
+        );
+    return result.when(
+      success: (_) async {
+        await _refreshAllCurrencyState();
+        return const Result.success(null);
+      },
+      failure: Result.failure,
     );
   }
 
@@ -267,7 +367,19 @@ class ExpensesViewModel
         .read(currentUserTripWorkspaceProvider(tripId).notifier)
         .loadWorkspace(tripId, includePhotos: false);
   }
+
+  Future<void> _refreshAllCurrencyState() async {
+    ref.invalidate(tripCurrencyLedgersProvider(tripId));
+    ref.invalidate(tripCurrencyDraftsProvider(tripId));
+    ref.invalidate(tripCurrencySummaryProvider(tripId));
+    await _refreshWorkspace();
+  }
 }
+
+ExpenseUsageType _globalUsageType(ExpenseUsage usage) =>
+    usage == ExpenseUsage.shared
+        ? ExpenseUsageType.shared
+        : ExpenseUsageType.individual;
 
 final expensesViewModelProvider = NotifierProvider.family<
   ExpensesViewModel,

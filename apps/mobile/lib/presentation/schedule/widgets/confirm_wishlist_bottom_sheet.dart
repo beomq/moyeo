@@ -8,6 +8,7 @@ import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
 class ConfirmWishlistBottomSheet extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -85,7 +86,7 @@ class _ConfirmWishlistBottomSheetState
     final confirmedSchedules =
         widget.workspace.schedules
             .where(
-              (s) => s.status == 'confirmed' && s.startAt.startsWith(dateStr),
+              (s) => s.status == 'confirmed' && scheduleDateKey(s) == dateStr,
             )
             .toList();
     final nextOrder =

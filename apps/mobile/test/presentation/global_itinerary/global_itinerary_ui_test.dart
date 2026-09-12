@@ -1,0 +1,825 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/global_destination.dart';
+import 'package:moyeo/data/models/global_schedule.dart';
+import 'package:moyeo/data/models/trip_stop.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/global_itinerary/contextual_place_search_controller.dart';
+import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
+import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
+import 'package:moyeo/presentation/global_itinerary/partial_attendance_controller.dart';
+import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
+import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_search_sheet.dart';
+import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  testWidgets('renders undated, all-day, and one cross-stop movement once', (
+    tester,
+  ) async {
+    final gateway = _gateway(
+      stops: [_stop('zurich', 0, '취리히'), _stop('milan', 1, '밀라노')],
+      schedules: [
+        _schedule(
+          id: 'all-day',
+          title: '박물관',
+          date: '2026-06-04',
+          stopId: 'milan',
+        ),
+        _schedule(id: 'undated', title: '날짜 없는 후보', status: 'wishlist'),
+        _schedule(
+          id: 'transfer',
+          title: '취리히에서 밀라노 이동',
+          date: '2026-06-04',
+          time: '13:10',
+          departure: 'zurich',
+          arrival: 'milan',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: const GlobalItineraryScreen(tripId: 'trip'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('날짜 미정'), findsWidgets);
+    expect(find.text('밀라노 · 종일'), findsOneWidget);
+    expect(find.text('취리히에서 밀라노 이동'), findsOneWidget);
+    expect(find.text('전체 일정'), findsWidgets);
+    expect(find.text('모든 종류'), findsOneWidget);
+  });
+
+  testWidgets('renders global itinerary at 320, 390 dark, and 430 widths', (
+    tester,
+  ) async {
+    final gateway = _gateway(
+      stops: [_stop('zurich', 0, '취리히'), _stop('milan', 1, '밀라노')],
+      schedules: [
+        _schedule(
+          id: 'all-day',
+          title: '두오모와 오래 걷는 일정 이름',
+          date: '2026-06-04',
+          stopId: 'milan',
+        ),
+        _schedule(
+          id: 'transfer',
+          title: '취리히에서 밀라노 이동',
+          date: '2026-06-04',
+          time: '13:10',
+          departure: 'zurich',
+          arrival: 'milan',
+        ),
+        _schedule(id: 'undated', title: '날짜 미정 후보', status: 'wishlist'),
+      ],
+    );
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+
+    for (final variant in const [
+      (320.0, Brightness.light, '320_light'),
+      (390.0, Brightness.dark, '390_dark'),
+      (430.0, Brightness.light, '430_light'),
+    ]) {
+      tester.view.physicalSize = Size(variant.$1, 844);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            globalItineraryGatewayProvider.overrideWithValue(gateway),
+            currentUserProvider.overrideWithValue(null),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            darkTheme: darkTheme,
+            themeMode:
+                variant.$2 == Brightness.dark
+                    ? ThemeMode.dark
+                    : ThemeMode.light,
+            home: const GlobalItineraryScreen(tripId: 'trip'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(GlobalItineraryScreen),
+        matchesGoldenFile('goldens/global_itinerary_${variant.$3}.png'),
+      );
+    }
+  });
+
+  testWidgets(
+    'context editor preserves an undated schedule without an instant',
+    (tester) async {
+      ScheduleContextValue? saved;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: lightTheme,
+            home: Scaffold(
+              body: ScheduleContextEditor(
+                schedule: _schedule(
+                  id: 'undated',
+                  title: '후보',
+                  stopId: 'milan',
+                ),
+                stops: [_stop('milan', 0, '밀라노')],
+                onSave: (value) => saved = value,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('변경 저장'));
+      await tester.pump();
+
+      expect(saved, isNotNull);
+      expect(saved!.localStartDate, isNull);
+      expect(saved!.localStartTime, isNull);
+      expect(saved!.timezone, 'Europe/Rome');
+      expect(saved!.localEndDate, isNull);
+      expect(saved!.localEndTime, isNull);
+      expect(saved!.endTimezone, 'Europe/Rome');
+    },
+  );
+
+  testWidgets(
+    'context editor preserves departure and arrival zones while undated',
+    (tester) async {
+      ScheduleContextValue? saved;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: lightTheme,
+            home: Scaffold(
+              body: ScheduleContextEditor(
+                schedule: _schedule(
+                  id: 'movement',
+                  title: '이동',
+                  departure: 'zurich',
+                  arrival: 'milan',
+                ),
+                stops: [_stop('zurich', 0, '취리히'), _stop('milan', 1, '밀라노')],
+                onSave: (value) => saved = value,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('변경 저장'));
+      await tester.pump();
+
+      expect(saved, isNotNull);
+      expect(saved!.localStartDate, isNull);
+      expect(saved!.localStartTime, isNull);
+      expect(saved!.timezone, 'Europe/Zurich');
+      expect(saved!.localEndDate, isNull);
+      expect(saved!.localEndTime, isNull);
+      expect(saved!.endTimezone, 'Europe/Rome');
+    },
+  );
+
+  testWidgets('search retains Stop context and makes global search explicit', (
+    tester,
+  ) async {
+    final contexts = <GoogleSearchContext>[];
+    final gateway = _gateway(
+      stops: [_stop('milan', 0, '밀라노')],
+      schedules: const [],
+      onSearch: (context) {
+        contexts.add(context);
+        return const Result.success(<GooglePlaceSearchResult>[]);
+      },
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: Scaffold(
+            body: ContextualPlaceSearchSheet(
+              tripId: 'trip',
+              stops: [_stop('milan', 0, '밀라노')],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const Key('contextual-place-query')),
+      '두오모',
+    );
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('전역 검색'));
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+
+    expect(contexts, hasLength(2));
+    expect(contexts.first.tripId, 'trip');
+    expect(contexts.first.stopId, 'milan');
+    expect(contexts.first.cityId, 'city-milan');
+    expect(contexts.last.tripId, 'trip');
+    expect(contexts.last.stopId, isNull);
+    expect(contexts.last.cityId, isNull);
+  });
+
+  test(
+    'manual wishlist save retains caller UUID and stays safely unassigned',
+    () async {
+      final gateway = _gateway(
+        stops: [_stop('milan', 0, '밀라노')],
+        schedules: const [],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(
+        globalItineraryControllerProvider('trip').notifier,
+      );
+      await notifier.load();
+
+      final result = await notifier.addWishlistPlace(
+        scheduleId: 'caller-retained-id',
+        place: null,
+        title: '직접 입력 장소',
+        stopId: null,
+      );
+
+      expect(result, isA<Success<void, Exception>>());
+      final saved =
+          container
+              .read(globalItineraryControllerProvider('trip'))
+              .schedules
+              .single;
+      expect(saved.id, 'caller-retained-id');
+      expect(saved.stopId, isNull);
+      expect(saved.localStartDate, isNull);
+      expect(saved.localStartTime, isNull);
+      expect(saved.timezone, isNull);
+    },
+  );
+
+  test(
+    'global place save forwards null destination and explicit zero coordinates',
+    () async {
+      String? destination = 'not-called';
+      double? latitude;
+      double? longitude;
+      final gateway = _gateway(
+        stops: [_stop('milan', 0, '밀라노')],
+        schedules: const [],
+        onPlaceCreate: (lat, lng, destinationId) {
+          latitude = lat;
+          longitude = lng;
+          destination = destinationId;
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(
+        globalItineraryControllerProvider('trip').notifier,
+      );
+      await notifier.load();
+
+      final result = await notifier.addWishlistPlace(
+        scheduleId: 'global-result-id',
+        place: const GooglePlaceSearchResult(
+          name: 'Null Island marker',
+          address: 'Explicit provider result',
+          latitude: 0,
+          longitude: 0,
+          category: 'landmark',
+          coverImage: '',
+          photoName: null,
+          photoUrl: null,
+          provider: 'google',
+          providerPlaceId: 'provider-place',
+          countryIso2: null,
+          admin1Name: null,
+          cityName: null,
+          searchContext: null,
+        ),
+        title: 'Null Island marker',
+        stopId: null,
+      );
+
+      expect(result, isA<Success<void, Exception>>());
+      expect(destination, isNull);
+      expect(latitude, 0);
+      expect(longitude, 0);
+    },
+  );
+
+  test(
+    'search ignores an older response after a newer scope request',
+    () async {
+      final requests =
+          <Completer<Result<List<GooglePlaceSearchResult>, Exception>>>[];
+      final gateway = _gateway(
+        stops: [_stop('milan', 0, '밀라노')],
+        schedules: const [],
+        onSearch: (_) {
+          final request =
+              Completer<Result<List<GooglePlaceSearchResult>, Exception>>();
+          requests.add(request);
+          return request.future;
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+      final args = ContextualPlaceSearchArgs(
+        tripId: 'trip',
+        stops: [_stop('milan', 0, '밀라노')],
+      );
+      final provider = contextualPlaceSearchControllerProvider(args);
+      final subscription = container.listen(provider, (_, __) {});
+      addTearDown(subscription.close);
+      final notifier = container.read(provider.notifier);
+
+      final older = notifier.search('older');
+      expect(requests, hasLength(1));
+      final newer = notifier.search('newer');
+      expect(requests, hasLength(2));
+      requests[1].complete(Result.success([_placeResult('newer')]));
+      await newer;
+      requests[0].complete(Result.success([_placeResult('older')]));
+      await older;
+
+      expect(
+        container
+            .read(contextualPlaceSearchControllerProvider(args))
+            .results
+            .single
+            .name,
+        'newer',
+      );
+    },
+  );
+
+  test('search state invalidates when the active account changes', () async {
+    final account = StateProvider<User?>((_) => null);
+    final gateway = _gateway(
+      stops: [_stop('milan', 0, '밀라노')],
+      schedules: const [],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        globalItineraryGatewayProvider.overrideWithValue(gateway),
+        currentUserProvider.overrideWith((ref) => ref.watch(account)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final args = ContextualPlaceSearchArgs(
+      tripId: 'trip',
+      stops: [_stop('milan', 0, '밀라노')],
+    );
+    final provider = contextualPlaceSearchControllerProvider(args);
+    final subscription = container.listen(provider, (_, __) {});
+    addTearDown(subscription.close);
+    container.read(provider.notifier).selectGlobal();
+    expect(container.read(provider).global, isTrue);
+
+    container.read(account.notifier).state = const User(
+      id: 'next-account',
+      appMetadata: <String, dynamic>{},
+      userMetadata: <String, dynamic>{},
+      aud: 'authenticated',
+      createdAt: '2026-09-12T00:00:00Z',
+    );
+    await container.pump();
+
+    expect(container.read(provider).global, isFalse);
+    expect(container.read(provider).stopId, 'milan');
+  });
+
+  test('disposed search controller ignores its pending response', () async {
+    final request =
+        Completer<Result<List<GooglePlaceSearchResult>, Exception>>();
+    final gateway = _gateway(
+      stops: [_stop('milan', 0, '밀라노')],
+      schedules: const [],
+      onSearch: (_) => request.future,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        globalItineraryGatewayProvider.overrideWithValue(gateway),
+        currentUserProvider.overrideWithValue(null),
+      ],
+    );
+    addTearDown(container.dispose);
+    final args = ContextualPlaceSearchArgs(
+      tripId: 'trip',
+      stops: [_stop('milan', 0, '밀라노')],
+    );
+    final provider = contextualPlaceSearchControllerProvider(args);
+    final subscription = container.listen(provider, (_, __) {});
+    final pending = container.read(provider.notifier).search('pending');
+
+    subscription.close();
+    await container.pump();
+    request.complete(Result.success([_placeResult('late')]));
+
+    await expectLater(pending, completes);
+  });
+
+  test('outside-scope result requires review and saves unassigned', () async {
+    String? savedStopId = 'not-saved';
+    final gateway = _gateway(
+      stops: [_stop('milan', 0, '밀라노')],
+      schedules: const [],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        globalItineraryGatewayProvider.overrideWithValue(gateway),
+        currentUserProvider.overrideWithValue(null),
+      ],
+    );
+    addTearDown(container.dispose);
+    final args = ContextualPlaceSearchArgs(
+      tripId: 'trip',
+      stops: [_stop('milan', 0, '밀라노')],
+      onPlaceSelected: (place, stopId) async {
+        savedStopId = stopId;
+        return const Result.success(null);
+      },
+    );
+    final provider = contextualPlaceSearchControllerProvider(args);
+    final subscription = container.listen(provider, (_, __) {});
+    addTearDown(subscription.close);
+    final notifier = container.read(provider.notifier);
+    final outside = _placeResult('로마', cityId: 'city-rome');
+
+    expect(await notifier.select(outside), isFalse);
+    expect(savedStopId, 'not-saved');
+    expect(
+      container
+          .read(contextualPlaceSearchControllerProvider(args))
+          .pendingUnassigned,
+      outside,
+    );
+
+    expect(await notifier.confirmUnassigned(), isTrue);
+    expect(savedStopId, isNull);
+  });
+
+  test(
+    'attendance writes exact local bounds and only changed event rows',
+    () async {
+      String? writtenStop;
+      String? joinDate;
+      String? joinTime;
+      final events = <String, String>{};
+      final gateway = _gateway(
+        stops: [_stop('milan', 0, '밀라노')],
+        schedules: [
+          _schedule(
+            id: 'dinner',
+            title: '저녁',
+            date: '2026-06-04',
+            time: '19:30',
+            stopId: 'milan',
+          ),
+        ],
+        setStopAttendance: ({
+          required stopId,
+          required status,
+          required joinLocalDate,
+          required joinLocalTime,
+          required leaveLocalDate,
+          required leaveLocalTime,
+          required timezone,
+        }) async {
+          writtenStop = stopId;
+          joinDate = joinLocalDate;
+          joinTime = joinLocalTime;
+          return Result.success(
+            StopAttendance(
+              stopId: stopId,
+              userId: 'self',
+              status: status,
+              joinLocalDate: joinLocalDate,
+              joinLocalTime: joinLocalTime,
+              leaveLocalDate: leaveLocalDate,
+              leaveLocalTime: leaveLocalTime,
+              timezone: timezone,
+              updatedAt: 'now',
+            ),
+          );
+        },
+        setScheduleAttendance: ({required scheduleId, required status}) async {
+          events[scheduleId] = status;
+          return Result.success(
+            ScheduleAttendance(
+              scheduleId: scheduleId,
+              userId: 'self',
+              status: status,
+              updatedAt: 'now',
+            ),
+          );
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(
+        partialAttendanceControllerProvider('trip').notifier,
+      );
+      await notifier.load();
+
+      final result = await notifier.saveMyAttendance(
+        userId: 'self',
+        stopId: 'milan',
+        status: 'attending',
+        joinLocalDate: '2026-06-04',
+        joinLocalTime: '18:00',
+        leaveLocalDate: '2026-06-07',
+        leaveLocalTime: '09:15',
+        timezone: 'Europe/Rome',
+        changedEvents: const {'dinner': 'attending'},
+      );
+
+      expect(result, isA<Success<void, Exception>>());
+      expect(writtenStop, 'milan');
+      expect(joinDate, '2026-06-04');
+      expect(joinTime, '18:00');
+      expect(events, const {'dinner': 'attending'});
+    },
+  );
+}
+
+GlobalItineraryGateway _gateway({
+  required List<TripStop> stops,
+  required List<GlobalSchedule> schedules,
+  FutureOr<Result<List<GooglePlaceSearchResult>, Exception>> Function(
+    GoogleSearchContext context,
+  )?
+  onSearch,
+  Future<Result<StopAttendance, Exception>> Function({
+    required String stopId,
+    required String status,
+    required String? joinLocalDate,
+    required String? joinLocalTime,
+    required String? leaveLocalDate,
+    required String? leaveLocalTime,
+    required String? timezone,
+  })?
+  setStopAttendance,
+  Future<Result<ScheduleAttendance, Exception>> Function({
+    required String scheduleId,
+    required String status,
+  })?
+  setScheduleAttendance,
+  void Function(double latitude, double longitude, String? destinationId)?
+  onPlaceCreate,
+}) => GlobalItineraryGateway(
+  listStops: (_) async => Result.success(stops),
+  listSchedules: (_) async => Result.success(schedules),
+  createSchedule:
+      ({
+        required scheduleId,
+        required tripId,
+        required title,
+        required description,
+        required sortOrder,
+        required status,
+        required placeId,
+        stopId,
+        departureStopId,
+        arrivalStopId,
+        required localStartDate,
+        required localStartTime,
+        required timezone,
+        required localEndDate,
+        required localEndTime,
+        required endTimezone,
+      }) async => Result.success(
+        _schedule(
+          id: scheduleId,
+          title: title,
+          status: status,
+          date: localStartDate,
+          time: localStartTime,
+          stopId: stopId,
+          departure: departureStopId,
+          arrival: arrivalStopId,
+        ),
+      ),
+  createPlace: ({
+    required tripId,
+    required name,
+    required address,
+    required latitude,
+    required longitude,
+    required category,
+    required memo,
+    required destinationId,
+    required provider,
+    required providerPlaceId,
+  }) async {
+    onPlaceCreate?.call(latitude, longitude, destinationId);
+    return Result.success(
+      GlobalPlace(
+        id: 'place',
+        tripId: tripId,
+        name: name,
+        address: address,
+        latitude: latitude,
+        longitude: longitude,
+        category: category,
+        memo: memo,
+        review: null,
+        createdBy: 'self',
+        createdAt: 'now',
+        updatedAt: 'now',
+        destinationId: destinationId,
+        provider: provider,
+        providerPlaceId: providerPlaceId,
+      ),
+    );
+  },
+  saveScheduleContext:
+      ({
+        required scheduleId,
+        required tripId,
+        stopId,
+        departureStopId,
+        arrivalStopId,
+        required localStartDate,
+        required localStartTime,
+        required timezone,
+        required localEndDate,
+        required localEndTime,
+        required endTimezone,
+        required status,
+      }) async =>
+          Result.success(schedules.firstWhere((item) => item.id == scheduleId)),
+  searchGooglePlaces:
+      ({
+        required query,
+        maxResultCount = 5,
+        searchKind = 'place',
+        required context,
+      }) async => await onSearch?.call(context) ?? const Result.success([]),
+  listStopAttendance: (_) async => const Result.success([]),
+  setMyStopAttendance:
+      setStopAttendance ??
+      ({
+        required stopId,
+        required status,
+        required joinLocalDate,
+        required joinLocalTime,
+        required leaveLocalDate,
+        required leaveLocalTime,
+        required timezone,
+      }) async => Result.success(
+        StopAttendance(
+          stopId: stopId,
+          userId: 'self',
+          status: status,
+          joinLocalDate: joinLocalDate,
+          joinLocalTime: joinLocalTime,
+          leaveLocalDate: leaveLocalDate,
+          leaveLocalTime: leaveLocalTime,
+          timezone: timezone,
+          updatedAt: 'now',
+        ),
+      ),
+  listScheduleAttendance: (_) async => const Result.success([]),
+  setMyScheduleAttendance:
+      setScheduleAttendance ??
+      ({required scheduleId, required status}) async => Result.success(
+        ScheduleAttendance(
+          scheduleId: scheduleId,
+          userId: 'self',
+          status: status,
+          updatedAt: 'now',
+        ),
+      ),
+);
+
+TripStop _stop(String id, int position, String city) => TripStop(
+  id: id,
+  tripId: 'trip',
+  destinationId: 'destination-$id',
+  position: position,
+  localStartDate: '2026-06-04',
+  localEndDate: '2026-06-07',
+  timezone: id == 'milan' ? 'Europe/Rome' : 'Europe/Zurich',
+  visitKind: 'planned',
+  createdBy: 'self',
+  createdAt: 'now',
+  updatedAt: 'now',
+  destination: DestinationIdentity(
+    id: 'destination-$id',
+    scope: 'city',
+    cityId: 'city-$id',
+    countryIso2: id == 'milan' ? 'IT' : 'CH',
+    admin1Code: null,
+    admin1Name: null,
+    cityName: city,
+    latitude: null,
+    longitude: null,
+    timezone: id == 'milan' ? 'Europe/Rome' : 'Europe/Zurich',
+    resolutionSource: 'catalog',
+    providerPlaceId: null,
+    rawLabel: null,
+    confirmedBy: 'self',
+    confirmedAt: 'now',
+  ),
+);
+
+GooglePlaceSearchResult _placeResult(String name, {String? cityId}) =>
+    GooglePlaceSearchResult(
+      name: name,
+      address: 'address',
+      latitude: 1,
+      longitude: 2,
+      category: 'landmark',
+      coverImage: '',
+      photoName: null,
+      photoUrl: null,
+      provider: 'google',
+      providerPlaceId: 'provider-$name',
+      countryIso2: null,
+      admin1Name: null,
+      cityName: null,
+      searchContext: GoogleSearchContext(
+        tripId: 'trip',
+        stopId: null,
+        cityId: cityId,
+      ),
+    );
+
+GlobalSchedule _schedule({
+  required String id,
+  required String title,
+  String status = 'confirmed',
+  String? date,
+  String? time,
+  String? stopId,
+  String? departure,
+  String? arrival,
+}) => GlobalSchedule(
+  id: id,
+  tripId: 'trip',
+  placeId: null,
+  title: title,
+  description: '{"memo":"kept","category":"관광"}',
+  startAt: null,
+  endAt: null,
+  sortOrder: 1,
+  createdBy: 'self',
+  createdAt: 'now',
+  updatedAt: 'now',
+  status: status,
+  stopId: stopId,
+  departureStopId: departure,
+  arrivalStopId: arrival,
+  localStartDate: date,
+  localStartTime: time,
+  timezone: date == null ? null : 'Europe/Rome',
+  localEndDate: null,
+  localEndTime: null,
+  endTimezone: null,
+  votes: const [],
+);

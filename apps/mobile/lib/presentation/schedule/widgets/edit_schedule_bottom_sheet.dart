@@ -9,6 +9,7 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
 class EditScheduleBottomSheet extends ConsumerStatefulWidget {
   final String tripId;
@@ -53,8 +54,8 @@ class _EditScheduleBottomSheetState
   late final TextEditingController _descController;
   String? _selectedPlaceId;
   TimeOfDay? _pickedTime;
-  late String _dayStr;
-  late String _originalTime;
+  String? _dayStr;
+  String? _originalTime;
   late String _timeDisplay;
   bool _isSubmitting = false;
 
@@ -65,24 +66,12 @@ class _EditScheduleBottomSheetState
     _titleController = TextEditingController(text: widget.schedule.title);
     _descController = TextEditingController(text: meta.memo);
     _selectedPlaceId = widget.schedule.placeId;
-    try {
-      final kst = DateTime.parse(
-        widget.schedule.startAt,
-      ).toUtc().add(const Duration(hours: 9));
-      final year = kst.year.toString();
-      final month = kst.month.toString().padLeft(2, '0');
-      final day = kst.day.toString().padLeft(2, '0');
-      _dayStr = '$year-$month-$day';
-      _originalTime =
-          '${kst.hour.toString().padLeft(2, '0')}:${kst.minute.toString().padLeft(2, '0')}';
-    } catch (_) {
-      _dayStr = widget.schedule.startAt.substring(0, 10);
-      _originalTime =
-          widget.schedule.startAt.length >= 16
-              ? widget.schedule.startAt.substring(11, 16)
-              : '00:00';
-    }
-    _timeDisplay = _originalTime;
+    final dateKey = scheduleDateKey(widget.schedule);
+    _dayStr = dateKey == undatedScheduleDateKey ? null : dateKey;
+    final label = scheduleTimeLabel(widget.schedule);
+    _originalTime =
+        label == '날짜 미정' || label == '종일' || label == '시간 미정' ? null : label;
+    _timeDisplay = label;
   }
 
   @override
@@ -111,13 +100,21 @@ class _EditScheduleBottomSheetState
   Future<void> _updateSchedule({
     required String id,
     required String title,
-    required String timeStr,
+    required String? timeStr,
     required String description,
-    required String dayStr,
+    required String? dayStr,
     required String? placeId,
   }) async {
     setState(() => _isSubmitting = true);
-    final startAt = "${dayStr}T$timeStr:00+09:00";
+    final legacyStartAt = widget.schedule.startAt;
+    final startAt =
+        widget.schedule.localStartDate == null &&
+                legacyStartAt != null &&
+                legacyStartAt.length >= 16 &&
+                dayStr != null &&
+                timeStr != null
+            ? '$dayStr${legacyStartAt[10]}$timeStr${legacyStartAt.substring(16)}'
+            : null;
     final tripRepo = sl<TripRepository>();
 
     final result = await tripRepo.updateSchedule(
@@ -149,7 +146,7 @@ class _EditScheduleBottomSheetState
         }
       },
     );
-    setState(() => _isSubmitting = false);
+    if (mounted) setState(() => _isSubmitting = false);
   }
 
   InputDecoration _fieldDeco({String? label, Widget? suffixIcon}) {
@@ -285,32 +282,43 @@ class _EditScheduleBottomSheetState
             ),
             Gaps.h14,
             InkWell(
-              onTap: () async {
-                final time = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay.now(),
-                  builder: (context, child) {
-                    return Theme(
-                      data: Theme.of(context).copyWith(
-                        colorScheme: ColorScheme.light(
-                          primary: AppColors.primary,
-                          onPrimary: Colors.white,
-                          onSurface: colors.textPrimary,
-                          surface: colors.surface,
-                        ),
-                      ),
-                      child: child!,
-                    );
-                  },
-                );
-                if (time != null) {
-                  setState(() {
-                    _pickedTime = time;
-                    _timeDisplay =
-                        "${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}";
-                  });
-                }
-              },
+              onTap:
+                  widget.schedule.localStartDate != null || _dayStr == null
+                      ? null
+                      : () async {
+                        final parts = _originalTime?.split(':');
+                        final initialHour =
+                            parts == null ? null : int.tryParse(parts.first);
+                        final initialMinute =
+                            parts == null ? null : int.tryParse(parts.last);
+                        final time = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay(
+                            hour: initialHour ?? 12,
+                            minute: initialMinute ?? 0,
+                          ),
+                          builder: (context, child) {
+                            return Theme(
+                              data: Theme.of(context).copyWith(
+                                colorScheme: ColorScheme.light(
+                                  primary: AppColors.primary,
+                                  onPrimary: Colors.white,
+                                  onSurface: colors.textPrimary,
+                                  surface: colors.surface,
+                                ),
+                              ),
+                              child: child!,
+                            );
+                          },
+                        );
+                        if (time != null) {
+                          setState(() {
+                            _pickedTime = time;
+                            _timeDisplay =
+                                "${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}";
+                          });
+                        }
+                      },
               borderRadius: AppDecorations.borderLarge,
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -358,7 +366,7 @@ class _EditScheduleBottomSheetState
                   ),
                   onPressed: () async {
                     if (_titleController.text.trim().isEmpty) return;
-                    String formattedTime = _originalTime;
+                    String? formattedTime = _originalTime;
                     if (_pickedTime != null) {
                       formattedTime =
                           "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}";

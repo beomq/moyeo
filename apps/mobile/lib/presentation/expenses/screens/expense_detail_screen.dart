@@ -7,15 +7,18 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/core/util/currency_util.dart';
+import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/core/util/settlement_helper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/currency_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_detail_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_member_card.dart';
+import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
 class ExpenseDetailScreen extends ConsumerWidget {
   final String tripId;
@@ -122,6 +125,13 @@ class ExpenseDetailScreen extends ConsumerWidget {
     final detailKey = ExpenseDetailKey(tripId: tripId, expenseId: expenseId);
     final detailState = ref.watch(expenseDetailViewModelProvider(detailKey));
     final detail = ref.read(expenseDetailViewModelProvider(detailKey).notifier);
+    final catalog =
+        currencyDataOrNull(ref.watch(currencyCatalogProvider)) ??
+        const <CurrencyCatalogEntry>[];
+    final ledgers = currencyDataOrNull(
+      ref.watch(tripCurrencyLedgersProvider(tripId)),
+    );
+    final currencyLedgerLookupComplete = ledgers != null;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -196,6 +206,18 @@ class ExpenseDetailScreen extends ConsumerWidget {
           }
 
           final baseCurrency = workspace.trip.baseCurrency;
+          final currencyLedger =
+              ledgers
+                  ?.where((ledger) => ledger.expenseId == expense.id)
+                  .firstOrNull;
+          final canUseLegacySplitEditor =
+              currencyLedgerLookupComplete && currencyLedger == null;
+          int exponent(String currency) =>
+              catalog
+                  .where((entry) => entry.code == currency)
+                  .firstOrNull
+                  ?.exponent ??
+              2;
           final splitResult = calculateExpenseSplits(
             expense: expense,
             members: workspace.members,
@@ -268,10 +290,18 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                     maxWidth: metrics.paddedContentWidth,
                                   ),
                                   child: Text(
-                                    CurrencyUtil.formatAmount(
-                                      expense.totalAmount,
-                                      expense.currency,
-                                    ),
+                                    currencyLedger == null
+                                        ? CurrencyUtil.formatAmount(
+                                          expense.totalAmount,
+                                          expense.currency,
+                                        )
+                                        : formatMinorAmount(
+                                          currencyLedger.originalAmountMinor,
+                                          currencyLedger.originalCurrency,
+                                          exponent(
+                                            currencyLedger.originalCurrency,
+                                          ),
+                                        ),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTextStyles.titleLarge.copyWith(
@@ -281,16 +311,46 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                                if (expense.currency != baseCurrency)
+                                if (currencyLedger != null)
                                   Text(
-                                    '≈ ${CurrencyUtil.formatAmount(expense.amountBase, baseCurrency)}',
+                                    formatMinorAmount(
+                                      currencyLedger.baseAmountMinor,
+                                      currencyLedger.baseCurrency,
+                                      exponent(currencyLedger.baseCurrency),
+                                    ),
                                     style: AppTextStyles.bodySmall.copyWith(
                                       color:
                                           AppColors.of(context).textSecondary,
                                     ),
+                                  )
+                                else if (expense.currency != baseCurrency)
+                                  Text(
+                                    currencyLedgerLookupComplete
+                                        ? '이전 기록 · 기준 금액 수동 검토 필요'
+                                        : '≈ ${CurrencyUtil.formatAmount(expense.amountBase, baseCurrency)}',
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color:
+                                          currencyLedgerLookupComplete
+                                              ? AppColors.of(context).warning
+                                              : AppColors.of(
+                                                context,
+                                              ).textSecondary,
+                                    ),
                                   ),
                               ],
                             ),
+                            if (currencyLedger != null) ...[
+                              Gaps.h8,
+                              Text(
+                                fxProvenanceLabel(currencyLedger.fx),
+                                style: AppTextStyles.caption.copyWith(
+                                  color:
+                                      currencyLedger.fx.kind == FxKind.reference
+                                          ? colors.textSecondary
+                                          : colors.warning,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -349,7 +409,8 @@ class ExpenseDetailScreen extends ConsumerWidget {
                               color: AppColors.of(context).textPrimary,
                             ),
                           ),
-                          if (isExpenseSettleable(expense) &&
+                          if (canUseLegacySplitEditor &&
+                              isExpenseSettleable(expense) &&
                               expense.paymentType == 'personal')
                             TextButton.icon(
                               onPressed:
@@ -378,7 +439,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
                       ),
                       Gaps.h12,
 
-                      if (detailState.isEditingSplit)
+                      if (canUseLegacySplitEditor && detailState.isEditingSplit)
                         ExpenseSplitEditor(
                           expense: expense,
                           workspace: workspace,
@@ -417,7 +478,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
                               ],
                             ),
                           )
-                        else if (splits.isEmpty)
+                        else if (splits.isEmpty && canUseLegacySplitEditor)
                           Container(
                             padding: AppSpacing.all20,
                             decoration: BoxDecoration(

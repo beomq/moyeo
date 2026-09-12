@@ -261,10 +261,10 @@ void main() {
     },
   );
 
-  test('scheduleTimeLabel treats midnight as unspecified time', () {
+  test('scheduleTimeLabel preserves midnight as a real local time', () {
     expect(
       scheduleTimeLabel(scheduleWithStartAt('2026-07-10T00:00:00+09:00')),
-      '',
+      '00:00',
     );
     expect(
       scheduleTimeLabel(scheduleWithStartAt('2026-07-10T14:05:00+09:00')),

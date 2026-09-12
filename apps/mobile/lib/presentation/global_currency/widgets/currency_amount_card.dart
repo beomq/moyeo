@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:moyeo/core/theme/app_component_themes.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/models/global_currency_models.dart';
+import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
+
+class CurrencyAmountCard extends StatelessWidget {
+  const CurrencyAmountCard({
+    super.key,
+    required this.title,
+    required this.originalAmountMinor,
+    required this.originalCurrency,
+    required this.originalExponent,
+    required this.baseAmountMinor,
+    required this.baseCurrency,
+    required this.baseExponent,
+    required this.fx,
+    this.subtitle,
+    this.onTap,
+  });
+
+  final String title;
+  final BigInt originalAmountMinor;
+  final String originalCurrency;
+  final int originalExponent;
+  final BigInt baseAmountMinor;
+  final String baseCurrency;
+  final int baseExponent;
+  final FxSnapshot fx;
+  final String? subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final content = Padding(
+      padding: AppSpacing.all16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Gaps.h8,
+          Text(
+            formatMinorAmount(
+              originalAmountMinor,
+              originalCurrency,
+              originalExponent,
+            ),
+            style: AppTextStyles.titleMedium.copyWith(
+              color: colors.textPrimary,
+            ),
+          ),
+          Gaps.h4,
+          Text(
+            '$originalCurrency 1 = $baseCurrency ${fx.rate}',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+          Gaps.h4,
+          Text(
+            formatMinorAmount(baseAmountMinor, baseCurrency, baseExponent),
+            style: AppTextStyles.bodySmall.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Gaps.h4,
+          Text(
+            subtitle ?? fxProvenanceLabel(fx),
+            style: AppTextStyles.caption.copyWith(
+              color:
+                  fx.kind == FxKind.reference
+                      ? colors.textSecondary
+                      : colors.warning,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppComponentThemes.radiusCard),
+        border: Border.all(color: colors.border),
+      ),
+      child:
+          onTap == null
+              ? content
+              : Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(
+                    AppComponentThemes.radiusCard,
+                  ),
+                  onTap: onTap,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: content,
+                  ),
+                ),
+              ),
+    );
+  }
+}

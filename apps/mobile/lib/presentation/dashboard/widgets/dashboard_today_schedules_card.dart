@@ -3,6 +3,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../common_widgets/place_photo_image.dart';
+import '../viewmodels/today_schedule_projection.dart';
 
 class DashboardTodaySchedulesCard extends StatelessWidget {
   final TripWorkspace workspace;
@@ -89,15 +90,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
 
-    final todaySchedules =
-        workspace.schedules
-            .where(
-              (item) =>
-                  item.status == 'confirmed' &&
-                  item.startAt.startsWith(todayStr),
-            )
-            .toList()
-          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final todaySchedules = projectTodaySchedules(workspace, now: today);
 
     final bool isBeforeTrip = todayStr.compareTo(workspace.trip.startDate) < 0;
 
@@ -207,16 +200,9 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               itemCount: todaySchedules.length > 5 ? 5 : todaySchedules.length,
               itemBuilder: (context, index) {
-                final item = todaySchedules[index];
-                String timeStr = "시간 미정";
-                try {
-                  if (item.startAt.length >= 16) {
-                    final parsed = DateTime.parse(item.startAt);
-                    timeStr =
-                        "${parsed.hour.toString().padLeft(2, '0')}:${parsed.minute.toString().padLeft(2, '0')}";
-                    if (timeStr == "00:00") timeStr = "시간 미정";
-                  }
-                } catch (_) {}
+                final entry = todaySchedules[index];
+                final item = entry.schedule;
+                final timeStr = entry.timeLabel;
 
                 final place = _placeFor(item);
                 String placeCoverRef = '';
@@ -232,12 +218,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                   }
                 }
 
-                int dayNum = 1;
-                try {
-                  final start = DateTime.parse(workspace.trip.startDate);
-                  final current = DateTime.parse(item.startAt.substring(0, 10));
-                  dayNum = current.difference(start).inDays + 1;
-                } catch (_) {}
+                final dayNum = entry.dayNumber;
 
                 final categorySuffix =
                     place != null
@@ -310,6 +291,17 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                                 color: colors.textPrimary,
                               ),
                             ),
+                            if (item.timezone case final timezone?) ...[
+                              Gaps.h4,
+                              Text(
+                                timezone,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   test(
     'materializes only client-safe defines for a normal development launch',
@@ -19,7 +21,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_fixture_key
 SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
 ''');
 
-      final result = await Process.run('.fvm/flutter_sdk/bin/dart', <String>[
+      final result = await Process.run(flutterDartExecutable, <String>[
         'scripts/dev/materialize_client_config.dart',
         '--source',
         source.path,
@@ -61,7 +63,7 @@ KAKAO_NATIVE_APP_KEY=fixtureNativeKey
 SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
 ''');
 
-      final result = await Process.run('.fvm/flutter_sdk/bin/dart', <String>[
+      final result = await Process.run(flutterDartExecutable, <String>[
         'scripts/dev/materialize_ios_kakao_config.dart',
         '--source',
         source.path,
@@ -91,7 +93,7 @@ SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
     );
 
     final result = await Process.run(
-      '.fvm/flutter_sdk/bin/dart',
+      flutterDartExecutable,
       <String>[
         'scripts/dev/materialize_ios_kakao_config.dart',
         '--source',
@@ -117,7 +119,7 @@ SUPABASE_SERVICE_ROLE_KEY=synthetic-server-only-value
     await source.writeAsString('KAKAO_NATIVE_APP_KEY=your-key-here\n');
 
     final result = await Process.run(
-      '.fvm/flutter_sdk/bin/dart',
+      flutterDartExecutable,
       <String>[
         'scripts/dev/materialize_ios_kakao_config.dart',
         '--source',

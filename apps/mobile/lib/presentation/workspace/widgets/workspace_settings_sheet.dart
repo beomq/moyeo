@@ -15,7 +15,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
-import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/global_currency/widgets/trip_base_currency_review_sheet.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 
@@ -33,11 +33,8 @@ void showWorkspaceSettingsDialog(
   }
 
   final titleController = TextEditingController(text: workspace.trip.title);
-  const supportedCurrencies = ['KRW', 'JPY', 'USD', 'EUR'];
-  String baseCurrency =
-      supportedCurrencies.contains(workspace.trip.baseCurrency)
-          ? workspace.trip.baseCurrency
-          : supportedCurrencies.first;
+  final hostContext = context;
+  final baseCurrency = workspace.trip.baseCurrency;
   DateTime startDate =
       DateTime.tryParse(workspace.trip.startDate) ?? DateTime.now();
   DateTime endDate =
@@ -316,21 +313,23 @@ void showWorkspaceSettingsDialog(
                       ],
                     ),
                     Gaps.h12,
-                    CustomDropdownFormField<String>(
-                      value: baseCurrency,
-                      decoration: inputDeco('대표 통화'),
-                      items: const [
-                        DropdownMenuItem(value: 'KRW', child: Text('KRW (₩)')),
-                        DropdownMenuItem(value: 'JPY', child: Text('JPY (¥)')),
-                        DropdownMenuItem(value: 'USD', child: Text('USD (\$)')),
-                        DropdownMenuItem(value: 'EUR', child: Text('EUR (€)')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setModalState(() {
-                            baseCurrency = val;
-                          });
-                        }
+                    TextFormField(
+                      key: const ValueKey('workspace-base-currency'),
+                      initialValue: baseCurrency,
+                      readOnly: true,
+                      decoration: inputDeco('정산 기준통화'),
+                    ),
+                    TextButton.icon(
+                      key: const ValueKey('workspace-currency-review'),
+                      icon: const Icon(Icons.currency_exchange),
+                      label: const Text('기준통화 검토·변경'),
+                      onPressed: () async {
+                        Navigator.of(context).pop();
+                        if (!hostContext.mounted) return;
+                        await showTripBaseCurrencyReviewSheet(
+                          context: hostContext,
+                          workspace: workspace,
+                        );
                       },
                     ),
                     Gaps.h16,

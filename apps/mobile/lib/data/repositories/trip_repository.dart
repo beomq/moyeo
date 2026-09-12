@@ -648,11 +648,20 @@ class TripRepository {
       placeId: row['place_id'] as String?,
       title: row['title'] as String,
       description: row['description'] ?? '',
-      startAt: row['start_at'] as String,
-      endAt: row['end_at'] ?? row['start_at'] as String,
+      startAt: row['start_at'] as String?,
+      endAt: row['end_at'] as String?,
       sortOrder: (row['sort_order'] as num).toInt(),
       createdBy: row['created_by'] as String,
       status: row['status'] as String? ?? 'confirmed',
+      stopId: row['stop_id'] as String?,
+      departureStopId: row['departure_stop_id'] as String?,
+      arrivalStopId: row['arrival_stop_id'] as String?,
+      localStartDate: row['local_start_date'] as String?,
+      localStartTime: row['local_start_time'] as String?,
+      timezone: row['timezone'] as String?,
+      localEndDate: row['local_end_date'] as String?,
+      localEndTime: row['local_end_time'] as String?,
+      endTimezone: row['end_timezone'] as String?,
     );
   }
 

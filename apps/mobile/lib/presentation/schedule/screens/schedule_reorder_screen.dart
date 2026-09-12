@@ -64,11 +64,24 @@ class ScheduleReorderScreen extends ConsumerWidget {
       schedulesByDay.putIfAbsent(dayKey, () => []).add(item);
     }
 
+    final tripDays = _allDayKeys();
+    final extraDays =
+        schedulesByDay.keys
+            .where(
+              (day) => !tripDays.contains(day) && day != undatedScheduleDateKey,
+            )
+            .toList()
+          ..sort();
+    final visibleDays = [
+      ...tripDays,
+      ...extraDays,
+      if (schedulesByDay.containsKey(undatedScheduleDateKey))
+        undatedScheduleDateKey,
+    ];
     final List<_ReorderListItem> result = [];
-    for (final dayKey in _allDayKeys()) {
+    for (final dayKey in visibleDays) {
       result.add(_ReorderListItem.header(dayKey: dayKey));
-      final daySchedules = schedulesByDay[dayKey] ?? [];
-      for (final item in daySchedules) {
+      for (final item in schedulesByDay[dayKey] ?? const <ScheduleItem>[]) {
         result.add(_ReorderListItem.schedule(schedule: item, dayKey: dayKey));
       }
     }
@@ -230,11 +243,15 @@ class _DayHeaderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     String label;
-    try {
-      final local = DateTime.parse(dayKey).toLocal();
-      label = '${local.month}/${local.day} (${weekdayKo(local)})';
-    } catch (_) {
-      label = dayKey;
+    if (dayKey == undatedScheduleDateKey) {
+      label = '날짜 미정';
+    } else {
+      try {
+        final local = DateTime.parse(dayKey);
+        label = '${local.month}/${local.day} (${weekdayKo(local)})';
+      } catch (_) {
+        label = dayKey;
+      }
     }
 
     return IgnorePointer(

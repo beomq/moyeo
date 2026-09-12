@@ -36,6 +36,31 @@ void main() {
       },
     );
 
+    test('payer and beneficiaries remain independent immutable selections', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      const key = ExpenseFormKey(tripId: 'trip-a', surface: 'standard');
+      final controller = container.read(
+        expenseFormViewModelProvider(key).notifier,
+      );
+      controller.initializeForCreate(
+        currency: 'KRW',
+        expenseDate: '2026-07-01',
+        paidBy: 'payer-a',
+        splitMemberIds: const ['beneficiary-b'],
+      );
+      final before = container.read(expenseFormViewModelProvider(key));
+
+      controller.selectPayer('payer-c');
+      controller.toggleSplitMember('beneficiary-d', true);
+      final after = container.read(expenseFormViewModelProvider(key));
+
+      expect(before.paidBy, 'payer-a');
+      expect(before.splitMemberIds, const ['beneficiary-b']);
+      expect(after.paidBy, 'payer-c');
+      expect(after.splitMemberIds, const ['beneficiary-b', 'beneficiary-d']);
+    });
+
     test(
       'Given a private visibility selection, when shared settlement is selected, then visibility remains independently selected',
       () {

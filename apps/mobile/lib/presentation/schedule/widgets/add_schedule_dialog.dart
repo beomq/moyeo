@@ -7,6 +7,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'google_place_search_section.dart';
 
@@ -157,7 +158,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                 .where(
                   (s) =>
                       s.status == 'confirmed' &&
-                      s.startAt.startsWith(widget.initialDay),
+                      scheduleDateKey(s) == widget.initialDay,
                 )
                 .toList();
 

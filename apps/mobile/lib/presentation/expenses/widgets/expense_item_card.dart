@@ -1,5 +1,6 @@
 // ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
+import '../../../../data/models/global_currency_models.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -10,12 +11,16 @@ import '../../../../core/util/currency_util.dart';
 import '../../../../core/util/settlement_helper.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
+import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
 class ExpenseItemCard extends StatelessWidget {
   final Expense expense;
   final TripWorkspace workspace;
   final String userBaseCurrency;
   final Map<String, double>? rates;
+  final ExpenseCurrencyLedger? currencyLedger;
+  final bool currencyLedgerLookupComplete;
+  final List<CurrencyCatalogEntry>? currencyCatalog;
 
   ExpenseItemCard({
     super.key,
@@ -23,12 +28,22 @@ class ExpenseItemCard extends StatelessWidget {
     required this.workspace,
     required this.userBaseCurrency,
     required this.rates,
+    this.currencyLedger,
+    this.currencyLedgerLookupComplete = false,
+    this.currencyCatalog,
   });
 
   String _getMemberName(String userId) {
     final member = workspace.members.where((m) => m.id == userId).firstOrNull;
     return member?.name ?? '알 수 없는 멤버';
   }
+
+  int _currencyExponent(String code) =>
+      currencyCatalog
+          ?.where((entry) => entry.code == code)
+          .firstOrNull
+          ?.exponent ??
+      2;
 
   void _showSplitEditor(BuildContext context) {
     showModalBottomSheet(
@@ -117,6 +132,10 @@ class ExpenseItemCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
     final status = expense.settlementStatus ?? 'unsplit';
+    final requiresLegacyReview =
+        currencyLedgerLookupComplete &&
+        expense.visibility == ExpenseVisibility.trip &&
+        currencyLedger == null;
 
     final splitResult = calculateExpenseSplits(
       expense: expense,
@@ -179,12 +198,18 @@ class ExpenseItemCard extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  status == 'settled' ? '정산 완료' : '정산 전',
+                                  requiresLegacyReview
+                                      ? '이전 기록 검토'
+                                      : status == 'settled'
+                                      ? '정산 완료'
+                                      : '정산 전',
                                   style: AppTextStyles.caption.copyWith(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color:
-                                        status == 'settled'
+                                        requiresLegacyReview
+                                            ? colors.warning
+                                            : status == 'settled'
                                             ? Colors.green
                                             : Colors.orange,
                                   ),
@@ -212,23 +237,59 @@ class ExpenseItemCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          CurrencyUtil.formatAmount(
-                            expense.totalAmount,
-                            expense.currency,
-                          ),
+                          currencyLedger == null
+                              ? CurrencyUtil.formatAmount(
+                                expense.totalAmount,
+                                expense.currency,
+                              )
+                              : formatMinorAmount(
+                                currencyLedger!.originalAmountMinor,
+                                currencyLedger!.originalCurrency,
+                                _currencyExponent(
+                                  currencyLedger!.originalCurrency,
+                                ),
+                              ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
                           style: AppTextStyles.bodyMedium.copyWith(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: colors.textPrimary,
                           ),
                         ),
-                        if (expense.currency != userBaseCurrency &&
-                            rates != null)
+                        if (currencyLedger != null)
                           Text(
-                            '≈ ${CurrencyUtil.formatAmount(CurrencyUtil.convertToBase(amount: expense.totalAmount, fromCurrency: expense.currency, base: userBaseCurrency, rates: rates), userBaseCurrency)}',
+                            formatMinorAmount(
+                              currencyLedger!.baseAmountMinor,
+                              currencyLedger!.baseCurrency,
+                              _currencyExponent(currencyLedger!.baseCurrency),
+                            ),
                             style: AppTextStyles.caption.copyWith(
                               fontSize: 11,
                               color: colors.textSecondary,
+                            ),
+                          )
+                        else if (expense.currency != userBaseCurrency &&
+                            rates != null)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSpacing.s32 * 4,
+                            ),
+                            child: Text(
+                              requiresLegacyReview
+                                  ? '이전 기록 · 실시간 환산은 정산값이 아닙니다'
+                                  : '≈ ${CurrencyUtil.formatAmount(CurrencyUtil.convertToBase(amount: expense.totalAmount, fromCurrency: expense.currency, base: userBaseCurrency, rates: rates), userBaseCurrency)}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: AppTextStyles.caption.copyWith(
+                                fontSize: 11,
+                                color:
+                                    requiresLegacyReview
+                                        ? colors.warning
+                                        : colors.textSecondary,
+                              ),
                             ),
                           ),
                       ],
@@ -264,7 +325,9 @@ class ExpenseItemCard extends StatelessWidget {
                         borderColor: colors.background,
                       ),
                       const Spacer(),
-                      if (status != 'settled')
+                      if (status != 'settled' &&
+                          currencyLedgerLookupComplete &&
+                          currencyLedger == null)
                         IconButton(
                           onPressed: () => _showSplitEditor(context),
                           icon: Icon(

@@ -1,0 +1,242 @@
+import 'package:flutter/foundation.dart';
+
+@immutable
+final class CountryOption {
+  const CountryOption({
+    required this.iso2,
+    required this.nameEn,
+    required this.defaultCurrency,
+  });
+
+  factory CountryOption.fromJson(Map<String, dynamic> json) => CountryOption(
+    iso2: _requiredString(json, 'iso2'),
+    nameEn: _requiredString(json, 'name_en'),
+    defaultCurrency: _nullableString(json, 'default_currency'),
+  );
+
+  final String iso2;
+  final String nameEn;
+  final String? defaultCurrency;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CountryOption &&
+          iso2 == other.iso2 &&
+          nameEn == other.nameEn &&
+          defaultCurrency == other.defaultCurrency;
+
+  @override
+  int get hashCode => Object.hash(iso2, nameEn, defaultCurrency);
+}
+
+@immutable
+final class CatalogCity {
+  const CatalogCity({
+    required this.cityId,
+    required this.countryIso2,
+    required this.admin1Code,
+    required this.admin1Name,
+    required this.name,
+    required this.nameAscii,
+    required this.latitude,
+    required this.longitude,
+    required this.timezone,
+    required this.population,
+    required this.personalVisitCount,
+    required this.nextAfterPopulation,
+    required this.nextAfterCityId,
+  });
+
+  factory CatalogCity.fromJson(Map<String, dynamic> json) => CatalogCity(
+    cityId: _requiredString(json, 'city_id'),
+    countryIso2: _requiredString(json, 'country_iso2'),
+    admin1Code: _nullableString(json, 'admin1_code'),
+    admin1Name: _nullableString(json, 'admin1_name'),
+    name: _requiredString(json, 'name'),
+    nameAscii: _requiredString(json, 'name_ascii'),
+    latitude: _requiredDouble(json, 'latitude'),
+    longitude: _requiredDouble(json, 'longitude'),
+    timezone: _requiredString(json, 'timezone'),
+    population: _requiredInt(json, 'population'),
+    personalVisitCount: _requiredInt(json, 'personal_visit_count'),
+    nextAfterPopulation: _requiredInt(json, 'next_after_population'),
+    nextAfterCityId: _requiredString(json, 'next_after_city_id'),
+  );
+
+  final String cityId;
+  final String countryIso2;
+  final String? admin1Code;
+  final String? admin1Name;
+  final String name;
+  final String nameAscii;
+  final double latitude;
+  final double longitude;
+  final String timezone;
+  final int population;
+  final int personalVisitCount;
+  final int nextAfterPopulation;
+  final String nextAfterCityId;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CatalogCity &&
+          cityId == other.cityId &&
+          countryIso2 == other.countryIso2 &&
+          admin1Code == other.admin1Code &&
+          admin1Name == other.admin1Name &&
+          name == other.name &&
+          nameAscii == other.nameAscii &&
+          latitude == other.latitude &&
+          longitude == other.longitude &&
+          timezone == other.timezone &&
+          population == other.population &&
+          personalVisitCount == other.personalVisitCount &&
+          nextAfterPopulation == other.nextAfterPopulation &&
+          nextAfterCityId == other.nextAfterCityId;
+
+  @override
+  int get hashCode => Object.hash(
+    cityId,
+    countryIso2,
+    admin1Code,
+    admin1Name,
+    name,
+    nameAscii,
+    latitude,
+    longitude,
+    timezone,
+    population,
+    personalVisitCount,
+    nextAfterPopulation,
+    nextAfterCityId,
+  );
+}
+
+@immutable
+final class DestinationIdentity {
+  const DestinationIdentity({
+    required this.id,
+    required this.scope,
+    required this.cityId,
+    required this.countryIso2,
+    required this.admin1Code,
+    required this.admin1Name,
+    required this.cityName,
+    required this.latitude,
+    required this.longitude,
+    required this.timezone,
+    required this.resolutionSource,
+    required this.providerPlaceId,
+    required this.rawLabel,
+    required this.confirmedBy,
+    required this.confirmedAt,
+  });
+
+  factory DestinationIdentity.fromJson(Map<String, dynamic> json) =>
+      DestinationIdentity(
+        id: _requiredString(json, 'id'),
+        scope: _requiredString(json, 'scope'),
+        cityId: _nullableString(json, 'city_id'),
+        countryIso2: _requiredString(json, 'country_iso2'),
+        admin1Code: _nullableString(json, 'admin1_code'),
+        admin1Name: _nullableString(json, 'admin1_name'),
+        cityName: _nullableString(json, 'city_name'),
+        latitude: _nullableDouble(json, 'latitude'),
+        longitude: _nullableDouble(json, 'longitude'),
+        timezone: _nullableString(json, 'timezone'),
+        resolutionSource: _requiredString(json, 'resolution_source'),
+        providerPlaceId: _nullableString(json, 'provider_place_id'),
+        rawLabel: _nullableString(json, 'raw_label'),
+        confirmedBy: _nullableString(json, 'confirmed_by'),
+        confirmedAt: _requiredString(json, 'confirmed_at'),
+      );
+
+  final String id;
+  final String scope;
+  final String? cityId;
+  final String countryIso2;
+  final String? admin1Code;
+  final String? admin1Name;
+  final String? cityName;
+  final double? latitude;
+  final double? longitude;
+  final String? timezone;
+  final String resolutionSource;
+  final String? providerPlaceId;
+  final String? rawLabel;
+  final String? confirmedBy;
+  final String confirmedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DestinationIdentity &&
+          id == other.id &&
+          scope == other.scope &&
+          cityId == other.cityId &&
+          countryIso2 == other.countryIso2 &&
+          admin1Code == other.admin1Code &&
+          admin1Name == other.admin1Name &&
+          cityName == other.cityName &&
+          latitude == other.latitude &&
+          longitude == other.longitude &&
+          timezone == other.timezone &&
+          resolutionSource == other.resolutionSource &&
+          providerPlaceId == other.providerPlaceId &&
+          rawLabel == other.rawLabel &&
+          confirmedBy == other.confirmedBy &&
+          confirmedAt == other.confirmedAt;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    scope,
+    cityId,
+    countryIso2,
+    admin1Code,
+    admin1Name,
+    cityName,
+    latitude,
+    longitude,
+    timezone,
+    resolutionSource,
+    providerPlaceId,
+    rawLabel,
+    confirmedBy,
+    confirmedAt,
+  );
+}
+
+String _requiredString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is String) return value;
+  throw FormatException('$key must be a string');
+}
+
+String? _nullableString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is String) return value;
+  throw FormatException('$key must be a string or null');
+}
+
+double _requiredDouble(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is num) return value.toDouble();
+  throw FormatException('$key must be numeric');
+}
+
+double? _nullableDouble(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  throw FormatException('$key must be numeric or null');
+}
+
+int _requiredInt(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is int) return value;
+  throw FormatException('$key must be an integer');
+}

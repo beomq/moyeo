@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -14,6 +16,13 @@ plugins {
 // (e.g. `source ~/.keystores/moyeo-android.env`). Debug/profile builds and
 // non-release tasks are unaffected.
 val productionApplicationId = "com.beomseok.moyeo"
+val kakaoNativeAppKey = project.findProperty("dart-defines")
+    ?.toString()
+    ?.split(',')
+    ?.map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    ?.lastOrNull { it.startsWith("KAKAO_NATIVE_APP_KEY=") }
+    ?.substringAfter('=')
+    .orEmpty()
 val releaseSigningEnvironmentNames = listOf(
     "MOYEO_ANDROID_KEYSTORE_B64",
     "MOYEO_ANDROID_KEYSTORE_PASSWORD",
@@ -76,6 +85,9 @@ android {
 
     defaultConfig {
         applicationId = productionApplicationId
+        manifestPlaceholders["kakaoUrlScheme"] =
+            if (kakaoNativeAppKey.isEmpty()) "$productionApplicationId.kakao-unconfigured"
+            else "kakao$kakaoNativeAppKey"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -12,11 +12,13 @@ import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 class ExpensesSettlementCard extends ConsumerWidget {
   final TripWorkspace workspace;
   final VoidCallback onSettleAll;
+  final bool currencyComplete;
 
   const ExpensesSettlementCard({
     super.key,
     required this.workspace,
     required this.onSettleAll,
+    required this.currencyComplete,
   });
 
   String _getMemberName(String userId) {
@@ -118,7 +120,9 @@ class ExpensesSettlementCard extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${myProfile.name}님의 실시간 정산 현황',
+                currencyComplete
+                    ? '${myProfile.name}님의 확정 정산 현황'
+                    : '${myProfile.name}님의 정산 합계 확인 필요',
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: Colors.white.withValues(alpha: 0.85),
                   fontSize: 12,
@@ -135,7 +139,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '실시간 환율 적용됨',
+                  currencyComplete ? '통화 원장 확인됨' : '합계 비활성화',
                   style: AppTextStyles.caption.copyWith(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -145,37 +149,39 @@ class ExpensesSettlementCard extends ConsumerWidget {
               ),
             ],
           ),
-          Gaps.h10,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                myNetBalance > 0
-                    ? '받을 금액: ${_currencySymbol(baseCurrency)} ${myNetBalance.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
-                    : myNetBalance < 0
-                    ? '보낼 금액: ${_currencySymbol(baseCurrency)} ${(-myNetBalance).toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
-                    : '정산할 내역이 없습니다',
-                style: AppTextStyles.titleLarge.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-              if (krwEquivalentStr.isNotEmpty && myNetBalance != 0) ...[
-                Gaps.w8,
+          if (currencyComplete) ...[
+            Gaps.h10,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
                 Text(
-                  krwEquivalentStr,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                  myNetBalance > 0
+                      ? '받을 금액: ${_currencySymbol(baseCurrency)} ${myNetBalance.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
+                      : myNetBalance < 0
+                      ? '보낼 금액: ${_currencySymbol(baseCurrency)} ${(-myNetBalance).toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
+                      : '정산할 내역이 없습니다',
+                  style: AppTextStyles.titleLarge.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
                 ),
+                if (krwEquivalentStr.isNotEmpty && myNetBalance != 0) ...[
+                  Gaps.w8,
+                  Text(
+                    krwEquivalentStr,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
-          if (myTransfers.isNotEmpty) ...[
+            ),
+          ],
+          if (currencyComplete && myTransfers.isNotEmpty) ...[
             Divider(color: Colors.white.withValues(alpha: 0.15), height: 24),
             ListView.separated(
               shrinkWrap: true,
@@ -219,7 +225,17 @@ class ExpensesSettlementCard extends ConsumerWidget {
               },
             ),
           ],
-          if (!isViewer &&
+          if (!currencyComplete) ...[
+            Gaps.h16,
+            Text(
+              '환율 초안, 이전 기록 또는 분담 누락을 먼저 확인해야 정산 완료 처리할 수 있습니다.',
+              style: AppTextStyles.caption.copyWith(
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
+          if (currencyComplete &&
+              !isViewer &&
               expenses.any(
                 (e) =>
                     isExpenseSettleable(e) &&

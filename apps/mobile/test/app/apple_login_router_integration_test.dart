@@ -267,6 +267,7 @@ class _RouterAuthRepository extends AuthRepository {
   @override
   Future<Result<bool, Exception>> signInWithKakao() async {
     kakaoCalls += 1;
+    _establishSession();
     return const Result.success(true);
   }
 
@@ -276,7 +277,7 @@ class _RouterAuthRepository extends AuthRepository {
     _LoginMethodFixture.google => googleCalls,
   };
 
-  void publishSignedIn() {
+  void _establishSession() {
     _session ??= Session(
       accessToken: 'fixture',
       tokenType: 'bearer',
@@ -288,6 +289,10 @@ class _RouterAuthRepository extends AuthRepository {
         createdAt: '2026-01-01T00:00:00Z',
       ),
     );
+  }
+
+  void publishSignedIn() {
+    _establishSession();
     _authEvents.add(AuthState(AuthChangeEvent.signedIn, _session));
   }
 

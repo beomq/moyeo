@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   test(
     'artifact writer commits a successful child payload atomically and privately',
@@ -358,7 +360,7 @@ void main() {
   );
 }
 
-final _dart = File('.fvm/flutter_sdk/bin/dart').absolute.path;
+final _dart = flutterDartExecutable;
 
 Future<Directory> _temporary(String prefix) =>
     Directory.systemTemp.createTemp(prefix);

@@ -9,6 +9,11 @@ import 'package:moyeo/core/navigation/invite_link_controller.dart';
 import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
 import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/data/repositories/currency_repository.dart';
+import 'package:moyeo/data/repositories/destination_repository.dart';
+import 'package:moyeo/data/repositories/itinerary_repository.dart';
+import 'package:moyeo/data/repositories/personal_visit_repository.dart';
+import 'package:moyeo/data/repositories/world_geometry_repository.dart';
 import 'package:moyeo/data/repositories/pending_invite_repository.dart';
 import 'package:moyeo/data/repositories/receipt_download_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
@@ -76,6 +81,19 @@ Future<void> initDI() async {
     PushNotificationPostLoginRegistrar.new,
   );
   sl.registerLazySingleton<TripRepository>(() => TripRepository());
+  sl.registerLazySingleton<DestinationRepository>(
+    () => DestinationRepository(client: sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<ItineraryRepository>(
+    () => ItineraryRepository(client: sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<CurrencyRepository>(
+    () => CurrencyRepository(client: sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<PersonalVisitRepository>(
+    () => PersonalVisitRepository(client: sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<WorldGeometryRepository>(WorldGeometryRepository.new);
   sl.registerLazySingleton<ReceiptByteClient>(
     () => SupabaseReceiptByteClient(sl<SupabaseClient>()),
   );

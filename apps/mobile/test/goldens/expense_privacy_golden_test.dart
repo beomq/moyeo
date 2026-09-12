@@ -15,6 +15,8 @@ import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   setUpAll(_loadSuitFonts);
 
@@ -102,6 +104,8 @@ void main() {
       expect(state.usage, ExpenseUsage.private);
 
       expect(find.text('개인 지출 (정산 제외)'), findsOneWidget);
+      await tester.ensureVisible(find.text('나만 보기'));
+      await tester.pumpAndSettle();
       await expectLater(
         find.byKey(const ValueKey('expense-privacy-review')),
         matchesGoldenFile('expense_privacy/schedule_private_430x844.png'),
@@ -155,11 +159,8 @@ Future<void> _loadSuitFonts() async {
         ..addFont(rootBundle.load('assets/fonts/SUIT-Bold.ttf'));
   await loader.load();
 
-  final materialLoader = FontLoader('MaterialIcons')..addFont(
-    _loadFontFile(
-      '.fvm/flutter_sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-    ),
-  );
+  final materialLoader = FontLoader('MaterialIcons')
+    ..addFont(_loadFontFile(materialIconsFontPath));
   await materialLoader.load();
 }
 

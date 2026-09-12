@@ -7,6 +7,7 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/profile/viewmodels/account_deletion_controller.dart';
@@ -20,8 +21,15 @@ import '../widgets/account_deletion_section.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final VoidCallback? onGoToTrips;
+  final VoidCallback? onOpenVisitMap;
+  final VoidCallback? onOpenVisitHistory;
 
-  const ProfileScreen({super.key, this.onGoToTrips});
+  const ProfileScreen({
+    super.key,
+    this.onGoToTrips,
+    this.onOpenVisitMap,
+    this.onOpenVisitHistory,
+  });
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -177,6 +185,47 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ProfileCompanionsCard(stats: stats),
                         Gaps.h16,
                       ],
+                      Material(
+                        color: AppColors.of(context).surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppDecorations.borderLarge,
+                          side: BorderSide(color: AppColors.of(context).border),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            ListTile(
+                              key: const ValueKey('profile-visit-map'),
+                              leading: Icon(
+                                Icons.public,
+                                color: AppColors.of(context).primary,
+                              ),
+                              title: const Text('내 방문 지도'),
+                              subtitle: const Text('확인한 개인 방문을 나라별로 살펴봐요'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: widget.onOpenVisitMap ??
+                                  () => context.push('/visits/map'),
+                            ),
+                            Divider(
+                              height: AppBorders.widthRegular,
+                              color: AppColors.of(context).border,
+                            ),
+                            ListTile(
+                              key: const ValueKey('profile-visit-history'),
+                              leading: Icon(
+                                Icons.history,
+                                color: AppColors.of(context).primary,
+                              ),
+                              title: const Text('개인 방문 기록'),
+                              subtitle: const Text('지난 여행을 추가하거나 기록을 관리해요'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: widget.onOpenVisitHistory ??
+                                  () => context.push('/visits'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Gaps.h16,
                       ProfileSettingsCard(
                         profile: profile,
                         onGoToTrips: widget.onGoToTrips,

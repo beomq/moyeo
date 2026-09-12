@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   test('dependency pin verifier accepts exact direct and dev pins', () async {
     final temporary = await Directory.systemTemp.createTemp('moyeo-deps-red-');
@@ -27,22 +29,19 @@ packages:
     version: "7.0.1"
 ''');
 
-    final result = await Process.run(
-      File('.fvm/flutter_sdk/bin/dart').absolute.path,
-      <String>[
-        'tool/verify_dependency_pins.dart',
-        '--pubspec',
-        pubspec.path,
-        '--lock',
-        lock.path,
-        '--expect',
-        'sign_in_with_apple=7.0.1',
-        '--expect',
-        'crypto=3.0.7',
-        '--expect-dev',
-        'fake_async=1.3.3',
-      ],
-    );
+    final result = await Process.run(flutterDartExecutable, <String>[
+      'tool/verify_dependency_pins.dart',
+      '--pubspec',
+      pubspec.path,
+      '--lock',
+      lock.path,
+      '--expect',
+      'sign_in_with_apple=7.0.1',
+      '--expect',
+      'crypto=3.0.7',
+      '--expect-dev',
+      'fake_async=1.3.3',
+    ]);
 
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
     expect(result.stdout, isEmpty);
@@ -76,22 +75,19 @@ packages:
     dependency: "direct main"
     version: "7.0.1"
 ''');
-      final result = await Process.run(
-        File('.fvm/flutter_sdk/bin/dart').absolute.path,
-        <String>[
-          'tool/verify_dependency_pins.dart',
-          '--pubspec',
-          pubspec.path,
-          '--lock',
-          lock.path,
-          '--expect',
-          'sign_in_with_apple=7.0.1',
-          '--expect',
-          'crypto=3.0.7',
-          '--expect-dev',
-          'fake_async=1.3.3',
-        ],
-      );
+      final result = await Process.run(flutterDartExecutable, <String>[
+        'tool/verify_dependency_pins.dart',
+        '--pubspec',
+        pubspec.path,
+        '--lock',
+        lock.path,
+        '--expect',
+        'sign_in_with_apple=7.0.1',
+        '--expect',
+        'crypto=3.0.7',
+        '--expect-dev',
+        'fake_async=1.3.3',
+      ]);
       expect(result.exitCode, 65);
       expect(result.stdout, isEmpty);
     },

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
+import '../../../../data/providers/currency_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/settlement_helper.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -11,6 +12,7 @@ import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_list_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
+import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
 
 class TripExpensesTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -123,6 +125,27 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     );
     final filteredExpenses = list.visibleExpenses(expenses);
     final outstandingCount = list.outstandingExpenses(expenses).length;
+    final summaryAsync = ref.watch(
+      tripCurrencySummaryProvider(widget.workspace.trip.id),
+    );
+    final ledgersAsync = ref.watch(
+      tripCurrencyLedgersProvider(widget.workspace.trip.id),
+    );
+    final summary = currencyDataOrNull(summaryAsync);
+    final ledgers = currencyDataOrNull(ledgersAsync);
+    final currencyCatalog = currencyDataOrNull(
+      ref.watch(currencyCatalogProvider),
+    );
+    final ledgerIds = ledgers?.map((ledger) => ledger.expenseId).toSet();
+    final hasLegacyOrMissingShare =
+        ledgers != null &&
+        expenses.any(
+          (expense) =>
+              expense.visibility == ExpenseVisibility.trip &&
+              (!ledgerIds!.contains(expense.id) ||
+                  (isExpenseSettleable(expense) &&
+                      expense.splitMembers.isEmpty)),
+        );
     final settledCount =
         expenses
             .where(
@@ -131,7 +154,11 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                   expense.settlementStatus == 'settled',
             )
             .length;
-
+    final displayedExpenses = filteredExpenses;
+    final currencyComplete =
+        summary?.isComplete == true &&
+        ledgers != null &&
+        !hasLegacyOrMissingShare;
     final dashboardState = ref.watch(
       tripDashboardViewModelProvider(widget.workspace.trip.id),
     );
@@ -168,7 +195,17 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                 ),
               ),
 
-              // 1.5 프리미엄 실시간 정산 현황판 카드 (별도 위젯으로 추출)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s24,
+                    0,
+                    AppSpacing.s24,
+                    AppSpacing.s12,
+                  ),
+                  child: TripCurrencyPanel(workspace: widget.workspace),
+                ),
+              ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -179,6 +216,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                   ),
                   child: ExpensesSettlementCard(
                     workspace: widget.workspace,
+                    currencyComplete: currencyComplete,
                     onSettleAll:
                         listState.isSettling
                             ? () {}
@@ -226,7 +264,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
               ),
 
               // 4. 경비 지출 리스트 영역
-              filteredExpenses.isEmpty
+              displayedExpenses.isEmpty
                   ? SliverFillRemaining(
                     child: Center(
                       child: Column(
@@ -262,14 +300,22 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                     ),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        final expense = filteredExpenses[index];
+                        final expense = displayedExpenses[index];
                         return ExpenseItemCard(
                           expense: expense,
                           workspace: widget.workspace,
                           userBaseCurrency: userBaseCurrency,
                           rates: dashboardState.rates,
+                          currencyLedger:
+                              ledgers
+                                  ?.where(
+                                    (ledger) => ledger.expenseId == expense.id,
+                                  )
+                                  .firstOrNull,
+                          currencyLedgerLookupComplete: ledgers != null,
+                          currencyCatalog: currencyCatalog,
                         );
-                      }, childCount: filteredExpenses.length),
+                      }, childCount: displayedExpenses.length),
                     ),
                   ),
               SliverToBoxAdapter(

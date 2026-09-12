@@ -4,6 +4,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/repositories/trip_repository.dart';
+import 'package:moyeo/data/providers/itinerary_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
@@ -80,9 +81,15 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
       newDateKey = fallbackDateKey;
     }
 
-    // 5) 이동 항목의 start_at 날짜 부분만 교체 (시간/오프셋 유지)
+    // Undated/date transitions require an explicit stop and timezone choice.
+    if (scheduleIsUndated(moved) != (newDateKey == undatedScheduleDateKey)) {
+      return;
+    }
     final newStartAt = _replaceDate(moved.startAt, newDateKey);
-    final movedUpdated = moved.copyWith(startAt: newStartAt);
+    final movedUpdated = moved.copyWith(
+      startAt: newStartAt,
+      localStartDate: moved.localStartDate == null ? null : newDateKey,
+    );
     flatList[adjustedNewIndex] = movedUpdated;
 
     // 6) 평면 리스트를 (날짜, 위치)순으로 다시 정렬한 뒤,
@@ -96,13 +103,14 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
       newOrders[item.id] = next;
     }
 
-    // 7) 로컬 전체 리스트에 sort_order(및 이동 항목 start_at) 반영
+    // 7) 로컬 전체 리스트에 sort_order와 civil date를 반영
     final updatedAllList =
         allList.map((item) {
           if (item.id == movedUpdated.id) {
             return item.copyWith(
               sortOrder: newOrders[item.id]!,
               startAt: newStartAt,
+              localStartDate: moved.localStartDate == null ? null : newDateKey,
             );
           }
           if (newOrders.containsKey(item.id)) {
@@ -122,12 +130,9 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
             .map((e) => {'id': e.key, 'sort_order': e.value})
             .toList();
     final orderResult = await _tripRepository.updateSchedulesOrder(dbUpdates);
-    final startResult = await _tripRepository.updateScheduleStartAt(
-      movedUpdated.id,
-      newStartAt,
-    );
+    final startFailed = await _persistMovedDate(movedUpdated, newStartAt);
 
-    final failed = orderResult is Failure || startResult is Failure;
+    final failed = orderResult is Failure || startFailed;
     if (failed) {
       ref
           .read(currentUserTripWorkspaceProvider(tripId).notifier)
@@ -149,9 +154,15 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     if (movedIndex < 0) return;
     final moved = allList[movedIndex];
 
-    // 이동 항목의 start_at 날짜 부분만 교체 (시간/오프셋 유지)
+    // Undated/date transitions require an explicit stop and timezone choice.
+    if (scheduleIsUndated(moved) != (targetDayKey == undatedScheduleDateKey)) {
+      return;
+    }
     final newStartAt = _replaceDate(moved.startAt, targetDayKey);
-    final movedUpdated = moved.copyWith(startAt: newStartAt);
+    final movedUpdated = moved.copyWith(
+      startAt: newStartAt,
+      localStartDate: moved.localStartDate == null ? null : targetDayKey,
+    );
 
     // 날짜별 스케줄 분리 (이동 항목 제외)
     final sourceDayKey = scheduleDateKey(moved, tripStartDate);
@@ -195,6 +206,8 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
             return item.copyWith(
               sortOrder: newOrders[item.id]!,
               startAt: newStartAt,
+              localStartDate:
+                  moved.localStartDate == null ? null : targetDayKey,
             );
           }
           if (newOrders.containsKey(item.id)) {
@@ -210,12 +223,9 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
             .map((e) => {'id': e.key, 'sort_order': e.value})
             .toList();
     final orderResult = await _tripRepository.updateSchedulesOrder(dbUpdates);
-    final startResult = await _tripRepository.updateScheduleStartAt(
-      movedUpdated.id,
-      newStartAt,
-    );
+    final startFailed = await _persistMovedDate(movedUpdated, newStartAt);
 
-    final failed = orderResult is Failure || startResult is Failure;
+    final failed = orderResult is Failure || startFailed;
     if (failed) {
       ref
           .read(currentUserTripWorkspaceProvider(tripId).notifier)
@@ -400,22 +410,43 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
 
   // start_at의 날짜 부분만 newDateKey로 교체하고 시간(HH:MM:SS)·오프셋은 유지한다.
   // 형식: "YYYY-MM-DDTHH:MM:SS+09:00"
-  String _replaceDate(String startAt, String newDateKey) {
-    try {
-      final local = DateTime.parse(startAt).toLocal();
-      final hh = local.hour.toString().padLeft(2, '0');
-      final mm = local.minute.toString().padLeft(2, '0');
-      final ss = local.second.toString().padLeft(2, '0');
-      return '${newDateKey}T$hh:$mm:$ss+09:00';
-    } catch (_) {
-      // 파싱 실패 시 기존 시간 문자열을 최대한 보존
-      final tIndex = startAt.indexOf('T');
-      if (tIndex >= 0 && startAt.length >= tIndex + 9) {
-        final timePart = startAt.substring(tIndex + 1, tIndex + 9);
-        return '${newDateKey}T$timePart+09:00';
-      }
-      return '${newDateKey}T00:00:00+09:00';
+  String? _replaceDate(String? startAt, String newDateKey) {
+    if (startAt == null || newDateKey == undatedScheduleDateKey) return startAt;
+    if (startAt.length >= 10) {
+      return '$newDateKey${startAt.substring(10)}';
     }
+    return startAt;
+  }
+
+  Future<bool> _persistMovedDate(
+    ScheduleItem moved,
+    String? legacyStartAt,
+  ) async {
+    if (moved.localStartDate != null) {
+      final result = await ref
+          .read(itineraryProvider)
+          .saveScheduleContext(
+            scheduleId: moved.id,
+            tripId: moved.tripId,
+            stopId: moved.stopId,
+            departureStopId: moved.departureStopId,
+            arrivalStopId: moved.arrivalStopId,
+            localStartDate: moved.localStartDate,
+            localStartTime: moved.localStartTime,
+            timezone: moved.timezone,
+            localEndDate: moved.localEndDate,
+            localEndTime: moved.localEndTime,
+            endTimezone: moved.endTimezone,
+            status: moved.status,
+          );
+      return result is Failure;
+    }
+    if (legacyStartAt == null) return false;
+    final result = await _tripRepository.updateScheduleStartAt(
+      moved.id,
+      legacyStartAt,
+    );
+    return result is Failure;
   }
 }
 

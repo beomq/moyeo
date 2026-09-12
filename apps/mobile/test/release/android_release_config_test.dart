@@ -72,9 +72,51 @@ void main() {
     );
   });
 
-  test('Android exports only the required entry activity', () {
-    expect(manifest.split('android:exported="true"').length - 1, 1);
-    expect(manifest, contains('android:name=".MainActivity"'));
+  test('Android exports only the required entry and Kakao callback activities', () {
+    final exportedActivities = RegExp(
+      r'<activity\b(?=[^>]*android:exported="true")[^>]*android:name="([^"]+)"[^>]*>',
+    ).allMatches(manifest).map((match) => match.group(1)).toSet();
+
+    expect(
+      exportedActivities,
+      <String>{
+        '.MainActivity',
+        'com.kakao.sdk.flutter.AuthCodeCustomTabsActivity',
+      },
+    );
+
+    final kakaoActivity = RegExp(
+      r'<activity\s+android:name="com\.kakao\.sdk\.flutter\.AuthCodeCustomTabsActivity"[\s\S]*?</activity>',
+    ).firstMatch(manifest)?.group(0);
+    expect(kakaoActivity, isNotNull);
+    expect(
+      RegExp(r'<intent-filter\b').allMatches(kakaoActivity!).length,
+      1,
+    );
+    expect(
+      RegExp(r'<action android:name="([^"]+)"')
+          .allMatches(kakaoActivity)
+          .map((match) => match.group(1))
+          .toSet(),
+      <String>{'android.intent.action.VIEW'},
+    );
+    expect(
+      RegExp(r'<category android:name="([^"]+)"')
+          .allMatches(kakaoActivity)
+          .map((match) => match.group(1))
+          .toSet(),
+      <String>{
+        'android.intent.category.DEFAULT',
+        'android.intent.category.BROWSABLE',
+      },
+    );
+    expect(
+      RegExp(r'<data\s+([^>]+)/>')
+          .allMatches(kakaoActivity)
+          .map((match) => match.group(1))
+          .toList(),
+      <String>['android:scheme="\${kakaoUrlScheme}" android:host="oauth" '],
+    );
   });
 
   test('Android release signing is variant-aware and fail-closed', () {

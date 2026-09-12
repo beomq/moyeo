@@ -11,12 +11,14 @@ class ExpenseFormViewModel
     required String currency,
     required String expenseDate,
     List<String> splitMemberIds = const [],
+    String? paidBy,
   }) {
     if (state.isInitialized) return;
     state = state.copyWith(
       currency: currency,
       expenseDate: expenseDate,
       splitMemberIds: splitMemberIds,
+      paidBy: paidBy,
       isInitialized: true,
     );
   }
@@ -29,6 +31,7 @@ class ExpenseFormViewModel
       currency: expense.currency,
       expenseDate: expense.expenseDate.substring(0, 10),
       splitMemberIds: expense.splitMembers,
+      paidBy: expense.paidBy,
       editingExpense: expense,
       isInitialized: true,
     );
@@ -45,6 +48,10 @@ class ExpenseFormViewModel
 
   void selectExpenseDate(String expenseDate) {
     state = state.copyWith(expenseDate: expenseDate, validationMessage: null);
+  }
+
+  void selectPayer(String memberId) {
+    state = state.copyWith(paidBy: memberId, validationMessage: null);
   }
 
   void replaceSplitMemberIds(List<String> memberIds) {

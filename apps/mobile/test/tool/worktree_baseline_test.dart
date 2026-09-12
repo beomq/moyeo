@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/flutter_sdk.dart';
+
 void main() {
   test(
     'source-tree hash canonicalizes duplicate includes and writes only a digest',
@@ -26,24 +28,21 @@ void main() {
       )..writeAsStringSync(
         '{"schemaVersion":1,"gitRoot":"$repositoryPath","mobileRoot":"apps/mobile","paths":[{"path":"tool/a.txt","owners":[{"todo":1,"region":"test fixture"}]}]}',
       );
-      final result = await Process.run(
-        File('.fvm/flutter_sdk/bin/dart').absolute.path,
-        <String>[
-          'tool/worktree_baseline.dart',
-          'source-tree-hash',
-          '--repo-root',
-          repositoryPath,
-          '--mobile-root',
-          mobilePath,
-          '--allowlist',
-          allowlist.path,
-          '--include',
-          'tool/a.txt',
-          '--include',
-          'tool/a.txt',
-          '--stdout',
-        ],
-      );
+      final result = await Process.run(flutterDartExecutable, <String>[
+        'tool/worktree_baseline.dart',
+        'source-tree-hash',
+        '--repo-root',
+        repositoryPath,
+        '--mobile-root',
+        mobilePath,
+        '--allowlist',
+        allowlist.path,
+        '--include',
+        'tool/a.txt',
+        '--include',
+        'tool/a.txt',
+        '--stdout',
+      ]);
 
       expect(source.existsSync(), isTrue);
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
@@ -605,23 +604,20 @@ void main() {
       File('${mobile.path}/tool/new.dart')
         ..parent.createSync(recursive: true)
         ..writeAsStringSync('void added() {}\n');
-      final result = await Process.run(
-        File('.fvm/flutter_sdk/bin/dart').absolute.path,
-        <String>[
-          'tool/worktree_baseline.dart',
-          'format-verify',
-          '--mode',
-          'baseline',
-          '--repo-root',
-          repositoryPath,
-          '--mobile-root',
-          mobilePath,
-          '--manifest',
-          manifest.path,
-          '--allowlist',
-          allowlist.path,
-        ],
-      );
+      final result = await Process.run(flutterDartExecutable, <String>[
+        'tool/worktree_baseline.dart',
+        'format-verify',
+        '--mode',
+        'baseline',
+        '--repo-root',
+        repositoryPath,
+        '--mobile-root',
+        mobilePath,
+        '--manifest',
+        manifest.path,
+        '--allowlist',
+        allowlist.path,
+      ]);
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       expect(File('${mobile.path}/lib/formatted-0.dart').existsSync(), isTrue);
     },
@@ -673,23 +669,20 @@ void main() {
             ],
           }),
         );
-      final result = await Process.run(
-        File('.fvm/flutter_sdk/bin/dart').absolute.path,
-        <String>[
-          'tool/worktree_baseline.dart',
-          'format-verify',
-          '--mode',
-          'baseline',
-          '--repo-root',
-          repositoryPath,
-          '--mobile-root',
-          mobilePath,
-          '--manifest',
-          manifest.path,
-          '--allowlist',
-          allowlist.path,
-        ],
-      );
+      final result = await Process.run(flutterDartExecutable, <String>[
+        'tool/worktree_baseline.dart',
+        'format-verify',
+        '--mode',
+        'baseline',
+        '--repo-root',
+        repositoryPath,
+        '--mobile-root',
+        mobilePath,
+        '--manifest',
+        manifest.path,
+        '--allowlist',
+        allowlist.path,
+      ]);
       expect(result.exitCode, 65);
     },
   );
@@ -727,7 +720,7 @@ Future<ProcessResult> _hash(
   String allowlist,
   List<String> tail,
 ) {
-  return Process.run(File('.fvm/flutter_sdk/bin/dart').absolute.path, <String>[
+  return Process.run(flutterDartExecutable, <String>[
     'tool/worktree_baseline.dart',
     'source-tree-hash',
     '--repo-root',
@@ -747,7 +740,7 @@ Future<ProcessResult> _verify(
   String allowlist,
   String mode,
 ) {
-  return Process.run(File('.fvm/flutter_sdk/bin/dart').absolute.path, <String>[
+  return Process.run(flutterDartExecutable, <String>[
     'tool/worktree_baseline.dart',
     'verify',
     '--mode',

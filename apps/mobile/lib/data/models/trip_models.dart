@@ -61,11 +61,20 @@ abstract class ScheduleItem with _$ScheduleItem {
     String? placeId,
     required String title,
     required String description,
-    required String startAt,
-    required String endAt,
+    required String? startAt,
+    required String? endAt,
     required int sortOrder,
     required String createdBy,
     required String status,
+    String? stopId,
+    String? departureStopId,
+    String? arrivalStopId,
+    String? localStartDate,
+    String? localStartTime,
+    String? timezone,
+    String? localEndDate,
+    String? localEndTime,
+    String? endTimezone,
   }) = _ScheduleItem;
 
   factory ScheduleItem.fromJson(Map<String, dynamic> json) =>

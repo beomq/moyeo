@@ -81,11 +81,20 @@ _$ScheduleItemImpl _$$ScheduleItemImplFromJson(Map<String, dynamic> json) =>
       placeId: json['placeId'] as String?,
       title: json['title'] as String,
       description: json['description'] as String,
-      startAt: json['startAt'] as String,
-      endAt: json['endAt'] as String,
+      startAt: json['startAt'] as String?,
+      endAt: json['endAt'] as String?,
       sortOrder: (json['sortOrder'] as num).toInt(),
       createdBy: json['createdBy'] as String,
       status: json['status'] as String,
+      stopId: json['stopId'] as String?,
+      departureStopId: json['departureStopId'] as String?,
+      arrivalStopId: json['arrivalStopId'] as String?,
+      localStartDate: json['localStartDate'] as String?,
+      localStartTime: json['localStartTime'] as String?,
+      timezone: json['timezone'] as String?,
+      localEndDate: json['localEndDate'] as String?,
+      localEndTime: json['localEndTime'] as String?,
+      endTimezone: json['endTimezone'] as String?,
     );
 
 Map<String, dynamic> _$$ScheduleItemImplToJson(_$ScheduleItemImpl instance) =>
@@ -100,6 +109,15 @@ Map<String, dynamic> _$$ScheduleItemImplToJson(_$ScheduleItemImpl instance) =>
       'sortOrder': instance.sortOrder,
       'createdBy': instance.createdBy,
       'status': instance.status,
+      'stopId': instance.stopId,
+      'departureStopId': instance.departureStopId,
+      'arrivalStopId': instance.arrivalStopId,
+      'localStartDate': instance.localStartDate,
+      'localStartTime': instance.localStartTime,
+      'timezone': instance.timezone,
+      'localEndDate': instance.localEndDate,
+      'localEndTime': instance.localEndTime,
+      'endTimezone': instance.endTimezone,
     };
 
 _$ScheduleVoteImpl _$$ScheduleVoteImplFromJson(Map<String, dynamic> json) =>

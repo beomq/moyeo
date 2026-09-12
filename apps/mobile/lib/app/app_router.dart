@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/app/global_trip_routes.dart';
 
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/native_invite_link.dart';
@@ -112,6 +113,7 @@ GoRouter buildAppRouter(
       return null;
     },
     routes: [
+      ...globalTripRoutes(),
       GoRoute(
         path: '/',
         // The native launch screen already owns app startup branding.
@@ -176,6 +178,7 @@ GoRouter buildAppRouter(
               return TripWorkspaceScreen(tripId: tripId);
             },
             routes: [
+              ...tripGlobalFeatureRoutes(),
               GoRoute(
                 path: 'schedule/add',
                 pageBuilder: (context, state) {

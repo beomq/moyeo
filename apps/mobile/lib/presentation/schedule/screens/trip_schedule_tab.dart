@@ -16,6 +16,7 @@ import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';
 import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
 
 class TripScheduleTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -31,6 +32,9 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   late String _selectedDate;
   bool _requestedPhotoRefresh = false;
   bool _isOpeningReorder = false;
+  bool _showGlobalItinerary = false;
+  bool _isReturningToDaySchedule = false;
+  String? _returnToDayScheduleError;
 
   @override
   void initState() {
@@ -39,7 +43,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       widget.workspace.trip.startDate,
       widget.workspace.trip.endDate,
     );
-    _selectedDate = dateKey(days.first);
+    _selectedDate = _initialDateSelection(days, widget.workspace.schedules);
     _currentUserId = ref.read(currentUserProvider)?.id;
     _initSchedules();
     _ensurePhotosLoaded();
@@ -54,13 +58,30 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         widget.workspace.trip.endDate,
       );
       final validDates = days.map(dateKey).toSet();
-      if (!validDates.contains(_selectedDate)) {
-        _selectedDate = dateKey(days.first);
+      if (_selectedDate != 'wishlist' &&
+          _selectedDate != undatedScheduleDateKey &&
+          !validDates.contains(_selectedDate)) {
+        _selectedDate = _initialDateSelection(days, widget.workspace.schedules);
       }
       _currentUserId = ref.read(currentUserProvider)?.id;
       _initSchedules();
       _ensurePhotosLoaded();
     }
+  }
+
+  String _initialDateSelection(
+    List<DateTime> days,
+    List<ScheduleItem> schedules,
+  ) {
+    final firstDay = days.firstOrNull;
+    if (firstDay != null) return dateKey(firstDay);
+    if (schedules.any(
+      (schedule) =>
+          schedule.status == 'confirmed' && scheduleIsUndated(schedule),
+    )) {
+      return undatedScheduleDateKey;
+    }
+    return 'wishlist';
   }
 
   void _openReorderScreen() {
@@ -118,6 +139,34 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           )
           .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
     });
+  }
+
+  Future<void> _returnToDaySchedule() async {
+    if (_isReturningToDaySchedule) return;
+    setState(() {
+      _isReturningToDaySchedule = true;
+      _returnToDayScheduleError = null;
+    });
+
+    final result = await ref
+        .read(
+          currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
+        )
+        .loadWorkspace(widget.workspace.trip.id, includePhotos: false);
+    if (!mounted) return;
+
+    result.when(
+      success:
+          (_) => setState(() {
+            _isReturningToDaySchedule = false;
+            _showGlobalItinerary = false;
+          }),
+      failure:
+          (_) => setState(() {
+            _isReturningToDaySchedule = false;
+            _returnToDayScheduleError = '일별 일정을 새로고침하지 못했습니다.';
+          }),
+    );
   }
 
   bool get _isViewer {
@@ -190,6 +239,67 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    if (_showGlobalItinerary) {
+      return Column(
+        children: [
+          Material(
+            color: colors.surface,
+            child: SafeArea(
+              bottom: false,
+              child: SizedBox(
+                height: 52,
+                child: Row(
+                  children: [
+                    IconButton(
+                      key: const Key('return-to-day-schedule'),
+                      tooltip: '일별 일정으로 돌아가기',
+                      onPressed:
+                          _isReturningToDaySchedule
+                              ? null
+                              : _returnToDaySchedule,
+                      icon:
+                          _isReturningToDaySchedule
+                              ? const SizedBox.square(
+                                key: Key('return-to-day-schedule-progress'),
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                              : const Icon(Icons.arrow_back),
+                    ),
+                    Text(
+                      '전체 여정',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_returnToDayScheduleError != null)
+            MaterialBanner(
+              content: Text(_returnToDayScheduleError!),
+              actions: [
+                TextButton(
+                  onPressed:
+                      _isReturningToDaySchedule ? null : _returnToDaySchedule,
+                  child: const Text('다시 시도'),
+                ),
+              ],
+            ),
+          Expanded(
+            child: GlobalItineraryScreen(
+              tripId: widget.workspace.trip.id,
+              embedded: true,
+              onAddRequested: _isViewer ? null : _showAddScheduleDialog,
+            ),
+          ),
+        ],
+      );
+    }
     final days = getTripDays(
       widget.workspace.trip.startDate,
       widget.workspace.trip.endDate,
@@ -218,10 +328,16 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
               ScheduleHeader(
                 isViewer: _isViewer,
                 onOpenReorder: _openReorderScreen,
+                onOpenGlobal: () => setState(() => _showGlobalItinerary = true),
               ),
               ScheduleDateSelector(
                 days: days,
                 selectedDate: _selectedDate,
+                showUndated: widget.workspace.schedules.any(
+                  (schedule) =>
+                      schedule.status == 'confirmed' &&
+                      scheduleIsUndated(schedule),
+                ),
                 onSelect: (day) => setState(() => _selectedDate = day),
               ),
               Expanded(
