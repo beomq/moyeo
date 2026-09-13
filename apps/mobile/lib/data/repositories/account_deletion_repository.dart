@@ -147,12 +147,14 @@ class SupabaseAccountDeletionClient implements AccountDeletionClient {
   @override
   Future<List<String>> findOwnedTripIds(String subjectId) async {
     final rows = await _client
-        .from('trips')
-        .select('id')
-        .eq('created_by', subjectId)
+        .from('trip_members')
+        .select('trip_id')
+        .eq('user_id', subjectId)
+        .eq('status', 'accepted')
+        .eq('role', 'owner')
         .limit(1);
     return (rows as List<dynamic>)
-        .map((row) => (row as Map<String, dynamic>)['id'] as String)
+        .map((row) => (row as Map<String, dynamic>)['trip_id'] as String)
         .toList(growable: false);
   }
 

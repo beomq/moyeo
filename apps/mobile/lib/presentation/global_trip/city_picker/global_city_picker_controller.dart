@@ -11,6 +11,8 @@ class GlobalCityPickerState {
     this.cities = const [],
     this.selections = const [],
     this.query = '',
+    this.submittedQuery = '',
+    this.globalResults = false,
     this.loadingCountries = true,
     this.loadingCities = false,
     this.loadingMore = false,
@@ -23,6 +25,8 @@ class GlobalCityPickerState {
   final List<CatalogCity> cities;
   final List<GlobalDestinationSelection> selections;
   final String query;
+  final String submittedQuery;
+  final bool globalResults;
   final bool loadingCountries;
   final bool loadingCities;
   final bool loadingMore;
@@ -35,6 +39,8 @@ class GlobalCityPickerState {
     List<CatalogCity>? cities,
     List<GlobalDestinationSelection>? selections,
     String? query,
+    String? submittedQuery,
+    bool? globalResults,
     bool? loadingCountries,
     bool? loadingCities,
     bool? loadingMore,
@@ -47,12 +53,21 @@ class GlobalCityPickerState {
     cities: cities ?? this.cities,
     selections: selections ?? this.selections,
     query: query ?? this.query,
+    submittedQuery: submittedQuery ?? this.submittedQuery,
+    globalResults: globalResults ?? this.globalResults,
     loadingCountries: loadingCountries ?? this.loadingCountries,
     loadingCities: loadingCities ?? this.loadingCities,
     loadingMore: loadingMore ?? this.loadingMore,
     hasMore: hasMore ?? this.hasMore,
     error: clearError ? null : error ?? this.error,
   );
+
+  String countryDisplayName(String iso2) =>
+      countries
+          .where((country) => country.iso2.toUpperCase() == iso2.toUpperCase())
+          .map((country) => country.displayName)
+          .firstOrNull ??
+      iso2;
 }
 
 class GlobalCityPickerController
@@ -81,8 +96,8 @@ class GlobalCityPickerController
     state = GlobalCityPickerState(selections: List.of(initial));
     final result = await _gateway.listCountries();
     if (!_isCurrent(request)) return;
-    result.when(
-      success: (countries) {
+    await result.when(
+      success: (countries) async {
         if (countries.isEmpty) {
           state = state.copyWith(
             loadingCountries: false,
@@ -90,40 +105,57 @@ class GlobalCityPickerController
           );
           return;
         }
+        final sortedCountries = List<CountryOption>.of(countries)
+          ..sort((a, b) => a.displayName.compareTo(b.displayName));
         state = state.copyWith(
-          countries: countries,
-          activeCountryIso2: countries.first.iso2,
+          countries: sortedCountries,
+          activeCountryIso2: sortedCountries.first.iso2,
           loadingCountries: false,
           clearError: true,
         );
-        loadCities();
+        await loadCities();
       },
-      failure:
-          (error) =>
-              state = state.copyWith(
-                loadingCountries: false,
-                error: _message(error),
-              ),
+      failure: (error) async {
+        state = state.copyWith(loadingCountries: false, error: _message(error));
+      },
     );
   }
 
   Future<void> selectCountry(String iso2) async {
-    if (iso2 == state.activeCountryIso2) return;
     state = state.copyWith(
       activeCountryIso2: iso2,
       cities: const [],
       query: '',
+      submittedQuery: '',
+      globalResults: false,
     );
     await loadCities();
   }
 
   void setQuery(String value) => state = state.copyWith(query: value);
 
-  Future<void> search() => loadCities();
+  Future<void> search() async {
+    if (state.activeCountryIso2 == null) return;
+    final query = state.query.trim();
+    final matchingCountry =
+        query.isEmpty
+            ? null
+            : state.countries
+                .where((country) => _matchesCountry(country, query))
+                .firstOrNull;
+    state = state.copyWith(
+      activeCountryIso2: matchingCountry?.iso2 ?? state.activeCountryIso2,
+      submittedQuery: matchingCountry == null ? query : '',
+      globalResults: query.isNotEmpty && matchingCountry == null,
+    );
+    await loadCities();
+  }
 
   Future<void> loadCities() async {
-    final country = state.activeCountryIso2;
-    if (country == null) return;
+    final globalResults = state.globalResults;
+    final country = globalResults ? null : state.activeCountryIso2;
+    final submittedQuery = state.submittedQuery;
+    if (!globalResults && country == null) return;
     final request = ++_request;
     state = state.copyWith(
       loadingCities: true,
@@ -132,7 +164,7 @@ class GlobalCityPickerController
     );
     final result = await _gateway.browseCities(
       countryIso2: country,
-      query: state.query.trim().isEmpty ? null : state.query.trim(),
+      query: globalResults ? submittedQuery : null,
       limit: 30,
     );
     if (!_isCurrent(request)) return;
@@ -156,14 +188,16 @@ class GlobalCityPickerController
 
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.cities.isEmpty) return;
-    final country = state.activeCountryIso2;
-    if (country == null) return;
+    final globalResults = state.globalResults;
+    final country = globalResults ? null : state.activeCountryIso2;
+    final submittedQuery = state.submittedQuery;
+    if (!globalResults && country == null) return;
     final tail = state.cities.last;
     final request = ++_request;
     state = state.copyWith(loadingMore: true, clearError: true);
     final result = await _gateway.browseCities(
       countryIso2: country,
-      query: state.query.trim().isEmpty ? null : state.query.trim(),
+      query: globalResults ? submittedQuery : null,
       afterPopulation: tail.nextAfterPopulation,
       afterCityId: tail.nextAfterCityId,
       limit: 30,
@@ -199,7 +233,7 @@ class GlobalCityPickerController
     final countryName =
         state.countries
             .where((country) => country.iso2 == city.countryIso2)
-            .map((country) => country.nameEn)
+            .map((country) => country.displayName)
             .firstOrNull ??
         city.countryIso2;
     final selection = GlobalDestinationSelection.catalog(
@@ -217,7 +251,8 @@ class GlobalCityPickerController
     _append(
       GlobalDestinationSelection.countryOnly(
         countryIso2: country.iso2,
-        countryName: country.nameEn,
+        countryName: country.displayName,
+        defaultCurrency: country.defaultCurrency,
       ),
       allowMultiple,
     );
@@ -234,9 +269,10 @@ class GlobalCityPickerController
     _append(
       GlobalDestinationSelection.unresolved(
         countryIso2: country.iso2,
-        countryName: country.nameEn,
+        countryName: country.displayName,
         rawLabel: value,
         timezone: timezone?.trim().isEmpty == true ? null : timezone?.trim(),
+        defaultCurrency: country.defaultCurrency,
       ),
       allowMultiple,
     );
@@ -260,6 +296,13 @@ class GlobalCityPickerController
           allowMultiple ? [...withoutDuplicate, selection] : [selection],
     );
   }
+}
+
+bool _matchesCountry(CountryOption country, String query) {
+  final normalized = query.toLowerCase();
+  return country.iso2.toLowerCase() == normalized ||
+      country.nameEn.trim().toLowerCase() == normalized ||
+      country.displayName.trim().toLowerCase() == normalized;
 }
 
 String _message(Exception error) =>

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/expenses/screens/add_expense_screen.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
@@ -173,6 +175,46 @@ void main() {
         expect(
           container.read(expenseFormViewModelProvider(key)).expenseDate,
           '2026-07-02',
+        );
+      },
+    );
+
+    testWidgets(
+      'schedule-linked expense defaults to its stop payment currency',
+      (tester) async {
+        final schedule = _schedule.copyWith(stopId: 'paris-stop');
+        await _pumpSurface(
+          tester,
+          ProviderScope(
+            overrides: [
+              expenseCurrencyDefaultsProvider.overrideWith(
+                (_, __) async => const Result.success(
+                  ExpenseCurrencyDefaults(
+                    currencyByStopId: {'paris-stop': 'EUR'},
+                    orderedCurrencies: ['JPY', 'EUR'],
+                  ),
+                ),
+              ),
+            ],
+            child: AddExpenseBottomSheet(
+              schedule: schedule,
+              workspace: _workspace,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(AddExpenseBottomSheet)),
+        );
+        const key = ExpenseFormKey(
+          tripId: 'trip-a',
+          scheduleId: 'schedule-a',
+          surface: 'schedule',
+        );
+        expect(
+          container.read(expenseFormViewModelProvider(key)).currency,
+          'EUR',
         );
       },
     );

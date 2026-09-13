@@ -26,12 +26,10 @@ class GlobalTripCreateScreen extends ConsumerStatefulWidget {
 class _GlobalTripCreateScreenState
     extends ConsumerState<GlobalTripCreateScreen> {
   final _title = TextEditingController();
-  final _currency = TextEditingController(text: 'KRW');
 
   @override
   void dispose() {
     _title.dispose();
-    _currency.dispose();
     super.dispose();
   }
 
@@ -71,6 +69,43 @@ class _GlobalTripCreateScreenState
       ref
           .read(globalTripCreateControllerProvider.notifier)
           .setDestinations(selected);
+    }
+  }
+
+  Future<void> _pickDestinationDates(
+    GlobalDestinationSelection selection,
+  ) async {
+    final state = ref.read(globalTripCreateControllerProvider);
+    if (state.startDate == null || state.endDate == null) return;
+
+    final firstDate = DateTime.parse(state.startDate!);
+    final lastDate = DateTime.parse(state.endDate!);
+    final current = state.destinationDates[selection.key];
+    final currentIsValid =
+        current != null &&
+        current.startDate.compareTo(state.startDate!) >= 0 &&
+        current.endDate.compareTo(state.endDate!) <= 0;
+    final initial =
+        currentIsValid
+            ? DateTimeRange(
+              start: DateTime.parse(current.startDate),
+              end: DateTime.parse(current.endDate),
+            )
+            : DateTimeRange(start: firstDate, end: lastDate);
+    final range = await showDateRangePicker(
+      context: context,
+      initialDateRange: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+    );
+    if (range != null && mounted) {
+      ref
+          .read(globalTripCreateControllerProvider.notifier)
+          .setDestinationDates(
+            selection.key,
+            DateTimeRangeValue(range.start, range.end),
+          );
     }
   }
 
@@ -157,22 +192,9 @@ class _GlobalTripCreateScreenState
                         ),
                         Gaps.h8,
                         Text(
-                          '전체 여행 날짜는 여행 생성에 필수예요. 각 도시의 체류 날짜는 비워 두고 나중에 정할 수 있어요.',
+                          '전체 여행 날짜 안에서 도시별 체류 날짜를 정할 수 있어요.',
                           style: AppTextStyles.caption.copyWith(
                             color: colors.textSecondary,
-                          ),
-                        ),
-                        Gaps.h20,
-                        TextField(
-                          key: const Key('trip-currency'),
-                          controller: _currency,
-                          enabled: !creationStarted,
-                          onChanged: controller.setCurrency,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(
-                            labelText: '정산 기준 통화',
-                            helperText: '목적지 통화와 별도로 정산에 사용해요.',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                         Gaps.h20,
@@ -182,28 +204,40 @@ class _GlobalTripCreateScreenState
                           icon: const Icon(Icons.add_location_alt_outlined),
                           label: Text(
                             state.destinations.isEmpty
-                                ? '도시 검색해서 구간 추가 *'
-                                : '선택한 목적지 ${state.destinations.length}곳 수정',
+                                ? '방문 도시 선택 *'
+                                : '선택한 방문 도시 ${state.destinations.length}곳 수정',
                           ),
                         ),
                         if (state.destinations.isNotEmpty) ...[
                           Gaps.h12,
-                          Wrap(
-                            spacing: AppSpacing.s4,
-                            runSpacing: AppSpacing.s4,
-                            children: [
-                              for (
-                                var index = 0;
-                                index < state.destinations.length;
-                                index++
-                              )
-                                AppChip(
-                                  label:
-                                      '${index + 1}  ${state.destinations[index].displayName}',
-                                  selected: true,
-                                ),
-                            ],
-                          ),
+                          for (
+                            var index = 0;
+                            index < state.destinations.length;
+                            index++
+                          ) ...[
+                            _DestinationDateCard(
+                              index: index,
+                              selection: state.destinations[index],
+                              dates:
+                                  state.destinationDates[state
+                                      .destinations[index]
+                                      .key],
+                              overallDatesSelected: state.startDate != null,
+                              invalid: state.invalidDestinationDateKeys
+                                  .contains(state.destinations[index].key),
+                              enabled: !creationStarted,
+                              onPick:
+                                  () => _pickDestinationDates(
+                                    state.destinations[index],
+                                  ),
+                              onClear:
+                                  () => controller.setDestinationDates(
+                                    state.destinations[index].key,
+                                    null,
+                                  ),
+                            ),
+                            if (index != state.destinations.length - 1) Gaps.h8,
+                          ],
                         ],
                         Gaps.h24,
                         Container(
@@ -220,7 +254,7 @@ class _GlobalTripCreateScreenState
                               Gaps.w12,
                               Expanded(
                                 child: Text(
-                                  '도시별 날짜와 IANA 시간대는 여행 구간 화면에서 따로 확인합니다. 날짜를 추측해서 채우지 않아요.',
+                                  '도시 날짜를 정하지 않으면 ‘미정’으로 저장해요. 도시 시간대는 선택한 목적지 정보를 그대로 사용합니다.',
                                   style: AppTextStyles.bodySmall.copyWith(
                                     color: colors.textPrimary,
                                   ),
@@ -263,7 +297,7 @@ class _GlobalTripCreateScreenState
               ),
               child: CustomButton(
                 key: const Key('create-trip-submit'),
-                text: creationStarted ? '남은 구간 저장 다시 시도' : '여행 만들고 구간 추가',
+                text: creationStarted ? '남은 방문 도시 저장 다시 시도' : '여행 만들기',
                 isLoading: state.saving,
                 enabled: state.canSubmit || (creationStarted && !state.saving),
                 onPressed: _submit,
@@ -271,6 +305,92 @@ class _GlobalTripCreateScreenState
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DestinationDateCard extends StatelessWidget {
+  const _DestinationDateCard({
+    required this.index,
+    required this.selection,
+    required this.dates,
+    required this.overallDatesSelected,
+    required this.invalid,
+    required this.enabled,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final int index;
+  final GlobalDestinationSelection selection;
+  final DestinationDateRange? dates;
+  final bool overallDatesSelected;
+  final bool invalid;
+  final bool enabled;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final dateLabel =
+        dates == null ? '미정' : '${dates!.startDate} - ${dates!.endDate}';
+    return Container(
+      key: ValueKey('destination-date-card-${selection.key}'),
+      padding: AppSpacing.all12,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: AppDecorations.borderLarge,
+        border: Border.all(color: invalid ? colors.danger : colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AppChip(label: '${index + 1}', selected: true),
+              Gaps.w8,
+              Expanded(
+                child: Text(
+                  selection.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+          Gaps.h8,
+          OutlinedButton.icon(
+            key: ValueKey('destination-date-${selection.key}'),
+            onPressed: enabled && overallDatesSelected ? onPick : null,
+            icon: const Icon(Icons.date_range_outlined),
+            label: Text(dateLabel, overflow: TextOverflow.ellipsis),
+          ),
+          if (dates != null && enabled)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: ValueKey('destination-date-clear-${selection.key}'),
+                onPressed: onClear,
+                child: const Text('미정으로 변경'),
+              ),
+            ),
+          if (!overallDatesSelected)
+            Text(
+              '전체 여행 날짜를 먼저 선택해 주세요.',
+              style: AppTextStyles.caption.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+          if (invalid)
+            Text(
+              '전체 여행 기간을 벗어났어요. 날짜를 다시 선택하거나 미정으로 변경해 주세요.',
+              key: ValueKey('destination-date-error-${selection.key}'),
+              style: AppTextStyles.caption.copyWith(color: colors.danger),
+            ),
+        ],
       ),
     );
   }

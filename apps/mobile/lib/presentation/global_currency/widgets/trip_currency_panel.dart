@@ -5,12 +5,9 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/currency_provider.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 import 'package:moyeo/presentation/global_currency/viewmodels/global_currency_actions.dart';
-import 'package:moyeo/presentation/global_currency/widgets/trip_currency_summary_card.dart';
-import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 
 class TripCurrencyPanel extends ConsumerWidget {
   const TripCurrencyPanel({super.key, required this.workspace});
@@ -21,13 +18,9 @@ class TripCurrencyPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tripId = workspace.trip.id;
     final catalogAsync = ref.watch(currencyCatalogProvider);
-    final ledgersAsync = ref.watch(tripCurrencyLedgersProvider(tripId));
     final draftsAsync = ref.watch(tripCurrencyDraftsProvider(tripId));
-    final summaryAsync = ref.watch(tripCurrencySummaryProvider(tripId));
     if (currencyLoadFailed(catalogAsync) ||
-        currencyLoadFailed(ledgersAsync) ||
-        currencyLoadFailed(draftsAsync) ||
-        currencyLoadFailed(summaryAsync)) {
+        currencyLoadFailed(draftsAsync)) {
       return Container(
         padding: AppSpacing.all16,
         decoration: BoxDecoration(
@@ -52,11 +45,8 @@ class TripCurrencyPanel extends ConsumerWidget {
       );
     }
     final catalog = currencyDataOrNull(catalogAsync);
-    final ledgers = currencyDataOrNull(ledgersAsync);
     final drafts = currencyDataOrNull(draftsAsync);
-    final summary = currencyDataOrNull(summaryAsync);
-    final loading =
-        catalog == null || ledgers == null || drafts == null || summary == null;
+    final loading = catalog == null || drafts == null;
     if (loading) {
       return Container(
         height: 88,
@@ -70,36 +60,12 @@ class TripCurrencyPanel extends ConsumerWidget {
       );
     }
 
-    final baseExponent = _exponent(catalog, summary.baseCurrency);
-    final ledgerIds = ledgers.map((ledger) => ledger.expenseId).toSet();
-    final incompleteLegacy =
-        workspace.expenses.where((expense) {
-          if (expense.visibility == ExpenseVisibility.private) return false;
-          return !ledgerIds.contains(expense.id) ||
-              (expense.paymentType == 'personal' &&
-                  expense.splitMembers.isEmpty);
-        }).length;
-    final isOwner =
-        resolveTripMemberAccess(
-          workspace,
-          ref.watch(currentUserProvider)?.id,
-        ).isOwner;
+    if (drafts.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TripCurrencySummaryCard(
-          summary: summary,
-          baseExponent: baseExponent,
-          legacyOrMissingShareCount: incompleteLegacy,
-          isOwner: isOwner,
-          onChangeBaseCurrency:
-              isOwner
-                  ? () => _showBaseChange(context, ref, catalog, ledgers)
-                  : null,
-        ),
         if (drafts.isNotEmpty) ...[
-          Gaps.h12,
           for (final draft in drafts) ...[
             _DraftCard(
               draft: draft,
@@ -201,152 +167,6 @@ class TripCurrencyPanel extends ConsumerWidget {
           (error) => ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text('초안 확정 실패: $error'))),
-    );
-  }
-
-  Future<void> _showBaseChange(
-    BuildContext context,
-    WidgetRef ref,
-    List<CurrencyCatalogEntry> catalog,
-    List<ExpenseCurrencyLedger> ledgers,
-  ) async {
-    final ledgerOriginalCurrencies =
-        ledgers.map((ledger) => ledger.originalCurrency).toSet();
-    final actions = ref.read(
-      globalCurrencyActionsProvider(workspace.trip.id).notifier,
-    );
-    actions.beginBaseChange(
-      currentBaseCurrency: workspace.trip.baseCurrency,
-      currencies: ledgerOriginalCurrencies,
-    );
-    await showDialog<void>(
-      context: context,
-      builder:
-          (dialogContext) => Consumer(
-            builder: (context, dialogRef, _) {
-              final actionState = dialogRef.watch(
-                globalCurrencyActionsProvider(workspace.trip.id),
-              );
-              final selected =
-                  actionState.selectedBaseCurrency ??
-                  workspace.trip.baseCurrency;
-              return AlertDialog(
-                title: const Text('기준 통화 변경 검토'),
-                content: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('원금액의 통화 라벨은 바꾸지 않습니다. 미리보기 후 명시적으로 적용하세요.'),
-                      Gaps.h12,
-                      DropdownButtonFormField<String>(
-                        key: ValueKey('base-currency-$selected'),
-                        initialValue: selected,
-                        decoration: const InputDecoration(labelText: '새 기준 통화'),
-                        items:
-                            catalog
-                                .where((entry) => entry.active)
-                                .map(
-                                  (entry) => DropdownMenuItem(
-                                    value: entry.code,
-                                    child: Text(entry.code),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged:
-                            actionState.isSaving
-                                ? null
-                                : (value) {
-                                  if (value != null) {
-                                    actions.selectBaseCurrency(value);
-                                  }
-                                },
-                      ),
-                      Gaps.h12,
-                      for (final currency in ledgerOriginalCurrencies)
-                        if (currency != selected) ...[
-                          TextFormField(
-                            key: ValueKey('$currency-$selected'),
-                            initialValue:
-                                actionState.baseRateTexts[currency] ?? '',
-                            onChanged:
-                                (value) => actions.setBaseRate(currency, value),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: '1 $currency = $selected',
-                            ),
-                          ),
-                          Gaps.h8,
-                        ],
-                      Text(
-                        '직접 입력 환율은 오래된 시세 여부를 자동 보장하지 않습니다. 적용 전 수동 검토하세요.',
-                        style: AppTextStyles.caption.copyWith(
-                          color: context.colors.warning,
-                        ),
-                      ),
-                      if (actionState.baseChangeReviewId != null) ...[
-                        Gaps.h12,
-                        Text(
-                          '검토 ID가 생성되었습니다. 적용하면 전체 원장과 합계를 다시 불러옵니다.',
-                          style: AppTextStyles.caption,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed:
-                        actionState.isSaving
-                            ? null
-                            : () => Navigator.pop(dialogContext),
-                    child: const Text('닫기'),
-                  ),
-                  OutlinedButton(
-                    onPressed:
-                        actionState.isSaving
-                            ? null
-                            : () async {
-                              final result = await actions.previewBaseChange();
-                              if (!context.mounted) return;
-                              result.when(
-                                success: (_) {},
-                                failure:
-                                    (error) => ScaffoldMessenger.of(
-                                      context,
-                                    ).showSnackBar(
-                                      SnackBar(content: Text('검토 실패: $error')),
-                                    ),
-                              );
-                            },
-                    child: const Text('미리보기 생성'),
-                  ),
-                  FilledButton(
-                    onPressed:
-                        actionState.isSaving ||
-                                actionState.baseChangeReviewId == null
-                            ? null
-                            : () async {
-                              final result = await actions.applyBaseChange();
-                              if (!context.mounted) return;
-                              result.when(
-                                success: (_) => Navigator.pop(dialogContext),
-                                failure:
-                                    (error) => ScaffoldMessenger.of(
-                                      context,
-                                    ).showSnackBar(
-                                      SnackBar(content: Text('적용 실패: $error')),
-                                    ),
-                              );
-                            },
-                    child: const Text('명시적으로 적용'),
-                  ),
-                ],
-              );
-            },
-          ),
     );
   }
 }

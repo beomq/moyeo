@@ -62,6 +62,30 @@ void main() {
     });
 
     test(
+      'a user-selected payment currency is not replaced by a late default',
+      () {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        const key = ExpenseFormKey(tripId: 'trip-a', surface: 'standard');
+        final controller = container.read(
+          expenseFormViewModelProvider(key).notifier,
+        );
+        controller.initializeForCreate(
+          currency: 'KRW',
+          expenseDate: '2026-07-01',
+        );
+
+        expect(controller.applySuggestedCurrency('JPY'), isTrue);
+        controller.selectCurrency('USD', baseCurrency: 'KRW');
+        expect(controller.applySuggestedCurrency('EUR'), isFalse);
+        expect(
+          container.read(expenseFormViewModelProvider(key)).currency,
+          'USD',
+        );
+      },
+    );
+
+    test(
       'Given a private visibility selection, when shared settlement is selected, then visibility remains independently selected',
       () {
         final state = const ExpenseFormState(

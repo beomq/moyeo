@@ -8,6 +8,8 @@ import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_controllers.dart';
+import 'package:moyeo/presentation/personal_history/personal_period_picker.dart';
+import 'package:moyeo/presentation/personal_history/personal_visit_precision_selector.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_state.dart';
 
 class ManualVisitScreen extends ConsumerStatefulWidget {
@@ -15,6 +17,7 @@ class ManualVisitScreen extends ConsumerStatefulWidget {
     super.key,
     this.journey,
     this.journeyId,
+    this.quickVisit,
     this.onPickDestinations,
     this.onSaved,
     this.onDeleted,
@@ -22,6 +25,7 @@ class ManualVisitScreen extends ConsumerStatefulWidget {
 
   final PersonalVisitJourney? journey;
   final String? journeyId;
+  final PersonalQuickCityVisit? quickVisit;
   final PersonalHistoryDestinationPicker? onPickDestinations;
   final VoidCallback? onSaved;
   final VoidCallback? onDeleted;
@@ -31,32 +35,24 @@ class ManualVisitScreen extends ConsumerStatefulWidget {
 }
 
 class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
-  late final TextEditingController _startController;
-  late final TextEditingController _endController;
-
   PersonalVisitJourney? get _resolvedJourney =>
       widget.journey ??
       ref.read(manualVisitControllerProvider.notifier).journey;
 
   bool get _readOnly => _resolvedJourney?.isImported == true;
+  bool get _isConversion => widget.quickVisit != null;
 
   @override
   void initState() {
     super.initState();
-    _startController = TextEditingController();
-    _endController = TextEditingController();
-    Future.microtask(
-      () => ref
-          .read(manualVisitControllerProvider.notifier)
-          .initialize(widget.journey, journeyId: widget.journeyId),
-    );
-  }
-
-  @override
-  void dispose() {
-    _startController.dispose();
-    _endController.dispose();
-    super.dispose();
+    Future.microtask(() {
+      final controller = ref.read(manualVisitControllerProvider.notifier);
+      if (widget.quickVisit != null) {
+        controller.initializeQuick(widget.quickVisit!);
+      } else {
+        controller.initialize(widget.journey, journeyId: widget.journeyId);
+      }
+    });
   }
 
   @override
@@ -67,20 +63,6 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
       previous,
       next,
     ) {
-      if (_startController.text != next.startInput) {
-        _startController.value = _startController.value.copyWith(
-          text: next.startInput,
-          selection: TextSelection.collapsed(offset: next.startInput.length),
-          composing: TextRange.empty,
-        );
-      }
-      if (_endController.text != next.endInput) {
-        _endController.value = _endController.value.copyWith(
-          text: next.endInput,
-          selection: TextSelection.collapsed(offset: next.endInput.length),
-          composing: TextRange.empty,
-        );
-      }
       if (previous?.status != ManualVisitSaveStatus.success &&
           next.status == ManualVisitSaveStatus.success) {
         widget.onSaved?.call();
@@ -91,7 +73,15 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
       backgroundColor: colors.background,
       appBar: AppBar(
         backgroundColor: colors.background,
-        title: Text(_readOnly ? '가져온 방문 기록' : '과거 여행 직접 추가'),
+        title: Text(
+          _readOnly
+              ? '가져온 방문 기록'
+              : _isConversion
+              ? '날짜 정보 추가'
+              : _resolvedJourney == null
+              ? '자세히 기록'
+              : '상세 여행 수정',
+        ),
         actions: [
           if (_resolvedJourney != null)
             IconButton(
@@ -178,7 +168,7 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
                               ),
                             ),
                           ),
-                        if (!_readOnly) ...[
+                        if (!_readOnly && !_isConversion) ...[
                           Gaps.h4,
                           CustomButton.outlined(
                             text:
@@ -213,84 +203,46 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
                             ),
                           )
                         else ...[
-                          DropdownButtonFormField<PersonalVisitDatePrecision>(
-                            key: const ValueKey('visit-precision'),
-                            initialValue: state.precision,
-                            decoration: const InputDecoration(
-                              labelText: '기억하는 기간 단위',
-                              border: OutlineInputBorder(),
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: PersonalVisitDatePrecision.day,
-                                child: Text('날짜'),
-                              ),
-                              DropdownMenuItem(
-                                value: PersonalVisitDatePrecision.month,
-                                child: Text('월'),
-                              ),
-                              DropdownMenuItem(
-                                value: PersonalVisitDatePrecision.year,
-                                child: Text('연도'),
-                              ),
-                              DropdownMenuItem(
-                                value: PersonalVisitDatePrecision.unknown,
-                                child: Text('기간 기억 안 남'),
-                              ),
-                            ],
-                            onChanged:
-                                state.isSubmitting
-                                    ? null
-                                    : (value) => ref
-                                        .read(
-                                          manualVisitControllerProvider
-                                              .notifier,
-                                        )
-                                        .setPrecision(value!),
+                          PersonalVisitPrecisionSelector(
+                            value: state.precision,
+                            keyPrefix: 'visit-precision',
+                            enabled: !state.isSubmitting,
+                            onChanged: ref
+                                .read(manualVisitControllerProvider.notifier)
+                                .setPrecision,
                           ),
+                          if (state.precision ==
+                              PersonalVisitDatePrecision.unknown) ...[
+                            Gaps.h8,
+                            Text(
+                              '기존 기록에 날짜 정보가 없어요. 단위를 선택해 날짜를 추가할 수 있어요.',
+                              style: AppTextStyles.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
                           if (state.precision !=
                               PersonalVisitDatePrecision.unknown) ...[
                             Gaps.h12,
                             Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(
-                                  child: TextField(
+                                  child: _PeriodPickerButton(
                                     key: const ValueKey('visit-start'),
-                                    controller: _startController,
+                                    label: '시작',
+                                    value: state.startInput,
                                     enabled: !state.isSubmitting,
-                                    decoration: InputDecoration(
-                                      labelText: '시작',
-                                      hintText: _hint(state.precision),
-                                      border: const OutlineInputBorder(),
-                                    ),
-                                    onChanged:
-                                        ref
-                                            .read(
-                                              manualVisitControllerProvider
-                                                  .notifier,
-                                            )
-                                            .setStartInput,
+                                    onPressed: () => _pickDate(start: true),
                                   ),
                                 ),
                                 Gaps.w12,
                                 Expanded(
-                                  child: TextField(
+                                  child: _PeriodPickerButton(
                                     key: const ValueKey('visit-end'),
-                                    controller: _endController,
+                                    label: '종료',
+                                    value: state.endInput,
                                     enabled: !state.isSubmitting,
-                                    decoration: InputDecoration(
-                                      labelText: '종료',
-                                      hintText: _hint(state.precision),
-                                      border: const OutlineInputBorder(),
-                                    ),
-                                    onChanged:
-                                        ref
-                                            .read(
-                                              manualVisitControllerProvider
-                                                  .notifier,
-                                            )
-                                            .setEndInput,
+                                    onPressed: () => _pickDate(start: false),
                                   ),
                                 ),
                               ],
@@ -337,7 +289,12 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
                           AppSpacing.s12,
                         ),
                         child: CustomButton(
-                          text: state.isSubmitting ? '저장 중' : '방문 기록 저장',
+                          text:
+                              state.isSubmitting
+                                  ? '저장 중'
+                                  : _isConversion
+                                  ? '상세 여행으로 전환'
+                                  : '방문 기록 저장',
                           isLoading: state.isSubmitting,
                           enabled:
                               state.status != ManualVisitSaveStatus.duplicate,
@@ -350,12 +307,38 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
     );
   }
 
-  String _hint(PersonalVisitDatePrecision precision) => switch (precision) {
-    PersonalVisitDatePrecision.day => 'YYYY-MM-DD',
-    PersonalVisitDatePrecision.month => 'YYYY-MM',
-    PersonalVisitDatePrecision.year => 'YYYY',
-    PersonalVisitDatePrecision.unknown => '',
-  };
+  Future<void> _pickDate({required bool start}) async {
+    final state = ref.read(manualVisitControllerProvider);
+    final raw = start ? state.startInput : state.endInput;
+    final parsed = DateTime.tryParse(
+      raw.length == 4
+          ? '$raw-01-01'
+          : raw.length == 7
+          ? '$raw-01'
+          : raw,
+    );
+    final chosen = await pickPersonalVisitPeriodPart(
+      context,
+      precision: state.precision,
+      initial: parsed,
+      today: DateTime.now(),
+      label: start ? '시작 기간' : '종료 기간',
+    );
+    if (chosen == null || !mounted) return;
+    final value = switch (state.precision) {
+      PersonalVisitDatePrecision.day => _formatPickerDay(chosen),
+      PersonalVisitDatePrecision.month =>
+        '${chosen.year.toString().padLeft(4, '0')}-${chosen.month.toString().padLeft(2, '0')}',
+      PersonalVisitDatePrecision.year => chosen.year.toString(),
+      PersonalVisitDatePrecision.unknown => '',
+    };
+    final controller = ref.read(manualVisitControllerProvider.notifier);
+    if (start) {
+      controller.setStartInput(value);
+    } else {
+      controller.setEndInput(value);
+    }
+  }
 
   Future<void> _pickDestinations() async {
     final current = ref
@@ -410,6 +393,38 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
         await ref.read(manualVisitControllerProvider.notifier).deleteCurrent();
     if (deleted && mounted) widget.onDeleted?.call();
   }
+}
+
+class _PeriodPickerButton extends StatelessWidget {
+  const _PeriodPickerButton({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String value;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: enabled ? onPressed : null,
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(56),
+      alignment: Alignment.centerLeft,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: AppTextStyles.caption),
+        Text(value.isEmpty ? '선택' : value, style: AppTextStyles.bodyMedium),
+      ],
+    ),
+  );
 }
 
 class _PrivacyBanner extends StatelessWidget {
@@ -515,6 +530,9 @@ Widget _sectionTitle(BuildContext context, String label) => Text(
     color: AppColors.of(context).textPrimary,
   ),
 );
+
+String _formatPickerDay(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
 String _inputDate(PersonalVisitPeriod? period, bool start) {
   if (period == null ||

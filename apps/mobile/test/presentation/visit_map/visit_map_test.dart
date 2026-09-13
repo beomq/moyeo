@@ -25,20 +25,23 @@ void main() {
       final account = StateProvider<String>((ref) => 'account-a');
       var calls = 0;
       final gateway = VisitMapGateway(
-        getSummary: () async => Result.success(
-          PersonalVisitSummary(
-            journeyCount: ++calls,
-            countries: const [],
-            cities: const [],
-          ),
-        ),
+        getSummary:
+            () async => Result.success(
+              PersonalVisitSummary(
+                journeyCount: ++calls,
+                countries: const [],
+                cities: const [],
+              ),
+            ),
         listAllDestinations: () async => const Result.success([]),
         listCountries: () async => const Result.success([]),
       );
-      final container = ProviderContainer(overrides: [
-        visitMapAccountKeyProvider.overrideWith((ref) => ref.watch(account)),
-        visitMapGatewayProvider.overrideWithValue(gateway),
-      ]);
+      final container = ProviderContainer(
+        overrides: [
+          visitMapAccountKeyProvider.overrideWith((ref) => ref.watch(account)),
+          visitMapGatewayProvider.overrideWithValue(gateway),
+        ],
+      );
       addTearDown(container.dispose);
       final first = Completer<void>();
       final second = Completer<void>();
@@ -166,6 +169,8 @@ void main() {
 
         expect(state.journeyCount, 2);
         expect(state.countryVisitCounts, {'JP': 2, 'FR': 1});
+        expect(state.countryName('JP'), '일본');
+        expect(state.countryName('FR'), '프랑스');
         expect(state.cityCount, 2);
         expect(state.cityMarkers, hasLength(1));
         expect(state.cityMarkers.single.cityId, 'tokyo');

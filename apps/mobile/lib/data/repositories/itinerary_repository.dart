@@ -130,9 +130,7 @@ final class ItineraryRepository {
     if ((destinationId != null && destinationId.isEmpty) ||
         provider.isEmpty ||
         providerPlaceId.isEmpty) {
-      throw const FormatException(
-        'place identifiers must not be empty',
-      );
+      throw const FormatException('place identifiers must not be empty');
     }
     final response =
         await _client
@@ -210,6 +208,35 @@ final class ItineraryRepository {
       );
     }
     return schedule;
+  });
+
+  Future<Result<PersonalItineraryPreference?, Exception>>
+  getMyPersonalItinerary(String tripId) => _capture(() async {
+    final response =
+        await _client
+            .from('personal_itinerary_preferences')
+            .select()
+            .eq('trip_id', tripId)
+            .maybeSingle();
+    if (response == null) return null;
+    return PersonalItineraryPreference.fromJson(response);
+  });
+
+  Future<Result<PersonalItineraryPreference, Exception>>
+  setMyPersonalItinerary({
+    required String tripId,
+    required String? startDate,
+    required String? endDate,
+  }) => _capture(() async {
+    final response = await _client.rpc(
+      'set_my_personal_itinerary',
+      params: {
+        'p_trip_id': tripId,
+        'p_start_date': startDate,
+        'p_end_date': endDate,
+      },
+    );
+    return PersonalItineraryPreference.fromJson(_map(response));
   });
 
   Future<Result<List<StopAttendance>, Exception>> listStopAttendance(

@@ -43,7 +43,22 @@ class ExpenseFormViewModel
       state = state.selectVisibility(visibility);
 
   void selectCurrency(String currency, {required String baseCurrency}) {
+    state = state.copyWith(
+      currency: currency,
+      currencySelectionTouched: true,
+      validationMessage: null,
+    );
+  }
+
+  bool applySuggestedCurrency(String currency) {
+    if (!state.isInitialized ||
+        state.editingExpense != null ||
+        state.currencySelectionTouched ||
+        state.currency == currency) {
+      return false;
+    }
     state = state.copyWith(currency: currency, validationMessage: null);
+    return true;
   }
 
   void selectExpenseDate(String expenseDate) {

@@ -82,6 +82,7 @@ class ExpenseFormState {
     this.paidBy,
     this.editingExpense,
     this.isInitialized = false,
+    this.currencySelectionTouched = false,
     this.isSaving = false,
     this.validationMessage,
   });
@@ -94,6 +95,7 @@ class ExpenseFormState {
   final String? paidBy;
   final Expense? editingExpense;
   final bool isInitialized;
+  final bool currencySelectionTouched;
   final bool isSaving;
   final String? validationMessage;
 
@@ -109,6 +111,7 @@ class ExpenseFormState {
     Object? paidBy = _unset,
     Object? editingExpense = _unset,
     bool? isInitialized,
+    bool? currencySelectionTouched,
     bool? isSaving,
     Object? validationMessage = _unset,
   }) {
@@ -124,6 +127,8 @@ class ExpenseFormState {
               ? this.editingExpense
               : editingExpense as Expense?,
       isInitialized: isInitialized ?? this.isInitialized,
+      currencySelectionTouched:
+          currencySelectionTouched ?? this.currencySelectionTouched,
       isSaving: isSaving ?? this.isSaving,
       validationMessage:
           identical(validationMessage, _unset)

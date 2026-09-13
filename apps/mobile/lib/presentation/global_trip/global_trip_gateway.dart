@@ -14,7 +14,7 @@ import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 abstract interface class GlobalTripGateway {
   Future<Result<List<CountryOption>, Exception>> listCountries();
   Future<Result<List<CatalogCity>, Exception>> browseCities({
-    required String countryIso2,
+    required String? countryIso2,
     String? query,
     int? afterPopulation,
     String? afterCityId,
@@ -75,7 +75,7 @@ final class RepositoryGlobalTripGateway implements GlobalTripGateway {
 
   @override
   Future<Result<List<CatalogCity>, Exception>> browseCities({
-    required String countryIso2,
+    required String? countryIso2,
     String? query,
     int? afterPopulation,
     String? afterCityId,

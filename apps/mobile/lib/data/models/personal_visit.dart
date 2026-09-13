@@ -189,6 +189,76 @@ final class PersonalVisitDestinationInput {
   };
 }
 
+final class PersonalDetailedVisitInput {
+  const PersonalDetailedVisitInput({
+    required this.title,
+    required this.period,
+    required this.destinations,
+  });
+
+  final String? title;
+  final PersonalVisitPeriod period;
+  final List<PersonalVisitDestinationInput> destinations;
+
+  Map<String, Object?> toRpcJson() => {
+    'title': title,
+    'date_precision': period.precision.name,
+    'start_date': period.startDateParameter,
+    'end_date': period.endDateParameter,
+    'destinations': destinations
+        .map((destination) => destination.toRpcJson())
+        .toList(growable: false),
+  };
+}
+
+final class PersonalQuickCityVisit {
+  const PersonalQuickCityVisit({
+    required this.cityId,
+    required this.countryIso2,
+    required this.cityName,
+    required this.timezone,
+    required this.undatedVisitCount,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory PersonalQuickCityVisit.fromJson(Map<String, dynamic> json) {
+    final city = _map(json['city_catalog']);
+    return PersonalQuickCityVisit(
+      cityId: _string(json['city_id']),
+      countryIso2: _string(city['country_iso2']),
+      cityName: _string(city['name']),
+      timezone: _optionalString(city['timezone']),
+      undatedVisitCount: _integer(json['undated_visit_count']),
+      createdAt: _timestamp(json['created_at']),
+      updatedAt: _timestamp(json['updated_at']),
+    );
+  }
+
+  final String cityId;
+  final String countryIso2;
+  final String cityName;
+  final String? timezone;
+  final int undatedVisitCount;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+}
+
+final class PersonalQuickCityVisitInput {
+  const PersonalQuickCityVisitInput({
+    required this.cityId,
+    required this.visitCount,
+  });
+
+  final String cityId;
+  final int visitCount;
+
+  Map<String, Object> toRpcJson() => {
+    'city_id': cityId,
+    'visit_count': visitCount,
+  };
+}
+
 final class PersonalVisitSummary {
   const PersonalVisitSummary({
     required this.journeyCount,
@@ -261,7 +331,8 @@ PersonalVisitKind _visitKind(String value) => switch (value) {
   _ => throw FormatException('Unknown personal visit kind: $value'),
 };
 
-DateTime _dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
+DateTime _dateOnly(DateTime value) =>
+    DateTime(value.year, value.month, value.day);
 
 DateTime? _optionalDate(Object? value) {
   if (value == null) return null;

@@ -14,8 +14,10 @@ class FakeGlobalTripGateway implements GlobalTripGateway {
     'IT': [city(id: 'milan', country: 'IT', name: 'Milan', visits: 1)],
   };
   final pageTwoByCountry = <String, List<CatalogCity>>{};
+  final browseCalls = <BrowseCitiesCall>[];
 
   int createCalls = 0;
+  String? createdCurrency;
   int upsertCalls = 0;
   int acceptedRoleCalls = 0;
   int reorderCalls = 0;
@@ -30,15 +32,27 @@ class FakeGlobalTripGateway implements GlobalTripGateway {
 
   @override
   Future<Result<List<CatalogCity>, Exception>> browseCities({
-    required String countryIso2,
+    required String? countryIso2,
     String? query,
     int? afterPopulation,
     String? afterCityId,
     int limit = 30,
   }) async {
+    browseCalls.add(
+      BrowseCitiesCall(
+        countryIso2: countryIso2,
+        query: query,
+        afterPopulation: afterPopulation,
+        afterCityId: afterCityId,
+      ),
+    );
     final values =
         afterCityId == null
-            ? citiesByCountry[countryIso2] ?? const []
+            ? countryIso2 == null
+                ? citiesByCountry.values.expand((cities) => cities).toList()
+                : citiesByCountry[countryIso2] ?? const []
+            : countryIso2 == null
+            ? pageTwoByCountry.values.expand((cities) => cities).toList()
             : pageTwoByCountry[countryIso2] ?? const [];
     if (query == null) return Result.success(values.take(limit).toList());
     return Result.success(
@@ -60,6 +74,7 @@ class FakeGlobalTripGateway implements GlobalTripGateway {
     required String currency,
   }) async {
     createCalls++;
+    createdCurrency = currency;
     return const Result.success('trip-1');
   }
 
@@ -158,11 +173,26 @@ class FakeGlobalTripGateway implements GlobalTripGateway {
   }
 }
 
+class BrowseCitiesCall {
+  const BrowseCitiesCall({
+    required this.countryIso2,
+    required this.query,
+    required this.afterPopulation,
+    required this.afterCityId,
+  });
+
+  final String? countryIso2;
+  final String? query;
+  final int? afterPopulation;
+  final String? afterCityId;
+}
+
 CatalogCity city({
   required String id,
   required String country,
   required String name,
   int visits = 0,
+  String? timezoneScope,
 }) => CatalogCity(
   cityId: id,
   countryIso2: country,
@@ -177,6 +207,13 @@ CatalogCity city({
   personalVisitCount: visits,
   nextAfterPopulation: 100,
   nextAfterCityId: id,
+  defaultCurrency:
+      country == 'IT'
+          ? 'EUR'
+          : country == 'CH'
+          ? 'CHF'
+          : null,
+  timezoneScope: timezoneScope,
 );
 
 DestinationIdentity identity(GlobalDestinationSelection selection) =>

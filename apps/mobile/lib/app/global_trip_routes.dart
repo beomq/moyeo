@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/data/models/personal_visit.dart';
 import 'package:moyeo/presentation/global_trip/global_trip.dart';
 import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
 import 'package:moyeo/presentation/global_itinerary/screens/partial_attendance_screen.dart';
@@ -16,79 +17,142 @@ List<RouteBase> globalTripRoutes() => [
   GoRoute(
     path: '/global-trips/new',
     name: 'global-trip-create',
-    builder: (context, _) => GlobalTripCreateScreen(
-      onCreated: (tripId) {
-        ProviderScope.containerOf(context, listen: false)
-            .invalidate(tripListViewModelProvider);
-        context.go('/trips/${Uri.encodeComponent(tripId)}');
-      },
-    ),
+    builder:
+        (context, _) => GlobalTripCreateScreen(
+          onCreated: (tripId) {
+            ProviderScope.containerOf(
+              context,
+              listen: false,
+            ).invalidate(tripListViewModelProvider);
+            context.go('/trips/${Uri.encodeComponent(tripId)}');
+          },
+        ),
   ),
   GoRoute(
     path: '/visits',
     name: 'personal-history',
-    builder: (context, _) => PersonalHistoryScreen(
-      onAddManual: () => _openVisitPage(context, '/visits/new'),
-      onOpenJourney: (journey) => _openVisitPage(
-        context,
-        '/visits/edit/${Uri.encodeComponent(journey.id)}',
-      ),
-    ),
+    builder:
+        (context, _) => PersonalHistoryScreen(
+          onAddManual: () => _openVisitPage(context, '/visits/new'),
+          onOpenJourney:
+              (journey) => _openVisitPage(
+                context,
+                '/visits/edit/${Uri.encodeComponent(journey.id)}',
+              ),
+          onOpenQuickVisit:
+              (visit) => context.push(
+                '/visits/quick/${Uri.encodeComponent(visit.cityId)}',
+                extra: visit,
+              ),
+        ),
   ),
   GoRoute(
     path: '/visits/new',
-    name: 'manual-visit-create',
-    builder: (context, _) => ManualVisitScreen(
-      onPickDestinations: _pickDestinations,
-      onSaved: () => _finishVisit(context),
-    ),
+    name: 'past-travel-mode',
+    builder:
+        (context, _) => PastTravelModeScreen(
+          onQuick: () => context.push('/visits/new/quick'),
+          onDetailed: () => context.push('/visits/new/detailed'),
+        ),
+  ),
+  GoRoute(
+    path: '/visits/new/quick',
+    name: 'quick-visit-create',
+    builder:
+        (context, _) => QuickVisitScreen(
+          onPickDestinations: _pickDestinations,
+          onSaved: () => _completeNewVisit(context),
+        ),
+  ),
+  GoRoute(
+    path: '/visits/new/detailed',
+    name: 'detailed-visit-bulk-create',
+    builder:
+        (context, _) => DetailedVisitBulkScreen(
+          onPickDestinations: _pickDestinations,
+          onSaved: () => _completeNewVisit(context),
+        ),
+  ),
+  GoRoute(
+    path: '/visits/quick/:cityId',
+    name: 'quick-visit-edit',
+    builder: (context, state) {
+      final visit = state.extra! as PersonalQuickCityVisit;
+      return QuickVisitScreen(
+        visit: visit,
+        onSaved: () => _finishVisit(context),
+        onAddDateInformation:
+            (value) => context.push(
+              '/visits/quick/${Uri.encodeComponent(value.cityId)}/date',
+              extra: value,
+            ),
+      );
+    },
+  ),
+  GoRoute(
+    path: '/visits/quick/:cityId/date',
+    name: 'quick-visit-convert',
+    builder:
+        (context, state) => ManualVisitScreen(
+          quickVisit: state.extra! as PersonalQuickCityVisit,
+          onSaved: () => _completeNewVisit(context),
+        ),
   ),
   GoRoute(
     path: '/visits/edit/:journeyId',
     name: 'manual-visit-edit',
-    builder: (context, state) => ManualVisitScreen(
-      journeyId: state.pathParameters['journeyId']!,
-      onPickDestinations: _pickDestinations,
-      onSaved: () => _finishVisit(context),
-      onDeleted: () => _finishVisit(context),
-    ),
+    builder:
+        (context, state) => ManualVisitScreen(
+          journeyId: state.pathParameters['journeyId']!,
+          onPickDestinations: _pickDestinations,
+          onSaved: () => _finishVisit(context),
+          onDeleted: () => _finishVisit(context),
+        ),
   ),
   GoRoute(
     path: '/visits/map',
     name: 'personal-visit-map',
-    builder: (context, _) => PersonalVisitMapScreen(
-      onOpenCountry: (iso2) => _openVisitPage(
-        context,
-        '/visits/country/${Uri.encodeComponent(iso2)}',
-      ),
-      onOpenHistory: () => _openVisitPage(context, '/visits'),
-      onAddVisit: () => _openVisitPage(context, '/visits/new'),
-      onShare: () => context.push('/visits/share'),
-    ),
+    builder:
+        (context, _) => PersonalVisitMapScreen(
+          onOpenCountry:
+              (iso2) => _openVisitPage(
+                context,
+                '/visits/country/${Uri.encodeComponent(iso2)}',
+              ),
+          onOpenHistory: () => _openVisitPage(context, '/visits'),
+          onAddVisit: () => _openVisitPage(context, '/visits/new'),
+          onShare: () => context.push('/visits/share'),
+        ),
   ),
   GoRoute(
     path: '/visits/country/:countryIso2',
     name: 'personal-visit-country',
-    builder: (context, state) => CountryVisitDetailScreen(
-      countryIso2: state.pathParameters['countryIso2']!,
-      onOpenJourney: (id) => _openVisitPage(
-        context,
-        '/visits/edit/${Uri.encodeComponent(id)}',
-      ),
-      onOpenHistory: () => _openVisitPage(context, '/visits'),
-    ),
+    builder:
+        (context, state) => CountryVisitDetailScreen(
+          countryIso2: state.pathParameters['countryIso2']!,
+          onOpenJourney:
+              (id) => _openVisitPage(
+                context,
+                '/visits/edit/${Uri.encodeComponent(id)}',
+              ),
+          onOpenHistory: () => _openVisitPage(context, '/visits'),
+        ),
   ),
   GoRoute(
     path: '/visits/share',
     name: 'personal-visit-share',
-    builder: (_, _) => Consumer(
-      builder: (_, ref, _) => VisitShareScreen(
-        nickname: ref.watch(profileViewModelProvider).maybeWhen(
-          success: (profile) => profile.name,
-          orElse: () => null,
+    builder:
+        (_, _) => Consumer(
+          builder:
+              (_, ref, _) => VisitShareScreen(
+                nickname: ref
+                    .watch(profileViewModelProvider)
+                    .maybeWhen(
+                      success: (profile) => profile.name,
+                      orElse: () => null,
+                    ),
+              ),
         ),
-      ),
-    ),
   ),
 ];
 
@@ -96,31 +160,32 @@ List<RouteBase> tripGlobalFeatureRoutes() => [
   GoRoute(
     path: 'route',
     name: 'trip-route-editor',
-    builder: (_, state) => TripRouteEditorScreen(
-      tripId: state.pathParameters['tripId']!,
-    ),
+    builder:
+        (_, state) =>
+            TripRouteEditorScreen(tripId: state.pathParameters['tripId']!),
   ),
   GoRoute(
     path: 'itinerary',
     name: 'global-itinerary',
-    builder: (_, state) => GlobalItineraryScreen(
-      tripId: state.pathParameters['tripId']!,
-    ),
+    builder:
+        (_, state) =>
+            GlobalItineraryScreen(tripId: state.pathParameters['tripId']!),
   ),
   GoRoute(
     path: 'attendance',
     name: 'partial-attendance',
-    builder: (_, state) => PartialAttendanceScreen(
-      tripId: state.pathParameters['tripId']!,
-    ),
+    builder:
+        (_, state) =>
+            PartialAttendanceScreen(tripId: state.pathParameters['tripId']!),
   ),
   GoRoute(
     path: 'visits/import',
     name: 'confirmed-visit-import',
-    builder: (context, state) => ConfirmTripVisitScreen(
-      tripId: state.pathParameters['tripId']!,
-      onImported: () => _finishVisit(context),
-    ),
+    builder:
+        (context, state) => ConfirmTripVisitScreen(
+          tripId: state.pathParameters['tripId']!,
+          onImported: () => _finishVisit(context),
+        ),
   ),
 ];
 
@@ -142,6 +207,11 @@ void _refreshVisits(BuildContext context) {
 Future<void> _openVisitPage(BuildContext context, String path) async {
   await context.push(path);
   if (context.mounted) _refreshVisits(context);
+}
+
+void _completeNewVisit(BuildContext context) {
+  _refreshVisits(context);
+  context.go('/visits');
 }
 
 void _finishVisit(BuildContext context) {

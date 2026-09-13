@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:moyeo/core/util/country_name.dart';
 
 @immutable
 final class CountryOption {
@@ -17,6 +18,8 @@ final class CountryOption {
   final String iso2;
   final String nameEn;
   final String? defaultCurrency;
+
+  String get displayName => countryNamesKo[iso2.toUpperCase()] ?? nameEn;
 
   @override
   bool operator ==(Object other) =>
@@ -46,6 +49,9 @@ final class CatalogCity {
     required this.personalVisitCount,
     required this.nextAfterPopulation,
     required this.nextAfterCityId,
+    this.defaultCurrency,
+    this.entityType,
+    this.timezoneScope,
   });
 
   factory CatalogCity.fromJson(Map<String, dynamic> json) => CatalogCity(
@@ -62,6 +68,9 @@ final class CatalogCity {
     personalVisitCount: _requiredInt(json, 'personal_visit_count'),
     nextAfterPopulation: _requiredInt(json, 'next_after_population'),
     nextAfterCityId: _requiredString(json, 'next_after_city_id'),
+    defaultCurrency: _nullableString(json, 'default_currency'),
+    entityType: _nullableString(json, 'entity_type'),
+    timezoneScope: _nullableString(json, 'timezone_scope'),
   );
 
   final String cityId;
@@ -77,6 +86,9 @@ final class CatalogCity {
   final int personalVisitCount;
   final int nextAfterPopulation;
   final String nextAfterCityId;
+  final String? defaultCurrency;
+  final String? entityType;
+  final String? timezoneScope;
 
   @override
   bool operator ==(Object other) =>
@@ -94,7 +106,10 @@ final class CatalogCity {
           population == other.population &&
           personalVisitCount == other.personalVisitCount &&
           nextAfterPopulation == other.nextAfterPopulation &&
-          nextAfterCityId == other.nextAfterCityId;
+          nextAfterCityId == other.nextAfterCityId &&
+          defaultCurrency == other.defaultCurrency &&
+          entityType == other.entityType &&
+          timezoneScope == other.timezoneScope;
 
   @override
   int get hashCode => Object.hash(
@@ -111,6 +126,9 @@ final class CatalogCity {
     personalVisitCount,
     nextAfterPopulation,
     nextAfterCityId,
+    defaultCurrency,
+    entityType,
+    timezoneScope,
   );
 }
 

@@ -26,18 +26,20 @@ class DashboardWeatherCard extends StatelessWidget {
       return _buildSkeleton(context);
     }
 
-    final currentInfo = _getWeatherDesc(state.currentWeatherCode);
+    final firstDay = state.dailyWeather.firstOrNull;
+    final currentInfo = _getWeatherDesc(
+      state.currentWeatherCode ?? firstDay?.weatherCode,
+    );
     final tomorrowInfo = _getWeatherDesc(state.tomorrowWeatherCode);
 
+    final headlineTemp = state.currentTemp ?? firstDay?.maxTemp;
     final String currentTempStr =
-        state.currentTemp != null
-            ? '${state.currentTemp!.toStringAsFixed(0)}°'
-            : '-°';
-    final String tomorrowTempStr =
-        state.currentTemp != null
-            ? '${(state.currentTemp! - 2).toStringAsFixed(0)}°'
-            : '21°';
+        headlineTemp != null ? '${headlineTemp.toStringAsFixed(0)}°' : '-°';
     final String cityName = state.cityName.isNotEmpty ? state.cityName : '여행지';
+    final citySummary =
+        state.weatherStops.length > 1
+            ? '$cityName 외 ${state.weatherStops.length - 1}곳'
+            : cityName;
 
     return GestureDetector(
       onTap: () => _showWeatherDetail(context),
@@ -81,7 +83,7 @@ class DashboardWeatherCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      cityName,
+                      citySummary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.caption.copyWith(
@@ -106,7 +108,9 @@ class DashboardWeatherCard extends StatelessWidget {
             ),
             Gaps.h12,
             Text(
-              '$currentTempStr ${currentInfo.text}',
+              state.weatherUnavailableReason != null
+                  ? '예보 제공 불가'
+                  : '$currentTempStr ${currentInfo.text}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.titleMedium.copyWith(
@@ -116,7 +120,7 @@ class DashboardWeatherCard extends StatelessWidget {
             ),
             Gaps.h4,
             Text(
-              currentInfo.recommendation,
+              state.weatherUnavailableReason ?? currentInfo.recommendation,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.caption.copyWith(
@@ -127,7 +131,11 @@ class DashboardWeatherCard extends StatelessWidget {
             ),
             Gaps.h12,
             Text(
-              '내일 $tomorrowTempStr • ${tomorrowInfo.text}',
+              state.weatherUnavailableReason != null
+                  ? '도시와 체류 기간을 확인해 주세요'
+                  : state.tomorrowWeatherCode == null
+                  ? '선택한 체류 기간의 예보'
+                  : '내일 • ${tomorrowInfo.text}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.caption.copyWith(
@@ -187,7 +195,7 @@ class DashboardWeatherCard extends StatelessWidget {
   }
 
   void _showWeatherDetail(BuildContext context) {
-    if (state.dailyWeather.isEmpty || state.weatherLoading) return;
+    if (state.weatherStops.isEmpty || state.weatherLoading) return;
 
     showModalBottomSheet(
       context: context,
@@ -195,8 +203,8 @@ class DashboardWeatherCard extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder:
           (context) => DashboardWeatherDetailSheet(
-            dailyWeather: state.dailyWeather,
-            cityName: state.cityName.isNotEmpty ? state.cityName : '여행지',
+            stops: state.weatherStops,
+            forecasts: state.weatherForecasts,
           ),
     );
   }

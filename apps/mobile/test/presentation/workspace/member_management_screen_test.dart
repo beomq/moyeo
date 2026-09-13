@@ -87,6 +87,41 @@ void main() {
   );
 
   testWidgets(
+    'owner confirms an atomic ownership handover for an accepted member',
+    (tester) async {
+      final repository = _SuccessTripRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentUserProvider.overrideWith((ref) => _owner),
+            currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
+            tripRepositoryProvider.overrideWithValue(repository),
+            workspaceCacheStoreProvider.overrideWithValue(
+              _EmptyWorkspaceCacheStore(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            home: const MemberManagementScreen(tripId: 'trip-1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('transfer-owner-mate-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('여행장 넘기기'), findsOneWidget);
+      expect(find.textContaining('완료 후에는 메이트 권한으로 변경됩니다.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('confirm-transfer-owner')));
+      await tester.pumpAndSettle();
+
+      expect(repository.transferCalls, ['trip-1:mate-1']);
+      expect(find.text('메이트님에게 여행장 권한을 넘겼습니다.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'light mode keeps member names visible and owner controls inside a phone width',
     (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -153,11 +188,22 @@ const _ownerViewer = WorkspaceViewerIdentity(userId: 'owner-1', generation: 1);
 const _mateViewer = WorkspaceViewerIdentity(userId: 'mate-1', generation: 2);
 
 class _SuccessTripRepository implements TripRepository {
+  final transferCalls = <String>[];
+
   @override
   Future<Result<TripWorkspace, Exception>> getTripWorkspace(
     String tripId, {
     bool includePhotos = true,
   }) async => const Result.success(_workspace);
+
+  @override
+  Future<Result<void, Exception>> transferTripOwnership({
+    required String tripId,
+    required String newOwnerId,
+  }) async {
+    transferCalls.add('$tripId:$newOwnerId');
+    return const Result.success(null);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

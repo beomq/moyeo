@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class StopDateValidation {
   const StopDateValidation({this.startDateError, this.endDateError});
@@ -17,7 +19,27 @@ class StopDateValidation {
   String? get message => startDateError ?? endDateError;
 }
 
-StopDateValidation validateStopDates(String? startDate, String? endDate) {
+final class TripDateBounds {
+  const TripDateBounds({required this.start, required this.end});
+
+  final DateTime start;
+  final DateTime end;
+
+  static TripDateBounds? parse(String startDate, String endDate) {
+    final start = _parseCivilDate(startDate);
+    final end = _parseCivilDate(endDate);
+    if (start == null || end == null || end.isBefore(start)) return null;
+    return TripDateBounds(start: start, end: end);
+  }
+
+  bool contains(DateTime date) => !date.isBefore(start) && !date.isAfter(end);
+}
+
+StopDateValidation validateStopDates(
+  String? startDate,
+  String? endDate, {
+  TripDateBounds? tripBounds,
+}) {
   const invalidDate = 'YYYY-MM-DD 형식의 올바른 날짜를 입력해 주세요.';
   const missingStart = '시작일도 입력하거나 두 날짜를 모두 비워 주세요.';
   const missingEnd = '종료일도 입력하거나 두 날짜를 모두 비워 주세요.';
@@ -31,6 +53,14 @@ StopDateValidation validateStopDates(String? startDate, String? endDate) {
   if (startDate != null && endDate == null) endError = missingEnd;
   if (start != null && end != null && end.isBefore(start)) {
     endError = '종료일은 시작일보다 빠를 수 없어요.';
+  }
+  if (start != null && end != null && tripBounds != null) {
+    if (!tripBounds.contains(start)) {
+      startError = '도시 기간은 여행 기간 밖으로 지정할 수 없어요.';
+    }
+    if (!tripBounds.contains(end)) {
+      endError = '도시 기간은 여행 기간 밖으로 지정할 수 없어요.';
+    }
   }
 
   return StopDateValidation(startDateError: startError, endDateError: endError);
@@ -50,7 +80,7 @@ DateTime? _parseCivilDate(String? value) {
   final month = int.parse(value.substring(5, 7));
   final day = int.parse(value.substring(8, 10));
   if (year == 0) return null;
-  final parsed = DateTime.utc(year, month, day);
+  final parsed = DateTime(year, month, day);
   return parsed.year == year && parsed.month == month && parsed.day == day
       ? parsed
       : null;
@@ -175,35 +205,93 @@ class TripRouteEditorController
     return true;
   }
 
-  Future<void> add(GlobalDestinationSelection selection) async {
-    if (!_guardMutation()) return;
+  Future<void> add(GlobalDestinationSelection selection) =>
+      _addSelections([selection], includeProgressInError: false);
+
+  Future<void> addAll(List<GlobalDestinationSelection> selections) =>
+      _addSelections(selections, includeProgressInError: true);
+
+  Future<void> _addSelections(
+    List<GlobalDestinationSelection> selections, {
+    required bool includeProgressInError,
+  }) async {
+    if (selections.isEmpty || !_guardMutation()) return;
     final operation = ++_operation;
+    final initialStopCount = state.stops.length;
+    final addedStops = <TripStop>[];
     state = state.copyWith(mutating: true, clearError: true);
-    String? destinationId;
-    Exception? error;
-    final confirmation = await _gateway.confirmDestination(
-      tripId: _tripId,
-      selection: selection,
+
+    for (final selection in selections) {
+      String? destinationId;
+      Exception? error;
+      final confirmation = await _gateway.confirmDestination(
+        tripId: _tripId,
+        selection: selection,
+      );
+      if (!_isCurrent(operation)) return;
+      confirmation.when(
+        success: (value) => destinationId = value,
+        failure: (value) => error = value,
+      );
+      if (error != null) {
+        return _finishAddFailure(
+          error!,
+          selections.length,
+          addedStops,
+          includeProgressInError: includeProgressInError,
+        );
+      }
+
+      TripStop? addedStop;
+      final result = await _gateway.upsertStop(
+        stopId: null,
+        tripId: _tripId,
+        destinationId: destinationId!,
+        position: initialStopCount + addedStops.length,
+        localStartDate: null,
+        localEndDate: null,
+        timezone: selection.timezone,
+      );
+      if (!_isCurrent(operation)) return;
+      result.when(
+        success: (value) => addedStop = value,
+        failure: (value) => error = value,
+      );
+      if (error != null) {
+        return _finishAddFailure(
+          error!,
+          selections.length,
+          addedStops,
+          includeProgressInError: includeProgressInError,
+        );
+      }
+      addedStops.add(addedStop!);
+    }
+
+    await _reloadAfterMutation(operation, invalidateCurrencies: true);
+  }
+
+  void _finishAddFailure(
+    Exception error,
+    int requestedCount,
+    List<TripStop> addedStops, {
+    required bool includeProgressInError,
+  }) {
+    final detail = _message(error);
+    final message =
+        includeProgressInError
+            ? '$requestedCount곳 중 ${addedStops.length}곳을 추가한 뒤 중단했어요. $detail'
+            : detail;
+    state = state.copyWith(
+      stops: [...state.stops, ...addedStops],
+      loading: false,
+      mutating: false,
+      error: message,
     );
-    if (!_isCurrent(operation)) return;
-    confirmation.when(
-      success: (value) => destinationId = value,
-      failure: (value) => error = value,
-    );
-    if (error != null) return _fail(error!);
-    final result = await _gateway.upsertStop(
-      stopId: null,
-      tripId: _tripId,
-      destinationId: destinationId!,
-      position: state.stops.length,
-      localStartDate: null,
-      localEndDate: null,
-      timezone: selection.timezone,
-    );
-    if (!_isCurrent(operation)) return;
-    result.when(success: (_) {}, failure: (value) => error = value);
-    if (error != null) return _fail(error!);
-    await _reloadAfterMutation(operation);
+    if (addedStops.isNotEmpty) {
+      invalidateTripDestinationCurrencies(ref, _tripId);
+      _refreshWorkspace();
+    }
   }
 
   Future<bool> edit({
@@ -211,9 +299,18 @@ class TripRouteEditorController
     required String? startDate,
     required String? endDate,
     required String? timezone,
+    TripDateBounds? tripBounds,
   }) async {
     if (!_guardMutation()) return false;
-    final dateValidation = validateStopDates(startDate, endDate);
+    if ((startDate != null || endDate != null) && tripBounds == null) {
+      state = state.copyWith(error: '여행 기간을 확인할 수 없어 도시 기간을 저장하지 않았어요.');
+      return false;
+    }
+    final dateValidation = validateStopDates(
+      startDate,
+      endDate,
+      tripBounds: tripBounds,
+    );
     if (!dateValidation.isValid) {
       state = state.copyWith(error: dateValidation.message);
       return false;
@@ -236,7 +333,7 @@ class TripRouteEditorController
       _fail(error!);
       return false;
     }
-    await _reloadAfterMutation(operation);
+    await _reloadAfterMutation(operation, invalidateCurrencies: false);
     return _isCurrent(operation);
   }
 
@@ -249,7 +346,7 @@ class TripRouteEditorController
     if (!_isCurrent(operation)) return;
     result.when(success: (_) {}, failure: (value) => error = value);
     if (error != null) return _fail(error!);
-    await _reloadAfterMutation(operation);
+    await _reloadAfterMutation(operation, invalidateCurrencies: true);
   }
 
   Future<void> reorder(int oldIndex, int newIndex) async {
@@ -266,19 +363,32 @@ class TripRouteEditorController
       orderedStopIds: ordered.map((stop) => stop.id).toList(),
     );
     if (!_isCurrent(operation)) return;
+    Exception? error;
+    result.when(success: (_) {}, failure: (value) => error = value);
+    if (error != null) return _fail(error!);
+    await _reloadAfterMutation(operation, invalidateCurrencies: true);
+  }
+
+  Future<void> _reloadAfterMutation(
+    int operation, {
+    required bool invalidateCurrencies,
+  }) async {
+    final result = await _gateway.listStops(_tripId);
+    if (!_isCurrent(operation)) return;
     result.when(
-      success: (stops) => state = state.copyWith(stops: stops, mutating: false),
+      success: (stops) {
+        state = state.copyWith(stops: stops, mutating: false);
+        if (invalidateCurrencies) {
+          invalidateTripDestinationCurrencies(ref, _tripId);
+        }
+        _refreshWorkspace();
+      },
       failure: _fail,
     );
   }
 
-  Future<void> _reloadAfterMutation(int operation) async {
-    final result = await _gateway.listStops(_tripId);
-    if (!_isCurrent(operation)) return;
-    result.when(
-      success: (stops) => state = state.copyWith(stops: stops, mutating: false),
-      failure: _fail,
-    );
+  void _refreshWorkspace() {
+    ref.invalidate(currentUserTripWorkspaceProvider(_tripId));
   }
 
   void _fail(Exception error) =>

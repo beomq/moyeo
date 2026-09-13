@@ -100,18 +100,21 @@ class PersonalHistoryState {
   const PersonalHistoryState({
     this.status = PersonalHistoryLoadStatus.loading,
     this.items = const [],
+    this.quickVisits = const [],
     this.errorMessage,
     this.deletingJourneyId,
   });
 
   final PersonalHistoryLoadStatus status;
   final List<PersonalHistoryItem> items;
+  final List<PersonalQuickCityVisit> quickVisits;
   final String? errorMessage;
   final String? deletingJourneyId;
 
   PersonalHistoryState copyWith({
     PersonalHistoryLoadStatus? status,
     List<PersonalHistoryItem>? items,
+    List<PersonalQuickCityVisit>? quickVisits,
     String? errorMessage,
     String? deletingJourneyId,
     bool clearError = false,
@@ -119,6 +122,7 @@ class PersonalHistoryState {
   }) => PersonalHistoryState(
     status: status ?? this.status,
     items: items ?? this.items,
+    quickVisits: quickVisits ?? this.quickVisits,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     deletingJourneyId:
         clearDeleting ? null : deletingJourneyId ?? this.deletingJourneyId,

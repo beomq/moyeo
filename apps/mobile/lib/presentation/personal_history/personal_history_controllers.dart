@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/util/country_name.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_gateway.dart';
@@ -25,6 +26,7 @@ class PersonalHistoryController
     extends AutoDisposeNotifier<PersonalHistoryState> {
   var _request = 0;
   var _active = true;
+  final _quickDeleteKeys = <String, String>{};
 
   @override
   PersonalHistoryState build() {
@@ -46,6 +48,21 @@ class PersonalHistoryController
       clearError: true,
     );
     final gateway = ref.read(personalHistoryGatewayProvider);
+    final quickResult = await gateway.listQuickCityVisits();
+    if (request != _request) return;
+    List<PersonalQuickCityVisit> quickVisits = const [];
+    Exception? quickError;
+    quickResult.when(
+      success: (value) => quickVisits = value,
+      failure: (error) => quickError = error,
+    );
+    if (quickError != null) {
+      state = PersonalHistoryState(
+        status: PersonalHistoryLoadStatus.error,
+        errorMessage: _message(quickError!),
+      );
+      return;
+    }
     final journeysResult = await gateway.listJourneys();
     await journeysResult.when(
       success: (journeys) async {
@@ -77,6 +94,7 @@ class PersonalHistoryController
           state = PersonalHistoryState(
             status: PersonalHistoryLoadStatus.data,
             items: items,
+            quickVisits: quickVisits,
           );
         }
       },
@@ -89,6 +107,38 @@ class PersonalHistoryController
         }
       },
     );
+  }
+
+  Future<bool> deleteQuick(String cityId) async {
+    if (!_active || state.deletingJourneyId != null) return false;
+    final request = ++_request;
+    state = state.copyWith(deletingJourneyId: cityId, clearError: true);
+    var deleted = false;
+    final result = await ref
+        .read(personalHistoryGatewayProvider)
+        .setQuickCityVisitCount(
+          cityId: cityId,
+          count: 0,
+          idempotencyKey: _quickDeleteKeys.putIfAbsent(
+            cityId,
+            () => const Uuid().v4(),
+          ),
+        );
+    if (!_active || request != _request) return false;
+    result.when(
+      success: (value) => deleted = value,
+      failure:
+          (error) =>
+              state = state.copyWith(
+                errorMessage: _message(error),
+                clearDeleting: true,
+              ),
+    );
+    if (deleted) {
+      _quickDeleteKeys.remove(cityId);
+      await load();
+    }
+    return deleted;
   }
 
   Future<bool> delete(String journeyId) async {
@@ -126,12 +176,31 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
   static const _uuid = Uuid();
   String _idempotencyKey = _uuid.v4();
   PersonalVisitJourney? _journey;
+  PersonalQuickCityVisit? _quickVisit;
   var _initializedId = '';
   var _duplicateCheckFailed = false;
   var _operation = 0;
   var _active = true;
 
   PersonalVisitJourney? get journey => _journey;
+
+  void initializeQuick(PersonalQuickCityVisit visit) {
+    if (_initializedId == 'quick:${visit.cityId}') return;
+    _initializedId = 'quick:${visit.cityId}';
+    _quickVisit = visit;
+    state = ManualVisitState(
+      status: ManualVisitSaveStatus.ready,
+      destinations: [
+        PersonalHistoryDestinationSelection(
+          countryIso2: visit.countryIso2,
+          countryName: koreanCountryName(visit.countryIso2),
+          cityId: visit.cityId,
+          cityName: visit.cityName,
+          timezone: visit.timezone,
+        ),
+      ],
+    );
+  }
 
   @override
   ManualVisitState build() {
@@ -241,7 +310,7 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
               .map(
                 (item) => PersonalHistoryDestinationSelection(
                   countryIso2: item.countryIso2,
-                  countryName: item.countryIso2,
+                  countryName: koreanCountryName(item.countryIso2),
                   cityId: item.cityId,
                   cityName: item.cityName,
                   timezone: item.timezone,
@@ -301,7 +370,7 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
     }
     final operation = ++_operation;
 
-    if (!addAnyway && _journey == null) {
+    if (!addAnyway && _journey == null && _quickVisit == null) {
       _duplicateCheckFailed = false;
       final duplicate = await _findDuplicate(period, operation);
       if (!_isCurrent(operation) || _duplicateCheckFailed) return false;
@@ -325,7 +394,14 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
     final gateway = ref.read(personalHistoryGatewayProvider);
     final inputs = state.destinations.map((item) => item.toInput()).toList();
     final result =
-        _journey == null
+        _quickVisit != null
+            ? await gateway.convertQuickCityVisit(
+              cityId: _quickVisit!.cityId,
+              title: null,
+              period: period,
+              idempotencyKey: _idempotencyKey,
+            )
+            : _journey == null
             ? await gateway.createManualVisit(
               title: null,
               period: period,
@@ -621,6 +697,21 @@ PersonalVisitPeriod _parsePeriod(
   };
   if (period.endDate!.isBefore(period.startDate!)) {
     throw const FormatException('종료 기간은 시작 기간보다 빠를 수 없어요.');
+  }
+  final today = DateTime.now();
+  final isFuture = switch (precision) {
+    PersonalVisitDatePrecision.day => period.endDate!.isAfter(
+      DateTime(today.year, today.month, today.day),
+    ),
+    PersonalVisitDatePrecision.month => DateTime(
+      period.endDate!.year,
+      period.endDate!.month,
+    ).isAfter(DateTime(today.year, today.month)),
+    PersonalVisitDatePrecision.year => period.endDate!.year > today.year,
+    PersonalVisitDatePrecision.unknown => false,
+  };
+  if (isFuture) {
+    throw const FormatException('미래 기간은 과거 여행에 기록할 수 없어요.');
   }
   return period;
 }

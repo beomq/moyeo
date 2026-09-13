@@ -15,7 +15,12 @@ final personalHistoryGatewayProvider = Provider<PersonalHistoryGateway>((ref) {
   final itinerary = ref.watch(itineraryProvider);
   return PersonalHistoryGateway(
     listJourneys: visits.listJourneys,
+    listQuickCityVisits: visits.listQuickCityVisits,
     listDestinations: visits.listDestinations,
+    addQuickCityVisits: visits.addQuickCityVisits,
+    setQuickCityVisitCount: visits.setQuickCityVisitCount,
+    convertQuickCityVisit: visits.convertQuickCityVisit,
+    createDetailedVisitsBulk: visits.createDetailedVisitsBulk,
     createManualVisit: visits.createManualVisit,
     updateManualVisit: visits.updateManualVisit,
     importConfirmedTripVisit: visits.importConfirmedTripVisit,
@@ -24,6 +29,33 @@ final personalHistoryGatewayProvider = Provider<PersonalHistoryGateway>((ref) {
     listStopAttendance: itinerary.listStopAttendance,
   );
 });
+
+typedef QuickVisitWriter =
+    Future<Result<List<PersonalQuickCityVisit>, Exception>> Function({
+      required List<PersonalQuickCityVisitInput> rows,
+      required String idempotencyKey,
+    });
+
+typedef QuickVisitCountWriter =
+    Future<Result<bool, Exception>> Function({
+      required String cityId,
+      required int count,
+      required String idempotencyKey,
+    });
+
+typedef QuickVisitConverter =
+    Future<Result<String, Exception>> Function({
+      required String cityId,
+      required String? title,
+      required PersonalVisitPeriod period,
+      required String idempotencyKey,
+    });
+
+typedef DetailedVisitBulkWriter =
+    Future<Result<List<String>, Exception>> Function({
+      required List<PersonalDetailedVisitInput> rows,
+      required String idempotencyKey,
+    });
 
 typedef JourneyWriter =
     Future<Result<String, Exception>> Function({
@@ -52,7 +84,12 @@ typedef TripVisitImporter =
 class PersonalHistoryGateway {
   const PersonalHistoryGateway({
     required this.listJourneys,
+    required this.listQuickCityVisits,
     required this.listDestinations,
+    required this.addQuickCityVisits,
+    required this.setQuickCityVisitCount,
+    required this.convertQuickCityVisit,
+    required this.createDetailedVisitsBulk,
     required this.createManualVisit,
     required this.updateManualVisit,
     required this.importConfirmedTripVisit,
@@ -63,10 +100,16 @@ class PersonalHistoryGateway {
 
   final Future<Result<List<PersonalVisitJourney>, Exception>> Function()
   listJourneys;
+  final Future<Result<List<PersonalQuickCityVisit>, Exception>> Function()
+  listQuickCityVisits;
   final Future<Result<List<PersonalVisitDestination>, Exception>> Function(
     String journeyId,
   )
   listDestinations;
+  final QuickVisitWriter addQuickCityVisits;
+  final QuickVisitCountWriter setQuickCityVisitCount;
+  final QuickVisitConverter convertQuickCityVisit;
+  final DetailedVisitBulkWriter createDetailedVisitsBulk;
   final JourneyWriter createManualVisit;
   final JourneyUpdater updateManualVisit;
   final TripVisitImporter importConfirmedTripVisit;

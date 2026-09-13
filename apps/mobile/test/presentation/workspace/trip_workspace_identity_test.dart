@@ -13,6 +13,8 @@ import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -858,6 +860,12 @@ void main() {
             tripDashboardViewModelProvider.overrideWith(
               _NoopDashboardViewModel.new,
             ),
+            scheduleSetupControllerProvider.overrideWith(
+              _CompleteScheduleSetup.new,
+            ),
+            globalItineraryControllerProvider.overrideWith(
+              _EmptyGlobalItineraryController.new,
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -968,6 +976,19 @@ void main() {
       timeout: const Timeout(Duration(seconds: 10)),
     );
   });
+}
+
+class _EmptyGlobalItineraryController extends GlobalItineraryController {
+  @override
+  GlobalItineraryState build(String tripId) => const GlobalItineraryState();
+}
+
+class _CompleteScheduleSetup extends ScheduleSetupController {
+  @override
+  ScheduleSetupState build(String tripId) => const ScheduleSetupState(
+    cityPeriodComplete: true,
+    personalComplete: true,
+  );
 }
 
 final _surfaceWorkspaceStateProvider =

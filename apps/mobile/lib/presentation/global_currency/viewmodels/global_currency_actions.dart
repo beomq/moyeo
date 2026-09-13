@@ -58,8 +58,13 @@ const _unset = Object();
 
 class GlobalCurrencyActions
     extends AutoDisposeFamilyNotifier<GlobalCurrencyActionState, String> {
+  var _baseInputRevision = 0;
+  var _disposed = false;
+
   @override
   GlobalCurrencyActionState build(String arg) {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
     ref.watch(currentWorkspaceViewerProvider);
     return const GlobalCurrencyActionState();
   }
@@ -80,6 +85,7 @@ class GlobalCurrencyActions
     required String currentBaseCurrency,
     required Iterable<String> currencies,
   }) {
+    _baseInputRevision += 1;
     state = state.copyWith(
       baseChangeReviewId: null,
       selectedBaseCurrency: currentBaseCurrency,
@@ -92,6 +98,7 @@ class GlobalCurrencyActions
   }
 
   void selectBaseCurrency(String currency) {
+    _baseInputRevision += 1;
     state = state.copyWith(
       selectedBaseCurrency: currency,
       baseChangeReviewId: null,
@@ -104,6 +111,7 @@ class GlobalCurrencyActions
   }
 
   void setBaseRate(String currency, String value) {
+    _baseInputRevision += 1;
     state = state.copyWith(
       baseChangeReviewId: null,
       baseRateTexts: {...state.baseRateTexts, currency: value},
@@ -165,13 +173,20 @@ class GlobalCurrencyActions
     }
   }
 
-  Future<Result<String, Exception>> previewBaseChange() async {
+  /// Runs the backend preview and applies only the review returned by that
+  /// exact request. A review can never be applied independently or reused.
+  Future<Result<bool, Exception>> changeBaseCurrency() async {
+    if (state.isSaving) {
+      return Result.failure(Exception('기준 통화 변경이 이미 진행 중입니다.'));
+    }
     final newBaseCurrency = state.selectedBaseCurrency;
     if (newBaseCurrency == null) {
       return Result.failure(Exception('새 기준 통화를 선택해 주세요.'));
     }
     final viewer = ref.read(currentWorkspaceViewerProvider);
     if (viewer == null) return _accountChanged();
+    final revision = _baseInputRevision;
+    final rateTexts = Map<String, String>.unmodifiable(state.baseRateTexts);
     state = state.copyWith(
       isSaving: true,
       message: null,
@@ -182,6 +197,9 @@ class GlobalCurrencyActions
       final ledgerResult = await ref.read(
         tripCurrencyLedgersProvider(arg).future,
       );
+      if (!_operationMatches(viewer, revision, newBaseCurrency, rateTexts)) {
+        return _staleBaseChange(viewer);
+      }
       final originalCurrencies = ledgerResult.when(
         success:
             (ledgers) =>
@@ -193,55 +211,77 @@ class GlobalCurrencyActions
             currency == newBaseCurrency
                 ? FxSnapshot.sameCurrency()
                 : FxSnapshot.manualActual(
-                  rate: (state.baseRateTexts[currency] ?? '').trim(),
+                  rate: (rateTexts[currency] ?? '').trim(),
                 );
       }
-      if (!_viewerMatches(viewer)) return _accountChanged();
-      final result = await ref
+      final previewResult = await ref
           .read(currencyRepositoryProvider)
           .previewBaseCurrencyChange(
             tripId: arg,
             newBaseCurrency: newBaseCurrency,
             rates: rates,
           );
-      if (!_viewerMatches(viewer)) return _accountChanged();
-      return result.when(
-        success: (reviewId) {
-          state = state.copyWith(baseChangeReviewId: reviewId);
-          return Result.success(reviewId);
-        },
-        failure: Result.failure,
+      if (!_operationMatches(viewer, revision, newBaseCurrency, rateTexts)) {
+        return _staleBaseChange(viewer);
+      }
+      String? reviewId;
+      Exception? previewError;
+      previewResult.when(
+        success: (value) => reviewId = value,
+        failure: (error) => previewError = error,
       );
-    } on Exception catch (error) {
-      return Result.failure(error);
-    } finally {
-      if (_viewerMatches(viewer)) state = state.copyWith(isSaving: false);
-    }
-  }
+      if (previewError != null) {
+        return _baseChangeFailure(previewError!, viewer);
+      }
+      final successfulReviewId = reviewId!;
+      state = state.copyWith(baseChangeReviewId: successfulReviewId);
 
-  Future<Result<bool, Exception>> applyBaseChange() async {
-    final reviewId = state.baseChangeReviewId;
-    if (reviewId == null) {
-      return Result.failure(Exception('먼저 기준 통화 변경을 검토해 주세요.'));
-    }
-    final viewer = ref.read(currentWorkspaceViewerProvider);
-    if (viewer == null) return _accountChanged();
-    state = state.copyWith(isSaving: true, message: null);
-    try {
-      if (!_viewerMatches(viewer)) return _accountChanged();
-      final result = await ref
+      final applyResult = await ref
           .read(currencyRepositoryProvider)
-          .applyBaseCurrencyChange(reviewId);
-      if (!_viewerMatches(viewer)) return _accountChanged();
-      return result.when(
-        success: (applied) async {
-          if (applied) await refresh();
-          return Result.success(applied);
-        },
-        failure: Result.failure,
+          .applyBaseCurrencyChange(successfulReviewId);
+      bool? applied;
+      Exception? applyError;
+      applyResult.when(
+        success: (value) => applied = value,
+        failure: (error) => applyError = error,
       );
+      if (applyError != null) {
+        return _baseChangeFailure(applyError!, viewer);
+      }
+      if (applied != true) {
+        return _baseChangeFailure(
+          Exception('변경이 적용되지 않았습니다. 다시 시도해 주세요.'),
+          viewer,
+        );
+      }
+
+      // A true apply response is the commit boundary. Viewer/input changes or
+      // refresh failures after this point must never be reported as though the
+      // database mutation was cancelled.
+      var refreshSucceeded = true;
+      if (_operationMatches(viewer, revision, newBaseCurrency, rateTexts)) {
+        try {
+          await refresh();
+        } on Exception catch (error) {
+          refreshSucceeded = false;
+          if (_operationMatches(viewer, revision, newBaseCurrency, rateTexts)) {
+            state = state.copyWith(
+              message: '기준 통화는 변경되었지만 화면 새로고침에 실패했습니다: ${_errorText(error)}',
+            );
+          }
+        }
+      }
+      if (refreshSucceeded &&
+          _operationMatches(viewer, revision, newBaseCurrency, rateTexts)) {
+        state = state.copyWith(baseChangeReviewId: null, message: null);
+      }
+      return const Result.success(true);
+    } on Exception catch (error) {
+      return _baseChangeFailure(error, viewer);
     } finally {
-      if (_viewerMatches(viewer)) state = state.copyWith(isSaving: false);
+      if (!_disposed && _viewerMatches(viewer)) {
+        state = state.copyWith(isSaving: false);
+      }
     }
   }
 
@@ -265,8 +305,50 @@ class GlobalCurrencyActions
         current?.generation == expected.generation;
   }
 
+  bool _operationMatches(
+    WorkspaceViewerIdentity viewer,
+    int revision,
+    String selectedCurrency,
+    Map<String, String> rateTexts,
+  ) =>
+      !_disposed &&
+      _viewerMatches(viewer) &&
+      _baseInputRevision == revision &&
+      state.selectedBaseCurrency == selectedCurrency &&
+      _sameRates(state.baseRateTexts, rateTexts);
+
+  Result<bool, Exception> _staleBaseChange(
+    WorkspaceViewerIdentity expectedViewer,
+  ) => _baseChangeFailure(
+    Exception('입력 또는 로그인 정보가 변경되어 적용하지 않았습니다.'),
+    expectedViewer,
+  );
+
+  Result<bool, Exception> _baseChangeFailure(
+    Exception error,
+    WorkspaceViewerIdentity expectedViewer,
+  ) {
+    if (!_disposed && _viewerMatches(expectedViewer)) {
+      state = state.copyWith(message: _errorText(error));
+    }
+    return Result.failure(error);
+  }
+
   Result<T, Exception> _accountChanged<T>() =>
       Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+}
+
+bool _sameRates(Map<String, String> left, Map<String, String> right) {
+  if (left.length != right.length) return false;
+  for (final entry in left.entries) {
+    if (right[entry.key] != entry.value) return false;
+  }
+  return true;
+}
+
+String _errorText(Exception error) {
+  final text = error.toString();
+  return text.startsWith('Exception: ') ? text.substring(11) : text;
 }
 
 int _exponent(List<CurrencyCatalogEntry> catalog, String code) =>

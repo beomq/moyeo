@@ -32,14 +32,18 @@ void main() {
           defaultCurrency: null,
         ),
       ]);
+      expect(countries.map((country) => country.displayName), ['일본', '대한민국']);
+      expect(countries.map((country) => country.nameEn), [
+        'Japan',
+        'South Korea',
+      ]);
+
       final request = fixture.transport.requests.single;
-      expect(request.method, 'GET');
-      expect(request.url.path, '/rest/v1/country_catalog');
+      expect(request.method, 'POST');
       expect(
-        request.url.queryParameters['select'],
-        'iso2,name_en,default_currency',
+        request.url.path,
+        '/rest/v1/rpc/list_curated_destination_countries',
       );
-      expect(request.url.queryParameters['order'], 'name_en.asc.nullslast');
     });
 
     test(
@@ -85,8 +89,9 @@ void main() {
           cities.single.nextAfterCityId,
           '11111111-1111-1111-1111-111111111111',
         );
+
         final request = fixture.transport.requests.single;
-        expect(request.url.path, '/rest/v1/rpc/browse_destination_cities');
+        expect(request.url.path, '/rest/v1/rpc/browse_curated_destinations');
         expect(jsonDecode(request.body), {
           'p_country_iso2': 'KR',
           'p_query': ' seo ',
@@ -114,6 +119,26 @@ void main() {
         });
       },
     );
+
+    test('sends a null country for a nonblank global search', () async {
+      final fixture = _fixture([_jsonResponse([])]);
+      addTearDown(fixture.dispose);
+
+      _success(
+        await fixture.repository.browseCities(
+          countryIso2: null,
+          query: 'Milan',
+        ),
+      );
+
+      expect(jsonDecode(fixture.transport.requests.single.body), {
+        'p_country_iso2': null,
+        'p_query': 'Milan',
+        'p_after_population': null,
+        'p_after_city_id': null,
+        'p_limit': 30,
+      });
+    });
 
     test(
       'returns the catalog destination UUID without an RLS-hidden metadata read',
@@ -216,6 +241,7 @@ void main() {
       () async {
         final fixture = _fixture([
           _jsonResponse([_stopJson(destination: _destinationJson())]),
+          _jsonResponse([_catalogCityJson(name: '서울')]),
         ]);
         addTearDown(fixture.dispose);
 
@@ -224,7 +250,9 @@ void main() {
         expect(stops.single.localStartDate, '2026-10-03');
         expect(stops.single.localEndDate, '2026-10-05');
         expect(stops.single.destination?.cityId, 'city-1');
-        final request = fixture.transport.requests.single;
+        expect(stops.single.destination?.cityName, '서울');
+
+        final request = fixture.transport.requests.first;
         expect(request.url.path, '/rest/v1/trip_stops');
         expect(request.url.queryParameters['trip_id'], 'eq.trip-1');
         expect(
@@ -234,6 +262,44 @@ void main() {
         expect(
           request.url.queryParameters['select'],
           '*,destination:destination_identities(*)',
+        );
+        final lookup = fixture.transport.requests.last;
+        expect(lookup.url.path, '/rest/v1/rpc/browse_curated_destinations');
+        expect(jsonDecode(lookup.body), {
+          'p_country_iso2': 'KR',
+          'p_query': null,
+          'p_after_population': null,
+          'p_after_city_id': null,
+          'p_limit': 50,
+        });
+      },
+    );
+
+    test(
+      'retains a historical city name when curated IDs do not match',
+      () async {
+        final fixture = _fixture([
+          _jsonResponse([
+            _stopJson(
+              destination: _destinationJson(
+                cityId: 'city-shanghai-history',
+                countryIso2: 'CN',
+                cityName: '상하이',
+              ),
+            ),
+          ]),
+          _jsonResponse([
+            _catalogCityJson(cityId: 'another-city', name: '상하이'),
+          ]),
+        ]);
+        addTearDown(fixture.dispose);
+
+        final stops = _success(await fixture.repository.listStops('trip-1'));
+
+        expect(stops.single.destination?.cityName, '상하이');
+        expect(
+          stops.single.destination?.cityName,
+          isNot('city-shanghai-history'),
         );
       },
     );
@@ -299,6 +365,7 @@ void main() {
       );
 
       expect(stops.map((stop) => stop.id), ['stop-1', 'stop-2']);
+
       final request = fixture.transport.requests.single;
       expect(request.method, 'POST');
       expect(request.url.path, '/rest/v1/rpc/reorder_trip_stops');
@@ -308,8 +375,10 @@ void main() {
       });
     });
 
-    test('deletes only the requested stop id', () async {
-      final fixture = _fixture([_emptyResponse()]);
+    test('deletes and verifies exactly the requested stop id', () async {
+      final fixture = _fixture([
+        _jsonResponse({'id': 'stop-1'}),
+      ]);
       addTearDown(fixture.dispose);
 
       _success(await fixture.repository.deleteStop('stop-1'));
@@ -318,6 +387,14 @@ void main() {
       expect(request.method, 'DELETE');
       expect(request.url.path, '/rest/v1/trip_stops');
       expect(request.url.queryParameters['id'], 'eq.stop-1');
+      expect(request.url.queryParameters['select'], 'id');
+    });
+
+    test('reports an RLS-hidden delete no-op as a failure', () async {
+      final fixture = _fixture([_jsonResponse([])]);
+      addTearDown(fixture.dispose);
+
+      _expectFailure(await fixture.repository.deleteStop('hidden-stop'));
     });
 
     test(
@@ -379,6 +456,28 @@ void main() {
     });
   });
 }
+
+Map<String, Object?> _catalogCityJson({
+  String cityId = 'city-1',
+  String name = '서울',
+}) => {
+  'city_id': cityId,
+  'country_iso2': 'KR',
+  'admin1_code': null,
+  'admin1_name': null,
+  'name': name,
+  'name_ascii': 'Seoul',
+  'latitude': 37.5665,
+  'longitude': 126.978,
+  'timezone': 'Asia/Seoul',
+  'population': 10000000,
+  'personal_visit_count': 0,
+  'next_after_population': 10000000,
+  'next_after_city_id': cityId,
+  'default_currency': 'KRW',
+  'entity_type': 'city',
+  'timezone_scope': 'locality',
+};
 
 Map<String, Object?> _destinationJson({
   String id = 'destination-1',
@@ -490,8 +589,6 @@ _Response _jsonResponse(Object? body, {int statusCode = 200}) => _Response(
   jsonEncode(body),
   const {'content-type': 'application/json'},
 );
-
-_Response _emptyResponse() => const _Response(204, '', {});
 
 class _RecordingHttpClient extends http.BaseClient {
   _RecordingHttpClient(List<_Response> responses)

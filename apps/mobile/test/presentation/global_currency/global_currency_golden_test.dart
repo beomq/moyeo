@@ -41,13 +41,16 @@ void main() {
                   children: [
                     TripCurrencySummaryCard(
                       summary: TripCurrencySummary(
-                        baseCurrency: 'KRW',
-                        confirmedTotalMinor: BigInt.from(310000),
+                        baseCurrency: 'JPY',
+                        confirmedTotalMinor: BigInt.from(31000),
                         draftCount: BigInt.one,
                         isComplete: false,
                       ),
                       baseExponent: 0,
                       legacyOrMissingShareCount: 1,
+                      displayCurrency: 'KRW',
+                      ratesBaseCurrency: 'USD',
+                      displayRates: const {'USD': 1, 'JPY': 150, 'KRW': 1300},
                       isOwner: true,
                       onChangeBaseCurrency: () {},
                     ),
@@ -61,6 +64,7 @@ void main() {
                       baseCurrency: 'KRW',
                       baseExponent: 0,
                       fx: FxSnapshot.manualActual(rate: '1300'),
+                      displayCurrency: 'KRW',
                     ),
                   ],
                 ),

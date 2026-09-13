@@ -16,10 +16,12 @@ class PersonalHistoryScreen extends ConsumerWidget {
     super.key,
     this.onAddManual,
     this.onOpenJourney,
+    this.onOpenQuickVisit,
   });
 
   final VoidCallback? onAddManual;
   final ValueChanged<PersonalVisitJourney>? onOpenJourney;
+  final ValueChanged<PersonalQuickCityVisit>? onOpenQuickVisit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,7 +42,7 @@ class PersonalHistoryScreen extends ConsumerWidget {
           onRetry: ref.read(personalHistoryControllerProvider.notifier).load,
         ),
         PersonalHistoryLoadStatus.data =>
-          state.items.isEmpty
+          state.items.isEmpty && state.quickVisits.isEmpty
               ? AppEmptyState(
                 icon: Icons.public_rounded,
                 title: '아직 방문 기록이 없어요',
@@ -58,16 +60,35 @@ class PersonalHistoryScreen extends ConsumerWidget {
                     AppSpacing.s24,
                     AppSpacing.s32,
                   ),
-                  itemCount: state.items.length + 1,
+                  itemCount: state.items.length + state.quickVisits.length + 1,
                   separatorBuilder: (_, _) => Gaps.h12,
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       return _HistoryHeader(
-                        count: state.items.length,
+                        detailedCount: state.items.length,
+                        quickCount: state.quickVisits.fold(
+                          0,
+                          (sum, visit) => sum + visit.undatedVisitCount,
+                        ),
                         onAddManual: onAddManual,
                       );
                     }
-                    final item = state.items[index - 1];
+                    final quickIndex = index - 1;
+                    if (quickIndex < state.quickVisits.length) {
+                      final visit = state.quickVisits[quickIndex];
+                      return _QuickHistoryCard(
+                        visit: visit,
+                        deleting: state.deletingJourneyId == visit.cityId,
+                        onTap:
+                            onOpenQuickVisit == null
+                                ? null
+                                : () => onOpenQuickVisit!(visit),
+                        onDelete:
+                            () => _confirmQuickDelete(context, ref, visit),
+                      );
+                    }
+                    final item =
+                        state.items[quickIndex - state.quickVisits.length];
                     return _HistoryCard(
                       item: item,
                       deleting: state.deletingJourneyId == item.journey.id,
@@ -82,6 +103,41 @@ class PersonalHistoryScreen extends ConsumerWidget {
               ),
       },
     );
+  }
+
+  Future<void> _confirmQuickDelete(
+    BuildContext context,
+    WidgetRef ref,
+    PersonalQuickCityVisit visit,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('빠른 기록 삭제'),
+            content: Text(
+              '${visit.cityName} 방문 ${visit.undatedVisitCount}회를 삭제할까요?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('취소'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(
+                  '삭제',
+                  style: TextStyle(color: AppColors.of(dialogContext).danger),
+                ),
+              ),
+            ],
+          ),
+    );
+    if (confirmed == true && context.mounted) {
+      await ref
+          .read(personalHistoryControllerProvider.notifier)
+          .deleteQuick(visit.cityId);
+    }
   }
 
   Future<void> _confirmDelete(
@@ -126,8 +182,13 @@ class PersonalHistoryScreen extends ConsumerWidget {
 }
 
 class _HistoryHeader extends StatelessWidget {
-  const _HistoryHeader({required this.count, this.onAddManual});
-  final int count;
+  const _HistoryHeader({
+    required this.detailedCount,
+    required this.quickCount,
+    this.onAddManual,
+  });
+  final int detailedCount;
+  final int quickCount;
   final VoidCallback? onAddManual;
 
   @override
@@ -137,24 +198,85 @@ class _HistoryHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '$count번의 여행을 확인했어요',
+          '상세 여행 기록 $detailedCount개',
           style: AppTextStyles.titleLarge.copyWith(color: colors.textPrimary),
         ),
         Gaps.h4,
         Text(
-          '개인 방문 기록은 나에게만 보여요.',
+          quickCount == 0
+              ? '개인 방문 기록은 나에게만 보여요.'
+              : '날짜 없는 빠른 기록 $quickCount회 · 나에게만 보여요.',
           style: AppTextStyles.bodySmall.copyWith(color: colors.textSecondary),
         ),
         if (onAddManual != null) ...[
           Gaps.h16,
           CustomButton.outlined(
-            text: '과거 여행 직접 추가',
+            text: '과거 여행 기록 추가',
             icon: Icons.history_rounded,
             onPressed: onAddManual!,
           ),
         ],
         Gaps.h8,
       ],
+    );
+  }
+}
+
+class _QuickHistoryCard extends StatelessWidget {
+  const _QuickHistoryCard({
+    required this.visit,
+    required this.deleting,
+    required this.onDelete,
+    this.onTap,
+  });
+  final PersonalQuickCityVisit visit;
+  final bool deleting;
+  final VoidCallback onDelete;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return AppCard(
+      padding: AppSpacing.all16,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(Icons.bolt_outlined, color: colors.primary),
+          Gaps.w12,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  visit.cityName,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Gaps.h4,
+                Text(
+                  '빠른 기록 · ${visit.undatedVisitCount}회 · 날짜 없음',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: '빠른 기록 삭제',
+            onPressed: deleting ? null : onDelete,
+            icon:
+                deleting
+                    ? const SizedBox.square(
+                      dimension: AppSpacing.s20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                    : Icon(Icons.delete_outline, color: colors.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 }

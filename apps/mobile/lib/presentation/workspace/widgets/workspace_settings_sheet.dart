@@ -13,9 +13,12 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/storage_url.dart';
+import 'package:moyeo/core/util/country_name.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
-import 'package:moyeo/presentation/global_currency/widgets/trip_base_currency_review_sheet.dart';
+import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 
@@ -23,11 +26,11 @@ void showWorkspaceSettingsDialog(
   BuildContext context,
   WidgetRef ref,
   TripWorkspace workspace,
-  bool isOwner,
+  bool canManage,
 ) {
-  if (!isOwner) {
+  if (!canManage) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('여행 정보는 여행장(Owner)만 수정할 수 있습니다.')),
+      const SnackBar(content: Text('여행 관리는 여행장 또는 편집자만 할 수 있습니다.')),
     );
     return;
   }
@@ -35,6 +38,9 @@ void showWorkspaceSettingsDialog(
   final titleController = TextEditingController(text: workspace.trip.title);
   final hostContext = context;
   final baseCurrency = workspace.trip.baseCurrency;
+  final stopsFuture = ref
+      .read(globalTripGatewayProvider)
+      .listStops(workspace.trip.id);
   DateTime startDate =
       DateTime.tryParse(workspace.trip.startDate) ?? DateTime.now();
   DateTime endDate =
@@ -106,12 +112,16 @@ void showWorkspaceSettingsDialog(
             ) {
               return Expanded(
                 child: InkWell(
+                  key: ValueKey(
+                    label == '시작일'
+                        ? 'workspace-start-date'
+                        : 'workspace-end-date',
+                  ),
                   onTap: onTap,
                   borderRadius: AppDecorations.borderLarge,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.s16,
-
                       vertical: AppSpacing.s14,
                     ),
                     decoration: BoxDecoration(
@@ -176,7 +186,7 @@ void showWorkspaceSettingsDialog(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '여행 정보 수정',
+                          '여행 관리',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -204,76 +214,6 @@ void showWorkspaceSettingsDialog(
                     TextField(
                       controller: titleController,
                       decoration: inputDeco('여행 제목 *'),
-                    ),
-                    Gaps.h12,
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '국가 (수정 불가)',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                              Gaps.h6,
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.s16,
-                                  vertical: AppSpacing.s14,
-                                ),
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  color: colors.catBackground,
-                                  borderRadius: AppDecorations.borderLarge,
-                                  border: Border.all(color: colors.border),
-                                ),
-                                child: Text(
-                                  country.isNotEmpty ? country : '없음',
-                                  style: AppTextStyles.bodySmall,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Gaps.w12,
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '도시 (수정 불가)',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                              Gaps.h6,
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.s16,
-                                  vertical: AppSpacing.s14,
-                                ),
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  color: colors.catBackground,
-                                  borderRadius: AppDecorations.borderLarge,
-                                  border: Border.all(color: colors.border),
-                                ),
-                                child: Text(
-                                  city.isNotEmpty ? city : '없음',
-                                  style: AppTextStyles.bodySmall,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ),
                     Gaps.h12,
                     Row(
@@ -313,24 +253,126 @@ void showWorkspaceSettingsDialog(
                       ],
                     ),
                     Gaps.h12,
-                    TextFormField(
-                      key: const ValueKey('workspace-base-currency'),
-                      initialValue: baseCurrency,
-                      readOnly: true,
-                      decoration: inputDeco('정산 기준통화'),
-                    ),
-                    TextButton.icon(
-                      key: const ValueKey('workspace-currency-review'),
-                      icon: const Icon(Icons.currency_exchange),
-                      label: const Text('기준통화 검토·변경'),
-                      onPressed: () async {
-                        Navigator.of(context).pop();
-                        if (!hostContext.mounted) return;
-                        await showTripBaseCurrencyReviewSheet(
-                          context: hostContext,
-                          workspace: workspace,
-                        );
-                      },
+                    Container(
+                      padding: AppSpacing.all16,
+                      decoration: BoxDecoration(
+                        color: colors.catBackground,
+                        borderRadius: AppDecorations.borderLarge,
+                        border: Border.all(color: colors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '방문 도시와 날짜',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Gaps.h4,
+                          Text(
+                            '현재 방문 순서와 도시별 체류 날짜예요.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          Gaps.h8,
+                          FutureBuilder<Result<List<TripStop>, Exception>>(
+                            future: stopsFuture,
+                            builder: (context, snapshot) {
+                              final result = snapshot.data;
+                              if (result == null) {
+                                return const LinearProgressIndicator();
+                              }
+                              return result.when(
+                                success: (stops) {
+                                  if (stops.isEmpty) {
+                                    return Text(
+                                      '등록된 방문 도시가 없어요.',
+                                      style: AppTextStyles.bodySmall,
+                                    );
+                                  }
+                                  final ordered = List<TripStop>.of(
+                                    stops,
+                                  )..sort(
+                                    (left, right) =>
+                                        left.position.compareTo(right.position),
+                                  );
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      for (
+                                        var index = 0;
+                                        index < ordered.length;
+                                        index++
+                                      )
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: AppSpacing.s4,
+                                          ),
+                                          child: Text(
+                                            _stopSummary(index, ordered[index]),
+                                            style: AppTextStyles.bodySmall,
+                                          ),
+                                        ),
+                                    ],
+                                  );
+                                },
+                                failure:
+                                    (_) => Text(
+                                      '방문 도시를 불러오지 못했어요.',
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: colors.danger,
+                                      ),
+                                    ),
+                              );
+                            },
+                          ),
+                          Gaps.h8,
+                          OutlinedButton.icon(
+                            key: const Key('workspace-route-editor'),
+                            onPressed: () async {
+                              Navigator.of(context).pop();
+                              if (!hostContext.mounted) return;
+                              await hostContext.push(
+                                '/trips/${Uri.encodeComponent(workspace.trip.id)}/route',
+                              );
+                            },
+                            icon: const Icon(Icons.route_outlined),
+                            label: const Text('방문 도시와 날짜 관리'),
+                          ),
+                          Gaps.h12,
+                          Divider(color: colors.border, height: 1),
+                          Gaps.h12,
+                          Text(
+                            '내 참여 날짜',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Gaps.h4,
+                          Text(
+                            '공유 여행 일정은 그대로 두고 내 출발일과 귀국일만 설정해요.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          Gaps.h8,
+                          OutlinedButton.icon(
+                            key: const Key('workspace-personal-dates'),
+                            onPressed: () async {
+                              Navigator.of(context).pop();
+                              if (!hostContext.mounted) return;
+                              await hostContext.push(
+                                '/trips/${Uri.encodeComponent(workspace.trip.id)}/attendance',
+                              );
+                            },
+                            icon: const Icon(Icons.person_outline),
+                            label: const Text('내 참여 날짜 관리'),
+                          ),
+                        ],
+                      ),
                     ),
                     Gaps.h16,
                     Text(
@@ -607,7 +649,7 @@ void showWorkspaceSettingsDialog(
                               elevation: 0,
                             ),
                             child: const Text(
-                              '수정 완료',
+                              '관리 완료',
                               style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -657,6 +699,22 @@ void showWorkspaceSettingsDialog(
           },
         ),
   );
+}
+
+String _stopSummary(int index, TripStop stop) {
+  final destination = stop.destination;
+  final country = koreanCountryName(destination?.countryIso2 ?? '');
+  final place =
+      destination?.cityName?.trim().isNotEmpty == true
+          ? destination!.cityName!.trim()
+          : destination?.rawLabel?.trim().isNotEmpty == true
+          ? destination!.rawLabel!.trim()
+          : country;
+  final dates =
+      stop.localStartDate == null || stop.localEndDate == null
+          ? '날짜 미정'
+          : '${stop.localStartDate} - ${stop.localEndDate}';
+  return '${index + 1}. $country · $place · $dates';
 }
 
 Future<void> leaveTripWorkspace(

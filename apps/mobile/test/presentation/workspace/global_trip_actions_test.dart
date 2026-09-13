@@ -1,71 +1,384 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/presentation/workspace/widgets/global_trip_actions.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
+import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_screen.dart';
+import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
+import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 
+import '../global_trip/fake_global_trip_gateway.dart';
+
 void main() {
-  testWidgets('workspace actions open the same trip global features', (tester) async {
-    final paths = {
-      'trip-route-action': '/trips/trip-1/route',
-      'trip-attendance-action': '/trips/trip-1/attendance',
-      'trip-visit-import-action': '/trips/trip-1/visits/import',
-    };
-    final router = GoRouter(routes: [
-      GoRoute(
-        path: '/',
-        builder: (_, _) => const Scaffold(body: GlobalTripActions(tripId: 'trip-1')),
-      ),
-      for (final path in paths.values)
-        GoRoute(path: path, builder: (_, _) => Scaffold(key: ValueKey(path))),
-    ]);
-    addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(theme: lightTheme, routerConfig: router));
-
-    for (final entry in paths.entries) {
-      router.go('/');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey(entry.key)));
-      await tester.pumpAndSettle();
-      expect(find.byKey(ValueKey(entry.value)), findsOneWidget);
-    }
-  });
-
-  testWidgets('legacy settings retain CHF and cannot silently relabel currency', (tester) async {
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(
-      theme: lightTheme,
-      home: Consumer(builder: (context, ref, _) => Scaffold(
-        body: TextButton(
-          onPressed: () => showWorkspaceSettingsDialog(context, ref, _workspace, true),
-          child: const Text('설정'),
+  testWidgets(
+    'legacy settings retain CHF and cannot silently relabel currency',
+    (tester) async {
+      _SettingsWorkspaceController.savedStartDate = null;
+      _SettingsWorkspaceController.savedEndDate = null;
+      _SettingsWorkspaceController.savedBaseCurrency = null;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            globalTripGatewayProvider.overrideWithValue(
+              FakeGlobalTripGateway(),
+            ),
+            currentWorkspaceViewerProvider.overrideWithValue(
+              const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
+            ),
+            currentUserTripWorkspaceProvider.overrideWith(
+              _SettingsWorkspaceController.new,
+            ),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('ko', 'KR')],
+            home: Consumer(
+              builder:
+                  (context, ref, _) => Scaffold(
+                    body: TextButton(
+                      onPressed:
+                          () => showWorkspaceSettingsDialog(
+                            context,
+                            ref,
+                            _workspace,
+                            true,
+                          ),
+                      child: const Text('설정'),
+                    ),
+                  ),
+            ),
+          ),
         ),
-      )),
-    )));
-    await tester.tap(find.text('설정'));
-    await tester.pumpAndSettle();
+      );
+      await tester.tap(find.text('설정'));
+      await tester.pumpAndSettle();
 
-    final field = tester.widget<TextFormField>(
-      find.byKey(const ValueKey('workspace-base-currency')),
-    );
-    expect(field.initialValue, 'CHF');
-    final input = tester.widget<TextField>(find.descendant(
-      of: find.byKey(const ValueKey('workspace-base-currency')),
-      matching: find.byType(TextField),
-    ));
-    expect(input.readOnly, isTrue);
-    expect(find.byKey(const ValueKey('workspace-currency-review')), findsOneWidget);
-  });
+      expect(
+        find.byKey(const ValueKey('workspace-base-currency')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('workspace-currency-review')),
+        findsNothing,
+      );
+      expect(find.textContaining('수정 불가'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('workspace-start-date')));
+      await tester.pumpAndSettle();
+      final dateDialog = find.byType(DatePickerDialog);
+      expect(dateDialog, findsOneWidget);
+      final calendar = tester.widget<CalendarDatePicker>(
+        find.descendant(
+          of: dateDialog,
+          matching: find.byType(CalendarDatePicker),
+        ),
+      );
+      calendar.onDateChanged(DateTime(2026, 9, 2));
+      await tester.pump();
+      await tester.tap(
+        find.descendant(of: dateDialog, matching: find.text('확인')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('2026-09-02'), findsOneWidget);
+      expect(find.text('2026-09-10'), findsOneWidget);
+
+      final save = find.widgetWithText(ElevatedButton, '관리 완료');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(_SettingsWorkspaceController.savedStartDate, '2026-09-02');
+      expect(_SettingsWorkspaceController.savedEndDate, '2026-09-10');
+      expect(_SettingsWorkspaceController.savedBaseCurrency, 'CHF');
+    },
+  );
+
+  testWidgets(
+    'trip settings opens the real city-date editor and retains unknown dates',
+    (tester) async {
+      final gateway = FakeGlobalTripGateway();
+      await gateway.upsertStop(
+        stopId: 'zurich-stop',
+        tripId: 'trip-1',
+        destinationId: 'zurich',
+        position: 0,
+        localStartDate: null,
+        localEndDate: null,
+        timezone: 'Europe/Zurich',
+      );
+      await gateway.upsertStop(
+        stopId: 'milan-stop',
+        tripId: 'trip-1',
+        destinationId: 'milan',
+        position: 1,
+        localStartDate: '2026-09-05',
+        localEndDate: '2026-09-08',
+        timezone: 'Europe/Rome',
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder:
+                (_, _) => Consumer(
+                  builder:
+                      (context, ref, _) => Scaffold(
+                        body: TextButton(
+                          onPressed:
+                              () => showWorkspaceSettingsDialog(
+                                context,
+                                ref,
+                                _workspaceWithCover,
+                                true,
+                              ),
+                          child: const Text('여행 수정 열기'),
+                        ),
+                      ),
+                ),
+          ),
+          GoRoute(
+            path: '/trips/:tripId/route',
+            builder:
+                (_, state) => TripRouteEditorScreen(
+                  tripId: state.pathParameters['tripId']!,
+                ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            globalTripGatewayProvider.overrideWithValue(gateway),
+            currentWorkspaceViewerProvider.overrideWithValue(
+              const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
+            ),
+            currentUserTripWorkspaceProvider.overrideWith(
+              _WorkspaceController.new,
+            ),
+          ],
+          child: MaterialApp.router(theme: lightTheme, routerConfig: router),
+        ),
+      );
+      await tester.tap(find.text('여행 수정 열기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('여행 관리'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+        '유럽 여행',
+      );
+      expect(find.text('기존 이미지 사용 중'), findsOneWidget);
+      expect(find.text('커버 이미지 업로드'), findsOneWidget);
+      expect(find.text('2026-09-01'), findsOneWidget);
+      expect(find.text('2026-09-10'), findsOneWidget);
+      expect(find.text('1. 스위스 · Zurich · 날짜 미정'), findsOneWidget);
+      expect(
+        find.text('2. 이탈리아 · Milan · 2026-09-05 - 2026-09-08'),
+        findsOneWidget,
+      );
+
+      expect(find.text('내 참여 날짜'), findsOneWidget);
+      expect(find.byKey(const Key('workspace-personal-dates')), findsOneWidget);
+
+      final routeEntry = find.byKey(const Key('workspace-route-editor'));
+      await tester.ensureVisible(routeEntry);
+      await tester.tap(routeEntry);
+      await tester.pumpAndSettle();
+
+      expect(find.text('여행 관리: 방문 도시와 날짜'), findsOneWidget);
+      expect(find.text('1  Zurich'), findsOneWidget);
+      expect(find.text('날짜 미정'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('구간 수정').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('save-stop-edit')));
+      await tester.pumpAndSettle();
+
+      final zurich = gateway.stops.firstWhere(
+        (stop) => stop.id == 'zurich-stop',
+      );
+      expect(zurich.localStartDate, isNull);
+      expect(zurich.localEndDate, isNull);
+      expect(zurich.timezone, 'Europe/Zurich');
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('여행 수정 열기'), findsOneWidget);
+      expect(find.text('여행 관리'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'empty-stop settings deletion shows success and navigates to trips',
+    (tester) async {
+      _DeleteWorkspaceController.deletedTripId = null;
+      final router = GoRouter(
+        initialLocation: '/workspace',
+        routes: [
+          GoRoute(
+            path: '/workspace',
+            builder:
+                (_, _) => Consumer(
+                  builder:
+                      (context, ref, _) => Scaffold(
+                        body: TextButton(
+                          onPressed:
+                              () => showWorkspaceSettingsDialog(
+                                context,
+                                ref,
+                                _workspace,
+                                true,
+                              ),
+                          child: const Text('설정'),
+                        ),
+                      ),
+                ),
+          ),
+          GoRoute(
+            path: '/trips',
+            builder: (_, _) => const Scaffold(body: Text('여행 목록 화면')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            globalTripGatewayProvider.overrideWithValue(
+              FakeGlobalTripGateway(),
+            ),
+            currentWorkspaceViewerProvider.overrideWithValue(
+              const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
+            ),
+            currentUserTripWorkspaceProvider.overrideWith(
+              _DeleteWorkspaceController.new,
+            ),
+            tripListViewModelProvider.overrideWith(_NoopTripListViewModel.new),
+          ],
+          child: MaterialApp.router(theme: lightTheme, routerConfig: router),
+        ),
+      );
+      await tester.tap(find.text('설정'));
+      await tester.pumpAndSettle();
+      expect(find.text('등록된 방문 도시가 없어요.'), findsOneWidget);
+
+      final deleteButton = find.widgetWithText(ElevatedButton, '여행 삭제하기');
+      await tester.ensureVisible(deleteButton);
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '삭제'));
+      await tester.pumpAndSettle();
+
+      expect(_DeleteWorkspaceController.deletedTripId, 'trip-1');
+      expect(find.text('여행 목록 화면'), findsOneWidget);
+      expect(find.text('여행이 삭제되었습니다.'), findsOneWidget);
+    },
+  );
 }
+
+class _NoopTripListViewModel extends TripListViewModel {
+  @override
+  TripListState build() => const TripListState.initial();
+
+  @override
+  Future<void> loadTrips() async {}
+}
+
+class _DeleteWorkspaceController extends CurrentUserTripWorkspaceViewModel {
+  static String? deletedTripId;
+
+  @override
+  TripWorkspaceState build(String tripId) =>
+      const TripWorkspaceState.success(_workspace);
+
+  @override
+  Future<Result<void, Exception>> deleteTrip() async {
+    deletedTripId = arg;
+    return const Result.success(null);
+  }
+}
+
+class _SettingsWorkspaceController extends CurrentUserTripWorkspaceViewModel {
+  static String? savedStartDate;
+  static String? savedEndDate;
+  static String? savedBaseCurrency;
+
+  @override
+  TripWorkspaceState build(String tripId) =>
+      const TripWorkspaceState.success(_workspace);
+
+  @override
+  Future<Result<void, Exception>> updateTrip({
+    required String title,
+    required String startDate,
+    required String endDate,
+    required String baseCurrency,
+    required String country,
+    required String city,
+    required String? existingCoverPath,
+    required File? pickedImageFile,
+    required bool isImageDeleted,
+  }) async {
+    savedStartDate = startDate;
+    savedEndDate = endDate;
+    savedBaseCurrency = baseCurrency;
+    return const Result.success(null);
+  }
+}
+
+class _WorkspaceController extends CurrentUserTripWorkspaceViewModel {
+  @override
+  TripWorkspaceState build(String tripId) =>
+      const TripWorkspaceState.success(_workspaceWithCover);
+}
+
+const _workspaceWithCover = TripWorkspace(
+  trip: Trip(
+    id: 'trip-1',
+    title: '유럽 여행',
+    startDate: '2026-09-01',
+    endDate: '2026-09-10',
+    description:
+        '{"country":"스위스","city":"취리히","coverImageUrl":"/api/places/photo?ref=trip-cover"}',
+    baseCurrency: 'CHF',
+  ),
+  members: [],
+  places: [],
+  schedules: [],
+  expenses: [],
+  photos: [],
+  scheduleVotes: [],
+  shoppingItems: [],
+);
 
 const _workspace = TripWorkspace(
   trip: Trip(
-    id: 'trip-1', title: '유럽 여행',
-    startDate: '2026-09-01', endDate: '2026-09-10',
-    description: '', baseCurrency: 'CHF',
+    id: 'trip-1',
+    title: '유럽 여행',
+    startDate: '2026-09-01',
+    endDate: '2026-09-10',
+    description: '',
+    baseCurrency: 'CHF',
   ),
-  members: [], places: [], schedules: [], expenses: [], photos: [],
-  scheduleVotes: [], shoppingItems: [],
+  members: [],
+  places: [],
+  schedules: [],
+  expenses: [],
+  photos: [],
+  scheduleVotes: [],
+  shoppingItems: [],
 );

@@ -11,6 +11,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
@@ -85,6 +86,14 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                     ? null
                     : widget.workspace.members.first.id),
           );
+      ref.listenManual(
+        expenseCurrencyDefaultsProvider(widget.workspace.trip.id),
+        (_, next) => next.whenData(
+          (result) =>
+              result.when(success: _applyCurrencyDefaults, failure: (_) {}),
+        ),
+        fireImmediately: true,
+      );
     });
   }
 
@@ -95,6 +104,20 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
     _fxRateController.dispose();
     _noteController.dispose();
     super.dispose();
+  }
+
+  void _applyCurrencyDefaults(ExpenseCurrencyDefaults defaults) {
+    final currency = defaults.resolve(
+      stopId: widget.schedule.stopId,
+      fallbackCurrency: widget.workspace.trip.baseCurrency,
+    );
+    final changed = ref
+        .read(expenseFormViewModelProvider(_formKey).notifier)
+        .applySuggestedCurrency(currency);
+    if (changed) {
+      _fxRateController.text =
+          currency == widget.workspace.trip.baseCurrency ? '1' : '';
+    }
   }
 
   String _scheduleExpenseDate(ScheduleItem schedule, Trip trip) {

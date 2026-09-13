@@ -13,12 +13,15 @@ class GlobalDestinationSelection {
         countryName: city.countryIso2,
         city: city,
         rawLabel: null,
-        timezone: city.timezone,
+        timezone:
+            city.timezoneScope == 'representative_point' ? null : city.timezone,
+        defaultCurrency: city.defaultCurrency,
       );
 
   const GlobalDestinationSelection.countryOnly({
     required this.countryIso2,
     required this.countryName,
+    this.defaultCurrency,
   }) : city = null,
        rawLabel = null,
        timezone = null;
@@ -28,6 +31,7 @@ class GlobalDestinationSelection {
     required this.countryName,
     required this.rawLabel,
     this.timezone,
+    this.defaultCurrency,
   }) : city = null;
 
   final String countryIso2;
@@ -35,6 +39,7 @@ class GlobalDestinationSelection {
   final CatalogCity? city;
   final String? rawLabel;
   final String? timezone;
+  final String? defaultCurrency;
 
   bool get isCatalogCity => city != null;
   bool get isCountryOnly => city == null && rawLabel == null;
@@ -43,24 +48,15 @@ class GlobalDestinationSelection {
   String get key => city?.cityId ?? '$countryIso2:${rawLabel ?? '#country'}';
   String get displayName => city?.name ?? rawLabel ?? countryName;
 
-  GlobalDestinationSelection withCountryName(String value) {
-    if (isCatalogCity) {
-      return GlobalDestinationSelection._(
+  GlobalDestinationSelection withCountryName(String value) =>
+      GlobalDestinationSelection._(
         countryIso2: countryIso2,
         countryName: value,
         city: city,
         rawLabel: rawLabel,
         timezone: timezone,
+        defaultCurrency: defaultCurrency,
       );
-    }
-    return GlobalDestinationSelection._(
-      countryIso2: countryIso2,
-      countryName: value,
-      city: city,
-      rawLabel: rawLabel,
-      timezone: timezone,
-    );
-  }
 
   const GlobalDestinationSelection._({
     required this.countryIso2,
@@ -68,6 +64,7 @@ class GlobalDestinationSelection {
     required this.city,
     required this.rawLabel,
     required this.timezone,
+    required this.defaultCurrency,
   });
 
   @override

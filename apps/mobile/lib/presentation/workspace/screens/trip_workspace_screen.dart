@@ -14,7 +14,6 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
-import 'package:moyeo/presentation/workspace/widgets/global_trip_actions.dart';
 
 class TripWorkspaceScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -155,9 +154,6 @@ class _TripWorkspaceScreenState extends ConsumerState<TripWorkspaceScreen> {
                               _selectedIndex = index;
                             });
                           },
-                        ),
-                        SliverToBoxAdapter(
-                          child: GlobalTripActions(tripId: widget.tripId),
                         ),
                       ];
                     },

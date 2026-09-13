@@ -434,8 +434,18 @@ void main() {
     });
 
     for (final sample in [
-      (name: 'unassigned', destinationId: null, latitude: 37.5, longitude: 127.0),
-      (name: 'explicit zero', destinationId: 'destination-1', latitude: 0.0, longitude: 0.0),
+      (
+        name: 'unassigned',
+        destinationId: null,
+        latitude: 37.5,
+        longitude: 127.0,
+      ),
+      (
+        name: 'explicit zero',
+        destinationId: 'destination-1',
+        latitude: 0.0,
+        longitude: 0.0,
+      ),
     ]) {
       test('preserves ${sample.name} provider place coordinates', () async {
         final fixture = _fixture([
@@ -460,18 +470,20 @@ void main() {
         addTearDown(fixture.dispose);
         await _authenticate(fixture.client);
 
-        final place = _success(await fixture.repository.createPlace(
-          tripId: 'trip-1',
-          name: 'Provided location',
-          address: '',
-          latitude: sample.latitude,
-          longitude: sample.longitude,
-          category: 'etc',
-          memo: '',
-          destinationId: sample.destinationId,
-          provider: 'google_places',
-          providerPlaceId: 'google-place-1',
-        ));
+        final place = _success(
+          await fixture.repository.createPlace(
+            tripId: 'trip-1',
+            name: 'Provided location',
+            address: '',
+            latitude: sample.latitude,
+            longitude: sample.longitude,
+            category: 'etc',
+            memo: '',
+            destinationId: sample.destinationId,
+            provider: 'google_places',
+            providerPlaceId: 'google-place-1',
+          ),
+        );
 
         expect(place.destinationId, sample.destinationId);
         final request = jsonDecode(fixture.transport.requests.single.body);
@@ -502,6 +514,46 @@ void main() {
       );
       expect(fixture.transport.requests, isEmpty);
     });
+
+    test(
+      'loads and saves the authenticated personal itinerary preference',
+      () async {
+        final fixture = _fixture([
+          _jsonResponse(null),
+          _jsonResponse({
+            'trip_id': 'trip-1',
+            'user_id': 'user-1',
+            'start_date': '2026-10-03',
+            'end_date': '2026-10-05',
+            'updated_at': 'now',
+          }),
+        ]);
+        addTearDown(fixture.dispose);
+
+        final initial = _success(
+          await fixture.repository.getMyPersonalItinerary('trip-1'),
+        );
+        final saved = _success(
+          await fixture.repository.setMyPersonalItinerary(
+            tripId: 'trip-1',
+            startDate: '2026-10-03',
+            endDate: '2026-10-05',
+          ),
+        );
+
+        expect(initial, isNull);
+        expect(saved.userId, 'user-1');
+        expect(
+          fixture.transport.requests.first.url.path,
+          '/rest/v1/personal_itinerary_preferences',
+        );
+        expect(jsonDecode(fixture.transport.requests.last.body), {
+          'p_trip_id': 'trip-1',
+          'p_start_date': '2026-10-03',
+          'p_end_date': '2026-10-05',
+        });
+      },
+    );
 
     test(
       'lists and sets stop attendance without accepting a user id',

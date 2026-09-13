@@ -9,7 +9,9 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/shopping/viewmodels/shopping_list_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
@@ -18,6 +20,19 @@ import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 class _FakeTripRepository implements TripRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _EmptyGlobalItineraryController extends GlobalItineraryController {
+  @override
+  GlobalItineraryState build(String tripId) => const GlobalItineraryState();
+}
+
+class _CompleteScheduleSetup extends ScheduleSetupController {
+  @override
+  ScheduleSetupState build(String tripId) => const ScheduleSetupState(
+    cityPeriodComplete: true,
+    personalComplete: true,
+  );
 }
 
 class _TestScheduleViewModel extends TripScheduleViewModel {
@@ -168,6 +183,12 @@ void main() {
       overrides: [
         currentUserProvider.overrideWith((ref) => currentUser),
         tripScheduleViewModelProvider.overrideWith(_TestScheduleViewModel.new),
+        globalItineraryControllerProvider.overrideWith(
+          _EmptyGlobalItineraryController.new,
+        ),
+        scheduleSetupControllerProvider.overrideWith(
+          _CompleteScheduleSetup.new,
+        ),
       ],
       child: MaterialApp.router(theme: lightTheme, routerConfig: router),
     );

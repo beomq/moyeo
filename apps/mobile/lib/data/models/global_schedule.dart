@@ -155,6 +155,36 @@ final class StopAttendance {
 }
 
 @immutable
+final class PersonalItineraryPreference {
+  const PersonalItineraryPreference({
+    required this.tripId,
+    required this.userId,
+    required this.startDate,
+    required this.endDate,
+    required this.updatedAt,
+  });
+
+  factory PersonalItineraryPreference.fromJson(Map<String, dynamic> json) =>
+      PersonalItineraryPreference(
+        tripId: _requiredString(json, 'trip_id'),
+        userId: _requiredString(json, 'user_id'),
+        startDate: _nullableString(json, 'start_date'),
+        endDate: _nullableString(json, 'end_date'),
+        updatedAt: _requiredString(json, 'updated_at'),
+      );
+
+  final String tripId;
+  final String userId;
+
+  /// Null together means the member explicitly follows the full trip dates.
+  final String? startDate;
+  final String? endDate;
+  final String updatedAt;
+
+  bool get followsTrip => startDate == null && endDate == null;
+}
+
+@immutable
 final class ScheduleAttendance {
   const ScheduleAttendance({
     required this.scheduleId,

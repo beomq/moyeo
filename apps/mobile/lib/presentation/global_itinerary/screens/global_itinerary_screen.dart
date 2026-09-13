@@ -14,6 +14,7 @@ import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_search_sheet.dart';
+import 'package:moyeo/presentation/global_itinerary/widgets/itinerary_selection_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:uuid/uuid.dart';
@@ -25,11 +26,17 @@ class GlobalItineraryScreen extends ConsumerStatefulWidget {
     super.key,
     required this.tripId,
     this.embedded = false,
+    this.onBackRequested,
+    this.isBackPending = false,
+    this.backError,
     this.onAddRequested,
   });
 
   final String tripId;
   final bool embedded;
+  final VoidCallback? onBackRequested;
+  final bool isBackPending;
+  final String? backError;
   final VoidCallback? onAddRequested;
 
   @override
@@ -59,15 +66,40 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
     ref.watch(currentUserTripWorkspaceProvider(widget.tripId));
     final state = ref.watch(globalItineraryControllerProvider(widget.tripId));
     final body = _body(state);
-    if (widget.embedded) return body;
+    if (widget.embedded) {
+      return Material(
+        color: context.colors.background,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _embeddedHeader(state),
+            if (widget.backError != null)
+              MaterialBanner(
+                content: Text(widget.backError!),
+                actions: [
+                  TextButton(
+                    onPressed:
+                        widget.isBackPending ? null : widget.onBackRequested,
+                    child: const Text('다시 시도'),
+                  ),
+                ],
+              ),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('전체 일정'),
         actions: [
           IconButton(
-            tooltip: '참석 범위 설정',
-            onPressed: () => context.push('/trips/${widget.tripId}/attendance'),
-            icon: const Icon(Icons.group_outlined),
+            tooltip: '장소 검색',
+            onPressed:
+                state.stops.isEmpty
+                    ? null
+                    : () => _openPlaceSearch(state.stops),
+            icon: const Icon(Icons.search),
           ),
         ],
       ),
@@ -131,44 +163,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                 ),
               ],
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.s24,
-              AppSpacing.s12,
-              AppSpacing.s24,
-              AppSpacing.s4,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '여행 전체 흐름',
-                    style: AppTextStyles.titleMedium.copyWith(
-                      color: context.colors.textPrimary,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: '장소 검색',
-                  onPressed:
-                      state.stops.isEmpty
-                          ? null
-                          : () => _openPlaceSearch(state.stops),
-                  icon: const Icon(Icons.search),
-                ),
-                if (widget.embedded)
-                  IconButton(
-                    tooltip: '참석 범위 설정',
-                    onPressed:
-                        () =>
-                            context.push('/trips/${widget.tripId}/attendance'),
-                    icon: const Icon(Icons.group_outlined),
-                  ),
-              ],
-            ),
-          ),
-          _scopeFilters(state.stops),
-          _categoryFilters(categories.toList()..sort()),
+          _filters(state, categories.toList()..sort()),
           Expanded(
             child:
                 schedules.isEmpty
@@ -196,11 +191,13 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                                   )
                                   .load(),
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(
+                        padding: EdgeInsets.fromLTRB(
                           AppSpacing.s24,
                           AppSpacing.s8,
                           AppSpacing.s24,
-                          96,
+                          widget.embedded || !_canEdit
+                              ? AppSpacing.s24
+                              : AppSpacing.s24 * 4,
                         ),
                         itemCount: schedules.length,
                         itemBuilder: (context, index) {
@@ -251,19 +248,86 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
     );
   }
 
-  Widget _scopeFilters(List<TripStop> stops) => SizedBox(
-    height: 44,
+  Widget _embeddedHeader(GlobalItineraryState state) => Material(
+    color: context.colors.surface,
+    child: SizedBox(
+      height: AppSpacing.s24 * 2 + AppSpacing.s4,
+      child: Row(
+        children: [
+          if (widget.onBackRequested != null)
+            IconButton(
+              key: const Key('return-to-day-schedule'),
+              tooltip: '일별 일정으로 돌아가기',
+              onPressed: widget.isBackPending ? null : widget.onBackRequested,
+              icon:
+                  widget.isBackPending
+                      ? const SizedBox.square(
+                        key: Key('return-to-day-schedule-progress'),
+                        dimension: AppSpacing.s20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Icon(Icons.arrow_back),
+            ),
+          Expanded(
+            child: Text(
+              '여행 전체 흐름',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.titleMedium.copyWith(
+                color: context.colors.textPrimary,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '장소 검색',
+            onPressed:
+                state.stops.isEmpty
+                    ? null
+                    : () => _openPlaceSearch(state.stops),
+            icon: const Icon(Icons.search),
+          ),
+          if (_canEdit && widget.onAddRequested != null)
+            IconButton(
+              tooltip: '일정 추가',
+              onPressed: widget.onAddRequested,
+              icon: const Icon(Icons.add),
+            ),
+          Gaps.w4,
+        ],
+      ),
+    ),
+  );
+
+  Widget _filters(GlobalItineraryState state, List<String> categories) =>
+      DecoratedBox(
+        key: const Key('global-itinerary-filters'),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          border: Border(bottom: BorderSide(color: context.colors.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: _scopeFilters(state, state.stops)),
+            Gaps.w4,
+            _categoryFilter(state, categories),
+            Gaps.w8,
+          ],
+        ),
+      );
+
+  Widget _scopeFilters(
+    GlobalItineraryState state,
+    List<TripStop> stops,
+  ) => SizedBox(
+    height: AppChip.minInteractiveSize,
     child: ListView(
       scrollDirection: Axis.horizontal,
       padding: AppSpacing.h16,
       children: [
         AppChip(
           label: '전체 일정',
-          selected:
-              ref
-                  .watch(globalItineraryControllerProvider(widget.tripId))
-                  .scope ==
-              'all',
+          compact: true,
+          selected: state.scope == 'all',
           onTap:
               () => ref
                   .read(
@@ -275,11 +339,8 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
         for (final stop in stops) ...[
           AppChip(
             label: _stopLabel(stop),
-            selected:
-                ref
-                    .watch(globalItineraryControllerProvider(widget.tripId))
-                    .scope ==
-                stop.id,
+            compact: true,
+            selected: state.scope == stop.id,
             onTap:
                 () => ref
                     .read(
@@ -291,11 +352,8 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
         ],
         AppChip(
           label: '이동·공통',
-          selected:
-              ref
-                  .watch(globalItineraryControllerProvider(widget.tripId))
-                  .scope ==
-              'movement',
+          compact: true,
+          selected: state.scope == 'movement',
           onTap:
               () => ref
                   .read(
@@ -306,11 +364,8 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
         Gaps.w4,
         AppChip(
           label: '미배정',
-          selected:
-              ref
-                  .watch(globalItineraryControllerProvider(widget.tripId))
-                  .scope ==
-              'unassigned',
+          compact: true,
+          selected: state.scope == 'unassigned',
           onTap:
               () => ref
                   .read(
@@ -322,47 +377,73 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
     ),
   );
 
-  Widget _categoryFilters(List<String> categories) => SizedBox(
-    height: 44,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      padding: AppSpacing.h16,
-      children: [
-        AppChip(
-          label: '모든 종류',
-          selected:
-              ref
-                  .watch(globalItineraryControllerProvider(widget.tripId))
-                  .category ==
-              'all',
-          onTap:
-              () => ref
-                  .read(
-                    globalItineraryControllerProvider(widget.tripId).notifier,
-                  )
-                  .selectCategory('all'),
-        ),
-        Gaps.w4,
-        for (final category in categories) ...[
-          AppChip(
-            label: category,
-            selected:
-                ref
-                    .watch(globalItineraryControllerProvider(widget.tripId))
-                    .category ==
-                category,
-            onTap:
-                () => ref
-                    .read(
-                      globalItineraryControllerProvider(widget.tripId).notifier,
-                    )
-                    .selectCategory(category),
+  Widget _categoryFilter(GlobalItineraryState state, List<String> categories) {
+    final label = state.category == 'all' ? '모든 종류' : state.category;
+    return Semantics(
+      button: true,
+      label: '장소 종류 필터, 현재 $label',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const Key('global-itinerary-category-filter'),
+        borderRadius: AppDecorations.borderMedium,
+        onTap: () => _selectCategory(state.category, categories),
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: AppChip.minInteractiveSize,
+            maxWidth: AppSpacing.s24 * 5,
           ),
-          Gaps.w4,
-        ],
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+          decoration: BoxDecoration(
+            color: context.colors.surface,
+            borderRadius: AppDecorations.borderMedium,
+            border: Border.all(color: context.colors.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.tune,
+                size: AppSpacing.s16,
+                color: context.colors.textSecondary,
+              ),
+              Gaps.w6,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    color: context.colors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectCategory(
+    String selectedCategory,
+    List<String> categories,
+  ) async {
+    final selected = await showItinerarySelectionSheet<String>(
+      context: context,
+      title: '장소 종류 선택',
+      selectedValue: selectedCategory,
+      options: [
+        const ItinerarySelectionOption(value: 'all', label: '모든 종류'),
+        for (final category in categories)
+          ItinerarySelectionOption(value: category, label: category),
       ],
-    ),
-  );
+    );
+    if (selected == null || !mounted) return;
+    ref
+        .read(globalItineraryControllerProvider(widget.tripId).notifier)
+        .selectCategory(selected);
+  }
 
   Future<void> _openPlaceSearch(List<TripStop> stops) async {
     final scheduleId = const Uuid().v4();

@@ -19,6 +19,7 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_type_selector.dart';
@@ -68,6 +69,14 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         (_, next) => next.whenOrNull(success: _initializeForm),
         fireImmediately: true,
       );
+      ref.listenManual(
+        expenseCurrencyDefaultsProvider(widget.tripId),
+        (_, next) => next.whenData(
+          (result) =>
+              result.when(success: _applyCurrencyDefaults, failure: (_) {}),
+        ),
+        fireImmediately: true,
+      );
     });
   }
 
@@ -107,6 +116,36 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           (workspace.members.isEmpty ? null : workspace.members.first.id),
       splitMemberIds: memberIds,
     );
+    ref
+        .read(expenseCurrencyDefaultsProvider(widget.tripId))
+        .whenData(
+          (result) =>
+              result.when(success: _applyCurrencyDefaults, failure: (_) {}),
+        );
+  }
+
+  void _applyCurrencyDefaults(ExpenseCurrencyDefaults defaults) {
+    if (widget.isEditMode) return;
+    final workspace = ref
+        .read(currentUserTripWorkspaceProvider(widget.tripId))
+        .maybeWhen(success: (value) => value, orElse: () => null);
+    if (workspace == null) return;
+    final stopId =
+        workspace.schedules
+            .where((schedule) => schedule.id == widget.scheduleId)
+            .firstOrNull
+            ?.stopId;
+    final currency = defaults.resolve(
+      stopId: stopId,
+      fallbackCurrency: workspace.trip.baseCurrency,
+    );
+    final changed = ref
+        .read(expenseFormViewModelProvider(_formKey).notifier)
+        .applySuggestedCurrency(currency);
+    if (changed) {
+      _fxRateController.text =
+          currency == workspace.trip.baseCurrency ? '1' : '';
+    }
   }
 
   Future<void> _saveExpense() async {

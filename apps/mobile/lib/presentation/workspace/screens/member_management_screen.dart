@@ -20,6 +20,8 @@ class MemberManagementScreen extends ConsumerStatefulWidget {
 
 class _MemberManagementScreenState
     extends ConsumerState<MemberManagementScreen> {
+  bool _isTransferringOwnership = false;
+
   String _formatMemberName(String name) {
     return name.isEmpty ? '' : name.substring(0, 1);
   }
@@ -64,15 +66,75 @@ class _MemberManagementScreenState
         ref
             .read(currentUserTripWorkspaceProvider(tripId).notifier)
             .loadWorkspace(tripId);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$memberName님을 내보냈습니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$memberName님을 내보냈습니다.')));
       },
       failure: (e) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               '내보내기 실패: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmTransferOwnership(
+    BuildContext context,
+    WidgetRef ref,
+    String tripId,
+    String userId,
+    String memberName,
+  ) async {
+    if (_isTransferringOwnership) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('여행장 넘기기'),
+            content: Text(
+              '$memberName님에게 여행장 권한을 넘기시겠습니까?\n'
+              '완료 후에는 메이트 권한으로 변경됩니다.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('취소'),
+              ),
+              TextButton(
+                key: const Key('confirm-transfer-owner'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('넘기기'),
+              ),
+            ],
+          ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isTransferringOwnership = true);
+    final result = await ref
+        .read(tripRepositoryProvider)
+        .transferTripOwnership(tripId: tripId, newOwnerId: userId);
+    if (!mounted) return;
+    setState(() => _isTransferringOwnership = false);
+
+    result.when(
+      success: (_) {
+        ref
+            .read(currentUserTripWorkspaceProvider(tripId).notifier)
+            .loadWorkspace(tripId);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$memberName님에게 여행장 권한을 넘겼습니다.')),
+        );
+      },
+      failure: (error) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '여행장 변경 실패: ${error.toString().replaceAll('Exception: ', '')}',
             ),
           ),
         );
@@ -257,10 +319,11 @@ class _MemberManagementScreenState
                                         member.name + (isMe ? ' (나)' : ''),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.bodyMedium.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: colors.textPrimary,
-                                        ),
+                                        style: AppTextStyles.bodyMedium
+                                            .copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: colors.textPrimary,
+                                            ),
                                       ),
                                       Gaps.h4,
                                       Text(
@@ -300,7 +363,9 @@ class _MemberManagementScreenState
                                                 color: colors.border,
                                               ),
                                             ),
-                                            child: CustomDropdownFormField<String>(
+                                            child: CustomDropdownFormField<
+                                              String
+                                            >(
                                               value:
                                                   member.role == 'viewer'
                                                       ? 'viewer'
@@ -354,7 +419,8 @@ class _MemberManagementScreenState
                                                       .requestRoleChange(
                                                         userId: member.id,
                                                         role: val,
-                                                        currentViewerId: viewerId,
+                                                        currentViewerId:
+                                                            viewerId,
                                                         isTargetOwner:
                                                             isMemberOwner,
                                                       );
@@ -364,14 +430,50 @@ class _MemberManagementScreenState
                                           ),
                                         ),
                                         Gaps.w8,
-                                        GestureDetector(
-                                          onTap: () => _confirmRemoveMember(
-                                            context,
-                                            ref,
-                                            workspace.trip.id,
-                                            member.id,
-                                            member.name,
+                                        Tooltip(
+                                          message: '여행장 넘기기',
+                                          child: GestureDetector(
+                                            key: Key(
+                                              'transfer-owner-${member.id}',
+                                            ),
+                                            onTap:
+                                                _isTransferringOwnership
+                                                    ? null
+                                                    : () =>
+                                                        _confirmTransferOwnership(
+                                                          context,
+                                                          ref,
+                                                          workspace.trip.id,
+                                                          member.id,
+                                                          member.name,
+                                                        ),
+                                            child: Container(
+                                              width: 44,
+                                              height: 44,
+                                              decoration: BoxDecoration(
+                                                color: colors.warningLight,
+                                                borderRadius:
+                                                    AppDecorations.borderMedium,
+                                              ),
+                                              alignment: Alignment.center,
+                                              child: Icon(
+                                                Icons.swap_horiz,
+                                                size: 18,
+                                                color: colors.warning,
+                                              ),
+                                            ),
                                           ),
+                                        ),
+                                        Gaps.w8,
+                                        GestureDetector(
+                                          onTap:
+                                              () => _confirmRemoveMember(
+                                                context,
+                                                ref,
+                                                workspace.trip.id,
+                                                member.id,
+                                                member.name,
+                                              ),
                                           child: Container(
                                             width: 44,
                                             height: 44,

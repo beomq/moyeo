@@ -79,10 +79,12 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
     final viewer = ref.watch(currentWorkspaceViewerProvider);
     final currentUserId = ref.watch(currentUserProvider)?.id;
     final isIdentityResolved = viewer != null && viewer.userId == currentUserId;
-    final isOwner =
+    final canManageTrip =
         isIdentityResolved &&
         widget.workspace.members.any(
-          (member) => member.id == viewer.userId && member.role == 'owner',
+          (member) =>
+              member.id == viewer.userId &&
+              (member.role == 'owner' || member.role == 'editor'),
         );
 
     return SliverLayoutBuilder(
@@ -375,9 +377,9 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                                         ),
                                   ),
                                   Gaps.w4,
-                                  if (isOwner)
+                                  if (canManageTrip)
                                     _HeaderActionButton(
-                                      label: '여행 수정',
+                                      label: '여행 관리',
                                       icon: Icons.edit_outlined,
                                       onPressed:
                                           () => showWorkspaceSettingsDialog(

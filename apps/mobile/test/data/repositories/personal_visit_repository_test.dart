@@ -52,7 +52,10 @@ void main() {
       expect(journeys, hasLength(2));
       expect(journeys.first.isImported, isTrue);
       expect(journeys.first.sourceTripId, isNull);
-      expect(journeys.first.period.precision, PersonalVisitDatePrecision.unknown);
+      expect(
+        journeys.first.period.precision,
+        PersonalVisitDatePrecision.unknown,
+      );
       expect(journeys.first.period.startDate, isNull);
       expect(journeys.last.isImported, isFalse);
       expect(journeys.last.period.startDate, DateTime(2024));
@@ -70,45 +73,48 @@ void main() {
       expect(request.url.queryParameters, isNot(contains('owner_id')));
     });
 
-    test('lists exact destination snapshots including country-only rows', () async {
-      final fixture = _fixture(
-        responses: {
-          'personal_visit_destinations': [
-            {
-              'id': 'destination-country',
-              'journey_id': 'journey-1',
-              'source_stop_id': null,
-              'destination_id': null,
-              'country_iso2': 'PE',
-              'admin1_code': null,
-              'city_id_snapshot': null,
-              'city_name': null,
-              'latitude': null,
-              'longitude': null,
-              'timezone': null,
-              'visit_kind': 'visited',
-              'local_start_date': null,
-              'local_end_date': null,
-            },
-          ],
-        },
-      );
-      addTearDown(fixture.dispose);
+    test(
+      'lists exact destination snapshots including country-only rows',
+      () async {
+        final fixture = _fixture(
+          responses: {
+            'personal_visit_destinations': [
+              {
+                'id': 'destination-country',
+                'journey_id': 'journey-1',
+                'source_stop_id': null,
+                'destination_id': null,
+                'country_iso2': 'PE',
+                'admin1_code': null,
+                'city_id_snapshot': null,
+                'city_name': null,
+                'latitude': null,
+                'longitude': null,
+                'timezone': null,
+                'visit_kind': 'visited',
+                'local_start_date': null,
+                'local_end_date': null,
+              },
+            ],
+          },
+        );
+        addTearDown(fixture.dispose);
 
-      final destinations = _success(
-        await fixture.repository.listDestinations('journey-1'),
-      );
+        final destinations = _success(
+          await fixture.repository.listDestinations('journey-1'),
+        );
 
-      expect(destinations.single.countryIso2, 'PE');
-      expect(destinations.single.cityId, isNull);
-      expect(destinations.single.cityName, isNull);
-      expect(destinations.single.latitude, isNull);
-      expect(destinations.single.localStartDate, isNull);
-      final request = fixture.transport.requests.single;
-      expect(request.endpoint, 'personal_visit_destinations');
-      expect(request.url.queryParameters['journey_id'], 'eq.journey-1');
-      expect(request.url.queryParameters['order'], 'id.asc.nullslast');
-    });
+        expect(destinations.single.countryIso2, 'PE');
+        expect(destinations.single.cityId, isNull);
+        expect(destinations.single.cityName, isNull);
+        expect(destinations.single.latitude, isNull);
+        expect(destinations.single.localStartDate, isNull);
+        final request = fixture.transport.requests.single;
+        expect(request.endpoint, 'personal_visit_destinations');
+        expect(request.url.queryParameters['journey_id'], 'eq.journey-1');
+        expect(request.url.queryParameters['order'], 'id.asc.nullslast');
+      },
+    );
 
     test(
       'lists all destinations across deterministic ID keyset pages',
@@ -136,15 +142,9 @@ void main() {
         final firstRequest = fixture.transport.requests.first;
         final secondRequest = fixture.transport.requests.last;
         expect(firstRequest.url.queryParameters['limit'], '1000');
-        expect(
-          firstRequest.url.queryParameters['order'],
-          'id.asc.nullslast',
-        );
+        expect(firstRequest.url.queryParameters['order'], 'id.asc.nullslast');
         expect(firstRequest.url.queryParameters, isNot(contains('id')));
-        expect(
-          secondRequest.url.queryParameters['id'],
-          'gt.destination-0999',
-        );
+        expect(secondRequest.url.queryParameters['id'], 'gt.destination-0999');
         expect(secondRequest.url.queryParameters['limit'], '1000');
       },
     );
@@ -213,9 +213,7 @@ void main() {
       );
       addTearDown(fixture.dispose);
 
-      _expectFailure(
-        await fixture.repository.listDestinations('journey-1'),
-      );
+      _expectFailure(await fixture.repository.listDestinations('journey-1'));
     });
 
     test('parses the exact camel-case summary RPC response', () async {
@@ -227,11 +225,7 @@ void main() {
               {'countryIso2': 'KR', 'visitCount': 2},
             ],
             'cities': [
-              {
-                'cityId': 'city-seoul',
-                'countryIso2': 'KR',
-                'visitCount': 1,
-              },
+              {'cityId': 'city-seoul', 'countryIso2': 'KR', 'visitCount': 1},
             ],
           },
         },
@@ -243,7 +237,10 @@ void main() {
       expect(summary.journeyCount, 3);
       expect(summary.countries.single.visitCount, 2);
       expect(summary.cities.single.cityId, 'city-seoul');
-      expect(fixture.transport.requests.single.endpoint, 'get_my_visit_summary');
+      expect(
+        fixture.transport.requests.single.endpoint,
+        'get_my_visit_summary',
+      );
       expect(jsonDecode(fixture.transport.requests.single.body), isEmpty);
     });
   });
@@ -265,54 +262,216 @@ void main() {
     });
   });
 
-  group('PersonalVisitRepository mutation boundary', () {
-    test('creates a manual multi-country visit with canonical month dates', () async {
+  group('PersonalVisitRepository quick visit boundary', () {
+    test('parses canonical city aggregate rows', () async {
       final fixture = _fixture(
-        responses: const {'create_manual_visit': 'journey-created'},
+        responses: {
+          'personal_quick_city_visits': [
+            {
+              'city_id': 'city-seoul',
+              'undated_visit_count': 4,
+              'created_at': '2026-09-13T00:00:00Z',
+              'updated_at': '2026-09-13T01:00:00Z',
+              'city_catalog': {
+                'country_iso2': 'KR',
+                'name': 'Seoul',
+                'timezone': 'Asia/Seoul',
+              },
+            },
+          ],
+        },
       );
       addTearDown(fixture.dispose);
 
-      final result = await fixture.repository.createManualVisit(
-        title: 'Andes',
-        period: PersonalVisitPeriod.month(
-          startMonth: DateTime(2025, 1, 18),
-          endMonth: DateTime(2025, 2, 2),
+      final visits = _success(await fixture.repository.listQuickCityVisits());
+
+      expect(visits.single.cityId, 'city-seoul');
+      expect(visits.single.undatedVisitCount, 4);
+      expect(visits.single.countryIso2, 'KR');
+      expect(
+        fixture.transport.requests.single.url.queryParameters,
+        isNot(contains('owner_id')),
+      );
+    });
+
+    test('sends one bulk payload and one fixed idempotency key', () async {
+      final fixture = _fixture(
+        responses: const {
+          'add_my_quick_city_visits': <Object>[],
+          'personal_quick_city_visits': <Object>[],
+        },
+      );
+      addTearDown(fixture.dispose);
+
+      _success(
+        await fixture.repository.addQuickCityVisits(
+          rows: const [
+            PersonalQuickCityVisitInput(cityId: 'tokyo', visitCount: 2),
+            PersonalQuickCityVisitInput(cityId: 'osaka', visitCount: 1),
+          ],
+          idempotencyKey: 'bulk-fixed',
         ),
-        destinations: const [
-          PersonalVisitDestinationInput(countryIso2: 'PE'),
-          PersonalVisitDestinationInput(
-            countryIso2: 'BO',
-            rawLabel: 'La Paz',
-            timezone: 'America/La_Paz',
-          ),
-          PersonalVisitDestinationInput(
-            countryIso2: 'CL',
-            cityId: 'city-santiago',
-          ),
-        ],
-        idempotencyKey: 'manual-1',
       );
 
-      expect(_success(result), 'journey-created');
-      final request = fixture.transport.requests.single;
-      expect(request.endpoint, 'create_manual_visit');
-      expect(jsonDecode(request.body), {
-        'p_title': 'Andes',
-        'p_date_precision': 'month',
-        'p_start_date': '2025-01-01',
-        'p_end_date': '2025-02-28',
-        'p_destinations': [
-          {'country_iso2': 'PE'},
-          {
-            'country_iso2': 'BO',
-            'raw_label': 'La Paz',
-            'timezone': 'America/La_Paz',
-          },
-          {'country_iso2': 'CL', 'city_id': 'city-santiago'},
+      expect(jsonDecode(fixture.transport.requests.first.body), {
+        'p_rows': [
+          {'city_id': 'tokyo', 'visit_count': 2},
+          {'city_id': 'osaka', 'visit_count': 1},
         ],
-        'p_idempotency_key': 'manual-1',
+        'p_idempotency_key': 'bulk-fixed',
+      });
+      expect(fixture.transport.requests, hasLength(2));
+    });
+
+    test('converts exactly one quick city count with a dated period', () async {
+      final fixture = _fixture(
+        responses: const {'convert_my_quick_city_visit': 'journey-converted'},
+      );
+      addTearDown(fixture.dispose);
+
+      final id = _success(
+        await fixture.repository.convertQuickCityVisit(
+          cityId: 'tokyo',
+          title: null,
+          period: PersonalVisitPeriod.year(startYear: 2024, endYear: 2024),
+          idempotencyKey: 'conversion-fixed',
+        ),
+      );
+
+      expect(id, 'journey-converted');
+      expect(jsonDecode(fixture.transport.requests.single.body), {
+        'p_city_id': 'tokyo',
+        'p_title': null,
+        'p_date_precision': 'year',
+        'p_start_date': '2024-01-01',
+        'p_end_date': '2024-12-31',
+        'p_idempotency_key': 'conversion-fixed',
       });
     });
+  });
+
+  group('PersonalVisitRepository detailed bulk boundary', () {
+    test(
+      'sends multiple journey rows in one RPC and parses every ID',
+      () async {
+        final fixture = _fixture(
+          responses: const {
+            'create_my_detailed_visits_bulk': ['journey-1', 'journey-2'],
+          },
+        );
+        addTearDown(fixture.dispose);
+
+        final result = await fixture.repository.createDetailedVisitsBulk(
+          rows: [
+            PersonalDetailedVisitInput(
+              title: null,
+              period: PersonalVisitPeriod.day(
+                startDate: DateTime(2024, 2, 29),
+                endDate: DateTime(2024, 3, 2),
+              ),
+              destinations: const [
+                PersonalVisitDestinationInput(
+                  countryIso2: 'JP',
+                  cityId: 'tokyo',
+                ),
+              ],
+            ),
+            PersonalDetailedVisitInput(
+              title: null,
+              period: PersonalVisitPeriod.month(
+                startMonth: DateTime(2023, 6),
+                endMonth: DateTime(2023, 7),
+              ),
+              destinations: const [
+                PersonalVisitDestinationInput(
+                  countryIso2: 'IT',
+                  cityId: 'milan',
+                ),
+              ],
+            ),
+          ],
+          idempotencyKey: 'detailed-bulk-fixed',
+        );
+
+        expect(_success(result), ['journey-1', 'journey-2']);
+        expect(jsonDecode(fixture.transport.requests.single.body), {
+          'p_rows': [
+            {
+              'title': null,
+              'date_precision': 'day',
+              'start_date': '2024-02-29',
+              'end_date': '2024-03-02',
+              'destinations': [
+                {'country_iso2': 'JP', 'city_id': 'tokyo'},
+              ],
+            },
+            {
+              'title': null,
+              'date_precision': 'month',
+              'start_date': '2023-06-01',
+              'end_date': '2023-07-31',
+              'destinations': [
+                {'country_iso2': 'IT', 'city_id': 'milan'},
+              ],
+            },
+          ],
+          'p_idempotency_key': 'detailed-bulk-fixed',
+        });
+      },
+    );
+  });
+
+  group('PersonalVisitRepository mutation boundary', () {
+    test(
+      'creates a manual multi-country visit with canonical month dates',
+      () async {
+        final fixture = _fixture(
+          responses: const {'create_manual_visit': 'journey-created'},
+        );
+        addTearDown(fixture.dispose);
+
+        final result = await fixture.repository.createManualVisit(
+          title: 'Andes',
+          period: PersonalVisitPeriod.month(
+            startMonth: DateTime(2025, 1, 18),
+            endMonth: DateTime(2025, 2, 2),
+          ),
+          destinations: const [
+            PersonalVisitDestinationInput(countryIso2: 'PE'),
+            PersonalVisitDestinationInput(
+              countryIso2: 'BO',
+              rawLabel: 'La Paz',
+              timezone: 'America/La_Paz',
+            ),
+            PersonalVisitDestinationInput(
+              countryIso2: 'CL',
+              cityId: 'city-santiago',
+            ),
+          ],
+          idempotencyKey: 'manual-1',
+        );
+
+        expect(_success(result), 'journey-created');
+        final request = fixture.transport.requests.single;
+        expect(request.endpoint, 'create_manual_visit');
+        expect(jsonDecode(request.body), {
+          'p_title': 'Andes',
+          'p_date_precision': 'month',
+          'p_start_date': '2025-01-01',
+          'p_end_date': '2025-02-28',
+          'p_destinations': [
+            {'country_iso2': 'PE'},
+            {
+              'country_iso2': 'BO',
+              'raw_label': 'La Paz',
+              'timezone': 'America/La_Paz',
+            },
+            {'country_iso2': 'CL', 'city_id': 'city-santiago'},
+          ],
+          'p_idempotency_key': 'manual-1',
+        });
+      },
+    );
 
     test('updates a manual visit while preserving an unknown period', () async {
       final fixture = _fixture(
@@ -367,61 +526,76 @@ void main() {
       expect(fixture.transport.requests, hasLength(1));
     });
 
-    test('deletes through delete_my_visit and requires a boolean response', () async {
-      final fixture = _fixture(
-        responses: const {'delete_my_visit': true},
-      );
-      addTearDown(fixture.dispose);
+    test(
+      'deletes through delete_my_visit and requires a boolean response',
+      () async {
+        final fixture = _fixture(responses: const {'delete_my_visit': true});
+        addTearDown(fixture.dispose);
 
-      expect(_success(await fixture.repository.deleteVisit('journey-1')), isTrue);
-      expect(jsonDecode(fixture.transport.requests.single.body), {
-        'p_journey_id': 'journey-1',
-      });
-    });
+        expect(
+          _success(await fixture.repository.deleteVisit('journey-1')),
+          isTrue,
+        );
+        expect(jsonDecode(fixture.transport.requests.single.body), {
+          'p_journey_id': 'journey-1',
+        });
+      },
+    );
 
-    test('converts malformed HTTP responses and PostgREST errors to failures', () async {
-      final malformed = _fixture(
-        responses: const {'create_manual_visit': {'id': 'not-a-scalar'}},
-      );
-      addTearDown(malformed.dispose);
-      _expectFailure(
-        await malformed.repository.createManualVisit(
-          title: 'bad',
-          period: const PersonalVisitPeriod.unknown(),
-          destinations: const [
-            PersonalVisitDestinationInput(countryIso2: 'KR'),
-          ],
-          idempotencyKey: 'bad-response',
-        ),
-      );
-
-      final denied = _fixture(
-        responses: const {
-          'personal_visit_journeys': _HttpStub(
-            {'message': 'permission denied', 'code': '42501'},
-            statusCode: 403,
+    test(
+      'converts malformed HTTP responses and PostgREST errors to failures',
+      () async {
+        final malformed = _fixture(
+          responses: const {
+            'create_manual_visit': {'id': 'not-a-scalar'},
+          },
+        );
+        addTearDown(malformed.dispose);
+        _expectFailure(
+          await malformed.repository.createManualVisit(
+            title: 'bad',
+            period: const PersonalVisitPeriod.unknown(),
+            destinations: const [
+              PersonalVisitDestinationInput(countryIso2: 'KR'),
+            ],
+            idempotencyKey: 'bad-response',
           ),
-        },
+        );
+
+        final denied = _fixture(
+          responses: const {
+            'personal_visit_journeys': _HttpStub({
+              'message': 'permission denied',
+              'code': '42501',
+            }, statusCode: 403),
+          },
+        );
+        addTearDown(denied.dispose);
+        _expectFailure(await denied.repository.listJourneys());
+      },
+    );
+  });
+
+  test(
+    'personalVisitRepositoryProvider resolves the registered boundary via sl',
+    () {
+      final fixture = _fixture();
+      addTearDown(fixture.dispose);
+      sl.registerSingleton<PersonalVisitRepository>(fixture.repository);
+      addTearDown(() async {
+        if (sl.isRegistered<PersonalVisitRepository>()) {
+          await sl.unregister<PersonalVisitRepository>();
+        }
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(
+        container.read(personalVisitRepositoryProvider),
+        same(fixture.repository),
       );
-      addTearDown(denied.dispose);
-      _expectFailure(await denied.repository.listJourneys());
-    });
-  });
-
-  test('personalVisitRepositoryProvider resolves the registered boundary via sl', () {
-    final fixture = _fixture();
-    addTearDown(fixture.dispose);
-    sl.registerSingleton<PersonalVisitRepository>(fixture.repository);
-    addTearDown(() async {
-      if (sl.isRegistered<PersonalVisitRepository>()) {
-        await sl.unregister<PersonalVisitRepository>();
-      }
-    });
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-
-    expect(container.read(personalVisitRepositoryProvider), same(fixture.repository));
-  });
+    },
+  );
 }
 
 T _success<T>(Result<T, Exception> result) {
@@ -518,13 +692,12 @@ class _RecordingHttpClient extends http.BaseClient {
     final recorded = _RecordedRequest(request.method, request.url, body);
     requests.add(recorded);
     final configured = responses[recorded.endpoint] ?? <Object>[];
-    final endpointRequestIndex = requests
-            .where((item) => item.endpoint == recorded.endpoint)
-            .length -
-        1;
-    final page = configured is _HttpPages
-        ? configured.pages[endpointRequestIndex]
-        : configured;
+    final endpointRequestIndex =
+        requests.where((item) => item.endpoint == recorded.endpoint).length - 1;
+    final page =
+        configured is _HttpPages
+            ? configured.pages[endpointRequestIndex]
+            : configured;
     final stub = page is _HttpStub ? page : _HttpStub(page);
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(stub.body))),
