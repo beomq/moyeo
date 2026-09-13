@@ -98,31 +98,24 @@ export class PrivacyFixture {
 		}
 
 		const readyUsers = this.requireUsers();
-		this.tripId = crypto.randomUUID();
+		const tripWrite = await this.b.rpc("create_trip_with_owner", {
+			p_title: this.runMarker.label,
+			p_start_date: "2026-01-01",
+			p_end_date: "2026-01-02",
+			p_description: "",
+			p_base_currency: "KRW",
+			p_gphotos_album_url: "",
+		});
+		if (tripWrite.error !== null || typeof tripWrite.data !== "string") {
+			throw new HarnessSetupError("create_trip");
+		}
+		this.tripId = tripWrite.data;
 		await registerRunResource(this.runMarker, {
 			kind: "trip",
 			id: this.tripId,
 		});
-		const tripWrite = await this.b.from("trips").insert({
-			id: this.tripId,
-			title: this.runMarker.label,
-			start_date: "2026-01-01",
-			end_date: "2026-01-02",
-			base_currency: "KRW",
-			created_by: readyUsers.bId,
-		});
-		if (tripWrite.error !== null) {
-			throw new HarnessSetupError("create_trip");
-		}
 
 		const memberWrite = await this.admin.from("trip_members").insert([
-			{
-				trip_id: this.tripId,
-				user_id: readyUsers.bId,
-				role: "owner",
-				status: "accepted",
-				joined_at: new Date().toISOString(),
-			},
 			{
 				trip_id: this.tripId,
 				user_id: readyUsers.aId,

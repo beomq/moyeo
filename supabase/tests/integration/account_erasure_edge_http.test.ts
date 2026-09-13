@@ -144,6 +144,57 @@ describe("Todo 9 local account-erasure Edge lifecycle", () => {
 			joined_at: new Date().toISOString(),
 		});
 		expect(ownedMembership.error).toBeNull();
+
+		const transferredTrip = await ready.a.rpc("create_trip_with_owner", {
+			p_title: crypto.randomUUID(),
+			p_start_date: "2026-02-01",
+			p_end_date: "2026-02-02",
+			p_description: "",
+			p_base_currency: "KRW",
+			p_gphotos_album_url: "",
+		});
+		expect(transferredTrip.error).toBeNull();
+		const transferredTripId = transferredTrip.data as string;
+		await fixture.trackExtraTrip(transferredTripId);
+		const acceptedSuccessor = await ready.admin.from("trip_members").insert({
+			trip_id: transferredTripId,
+			user_id: ready.bId,
+			role: "editor",
+			status: "accepted",
+			joined_at: new Date().toISOString(),
+		});
+		expect(acceptedSuccessor.error).toBeNull();
+		const handover = await ready.a.rpc("transfer_trip_ownership", {
+			p_trip_id: transferredTripId,
+			p_new_owner_id: ready.bId,
+		});
+		expect(handover.error).toBeNull();
+
+		const inheritedTrip = await ready.b.rpc("create_trip_with_owner", {
+			p_title: crypto.randomUUID(),
+			p_start_date: "2026-03-01",
+			p_end_date: "2026-03-02",
+			p_description: "",
+			p_base_currency: "KRW",
+			p_gphotos_album_url: "",
+		});
+		expect(inheritedTrip.error).toBeNull();
+		const inheritedTripId = inheritedTrip.data as string;
+		await fixture.trackExtraTrip(inheritedTripId);
+		const inheritedMember = await ready.admin.from("trip_members").insert({
+			trip_id: inheritedTripId,
+			user_id: ready.aId,
+			role: "editor",
+			status: "accepted",
+			joined_at: new Date().toISOString(),
+		});
+		expect(inheritedMember.error).toBeNull();
+		const inheritedHandover = await ready.b.rpc("transfer_trip_ownership", {
+			p_trip_id: inheritedTripId,
+			p_new_owner_id: ready.aId,
+		});
+		expect(inheritedHandover.error).toBeNull();
+
 		const privateExpenseId = requireSeed(await seedPrivateExpense(ready, "a"));
 		const counterpartyPrivateExpenseId = requireSeed(
 			await seedPrivateExpense(ready, "b"),
@@ -310,5 +361,25 @@ describe("Todo 9 local account-erasure Edge lifecycle", () => {
 			.eq("id", ready.tripId);
 		expect(survivingTrip.error).toBeNull();
 		expect(survivingTrip.count).toBe(1);
+		const preservedHandover = await ready.admin
+			.from("trips")
+			.select("id,created_by,trip_members!inner(user_id,role,status)")
+			.eq("id", transferredTripId)
+			.eq("trip_members.user_id", ready.bId)
+			.single();
+		expect(preservedHandover.error).toBeNull();
+		expect(preservedHandover.data).toEqual({
+			id: transferredTripId,
+			created_by: null,
+			trip_members: [
+				{ user_id: ready.bId, role: "owner", status: "accepted" },
+			],
+		});
+		const erasedInheritedTrip = await ready.admin
+			.from("trips")
+			.select("id", { count: "exact", head: true })
+			.eq("id", inheritedTripId);
+		expect(erasedInheritedTrip.error).toBeNull();
+		expect(erasedInheritedTrip.count).toBe(0);
 	});
 });

@@ -17,6 +17,10 @@ describe("global reference catalog schema", () => {
 		});
 		expect(country.error).toBeNull();
 		countryCreated = true;
+		const curatedCountry = await admin.from("curated_country_catalog").insert({
+			iso2: "ZZ", name_en: runId, default_currency: "USD",
+		});
+		expect(curatedCountry.error).toBeNull();
 		const cities = await admin.from("city_catalog").insert(cityIds.map((id) => ({
 			city_id: id, source: "manual_verified", source_city_id: id,
 			country_iso2: "ZZ", name: runId, name_ascii: runId,
@@ -24,6 +28,14 @@ describe("global reference catalog schema", () => {
 			catalog_version: runId,
 		})));
 		expect(cities.error).toBeNull();
+		const curatedCities = await admin.from("curated_destination_catalog").insert(cityIds.map((id) => ({
+			city_id: id, curated_destination_id: id, country_iso2: "ZZ",
+			name_ko: runId, name_ascii: runId, entity_type: "city",
+			identity_source: "manual_test", identity_source_id: id,
+			default_currency: "USD", timezone_scope: "locality",
+			coordinate_timezone_semantics: "test locality",
+		})));
+		expect(curatedCities.error).toBeNull();
 	}, 60_000);
 
 	afterAll(async () => {
@@ -34,8 +46,10 @@ describe("global reference catalog schema", () => {
 		for (const id of extraUserIds) {
 			expect((await admin.auth.admin.deleteUser(id)).error).toBeNull();
 		}
+		expect((await admin.from("curated_destination_catalog").delete().in("city_id", cityIds)).error).toBeNull();
 		expect((await admin.from("city_catalog").delete().in("city_id", cityIds)).error).toBeNull();
 		if (countryCreated) {
+			expect((await admin.from("curated_country_catalog").delete().eq("iso2", "ZZ")).error).toBeNull();
 			expect((await admin.from("country_catalog").delete().eq("iso2", "ZZ").eq("name_en", runId)).error).toBeNull();
 		}
 		expect(await fixture.cleanup()).toBe(0);

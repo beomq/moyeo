@@ -129,16 +129,9 @@ export class GlobalTripFixture {
 
 		const owner = this.requireActor("owner");
 		const outsider = this.requireActor("outsider");
-		this.mainTrip = await this.createTrip("main", owner.id);
-		this.otherTrip = await this.createTrip("outsider", outsider.id);
+		this.mainTrip = await this.createTrip("main", owner);
+		this.otherTrip = await this.createTrip("outsider", outsider);
 		const memberships = await this.admin.from("trip_members").insert([
-			{
-				trip_id: this.mainTrip.id,
-				user_id: owner.id,
-				role: "owner",
-				status: "accepted",
-				joined_at: new Date().toISOString(),
-			},
 			{
 				trip_id: this.mainTrip.id,
 				user_id: this.requireActor("editor").id,
@@ -150,13 +143,6 @@ export class GlobalTripFixture {
 				trip_id: this.mainTrip.id,
 				user_id: this.requireActor("viewer").id,
 				role: "viewer",
-				status: "accepted",
-				joined_at: new Date().toISOString(),
-			},
-			{
-				trip_id: this.otherTrip.id,
-				user_id: outsider.id,
-				role: "owner",
 				status: "accepted",
 				joined_at: new Date().toISOString(),
 			},
@@ -220,23 +206,22 @@ export class GlobalTripFixture {
 
 	private async createTrip(
 		suffix: string,
-		createdBy: string,
+		owner: GlobalTripActor,
 	): Promise<GlobalTripRecord> {
-		if (this.admin === undefined) throw new TypeError("global_trip_admin_missing");
-		const id = crypto.randomUUID();
-		await this.trackTrip(id);
 		const title = `${this.requireMarker().label}-${suffix}`;
-		const created = await this.admin.from("trips").insert({
-			id,
-			title,
-			start_date: GLOBAL_TRIP_TEST_DATA.trip.startDate,
-			end_date: GLOBAL_TRIP_TEST_DATA.trip.endDate,
-			base_currency: GLOBAL_TRIP_TEST_DATA.trip.baseCurrency,
-			created_by: createdBy,
+		const created = await owner.client.rpc("create_trip_with_owner", {
+			p_title: title,
+			p_start_date: GLOBAL_TRIP_TEST_DATA.trip.startDate,
+			p_end_date: GLOBAL_TRIP_TEST_DATA.trip.endDate,
+			p_description: "",
+			p_base_currency: GLOBAL_TRIP_TEST_DATA.trip.baseCurrency,
+			p_gphotos_album_url: "",
 		});
 		if (created.error !== null) {
 			throw new TypeError(`global_trip_fixture_create_trip:${suffix}`);
 		}
+		const id = uuidSchema.parse(created.data);
+		await this.trackTrip(id);
 		return { id, title };
 	}
 

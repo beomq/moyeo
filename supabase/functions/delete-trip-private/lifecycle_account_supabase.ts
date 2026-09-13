@@ -89,12 +89,15 @@ function parsePathRows(
   return [...paths];
 }
 
-function parseIdRows(data: unknown): readonly string[] | null {
+function parseIdRows(
+  data: unknown,
+  field = "id",
+): readonly string[] | null {
   if (!Array.isArray(data)) return null;
   const ids: string[] = [];
   for (const value of data) {
-    if (!isRecord(value) || !isUuid(value.id)) return null;
-    ids.push(value.id);
+    if (!isRecord(value) || !isUuid(value[field])) return null;
+    ids.push(value[field] as string);
   }
   return ids;
 }
@@ -267,14 +270,15 @@ export function createSupabaseAccountErasurePort(
       return updateJob(jobId, "running");
     },
     async removeSubjectData(subjectId) {
-      const trips = await selectRows(
-        service,
-        "trips",
-        "id",
-        "created_by",
-        subjectId,
-      );
-      const parsedTripIds = parseIdRows(trips);
+      const trips = await service
+        .from("trip_members")
+        .select("trip_id")
+        .eq("user_id", subjectId)
+        .eq("status", "accepted")
+        .eq("role", "owner");
+      const parsedTripIds = trips.error === null
+        ? parseIdRows(trips.data, "trip_id")
+        : null;
       if (parsedTripIds === null) return false;
       ownedTripIds = parsedTripIds;
       const storage = createLifecycleStorage(service);
