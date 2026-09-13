@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { EventDrivenLockObserver } from "./event_driven_lock_observer";
 import {
   GlobalTripFixture,
   LocalSqlSession,
   readLocalSupabaseStatus,
-  runLocalSql,
 } from "./global_trip_test_support";
 
 function startAuthenticatedTransfer(
@@ -30,26 +30,6 @@ function startAuthenticatedTransfer(
     ],
     { stdin: "ignore", stdout: "ignore", stderr: "pipe" },
   );
-}
-
-async function waitForBlockedRpcCount(
-  tripId: string,
-  expected: number,
-): Promise<number> {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    const result = runLocalSql(`
-			select count(*)
-			from pg_catalog.pg_stat_activity activity
-			where activity.state = 'active'
-			  and activity.wait_event_type = 'Lock'
-			  and activity.query like '%transfer_trip_ownership(''${tripId}''%';
-		`);
-    const count = Number(result.output);
-    if (result.succeeded && count >= expected) return count;
-    await new Promise<void>((resolve) => setImmediate(resolve));
-  }
-  return 0;
 }
 
 describe("authenticated trip ownership transfer", () => {
@@ -136,6 +116,9 @@ describe("authenticated trip ownership transfer", () => {
 
   it("serializes concurrent handovers and commits exactly one owner", async () => {
     const ready = fixture.ready();
+    const observer = await EventDrivenLockObserver.open([
+      "public.transfer_trip_ownership(uuid,uuid)",
+    ]);
     const blocker = await LocalSqlSession.open();
     try {
       await blocker.send(
@@ -145,10 +128,15 @@ describe("authenticated trip ownership transfer", () => {
       const blockerPid = Number(locked.output.match(/PID:(\d+)/)?.[1]);
       expect(Number.isInteger(blockerPid)).toBeTrue();
 
+      const bothBlocked = observer.waitForFunctionLockWaits({
+        functionName: "transfer_trip_ownership",
+        minimumDistinctPids: 2,
+      });
       const transfers = [ready.editor.id, ready.viewer.id].map((targetId) =>
         startAuthenticatedTransfer(ready.owner.id, ready.trip.id, targetId),
       );
-      const blockedCount = await waitForBlockedRpcCount(ready.trip.id, 2);
+      const blocked = await bothBlocked;
+      expect(new Set(blocked.map(({ backendPid }) => backendPid)).size).toBe(2);
       await blocker.close(true);
 
       const exitCodes = await Promise.all(
@@ -159,10 +147,13 @@ describe("authenticated trip ownership transfer", () => {
       const failures = await Promise.all(
         transfers.map((process) => new Response(process.stderr).text()),
       );
-      expect(blockedCount, failures.join("\n")).toBe(2);
       expect(failures.join("\n")).toContain("trip_owner_required");
     } finally {
-      await blocker.close();
+      try {
+        await blocker.close();
+      } finally {
+        await observer.close();
+      }
     }
 
     const owners = await ready.admin
