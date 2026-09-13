@@ -72,6 +72,51 @@ void main() {
     }
   });
 
+  test('production validation continues to reject local HTTP endpoints', () {
+    const config = ClientConfig(
+      supabaseUrl: 'http://127.0.0.1:56321',
+      supabasePublishableKey: 'sb_publishable_fixture_key',
+      nativeScheme: Config.nativeScheme,
+    );
+
+    expect(config.validated, throwsA(isA<ConfigException>()));
+  });
+
+  test('local preview validation is debug-only and exact-loopback-only', () {
+    const exactLocal = ClientConfig(
+      supabaseUrl: 'http://127.0.0.1:56321',
+      supabasePublishableKey: 'sb_publishable_fixture_key',
+      nativeScheme: Config.nativeScheme,
+    );
+    const wrongPort = ClientConfig(
+      supabaseUrl: 'http://127.0.0.1:54321',
+      supabasePublishableKey: 'sb_publishable_fixture_key',
+      nativeScheme: Config.nativeScheme,
+    );
+    const nonLoopback = ClientConfig(
+      supabaseUrl: 'http://192.168.0.10:56321',
+      supabasePublishableKey: 'sb_publishable_fixture_key',
+      nativeScheme: Config.nativeScheme,
+    );
+
+    expect(
+      exactLocal.validatedForLocalPreview(isDebugBuild: true),
+      same(exactLocal),
+    );
+    expect(
+      () => exactLocal.validatedForLocalPreview(isDebugBuild: false),
+      throwsA(isA<ConfigException>()),
+    );
+    expect(
+      () => wrongPort.validatedForLocalPreview(isDebugBuild: true),
+      throwsA(isA<ConfigException>()),
+    );
+    expect(
+      () => nonLoopback.validatedForLocalPreview(isDebugBuild: true),
+      throwsA(isA<ConfigException>()),
+    );
+  });
+
   test('rejects server-only material in a client key', () {
     const config = ClientConfig(
       supabaseUrl: 'https://fixture.supabase.co',

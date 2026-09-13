@@ -59,6 +59,7 @@ app.*.map.json
 .omo/release-inputs.local.json
 .omo/
 /ios/Flutter/KakaoConfig.xcconfig
+/tool/local_preview_config.json
 
 # Local design research/source downloads
 docs/design/

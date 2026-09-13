@@ -47,6 +47,31 @@ final class ClientConfig {
     return this;
   }
 
+  /// Validates the one owned local stack used by the simulator preview.
+  ///
+  /// The caller must pass the compile-time debug state explicitly so a
+  /// release build cannot opt into cleartext transport. Production callers
+  /// continue to use [validated], which accepts HTTPS only.
+  ClientConfig validatedForLocalPreview({required bool isDebugBuild}) {
+    if (!isDebugBuild || supabaseUrl != 'http://127.0.0.1:56321') {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidSupabaseUrl,
+        field: 'NEXT_PUBLIC_SUPABASE_URL',
+      );
+    }
+    _validatePublishableKey(supabasePublishableKey);
+    if (nativeScheme != Config.nativeScheme) {
+      throw const ConfigException(
+        code: ConfigErrorCode.invalidNativeScheme,
+        field: 'MOYEO_NATIVE_SCHEME',
+      );
+    }
+    if (kakaoNativeAppKey.isNotEmpty) {
+      _validateKakaoKey(kakaoNativeAppKey);
+    }
+    return this;
+  }
+
   static void _validateSupabaseUrl(String value) {
     if (value.trim().isEmpty) {
       throw const ConfigException(
