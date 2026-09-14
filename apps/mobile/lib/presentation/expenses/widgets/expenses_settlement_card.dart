@@ -78,16 +78,19 @@ class ExpensesSettlementCard extends ConsumerWidget {
     final memberAccess = resolveTripMemberAccess(workspace, currentUserId);
     final isViewer = memberAccess.isViewer;
 
-    String krwEquivalentStr = "";
-    if (baseCurrency != userBaseCurrency && dashboardState.rates != null) {
-      final convertedAmount = CurrencyUtil.convertToBase(
+    String? displayEquivalent;
+    if (baseCurrency != 'KRW') {
+      final convertedAmount = CurrencyUtil.tryConvert(
         amount: myNetBalance.abs(),
         fromCurrency: baseCurrency,
-        base: userBaseCurrency,
+        toCurrency: 'KRW',
+        ratesBaseCurrency: userBaseCurrency,
         rates: dashboardState.rates,
       );
-      krwEquivalentStr =
-          "≈ ${CurrencyUtil.formatAmount(convertedAmount, userBaseCurrency)}";
+      displayEquivalent =
+          convertedAmount == null
+              ? 'KRW 환산 정보 없음'
+              : '약 ${CurrencyUtil.formatAmount(convertedAmount, 'KRW')}';
     }
 
     return Container(
@@ -151,35 +154,29 @@ class ExpensesSettlementCard extends ConsumerWidget {
           ),
           if (currencyComplete) ...[
             Gaps.h10,
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  myNetBalance > 0
-                      ? '받을 금액: ${_currencySymbol(baseCurrency)} ${myNetBalance.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
-                      : myNetBalance < 0
-                      ? '보낼 금액: ${_currencySymbol(baseCurrency)} ${(-myNetBalance).toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
-                      : '정산할 내역이 없습니다',
-                  style: AppTextStyles.titleLarge.copyWith(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                if (krwEquivalentStr.isNotEmpty && myNetBalance != 0) ...[
-                  Gaps.w8,
-                  Text(
-                    krwEquivalentStr,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ],
+            Text(
+              myNetBalance > 0
+                  ? '받을 금액: ${_currencySymbol(baseCurrency)} ${myNetBalance.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
+                  : myNetBalance < 0
+                  ? '보낼 금액: ${_currencySymbol(baseCurrency)} ${(-myNetBalance).toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
+                  : '정산할 내역이 없습니다',
+              style: AppTextStyles.titleLarge.copyWith(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
+            if (displayEquivalent != null && myNetBalance != 0) ...[
+              Gaps.h4,
+              Text(
+                displayEquivalent,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: Colors.white.withValues(alpha: 0.8),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ],
           if (currencyComplete && myTransfers.isNotEmpty) ...[
             Divider(color: Colors.white.withValues(alpha: 0.15), height: 24),

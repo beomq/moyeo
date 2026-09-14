@@ -1,0 +1,88 @@
+code,name,currency,minor_units,source,checked_date,exception_rationale
+KR,South Korea,KRW,0,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+GB,United Kingdom,GBP,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+FR,France,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+NL,The Netherlands,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+BE,Belgium,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+IE,Ireland,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+IT,Italy,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+ES,Spain,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+PT,Portugal,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+GR,Greece,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+HR,Croatia,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+TR,Turkey,TRY,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+DE,Germany,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+CH,Switzerland,CHF,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX의 CHE·CHW는 WIR 보완통화 코드이므로 일반 여행 통화 CHF를 선택한다.
+AT,Austria,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+CZ,Czechia,CZK,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+HU,Hungary,HUF,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+PL,Poland,PLN,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+SK,Slovakia,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+DK,Denmark,DKK,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+NO,Norway,NOK,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+SE,Sweden,SEK,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+FI,Finland,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+IS,Iceland,ISK,0,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+SI,Slovenia,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+ME,Montenegro,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml; https://www.ecb.europa.eu/euro/intro/html/index.en.html,2026-09-12,EU·유로지역 가입 여부와 통화 사용을 혼동하지 않는다. ECB는 몬테네그로가 공식 협정 없이 EUR를 사용한다고 설명하고 SIX도 EUR를 등재한다.
+BA,Bosnia and Herzegovina,BAM,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+RS,Serbia,RSD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+AL,Albania,ALL,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+MK,North Macedonia,MKD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+RO,Romania,RON,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+BG,Bulgaria,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml; https://www.ecb.europa.eu/euro/changeover/bulgaria/html/index.en.html,2026-09-12,고정 GeoNames 원본의 BGN은 구값이다. SIX 현행표와 ECB에 따라 2026-01-01 도입된 EUR를 사용한다.
+EE,Estonia,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+LV,Latvia,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+LT,Lithuania,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+US,United States,USD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX의 USN은 funds code이므로 일반 통화 USD를 선택한다.
+GU,Guam,USD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,미국과 별도 ISO2 영토 행을 유지하며 SIX의 GUAM 등재값 USD를 사용한다.
+MP,Northern Mariana Islands,USD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,미국과 별도 ISO2 영토 행을 유지하며 SIX의 NORTHERN MARIANA ISLANDS 등재값 USD를 사용한다.
+CA,Canada,CAD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+MX,Mexico,MXN,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX의 MXV는 투자단위이므로 일반 통화 MXN을 선택한다.
+PE,Peru,PEN,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+CU,Cuba,CUP,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml; https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-three.xml,2026-09-12,현행 통화는 CUP다. CUC는 SIX 역사표에서 2021-06 철회로 확인되므로 선택하지 않는다.
+BR,Brazil,BRL,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+AR,Argentina,ARS,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+CL,Chile,CLP,0,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX의 CLF는 계산단위이므로 일반 통화 CLP를 선택한다.
+BO,Bolivia,BOB,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX의 BOV는 funds code이므로 일반 통화 BOB를 선택한다.
+CO,Colombia,COP,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX의 COU는 계산단위이므로 일반 통화 COP를 선택한다.
+EC,Ecuador,USD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+CR,Costa Rica,CRC,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+PA,Panama,USD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX 현행표에는 PAB와 USD가 모두 등재된다. PAB의 법정통화 지위를 부정하지 않되 여행 기본 결제·기록 통화는 널리 유통되는 USD로 단일화한다.
+GT,Guatemala,GTQ,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+DO,Dominican Republic,DOP,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+UY,Uruguay,UYU,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,SIX의 UYI·UYW는 지수연동 단위이므로 일반 통화 UYU를 선택한다.
+JP,Japan,JPY,0,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+CN,China,CNY,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+HK,Hong Kong,HKD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,중국과 별도 ISO2 영토 행을 유지하며 SIX의 HONG KONG 등재값 HKD를 사용한다.
+TW,Taiwan,TWD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+MO,Macao,MOP,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,중국과 별도 ISO2 영토 행을 유지하며 SIX의 MACAO 등재값 MOP를 사용한다.
+SG,Singapore,SGD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+VN,Vietnam,VND,0,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+TH,Thailand,THB,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+MY,Malaysia,MYR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+PH,Philippines,PHP,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+ID,Indonesia,IDR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+KH,Cambodia,KHR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,현지에서 USD 결제가 흔하더라도 관광 가격표만으로 법정통화를 추론하지 않는다. SIX가 등재한 KHR를 국가 기본값으로 사용한다.
+LA,Laos,LAK,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+MM,Myanmar,MMK,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+BN,Brunei,BND,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+MN,Mongolia,MNT,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+UZ,Uzbekistan,UZS,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+KZ,Kazakhstan,KZT,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+KG,Kyrgyzstan,KGS,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+TM,Turkmenistan,TMT,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+IN,India,INR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+NP,Nepal,NPR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+LK,Sri Lanka,LKR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+AU,Australia,AUD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+NZ,New Zealand,NZD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+PW,Palau,USD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+FJ,Fiji,FJD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+AE,United Arab Emirates,AED,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+QA,Qatar,QAR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+EG,Egypt,EGP,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+MA,Morocco,MAD,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+ZA,South Africa,ZAR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+ET,Ethiopia,ETB,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,
+AX,Åland Islands,EUR,2,https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml,2026-09-12,올란드 제도 ISO2 별도 구분; EUR 유지. 지리 확정 과정에서 FI 입력을 AX로 정정.

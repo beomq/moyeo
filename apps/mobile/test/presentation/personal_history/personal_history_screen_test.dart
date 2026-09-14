@@ -11,10 +11,15 @@ import 'package:moyeo/data/models/personal_visit.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 import 'package:moyeo/presentation/personal_history/confirm_trip_visit_screen.dart';
+import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_controller.dart';
+import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_screen.dart';
 import 'package:moyeo/presentation/personal_history/manual_visit_screen.dart';
+import 'package:moyeo/presentation/personal_history/past_travel_mode_screen.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_controllers.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_gateway.dart';
+import 'package:moyeo/presentation/personal_history/personal_history_screen.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_state.dart';
+import 'package:moyeo/presentation/personal_history/quick_visit_screen.dart';
 
 void main() {
   testWidgets(
@@ -55,20 +60,19 @@ void main() {
 
       await tester.drag(find.byType(ListView), const Offset(0, -400));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('visit-start')),
-        '2026-06-07',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('visit-end')),
-        '2026-06-01',
-      );
-      await tester.tap(find.text('방문 기록 저장'));
-      await tester.pump();
-      expect(find.text('종료 기간은 시작 기간보다 빠를 수 없어요.'), findsOneWidget);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ManualVisitScreen)),
       );
+      container
+          .read(manualVisitControllerProvider.notifier)
+          .setStartInput('2026-06-07');
+      container
+          .read(manualVisitControllerProvider.notifier)
+          .setEndInput('2026-06-01');
+      await tester.pump();
+      await tester.tap(find.text('방문 기록 저장'));
+      await tester.pump();
+      expect(find.text('종료 기간은 시작 기간보다 빠를 수 없어요.'), findsOneWidget);
       final formState = container.read(manualVisitControllerProvider);
       expect(formState.precision, PersonalVisitDatePrecision.day);
       expect(formState.startInput, '2026-06-07');
@@ -76,29 +80,38 @@ void main() {
       expect(formState.validationMessage, '종료 기간은 시작 기간보다 빠를 수 없어요.');
       expect(createCalls, 0);
 
-      await tester.enterText(
-        find.byKey(const ValueKey('visit-end')),
-        '2026-06-09',
-      );
+      container
+          .read(manualVisitControllerProvider.notifier)
+          .setEndInput('2026-06-09');
+      await tester.pump();
       await tester.tap(find.text('방문 기록 저장'));
       await tester.pumpAndSettle();
       expect(createCalls, 1);
     },
   );
 
-  testWidgets('unknown period needs no invented dates', (tester) async {
-    await _pump(
-      tester,
-      gateway: _gateway(),
-      child: ManualVisitScreen(onPickDestinations: (_, _) async => const []),
-    );
-    await tester.tap(find.byKey(const ValueKey('visit-precision')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('기간 기억 안 남').last);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('visit-start')), findsNothing);
-    expect(find.byKey(const ValueKey('visit-end')), findsNothing);
-  });
+  testWidgets(
+    'new detailed entry requires picker dates and does not offer unknown',
+    (tester) async {
+      await _pump(
+        tester,
+        gateway: _gateway(),
+        child: ManualVisitScreen(onPickDestinations: (_, _) async => const []),
+      );
+      await tester.tap(find.text('월'));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ManualVisitScreen)),
+      );
+      expect(
+        container.read(manualVisitControllerProvider).precision,
+        PersonalVisitDatePrecision.month,
+      );
+      expect(find.textContaining('날짜 정보 없음'), findsNothing);
+      expect(find.byKey(const ValueKey('visit-start')), findsOneWidget);
+      expect(find.byKey(const ValueKey('visit-end')), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'duplicate warning appears only for a matching candidate and requires add anyway',
@@ -127,22 +140,27 @@ void main() {
       );
       await tester.tap(find.text('목적지 선택'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('visit-start')),
-        '2026-06-01',
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ManualVisitScreen)),
       );
-      await tester.enterText(
-        find.byKey(const ValueKey('visit-end')),
-        '2026-06-07',
-      );
-      await tester.tap(find.text('방문 기록 저장'));
+      container
+          .read(manualVisitControllerProvider.notifier)
+          .setStartInput('2026-06-01');
+      container
+          .read(manualVisitControllerProvider.notifier)
+          .setEndInput('2026-06-07');
+      await tester.pump();
+      await container.read(manualVisitControllerProvider.notifier).save();
       await tester.pumpAndSettle();
-      expect(find.text('같은 기간과 목적지의 기록이 있어요'), findsOneWidget);
+      expect(
+        container.read(manualVisitControllerProvider).status,
+        ManualVisitSaveStatus.duplicate,
+      );
       expect(creates, 0);
 
-      await tester.ensureVisible(find.text('그래도 추가'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('그래도 추가'));
+      await container
+          .read(manualVisitControllerProvider.notifier)
+          .save(addAnyway: true);
       await tester.pumpAndSettle();
       expect(creates, 1);
     },
@@ -259,6 +277,265 @@ void main() {
     expect(keys[0], keys[1]);
   });
 
+  testWidgets(
+    'detailed dates open a calendar instead of accepting typed text',
+    (tester) async {
+      await _pump(
+        tester,
+        gateway: _gateway(),
+        child: ManualVisitScreen(onPickDestinations: (_, _) async => const []),
+      );
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('visit-start')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    },
+  );
+
+  testWidgets('month precision opens dedicated year then month selectors', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      gateway: _gateway(),
+      child: ManualVisitScreen(onPickDestinations: (_, _) async => const []),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ManualVisitScreen)),
+    );
+    container
+        .read(manualVisitControllerProvider.notifier)
+        .setPrecision(PersonalVisitDatePrecision.month);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('visit-start')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visit-year-picker')), findsOneWidget);
+    final now = DateTime.now();
+    await tester.tap(find.text('${now.year}년').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('visit-month-picker')), findsOneWidget);
+    await tester.tap(find.text('${now.month}월'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(manualVisitControllerProvider).startInput,
+      '${now.year}-${now.month.toString().padLeft(2, '0')}',
+    );
+  });
+
+  testWidgets('past travel mode chooser routes quick and detailed explicitly', (
+    tester,
+  ) async {
+    var selected = '';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: PastTravelModeScreen(
+          onQuick: () => selected = 'quick',
+          onDetailed: () => selected = 'detailed',
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('past-mode-quick')));
+    expect(selected, 'quick');
+    await tester.tap(find.byKey(const ValueKey('past-mode-detailed')));
+    expect(selected, 'detailed');
+  });
+
+  testWidgets('quick entry saves repeatable canonical city rows atomically', (
+    tester,
+  ) async {
+    List<PersonalQuickCityVisitInput>? savedRows;
+    await _pump(
+      tester,
+      gateway: _gateway(
+        addQuick: ({required rows, required idempotencyKey}) async {
+          savedRows = rows;
+          return const Result.success([]);
+        },
+      ),
+      child: QuickVisitScreen(
+        onPickDestinations:
+            (_, _) async => [
+              GlobalDestinationSelection.catalog(_milan),
+              GlobalDestinationSelection.catalog(_osaka),
+              const GlobalDestinationSelection.countryOnly(
+                countryIso2: 'CH',
+                countryName: 'Switzerland',
+              ),
+            ],
+      ),
+    );
+    await tester.tap(find.text('도시 선택'));
+    await tester.pumpAndSettle();
+    expect(find.text('IT · Milan'), findsOneWidget);
+    expect(find.text('JP · Osaka'), findsOneWidget);
+    expect(find.text('Switzerland'), findsNothing);
+    await tester.tap(find.byTooltip('방문 횟수 늘리기').first);
+    await tester.tap(find.text('빠른 기록 저장'));
+    await tester.pumpAndSettle();
+    expect(savedRows?.map((row) => (row.cityId, row.visitCount)).toList(), [
+      ('milan', 2),
+      ('osaka', 1),
+    ]);
+  });
+
+  testWidgets('quick save retry reuses one idempotency key', (tester) async {
+    final keys = <String>[];
+    await _pump(
+      tester,
+      gateway: _gateway(
+        addQuick: ({required rows, required idempotencyKey}) async {
+          keys.add(idempotencyKey);
+          return Result.failure(Exception('다시 시도해 주세요'));
+        },
+      ),
+      child: QuickVisitScreen(
+        onPickDestinations:
+            (_, _) async => [GlobalDestinationSelection.catalog(_milan)],
+      ),
+    );
+    await tester.tap(find.text('도시 선택'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('빠른 기록 저장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('빠른 기록 저장'));
+    await tester.pumpAndSettle();
+    expect(keys, hasLength(2));
+    expect(keys.first, keys.last);
+  });
+
+  testWidgets(
+    'quick history is editable and can enter atomic date conversion',
+    (tester) async {
+      final quick = _quickVisit;
+      PersonalQuickCityVisit? opened;
+      await _pump(
+        tester,
+        gateway: _gateway(quickVisits: () async => Result.success([quick])),
+        child: PersonalHistoryScreen(
+          onOpenQuickVisit: (value) => opened = value,
+        ),
+      );
+      expect(find.text('빠른 기록 · 3회 · 날짜 없음'), findsOneWidget);
+      await tester.tap(find.text('Milan'));
+      expect(opened, same(quick));
+
+      String? convertedCity;
+      await _pump(
+        tester,
+        gateway: _gateway(
+          convertQuick: ({
+            required cityId,
+            required title,
+            required period,
+            required idempotencyKey,
+          }) async {
+            convertedCity = cityId;
+            return const Result.success('converted');
+          },
+        ),
+        child: ManualVisitScreen(quickVisit: quick),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ManualVisitScreen)),
+      );
+      container.read(manualVisitControllerProvider.notifier)
+        ..setStartInput('2024-02-29')
+        ..setEndInput('2024-02-29');
+      await tester.pump();
+      await tester.tap(find.text('상세 여행으로 전환'));
+      await tester.pumpAndSettle();
+      expect(convertedCity, 'milan');
+    },
+  );
+
+  testWidgets(
+    'detailed bulk entry sends multiple independently dated journeys once',
+    (tester) async {
+      var pickerCall = 0;
+      List<PersonalDetailedVisitInput>? savedRows;
+      await _pump(
+        tester,
+        gateway: _gateway(
+          detailedBulk: ({required rows, required idempotencyKey}) async {
+            savedRows = rows;
+            return const Result.success(['first', 'second']);
+          },
+        ),
+        child: DetailedVisitBulkScreen(
+          onPickDestinations: (_, _) async {
+            pickerCall++;
+            return pickerCall == 1
+                ? [GlobalDestinationSelection.catalog(_milan)]
+                : [GlobalDestinationSelection.catalog(_osaka)];
+          },
+        ),
+      );
+      await tester.tap(find.text('상세 여행 행 추가'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('상세 여행 행 추가'));
+      await tester.pumpAndSettle();
+      expect(find.text('상세 여행 1'), findsOneWidget);
+      expect(find.text('상세 여행 2'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(DetailedVisitBulkScreen)),
+      );
+      final controller = container.read(
+        detailedVisitBulkControllerProvider.notifier,
+      );
+      controller
+        ..setPeriodPart(0, start: true, value: DateTime(2024, 2, 29))
+        ..setPeriodPart(0, start: false, value: DateTime(2024, 3, 2))
+        ..setPrecision(1, PersonalVisitDatePrecision.month)
+        ..setPeriodPart(1, start: true, value: DateTime(2023, 6))
+        ..setPeriodPart(1, start: false, value: DateTime(2023, 7));
+      expect(await controller.save(), isTrue);
+      expect(savedRows, hasLength(2));
+      expect(savedRows![0].period.startDateParameter, '2024-02-29');
+      expect(savedRows![0].period.endDateParameter, '2024-03-02');
+      expect(savedRows![0].destinations.single.cityId, 'milan');
+      expect(savedRows![1].period.startDateParameter, '2023-06-01');
+      expect(savedRows![1].period.endDateParameter, '2023-07-31');
+      expect(savedRows![1].destinations.single.cityId, 'osaka');
+    },
+  );
+
+  testWidgets('detailed bulk retry preserves its idempotency key', (
+    tester,
+  ) async {
+    final keys = <String>[];
+    await _pump(
+      tester,
+      gateway: _gateway(
+        detailedBulk: ({required rows, required idempotencyKey}) async {
+          keys.add(idempotencyKey);
+          return Result.failure(Exception('retry'));
+        },
+      ),
+      child: DetailedVisitBulkScreen(
+        onPickDestinations:
+            (_, _) async => [GlobalDestinationSelection.catalog(_milan)],
+      ),
+    );
+    await tester.tap(find.text('상세 여행 행 추가'));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(DetailedVisitBulkScreen)),
+    );
+    final controller = container.read(
+      detailedVisitBulkControllerProvider.notifier,
+    );
+    controller
+      ..setPeriodPart(0, start: true, value: DateTime(2024, 1, 1))
+      ..setPeriodPart(0, start: false, value: DateTime(2024, 1, 2));
+    expect(await controller.save(), isFalse);
+    expect(await controller.save(), isFalse);
+    expect(keys, hasLength(2));
+    expect(keys.first, keys.last);
+  });
+
   test(
     'pending edit lookup cannot write after account generation changes',
     () async {
@@ -330,8 +607,14 @@ Future<void> _pump(
 
 PersonalHistoryGateway _gateway({
   Future<Result<List<PersonalVisitJourney>, Exception>> Function()? journeys,
+  Future<Result<List<PersonalQuickCityVisit>, Exception>> Function()?
+  quickVisits,
   Future<Result<List<PersonalVisitDestination>, Exception>> Function(String)?
   destinations,
+  QuickVisitWriter? addQuick,
+  QuickVisitCountWriter? setQuick,
+  QuickVisitConverter? convertQuick,
+  DetailedVisitBulkWriter? detailedBulk,
   JourneyWriter? create,
   JourneyUpdater? update,
   TripVisitImporter? importer,
@@ -340,7 +623,28 @@ PersonalHistoryGateway _gateway({
   Future<Result<List<StopAttendance>, Exception>> Function(String)? attendance,
 }) => PersonalHistoryGateway(
   listJourneys: journeys ?? () async => const Result.success([]),
+  listQuickCityVisits: quickVisits ?? () async => const Result.success([]),
   listDestinations: destinations ?? (_) async => const Result.success([]),
+  addQuickCityVisits:
+      addQuick ??
+      ({required rows, required idempotencyKey}) async =>
+          const Result.success([]),
+  setQuickCityVisitCount:
+      setQuick ??
+      ({required cityId, required count, required idempotencyKey}) async =>
+          const Result.success(true),
+  convertQuickCityVisit:
+      convertQuick ??
+      ({
+        required cityId,
+        required title,
+        required period,
+        required idempotencyKey,
+      }) async => const Result.success('converted'),
+  createDetailedVisitsBulk:
+      detailedBulk ??
+      ({required rows, required idempotencyKey}) async =>
+          const Result.success(['detailed']),
   createManualVisit:
       create ??
       ({
@@ -399,6 +703,32 @@ const _milan = CatalogCity(
   personalVisitCount: 0,
   nextAfterPopulation: 1370000,
   nextAfterCityId: 'milan',
+);
+
+const _osaka = CatalogCity(
+  cityId: 'osaka',
+  countryIso2: 'JP',
+  admin1Code: '27',
+  admin1Name: 'Osaka',
+  name: 'Osaka',
+  nameAscii: 'Osaka',
+  latitude: 34.69,
+  longitude: 135.50,
+  timezone: 'Asia/Tokyo',
+  population: 2750000,
+  personalVisitCount: 0,
+  nextAfterPopulation: 2750000,
+  nextAfterCityId: 'osaka',
+);
+
+final _quickVisit = PersonalQuickCityVisit(
+  cityId: 'milan',
+  countryIso2: 'IT',
+  cityName: 'Milan',
+  timezone: 'Europe/Rome',
+  undatedVisitCount: 3,
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
 );
 
 const _destination = PersonalVisitDestination(

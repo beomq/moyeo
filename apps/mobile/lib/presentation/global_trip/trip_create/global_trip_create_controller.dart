@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
+import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 
 class GlobalTripCreateState {
   const GlobalTripCreateState({
@@ -11,6 +13,7 @@ class GlobalTripCreateState {
     this.endDate,
     this.currency = 'KRW',
     this.destinations = const [],
+    this.destinationDates = const {},
     this.createdTripId,
     this.completedStopCount = 0,
     this.pendingDestinationId,
@@ -23,11 +26,25 @@ class GlobalTripCreateState {
   final String? endDate;
   final String currency;
   final List<GlobalDestinationSelection> destinations;
+  final Map<String, DestinationDateRange> destinationDates;
   final String? createdTripId;
   final int completedStopCount;
   final String? pendingDestinationId;
   final bool saving;
   final String? error;
+
+  Set<String> get invalidDestinationDateKeys {
+    final overallStart = startDate;
+    final overallEnd = endDate;
+    if (overallStart == null || overallEnd == null) return const {};
+    return {
+      for (final selection in destinations)
+        if (destinationDates[selection.key] case final dates?)
+          if (dates.startDate.compareTo(overallStart) < 0 ||
+              dates.endDate.compareTo(overallEnd) > 0)
+            selection.key,
+    };
+  }
 
   bool get canSubmit =>
       title.trim().isNotEmpty &&
@@ -35,6 +52,7 @@ class GlobalTripCreateState {
       endDate != null &&
       currency.trim().isNotEmpty &&
       destinations.isNotEmpty &&
+      invalidDestinationDateKeys.isEmpty &&
       !saving;
 
   GlobalTripCreateState copyWith({
@@ -43,6 +61,7 @@ class GlobalTripCreateState {
     String? endDate,
     String? currency,
     List<GlobalDestinationSelection>? destinations,
+    Map<String, DestinationDateRange>? destinationDates,
     String? createdTripId,
     int? completedStopCount,
     String? pendingDestinationId,
@@ -56,6 +75,7 @@ class GlobalTripCreateState {
     endDate: endDate ?? this.endDate,
     currency: currency ?? this.currency,
     destinations: destinations ?? this.destinations,
+    destinationDates: destinationDates ?? this.destinationDates,
     createdTripId: createdTripId ?? this.createdTripId,
     completedStopCount: completedStopCount ?? this.completedStopCount,
     pendingDestinationId:
@@ -72,34 +92,77 @@ class GlobalTripCreateController
 
   @override
   GlobalTripCreateState build() {
-    ref.watch(currentWorkspaceViewerProvider);
+    final viewer = ref.watch(currentWorkspaceViewerProvider);
     _operation++;
     _active = true;
     ref.onDispose(() {
       _active = false;
       _operation++;
     });
-    return const GlobalTripCreateState();
+    return GlobalTripCreateState(
+      currency: _profileCurrency(viewer?.userId) ?? 'KRW',
+    );
   }
 
   bool _isCurrent(int operation) => _active && operation == _operation;
 
-  void setTitle(String value) =>
-      state = state.copyWith(title: value, clearError: true);
-  void setCurrency(String value) =>
-      state = state.copyWith(currency: value.toUpperCase(), clearError: true);
-  void setDates(DateTimeRangeValue range) =>
-      state = state.copyWith(
+  bool get _inputsLocked => state.createdTripId != null || state.saving;
+
+  void setTitle(String value) {
+    if (_inputsLocked) return;
+    state = state.copyWith(title: value, clearError: true);
+  }
+
+  void setDates(DateTimeRangeValue range) {
+    if (_inputsLocked) return;
+    state = state.copyWith(
+      startDate: _date(range.start),
+      endDate: _date(range.end),
+      clearError: true,
+    );
+  }
+
+  void setDestinations(List<GlobalDestinationSelection> value) {
+    if (_inputsLocked) return;
+    final destinations = List<GlobalDestinationSelection>.of(value);
+    final retainedKeys = destinations.map((selection) => selection.key).toSet();
+    state = state.copyWith(
+      destinations: destinations,
+      destinationDates: {
+        for (final entry in state.destinationDates.entries)
+          if (retainedKeys.contains(entry.key)) entry.key: entry.value,
+      },
+      clearError: true,
+    );
+  }
+
+  void setDestinationDates(String selectionKey, DateTimeRangeValue? range) {
+    if (_inputsLocked ||
+        !state.destinations.any((selection) => selection.key == selectionKey)) {
+      return;
+    }
+    final dates = Map<String, DestinationDateRange>.of(state.destinationDates);
+    if (range == null) {
+      dates.remove(selectionKey);
+    } else {
+      dates[selectionKey] = DestinationDateRange(
         startDate: _date(range.start),
         endDate: _date(range.end),
-        clearError: true,
       );
-  void setDestinations(List<GlobalDestinationSelection> value) =>
-      state = state.copyWith(destinations: List.of(value), clearError: true);
+    }
+    state = state.copyWith(destinationDates: dates, clearError: true);
+  }
 
   Future<Result<String, Exception>> submit() async {
+    if (state.saving) {
+      return Result.failure(Exception('여행을 저장하고 있습니다.'));
+    }
     if (!state.canSubmit) {
-      final error = Exception('여행 제목, 전체 여행 날짜와 목적지를 모두 입력해 주세요.');
+      final error = Exception(
+        state.invalidDestinationDateKeys.isNotEmpty
+            ? '전체 여행 기간을 벗어난 도시 체류 날짜를 수정해 주세요.'
+            : '여행 제목, 전체 여행 날짜와 목적지를 모두 입력해 주세요.',
+      );
       state = state.copyWith(error: _message(error));
       return Result.failure(error);
     }
@@ -109,6 +172,9 @@ class GlobalTripCreateController
 
     var tripId = state.createdTripId;
     if (tripId == null) {
+      final currency = await _preferredBaseCurrency();
+      if (!_isCurrent(operation)) return _accountChanged();
+      state = state.copyWith(currency: currency);
       final first = state.destinations.first;
       final creation = await gateway.createTrip(
         title: state.title.trim(),
@@ -116,7 +182,7 @@ class GlobalTripCreateController
         endDate: state.endDate!,
         country: first.countryName,
         city: first.city?.name ?? first.rawLabel ?? '',
-        currency: state.currency.trim(),
+        currency: currency,
       );
       if (!_isCurrent(operation)) return _accountChanged();
       Exception? creationError;
@@ -152,13 +218,14 @@ class GlobalTripCreateController
       }
 
       Exception? stopError;
+      final dates = state.destinationDates[selection.key];
       final stop = await gateway.upsertStop(
         stopId: null,
         tripId: tripId!,
         destinationId: destinationId!,
         position: index,
-        localStartDate: null,
-        localEndDate: null,
+        localStartDate: dates?.startDate,
+        localEndDate: dates?.endDate,
         timezone: selection.timezone,
       );
       if (!_isCurrent(operation)) return _accountChanged();
@@ -178,6 +245,55 @@ class GlobalTripCreateController
     state = state.copyWith(saving: false, error: _message(error));
     return Result.failure(error);
   }
+
+  Future<String> _preferredBaseCurrency() async {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    if (viewer == null) return 'KRW';
+
+    var currency = _profileCurrency(viewer.userId);
+    if (currency == null) {
+      await ref
+          .read(profileViewModelProvider.notifier)
+          .loadProfile(viewer.userId);
+      currency = _profileCurrency(viewer.userId);
+    }
+    return _validCurrency(currency) ?? 'KRW';
+  }
+
+  String? _profileCurrency(String? userId) {
+    if (userId == null) return null;
+    return ref
+        .read(profileViewModelProvider)
+        .whenOrNull(
+          success:
+              (profile) => profile.id == userId ? profile.baseCurrency : null,
+        );
+  }
+}
+
+String? _validCurrency(String? value) {
+  final currency = value?.trim().toUpperCase();
+  if (currency == null || currency.length != 3) return null;
+  return currency.codeUnits.every((unit) => unit >= 65 && unit <= 90)
+      ? currency
+      : null;
+}
+
+@immutable
+class DestinationDateRange {
+  const DestinationDateRange({required this.startDate, required this.endDate});
+
+  final String startDate;
+  final String endDate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DestinationDateRange &&
+      other.startDate == startDate &&
+      other.endDate == endDate;
+
+  @override
+  int get hashCode => Object.hash(startDate, endDate);
 }
 
 class DateTimeRangeValue {

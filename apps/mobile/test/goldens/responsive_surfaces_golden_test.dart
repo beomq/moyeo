@@ -177,8 +177,11 @@ class _TabGoldenSurface extends StatelessWidget {
                     child: DashboardFxCalculatorCard(
                       state: TripDashboardState(
                         ratesLoading: false,
-                        userBaseCurrency: 'KRW',
+                        destinationCurrenciesLoading: false,
+                        destinationCurrencies: ['JPY'],
+                        sourceCurrency: 'JPY',
                         targetCurrency: 'JPY',
+                        userBaseCurrency: 'KRW',
                         rates: {'KRW': 1, 'JPY': 0.11},
                       ),
                     ),

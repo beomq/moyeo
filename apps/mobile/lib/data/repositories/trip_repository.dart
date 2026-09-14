@@ -2018,6 +2018,35 @@ class TripRepository {
     }
   }
 
+  /// Atomically hands ownership to an accepted trip member.
+  Future<Result<void, Exception>> transferTripOwnership({
+    required String tripId,
+    required String newOwnerId,
+  }) async {
+    final actorId = _currentUserIdReader();
+    if (actorId == null) {
+      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+    }
+
+    try {
+      final response = await _client.rpc(
+        'transfer_trip_ownership',
+        params: {'p_trip_id': tripId, 'p_new_owner_id': newOwnerId},
+      );
+      if (response != newOwnerId) {
+        return Result.failure(Exception('여행장 변경 결과를 확인하지 못했습니다.'));
+      }
+      if (!_isCurrentUser(actorId)) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
+      return const Result.success(null);
+    } on PostgrestException catch (e) {
+      return Result.failure(Exception('여행장 변경 실패: ${e.message}'));
+    } catch (e) {
+      return Result.failure(Exception('여행장 변경 중 오류 발생: $e'));
+    }
+  }
+
   // 멤버 역할(권한) 수정 API — compare-and-set with row confirmation
   Future<MemberRoleCasResult> compareAndSetMemberRole({
     required String tripId,

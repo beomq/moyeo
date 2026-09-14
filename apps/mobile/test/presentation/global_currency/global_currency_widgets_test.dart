@@ -5,13 +5,52 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/currency_provider.dart';
+import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/global_currency/widgets/currency_amount_card.dart';
+import 'package:moyeo/presentation/global_currency/widgets/trip_base_currency_review_sheet.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_summary_card.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  testWidgets('empty draft panel needs no ledger or summary and occupies no space', (
+    tester,
+  ) async {
+    var summaryReads = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currencyCatalogProvider.overrideWith(
+            (_) async => const Result.success(<CurrencyCatalogEntry>[]),
+          ),
+          tripCurrencyDraftsProvider.overrideWith(
+            (_, _) async => const Result.success(<ExpenseCurrencyDraft>[]),
+          ),
+          tripCurrencyLedgersProvider.overrideWith(
+            (_, _) async => Result.failure(Exception('not needed')),
+          ),
+          tripCurrencySummaryProvider.overrideWith((_, _) async {
+            summaryReads++;
+            return Result.failure(Exception('not needed'));
+          }),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: const Scaffold(body: TripCurrencyPanel(workspace: _workspace)),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(summaryReads, 0);
+    expect(find.byType(TripCurrencySummaryCard), findsNothing);
+    expect(tester.getSize(find.byType(TripCurrencyPanel)).height, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('currency panel renders transport errors without throwing', (
     tester,
   ) async {
@@ -108,7 +147,7 @@ void main() {
       expect(find.text('정산 완료'), findsOneWidget);
       expect(find.text('이전 기록 검토'), findsNothing);
       expect(find.textContaining('실시간 환산은 정산값이 아닙니다'), findsNothing);
-      expect(find.textContaining('≈'), findsOneWidget);
+      expect(find.textContaining('약'), findsOneWidget);
     },
   );
 
@@ -130,6 +169,159 @@ void main() {
       expect(find.textContaining('실시간 환산은 정산값이 아닙니다'), findsOneWidget);
     },
   );
+
+  testWidgets('owner summary also omits trip base-currency controls', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      TripCurrencySummaryCard(
+        summary: TripCurrencySummary(
+          baseCurrency: 'JPY',
+          confirmedTotalMinor: BigInt.from(1000),
+          draftCount: BigInt.zero,
+          isComplete: true,
+        ),
+        baseExponent: 0,
+        legacyOrMissingShareCount: 0,
+        displayCurrency: 'KRW',
+        displayRates: const {'JPY': 0.1},
+        isOwner: true,
+        onChangeBaseCurrency: () {},
+      ),
+    );
+
+    expect(find.textContaining('기준통화'), findsNothing);
+    expect(find.text('JPY 1000'), findsOneWidget);
+    expect(find.text('약 ₩10,000'), findsOneWidget);
+  });
+
+  testWidgets(
+    'ledger item keeps local original prominent and estimates KRW separately',
+    (tester) async {
+      await _pump(
+        tester,
+        ExpenseItemCard(
+          expense: _legacyExpense.copyWith(
+            currency: 'JPY',
+            totalAmount: 1000,
+            amountBase: 1000,
+          ),
+          workspace: _workspace,
+          userBaseCurrency: 'KRW',
+          rates: const {'JPY': 0.1},
+          currencyLedgerLookupComplete: true,
+          currencyCatalog: const [
+            CurrencyCatalogEntry(code: 'JPY', exponent: 0, active: true),
+            CurrencyCatalogEntry(code: 'USD', exponent: 2, active: true),
+            CurrencyCatalogEntry(code: 'KRW', exponent: 0, active: true),
+          ],
+          currencyLedger: ExpenseCurrencyLedger(
+            expenseId: 'legacy',
+            tripId: 'trip',
+            originalAmountMinor: BigInt.from(1000),
+            originalCurrency: 'JPY',
+            baseAmountMinor: BigInt.from(10),
+            baseCurrency: 'USD',
+            fx: FxSnapshot.manualActual(rate: '0.01'),
+            confirmedBy: 'a',
+            confirmedAt: DateTime.utc(2026, 9, 12),
+          ),
+        ),
+      );
+
+      expect(find.text('JPY 1000'), findsOneWidget);
+      expect(find.text('약 ₩10,000'), findsOneWidget);
+      expect(find.text('USD 0.10'), findsNothing);
+    },
+  );
+
+  testWidgets('ledger item states when KRW FX is unavailable', (tester) async {
+    await _pump(
+      tester,
+      ExpenseItemCard(
+        expense: _legacyExpense.copyWith(currency: 'JPY'),
+        workspace: _workspace,
+        userBaseCurrency: 'KRW',
+        rates: const {},
+        currencyLedgerLookupComplete: true,
+        currencyCatalog: const [
+          CurrencyCatalogEntry(code: 'JPY', exponent: 0, active: true),
+          CurrencyCatalogEntry(code: 'USD', exponent: 2, active: true),
+        ],
+        currencyLedger: ExpenseCurrencyLedger(
+          expenseId: 'legacy',
+          tripId: 'trip',
+          originalAmountMinor: BigInt.from(1000),
+          originalCurrency: 'JPY',
+          baseAmountMinor: BigInt.from(10),
+          baseCurrency: 'USD',
+          fx: FxSnapshot.manualActual(rate: '0.01'),
+          confirmedBy: 'a',
+          confirmedAt: DateTime.utc(2026, 9, 12),
+        ),
+      ),
+    );
+
+    expect(find.text('KRW 환산 정보 없음'), findsOneWidget);
+  });
+
+  testWidgets(
+    'base change uses only trip city currencies in a checklist sheet',
+    (tester) async {
+      await _pumpBaseSheet(
+        tester,
+        workspace: _workspace.copyWith(expenses: const []),
+        destinationCurrencies: const {'USD', 'JPY'},
+      );
+
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+      expect(find.textContaining('그대로 표시만 합니다'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('base-currency-selector')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('base-currency-choice-USD')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('base-currency-choice-JPY')),
+        findsOneWidget,
+      );
+      expect(find.text('EUR'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('base-currency-choice-USD')));
+      await tester.pumpAndSettle();
+
+      final submit = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('base-change-submit')),
+      );
+      expect(submit.onPressed, isNotNull);
+      expect(find.text('기준통화 변경'), findsOneWidget);
+    },
+  );
+
+  testWidgets('legacy expense without provenance clearly blocks base change', (
+    tester,
+  ) async {
+    await _pumpBaseSheet(
+      tester,
+      workspace: _workspace,
+      destinationCurrencies: const {'USD'},
+    );
+    await tester.tap(find.byKey(const ValueKey('base-currency-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('base-currency-choice-USD')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('base-change-legacy-block')),
+      findsOneWidget,
+    );
+    final submit = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('base-change-submit')),
+    );
+    expect(submit.onPressed, isNull);
+  });
 
   testWidgets(
     'ledger card renders exact original and base minor precision with provenance',
@@ -193,6 +385,60 @@ const _workspace = TripWorkspace(
   photos: [],
   scheduleVotes: [],
   shoppingItems: [],
+);
+
+Future<void> _pumpBaseSheet(
+  WidgetTester tester, {
+  required TripWorkspace workspace,
+  required Set<String> destinationCurrencies,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        currentUserProvider.overrideWithValue(_owner),
+        currencyCatalogProvider.overrideWith(
+          (_) async => const Result.success([
+            CurrencyCatalogEntry(code: 'KRW', exponent: 0, active: true),
+            CurrencyCatalogEntry(code: 'USD', exponent: 2, active: true),
+            CurrencyCatalogEntry(code: 'JPY', exponent: 0, active: true),
+            CurrencyCatalogEntry(code: 'EUR', exponent: 2, active: true),
+          ]),
+        ),
+        tripCurrencyLedgersProvider.overrideWith(
+          (_, __) async => const Result.success([]),
+        ),
+        tripDestinationCurrenciesProvider.overrideWith(
+          (_, __) async => Result.success(destinationCurrencies.toList()),
+        ),
+      ],
+      child: MaterialApp(
+        theme: lightTheme,
+        home: Builder(
+          builder:
+              (context) => Scaffold(
+                body: FilledButton(
+                  onPressed:
+                      () => showTripBaseCurrencyReviewSheet(
+                        context: context,
+                        workspace: workspace,
+                      ),
+                  child: const Text('열기'),
+                ),
+              ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('열기'));
+  await tester.pumpAndSettle();
+}
+
+const _owner = User(
+  id: 'a',
+  appMetadata: {},
+  userMetadata: {},
+  aud: 'authenticated',
+  createdAt: '2026-01-01T00:00:00Z',
 );
 
 Future<void> _pump(WidgetTester tester, Widget child) async {

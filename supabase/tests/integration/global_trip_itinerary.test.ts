@@ -85,7 +85,8 @@ describe("C1 global itinerary, catalog, stop, and schedule contract", () => {
     expect(alias).toHaveLength(1);
     expect(alias[0]).toMatchObject({
       country_iso2: GLOBAL_TRIP_TEST_DATA.locations.zurich.countryIso2,
-      name: GLOBAL_TRIP_TEST_DATA.locations.zurich.cityName,
+      name: "취리히",
+      name_ascii: GLOBAL_TRIP_TEST_DATA.locations.zurich.cityName,
       timezone: GLOBAL_TRIP_TEST_DATA.locations.zurich.timezone,
     });
     expect(await browseCities(ready.owner.client, "CH", "Milano", 10)).toEqual(

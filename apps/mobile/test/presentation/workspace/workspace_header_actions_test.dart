@@ -52,7 +52,7 @@ void main() {
 
       expect(_action('뒤로가기'), findsOneWidget);
       expect(_action('멤버 권한 관리'), findsOneWidget);
-      expect(_action('여행 수정'), findsOneWidget);
+      expect(_action('여행 관리'), findsOneWidget);
       expect(_action('여행 나가기'), findsNothing);
 
       await tester.pumpWidget(
@@ -65,8 +65,19 @@ void main() {
 
       expect(_action('뒤로가기'), findsOneWidget);
       expect(_action('멤버 권한 관리'), findsOneWidget);
-      expect(_action('여행 수정'), findsNothing);
+      expect(_action('여행 관리'), findsNothing);
       expect(_action('여행 나가기'), findsOneWidget);
+
+      await tester.pumpWidget(
+        const _HeaderHarness(
+          key: ValueKey('editor'),
+          user: _editor,
+          viewer: _editorViewer,
+        ),
+      );
+
+      expect(_action('여행 관리'), findsOneWidget);
+      expect(_action('여행 나가기'), findsNothing);
     },
   );
 
@@ -102,8 +113,8 @@ void main() {
         key: ValueKey('semantic-owner'),
         user: _owner,
         viewer: _ownerViewer,
-        actionLabels: ['뒤로가기', '멤버 권한 관리', '여행 수정'],
-        visibleLabels: ['멤버 권한 관리', '여행 수정'],
+        actionLabels: ['뒤로가기', '멤버 권한 관리', '여행 관리'],
+        visibleLabels: ['멤버 권한 관리', '여행 관리'],
       ),
       (
         key: ValueKey('semantic-mate'),
@@ -184,7 +195,7 @@ void main() {
 
     expect(_action('뒤로가기'), findsOneWidget);
     expect(_action('멤버 권한 관리'), findsNothing);
-    expect(_action('여행 수정'), findsNothing);
+    expect(_action('여행 관리'), findsNothing);
     expect(_action('여행 나가기'), findsNothing);
   });
 
@@ -226,7 +237,7 @@ void main() {
       await tester.pump();
 
       final memberManagement = _action('멤버 권한 관리');
-      final tripEdit = _action('여행 수정');
+      final tripEdit = _action('여행 관리');
       expect(memberManagement, findsOneWidget);
       expect(tripEdit, findsOneWidget);
       expect(tester.getSize(memberManagement).height, greaterThanOrEqualTo(44));
@@ -267,7 +278,7 @@ void main() {
       freshState.scrollController.jumpTo(120);
       await tester.pump();
 
-      expect(_action('여행 수정'), findsNothing);
+      expect(_action('여행 관리'), findsNothing);
       final leaveTrip = _action('여행 나가기');
       expect(leaveTrip, findsOneWidget);
       expect(tester.getSize(leaveTrip).height, greaterThanOrEqualTo(44));
@@ -290,6 +301,7 @@ const _workspace = TripWorkspace(
   ),
   members: [
     TripMember(id: 'owner-1', name: '여행장', role: 'owner', status: 'accepted'),
+    TripMember(id: 'editor-1', name: '편집자', role: 'editor', status: 'accepted'),
   ],
   places: [],
   schedules: [],
@@ -412,6 +424,14 @@ const _owner = User(
   createdAt: '2026-07-01T00:00:00Z',
 );
 
+const _editor = User(
+  id: 'editor-1',
+  appMetadata: <String, dynamic>{},
+  userMetadata: <String, dynamic>{},
+  aud: 'authenticated',
+  createdAt: '2026-07-01T00:00:00Z',
+);
+
 const _mate = User(
   id: 'mate-1',
   appMetadata: <String, dynamic>{},
@@ -421,4 +441,8 @@ const _mate = User(
 );
 
 const _ownerViewer = WorkspaceViewerIdentity(userId: 'owner-1', generation: 1);
-const _mateViewer = WorkspaceViewerIdentity(userId: 'mate-1', generation: 2);
+const _editorViewer = WorkspaceViewerIdentity(
+  userId: 'editor-1',
+  generation: 2,
+);
+const _mateViewer = WorkspaceViewerIdentity(userId: 'mate-1', generation: 3);

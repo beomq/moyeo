@@ -144,7 +144,9 @@ class DashboardSummaryCards extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: DashboardWeatherCard(state: state, trip: trip)),
+          Expanded(
+            child: DashboardWeatherCard(state: state, trip: trip),
+          ),
           Gaps.w12,
           Expanded(child: DashboardFxCalculatorCard(state: state)),
         ],

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
-import 'package:moyeo/data/models/global_schedule.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
@@ -10,6 +11,8 @@ import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/global_itinerary/partial_attendance_controller.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class PartialAttendanceScreen extends ConsumerStatefulWidget {
@@ -24,343 +27,220 @@ class PartialAttendanceScreen extends ConsumerStatefulWidget {
 
 class _PartialAttendanceScreenState
     extends ConsumerState<PartialAttendanceScreen> {
-  final _joinDate = TextEditingController();
-  final _joinTime = TextEditingController();
-  final _leaveDate = TextEditingController();
-  final _leaveTime = TextEditingController();
-
-  @override
-  void dispose() {
-    _joinDate.dispose();
-    _joinTime.dispose();
-    _leaveDate.dispose();
-    _leaveTime.dispose();
-    super.dispose();
-  }
-
-  String? get _userId => ref.read(currentUserProvider)?.id;
-
-  bool get _canEdit {
-    final userId = _userId;
+  bool _canEdit(TripWorkspaceState workspaceState, String? userId) {
     if (userId == null) return false;
-    final workspace = ref
-        .read(currentUserTripWorkspaceProvider(widget.tripId))
-        .whenOrNull(success: (value) => value);
-    if (workspace == null) return false;
-    for (final member in workspace.members) {
-      if (member.id == userId) {
-        return member.status == 'active' && member.role != 'viewer';
-      }
-    }
-    return false;
+    final workspace = workspaceState.whenOrNull(success: (value) => value);
+    return workspace?.members.any(
+          (member) => member.id == userId && member.status == 'accepted',
+        ) ==
+        true;
   }
 
-  void _syncFields(PartialAttendanceState state) {
-    if (_joinDate.text != state.joinLocalDate) {
-      _joinDate.text = state.joinLocalDate;
-    }
-    if (_joinTime.text != state.joinLocalTime) {
-      _joinTime.text = state.joinLocalTime;
-    }
-    if (_leaveDate.text != state.leaveLocalDate) {
-      _leaveDate.text = state.leaveLocalDate;
-    }
-    if (_leaveTime.text != state.leaveLocalTime) {
-      _leaveTime.text = state.leaveLocalTime;
+  Future<void> _pickDates(Trip trip, PartialAttendanceState state) async {
+    final first = DateTime.tryParse(trip.startDate);
+    final last = DateTime.tryParse(trip.endDate);
+    if (first == null || last == null || last.isBefore(first)) return;
+    final selectedStart = DateTime.tryParse(state.startDate ?? '');
+    final selectedEnd = DateTime.tryParse(state.endDate ?? '');
+    final initialStart =
+        selectedStart != null &&
+                !selectedStart.isBefore(first) &&
+                !selectedStart.isAfter(last)
+            ? selectedStart
+            : first;
+    final initialEnd =
+        selectedEnd != null &&
+                !selectedEnd.isBefore(initialStart) &&
+                !selectedEnd.isAfter(last)
+            ? selectedEnd
+            : last;
+    final range = await showDateRangePicker(
+      context: context,
+      initialDateRange: DateTimeRange(start: initialStart, end: initialEnd),
+      firstDate: first,
+      lastDate: last,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+    );
+    if (range != null && mounted) {
+      ref
+          .read(partialAttendanceControllerProvider(widget.tripId).notifier)
+          .setDateRange(
+            startDate: formatPersonalItineraryDate(range.start),
+            endDate: formatPersonalItineraryDate(range.end),
+          );
     }
   }
 
-  Future<void> _save() async {
-    final userId = _userId;
-    if (!_canEdit || userId == null) return;
+  Future<void> _save(Trip trip) async {
     final result = await ref
         .read(partialAttendanceControllerProvider(widget.tripId).notifier)
-        .saveCurrent(userId: userId);
+        .saveCurrent(tripStartDate: trip.startDate, tripEndDate: trip.endDate);
     if (!mounted) return;
-    result.when(
-      success:
-          (_) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('내 참석 범위를 저장했습니다.'))),
-      failure:
-          (error) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('참석 범위 저장 실패: $error'))),
-    );
+    if (result case Success<void, Exception>()) {
+      await ref
+          .read(scheduleSetupControllerProvider(widget.tripId).notifier)
+          .markPersonalScheduleChanged();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('내 여행 날짜를 저장했습니다.')));
+    } else {
+      Exception? failure;
+      result.when(success: (_) {}, failure: (error) => failure = error);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('내 여행 날짜 저장 실패: $failure')));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(currentUserProvider);
-    ref.watch(currentUserTripWorkspaceProvider(widget.tripId));
+    final userId = ref.watch(currentUserProvider)?.id;
+    final workspaceState = ref.watch(
+      currentUserTripWorkspaceProvider(widget.tripId),
+    );
     final provider = partialAttendanceControllerProvider(widget.tripId);
-    ref.listen(provider, (_, next) => _syncFields(next));
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);
-    if (state.loading && state.stops.isEmpty) {
+    final workspace = workspaceState.whenOrNull(success: (value) => value);
+
+    if ((state.loading && state.stops.isEmpty) || workspace == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('내 참석 범위')),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (state.stops.isEmpty) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('내 참석 범위')),
-        body: AppErrorState(
-          message: state.error ?? '참석 범위를 설정할 구간이 없습니다.',
-          onRetry:
-              () =>
-                  ref
-                      .read(
-                        partialAttendanceControllerProvider(
-                          widget.tripId,
-                        ).notifier,
-                      )
-                      .load(),
+        appBar: AppBar(title: const Text('내 여행 날짜')),
+        body: workspaceState.maybeWhen(
+          error: (error) => AppErrorState(message: error),
+          orElse: () => const Center(child: CircularProgressIndicator()),
         ),
       );
     }
+    if (state.error != null && state.stops.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('내 여행 날짜')),
+        body: AppErrorState(message: state.error!, onRetry: controller.load),
+      );
+    }
 
-    final stop = state.stops.firstWhere(
-      (item) => item.id == state.selectedStopId,
-      orElse: () => state.stops.first,
-    );
-    final events =
-        state.schedules
-            .where((item) => item.status == 'confirmed')
+    final canEdit = _canEdit(workspaceState, userId);
+    final inferred = state.inferredStops;
+    final unknownCount =
+        state.stops
             .where(
-              (item) =>
-                  item.stopId == stop.id ||
-                  item.departureStopId == stop.id ||
-                  item.arrivalStopId == stop.id,
+              (stop) =>
+                  stop.localStartDate == null || stop.localEndDate == null,
             )
-            .toList()
-          ..sort(
-            (a, b) =>
-                (a.localStartDate ?? '').compareTo(b.localStartDate ?? ''),
-          );
-    final canEdit = _canEdit;
+            .length;
+    final rangeLabel =
+        state.startDate == null || state.endDate == null
+            ? '날짜를 선택해 주세요'
+            : '${state.startDate} - ${state.endDate}';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('내 참석 범위')),
+      appBar: AppBar(title: const Text('내 여행 날짜')),
       body: ListView(
         padding: AppSpacing.all24,
         children: [
-          if (!canEdit)
+          AppCard(
+            color: context.colors.infoLight,
+            padding: AppSpacing.all16,
+            child: Text(
+              '참여할 날짜만 선택하면 겹치는 방문 도시를 자동으로 보여드려요. 이 설정은 실제 방문 기록과 경비 분담 인원을 바꾸지 않습니다.',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.colors.textPrimary,
+              ),
+            ),
+          ),
+          if (!canEdit) ...[
+            Gaps.h12,
             AppCard(
               color: context.colors.warningLight,
               padding: AppSpacing.all12,
-              child: Text(
-                '보기 전용 사용자 또는 여행 멤버가 아닌 사용자는 참석 정보를 변경할 수 없습니다.',
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: context.colors.textPrimary,
-                ),
-              ),
+              child: const Text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있습니다.'),
             ),
-          if (state.error != null) ...[
-            AppCard(
-              color: context.colors.dangerLight,
-              padding: AppSpacing.all12,
-              child: Text(
-                '서버 오류: ${state.error}',
-                key: const Key('attendance-server-error'),
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: context.colors.danger,
-                ),
-              ),
-            ),
+          ],
+          if (state.error case final error?) ...[
             Gaps.h12,
+            Text(
+              '서버 오류: $error',
+              key: const Key('attendance-server-error'),
+              style: TextStyle(color: context.colors.danger),
+            ),
           ],
-          Text(
-            '구간',
-            style: AppTextStyles.titleMedium.copyWith(
-              color: context.colors.textPrimary,
-            ),
-          ),
+          Gaps.h24,
+          Text('내 일정', style: AppTextStyles.titleMedium),
           Gaps.h8,
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final item in state.stops) ...[
-                  AppChip(
-                    label: _stopLabel(item),
-                    selected: state.selectedStopId == item.id,
-                    onTap: () => controller.selectStop(item.id),
-                  ),
-                  Gaps.w4,
-                ],
-              ],
-            ),
+          Wrap(
+            spacing: AppSpacing.s8,
+            children: [
+              AppChip(
+                label: '여행 일정과 같아요',
+                selected: state.followsTrip,
+                enabled: canEdit,
+                onTap: controller.followTrip,
+              ),
+              AppChip(
+                label: '날짜 직접 선택',
+                selected: !state.followsTrip,
+                enabled: canEdit,
+                onTap: () => _pickDates(workspace.trip, state),
+              ),
+            ],
           ),
-          Gaps.h16,
+          if (!state.followsTrip) ...[
+            Gaps.h12,
+            OutlinedButton.icon(
+              key: const Key('personal-itinerary-date-range'),
+              onPressed:
+                  canEdit ? () => _pickDates(workspace.trip, state) : null,
+              icon: const Icon(Icons.date_range_outlined),
+              label: Text(rangeLabel),
+            ),
+            Text(
+              '${workspace.trip.startDate}부터 ${workspace.trip.endDate} 안에서 선택해 주세요.',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ],
+          Gaps.h24,
+          Text('참여 도시', style: AppTextStyles.titleMedium),
+          Gaps.h8,
           AppCard(
+            key: const Key('personal-itinerary-inferred-cities'),
             padding: AppSpacing.all16,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '구간 참석 상태',
-                  style: AppTextStyles.titleMedium.copyWith(
-                    color: context.colors.textPrimary,
-                  ),
-                ),
-                Gaps.h8,
-                Wrap(
-                  spacing: AppSpacing.s4,
-                  children: [
-                    for (final item in const [
-                      ('planned', '미정'),
-                      ('attending', '참석'),
-                      ('declined', '불참'),
-                    ])
-                      AppChip(
-                        label: item.$2,
-                        selected: state.status == item.$1,
-                        enabled: canEdit,
-                        onTap: () => controller.setStatus(item.$1),
-                      ),
-                  ],
-                ),
-                Gaps.h12,
-                Text(
-                  '현지 도착/출발 경계 · ${stop.timezone ?? '시간대 미확인'}',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: context.colors.textSecondary,
-                  ),
-                ),
-                Gaps.h8,
-                Row(
-                  children: [
-                    Expanded(
-                      child: _field(
-                        _joinDate,
-                        '도착 날짜',
-                        'YYYY-MM-DD',
-                        canEdit,
-                        controller.setJoinLocalDate,
-                      ),
+            child:
+                inferred.isEmpty
+                    ? const Text('선택한 날짜와 겹치는 날짜 확정 도시가 없습니다.')
+                    : Wrap(
+                      spacing: AppSpacing.s8,
+                      runSpacing: AppSpacing.s8,
+                      children: [
+                        for (final stop in inferred)
+                          Chip(label: Text(_stopLabel(stop))),
+                      ],
                     ),
-                    Gaps.w8,
-                    Expanded(
-                      child: _field(
-                        _joinTime,
-                        '도착 시각',
-                        'HH:mm',
-                        canEdit,
-                        controller.setJoinLocalTime,
-                      ),
-                    ),
-                  ],
-                ),
-                Gaps.h8,
-                Row(
-                  children: [
-                    Expanded(
-                      child: _field(
-                        _leaveDate,
-                        '출발 날짜',
-                        'YYYY-MM-DD',
-                        canEdit,
-                        controller.setLeaveLocalDate,
-                      ),
-                    ),
-                    Gaps.w8,
-                    Expanded(
-                      child: _field(
-                        _leaveTime,
-                        '출발 시각',
-                        'HH:mm',
-                        canEdit,
-                        controller.setLeaveLocalTime,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
           ),
-          Gaps.h20,
-          Text(
-            '일정별 참석',
-            style: AppTextStyles.titleMedium.copyWith(
-              color: context.colors.textPrimary,
-            ),
-          ),
-          Gaps.h4,
-          Text(
-            '각 일정은 별도로 선택합니다. 경비 참여자에는 영향을 주지 않습니다.',
-            style: AppTextStyles.bodySmall.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          Gaps.h8,
-          for (final event in events) ...[
-            _eventTile(state, event, canEdit),
+          if (unknownCount > 0) ...[
             Gaps.h8,
+            Text(
+              '날짜 미정 도시 $unknownCount곳은 참여 도시로 추정하지 않았습니다.',
+              key: const Key('personal-itinerary-unknown-stops'),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
           ],
-          Gaps.h16,
+          Gaps.h24,
           CustomButton(
             key: const Key('save-my-attendance'),
-            text: '내 참석 범위 저장',
-            enabled: canEdit && !state.saving,
+            text: '내 여행 날짜 저장',
+            enabled: canEdit && !state.saving && state.changed,
             isLoading: state.saving,
-            onPressed: _save,
+            onPressed: () => _save(workspace.trip),
           ),
         ],
       ),
     );
   }
-
-  Widget _eventTile(
-    PartialAttendanceState state,
-    GlobalSchedule event,
-    bool canEdit,
-  ) {
-    final provider = partialAttendanceControllerProvider(widget.tripId);
-    final controller = ref.read(provider.notifier);
-    final current = controller.eventStatus(event.id, _userId);
-    final attending = current == 'attending';
-    final time =
-        event.isUndated
-            ? '날짜 미정'
-            : event.isAllDay
-            ? '${event.localStartDate} · 종일'
-            : '${event.localStartDate} ${event.localStartTime ?? '시간 미정'}';
-    return AppCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s16,
-        vertical: AppSpacing.s8,
-      ),
-      child: SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: Text(event.title),
-        subtitle: Text(time),
-        value: attending,
-        onChanged:
-            canEdit
-                ? (value) => controller.setEventStatus(
-                  event.id,
-                  value ? 'attending' : 'declined',
-                )
-                : null,
-      ),
-    );
-  }
-
-  Widget _field(
-    TextEditingController textController,
-    String label,
-    String hint,
-    bool enabled,
-    ValueChanged<String> onChanged,
-  ) => TextField(
-    controller: textController,
-    enabled: enabled,
-    onChanged: onChanged,
-    decoration: InputDecoration(labelText: label, hintText: hint),
-  );
 
   String _stopLabel(TripStop stop) =>
       stop.destination?.cityName ??

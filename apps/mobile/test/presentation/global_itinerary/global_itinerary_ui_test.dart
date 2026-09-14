@@ -159,6 +159,70 @@ void main() {
     },
   );
 
+  testWidgets('category and schedule stop selectors use bottom sheets', (
+    tester,
+  ) async {
+    final gateway = _gateway(
+      stops: [_stop('zurich', 0, '취리히'), _stop('milan', 1, '밀라노')],
+      schedules: [_schedule(id: 'museum', title: '박물관', stopId: 'zurich')],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: const GlobalItineraryScreen(tripId: 'trip'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+    await tester.tap(find.byKey(const Key('global-itinerary-category-filter')));
+    await tester.pumpAndSettle();
+    expect(find.text('장소 종류 선택'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('itinerary-option-관광')));
+    await tester.pumpAndSettle();
+    expect(find.text('관광'), findsWidgets);
+
+    ScheduleContextValue? saved;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: Scaffold(
+            body: ScheduleContextEditor(
+              schedule: _schedule(
+                id: 'stop-select',
+                title: '장소',
+                stopId: 'zurich',
+              ),
+              stops: [_stop('zurich', 0, '취리히'), _stop('milan', 1, '밀라노')],
+              onSave: (value) => saved = value,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('schedule-context-일정 구간')));
+    await tester.pumpAndSettle();
+    expect(find.text('일정 구간 선택'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('itinerary-option-milan')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('변경 저장'));
+    await tester.pump();
+
+    expect(saved?.stopId, 'milan');
+    expect(saved?.timezone, 'Europe/Rome');
+  });
+
   testWidgets(
     'context editor preserves departure and arrival zones while undated',
     (tester) async {
@@ -499,92 +563,88 @@ void main() {
   });
 
   test(
-    'attendance writes exact local bounds and only changed event rows',
-    () async {
-      String? writtenStop;
-      String? joinDate;
-      String? joinTime;
-      final events = <String, String>{};
-      final gateway = _gateway(
-        stops: [_stop('milan', 0, '밀라노')],
-        schedules: [
-          _schedule(
-            id: 'dinner',
-            title: '저녁',
-            date: '2026-06-04',
-            time: '19:30',
-            stopId: 'milan',
-          ),
-        ],
-        setStopAttendance: ({
-          required stopId,
-          required status,
-          required joinLocalDate,
-          required joinLocalTime,
-          required leaveLocalDate,
-          required leaveLocalTime,
-          required timezone,
-        }) async {
-          writtenStop = stopId;
-          joinDate = joinLocalDate;
-          joinTime = joinLocalTime;
-          return Result.success(
-            StopAttendance(
-              stopId: stopId,
-              userId: 'self',
-              status: status,
-              joinLocalDate: joinLocalDate,
-              joinLocalTime: joinLocalTime,
-              leaveLocalDate: leaveLocalDate,
-              leaveLocalTime: leaveLocalTime,
-              timezone: timezone,
-              updatedAt: 'now',
-            ),
-          );
-        },
-        setScheduleAttendance: ({required scheduleId, required status}) async {
-          events[scheduleId] = status;
-          return Result.success(
-            ScheduleAttendance(
-              scheduleId: scheduleId,
-              userId: 'self',
-              status: status,
-              updatedAt: 'now',
-            ),
-          );
-        },
-      );
-      final container = ProviderContainer(
-        overrides: [
-          globalItineraryGatewayProvider.overrideWithValue(gateway),
-          currentUserProvider.overrideWithValue(null),
-        ],
-      );
-      addTearDown(container.dispose);
-      final notifier = container.read(
-        partialAttendanceControllerProvider('trip').notifier,
-      );
-      await notifier.load();
+    'personal date overlap is inclusive, multi-city, and skips unknown stops',
+    () {
+      final stops = [
+        _stopWithDates('seoul', 0, '서울', '2026-06-01', '2026-06-04'),
+        _stopWithDates('busan', 1, '부산', '2026-06-04', '2026-06-07'),
+        _stopWithDates('unknown', 2, '미정', null, null),
+      ];
 
-      final result = await notifier.saveMyAttendance(
-        userId: 'self',
-        stopId: 'milan',
-        status: 'attending',
-        joinLocalDate: '2026-06-04',
-        joinLocalTime: '18:00',
-        leaveLocalDate: '2026-06-07',
-        leaveLocalTime: '09:15',
-        timezone: 'Europe/Rome',
-        changedEvents: const {'dinner': 'attending'},
+      final inferred = inferPersonalItineraryStops(
+        stops: stops,
+        startDate: '2026-06-04',
+        endDate: '2026-06-04',
+        followsTrip: false,
       );
 
-      expect(result, isA<Success<void, Exception>>());
-      expect(writtenStop, 'milan');
-      expect(joinDate, '2026-06-04');
-      expect(joinTime, '18:00');
-      expect(events, const {'dinner': 'attending'});
+      expect(inferred.map((stop) => stop.id), ['seoul', 'busan']);
     },
   );
+
+  test('personal dates persist by authenticated account and reopen', () async {
+    PersonalItineraryPreference? stored;
+    var stopWrites = 0;
+    var eventWrites = 0;
+    final gateway = _gateway(
+      stops: [_stop('milan', 0, '밀라노')],
+      schedules: const [],
+      getPersonalItinerary: (_) async => Result.success(stored),
+      savePersonalItinerary: ({
+        required tripId,
+        required startDate,
+        required endDate,
+      }) async {
+        stored = PersonalItineraryPreference(
+          tripId: tripId,
+          userId: 'authenticated-self',
+          startDate: startDate,
+          endDate: endDate,
+          updatedAt: 'now',
+        );
+        return Result.success(stored!);
+      },
+      setStopAttendance: ({
+        required stopId,
+        required status,
+        required joinLocalDate,
+        required joinLocalTime,
+        required leaveLocalDate,
+        required leaveLocalTime,
+        required timezone,
+      }) async {
+        stopWrites++;
+        throw StateError('date preference must not mutate attendance');
+      },
+      setScheduleAttendance: ({required scheduleId, required status}) async {
+        eventWrites++;
+        throw StateError('date preference must not mutate event attendance');
+      },
+    );
+    final container = ProviderContainer(
+      overrides: [globalItineraryGatewayProvider.overrideWithValue(gateway)],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(
+      partialAttendanceControllerProvider('trip').notifier,
+    );
+    await notifier.load();
+    notifier.setDateRange(startDate: '2026-06-04', endDate: '2026-06-07');
+
+    final result = await notifier.saveCurrent(
+      tripStartDate: '2026-06-01',
+      tripEndDate: '2026-06-09',
+    );
+    await notifier.load();
+
+    expect(result, isA<Success<void, Exception>>());
+    expect(stored?.userId, 'authenticated-self');
+    expect(notifier.state.startDate, '2026-06-04');
+    expect(notifier.state.endDate, '2026-06-07');
+    expect(notifier.state.changed, isFalse);
+    expect(stopWrites, 0);
+    expect(eventWrites, 0);
+  });
 }
 
 GlobalItineraryGateway _gateway({
@@ -594,6 +654,14 @@ GlobalItineraryGateway _gateway({
     GoogleSearchContext context,
   )?
   onSearch,
+  Future<Result<PersonalItineraryPreference?, Exception>> Function(String)?
+  getPersonalItinerary,
+  Future<Result<PersonalItineraryPreference, Exception>> Function({
+    required String tripId,
+    required String? startDate,
+    required String? endDate,
+  })?
+  savePersonalItinerary,
   Future<Result<StopAttendance, Exception>> Function({
     required String stopId,
     required String status,
@@ -700,6 +768,8 @@ GlobalItineraryGateway _gateway({
         searchKind = 'place',
         required context,
       }) async => await onSearch?.call(context) ?? const Result.success([]),
+  getMyPersonalItinerary: getPersonalItinerary,
+  setMyPersonalItinerary: savePersonalItinerary,
   listStopAttendance: (_) async => const Result.success([]),
   setMyStopAttendance:
       setStopAttendance ??
@@ -737,13 +807,22 @@ GlobalItineraryGateway _gateway({
       ),
 );
 
-TripStop _stop(String id, int position, String city) => TripStop(
+TripStop _stop(String id, int position, String city) =>
+    _stopWithDates(id, position, city, '2026-06-04', '2026-06-07');
+
+TripStop _stopWithDates(
+  String id,
+  int position,
+  String city,
+  String? startDate,
+  String? endDate,
+) => TripStop(
   id: id,
   tripId: 'trip',
   destinationId: 'destination-$id',
   position: position,
-  localStartDate: '2026-06-04',
-  localEndDate: '2026-06-07',
+  localStartDate: startDate,
+  localEndDate: endDate,
   timezone: id == 'milan' ? 'Europe/Rome' : 'Europe/Zurich',
   visitKind: 'planned',
   createdBy: 'self',

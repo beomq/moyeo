@@ -8,6 +8,7 @@ import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/schedule_context_editor_controller.dart';
+import 'package:moyeo/presentation/global_itinerary/widgets/itinerary_selection_sheet.dart';
 
 export 'package:moyeo/presentation/global_itinerary/schedule_context_editor_controller.dart'
     show ScheduleScopeKind;
@@ -236,17 +237,27 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
     required String label,
     required String? value,
     required ValueChanged<String?> onChanged,
-  }) => DropdownButtonFormField<String>(
-    initialValue: widget.stops.any((stop) => stop.id == value) ? value : null,
-    decoration: InputDecoration(labelText: label),
-    items: widget.stops
-        .map(
-          (stop) =>
-              DropdownMenuItem(value: stop.id, child: Text(_stopLabel(stop))),
-        )
-        .toList(growable: false),
-    onChanged: onChanged,
-  );
+  }) {
+    final selectedStop =
+        widget.stops.where((stop) => stop.id == value).firstOrNull;
+    return ItinerarySelectionField(
+      key: ValueKey('schedule-context-$label'),
+      label: label,
+      valueLabel: selectedStop == null ? null : _stopLabel(selectedStop),
+      onTap: () async {
+        final selected = await showItinerarySelectionSheet<String>(
+          context: context,
+          title: '$label 선택',
+          selectedValue: selectedStop?.id,
+          options: [
+            for (final stop in widget.stops)
+              ItinerarySelectionOption(value: stop.id, label: _stopLabel(stop)),
+          ],
+        );
+        if (selected != null) onChanged(selected);
+      },
+    );
+  }
 
   Widget _field(
     TextEditingController textController,

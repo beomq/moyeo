@@ -11,6 +11,7 @@ import '../../../../core/util/currency_util.dart';
 import '../../../../core/util/settlement_helper.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
+import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
 class ExpenseItemCard extends StatelessWidget {
@@ -136,6 +137,31 @@ class ExpenseItemCard extends StatelessWidget {
         currencyLedgerLookupComplete &&
         expense.visibility == ExpenseVisibility.trip &&
         currencyLedger == null;
+    final originalCurrency =
+        currencyLedger?.originalCurrency ?? expense.currency;
+    final approximateDisplay =
+        currencyLedger == null
+            ? ApproximateCurrencyDisplay.fromMajor(
+              originalAmount: expense.totalAmount,
+              originalCurrency: originalCurrency,
+              displayCurrency: 'KRW',
+              ratesBaseCurrency: userBaseCurrency,
+              rates: rates,
+            )
+            : currencyLedger!.baseCurrency == 'KRW'
+            ? ApproximateCurrencyDisplay.fromKnownMinor(
+              amountMinor: currencyLedger!.baseAmountMinor,
+              exponent: _currencyExponent('KRW'),
+              currency: 'KRW',
+            )
+            : ApproximateCurrencyDisplay.resolve(
+              originalAmountMinor: currencyLedger!.originalAmountMinor,
+              originalExponent: _currencyExponent(originalCurrency),
+              originalCurrency: originalCurrency,
+              displayCurrency: 'KRW',
+              ratesBaseCurrency: userBaseCurrency,
+              rates: rates,
+            );
 
     final splitResult = calculateExpenseSplits(
       expense: expense,
@@ -227,8 +253,6 @@ class ExpenseItemCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Gaps.h6,
-                          ExpenseBadges(expense: expense),
                         ],
                       ),
                     ),
@@ -238,7 +262,7 @@ class ExpenseItemCard extends StatelessWidget {
                       children: [
                         Text(
                           currencyLedger == null
-                              ? CurrencyUtil.formatAmount(
+                              ? CurrencyUtil.formatAmountWithCode(
                                 expense.totalAmount,
                                 expense.currency,
                               )
@@ -258,37 +282,38 @@ class ExpenseItemCard extends StatelessWidget {
                             color: colors.textPrimary,
                           ),
                         ),
-                        if (currencyLedger != null)
-                          Text(
-                            formatMinorAmount(
-                              currencyLedger!.baseAmountMinor,
-                              currencyLedger!.baseCurrency,
-                              _currencyExponent(currencyLedger!.baseCurrency),
-                            ),
-                            style: AppTextStyles.caption.copyWith(
-                              fontSize: 11,
-                              color: colors.textSecondary,
-                            ),
-                          )
-                        else if (expense.currency != userBaseCurrency &&
-                            rates != null)
+                        if (requiresLegacyReview)
                           ConstrainedBox(
                             constraints: const BoxConstraints(
                               maxWidth: AppSpacing.s32 * 4,
                             ),
                             child: Text(
-                              requiresLegacyReview
-                                  ? '이전 기록 · 실시간 환산은 정산값이 아닙니다'
-                                  : '≈ ${CurrencyUtil.formatAmount(CurrencyUtil.convertToBase(amount: expense.totalAmount, fromCurrency: expense.currency, base: userBaseCurrency, rates: rates), userBaseCurrency)}',
+                              '이전 기록 · 실시간 환산은 정산값이 아닙니다',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: AppTextStyles.caption.copyWith(
+                                fontSize: 11,
+                                color: colors.warning,
+                              ),
+                            ),
+                          )
+                        else if (originalCurrency != 'KRW')
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSpacing.s32 * 4,
+                            ),
+                            child: Text(
+                              approximateDisplay.label,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.end,
                               style: AppTextStyles.caption.copyWith(
                                 fontSize: 11,
                                 color:
-                                    requiresLegacyReview
-                                        ? colors.warning
-                                        : colors.textSecondary,
+                                    approximateDisplay.isAvailable
+                                        ? colors.textSecondary
+                                        : colors.warning,
                               ),
                             ),
                           ),
@@ -296,6 +321,8 @@ class ExpenseItemCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                Gaps.h6,
+                ExpenseBadges(expense: expense),
                 // 참여 멤버 아바타 + 설정 아이콘
                 if (expense.paymentType == 'personal') ...[
                   Gaps.h10,

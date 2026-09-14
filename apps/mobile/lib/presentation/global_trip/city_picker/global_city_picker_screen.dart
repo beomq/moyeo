@@ -94,14 +94,21 @@ class _GlobalCityPickerScreenState
                 height: GlobalTripLayout.primaryActionHeight,
                 child: TextField(
                   controller: _searchController,
+                  enabled: state.activeCountryIso2 != null,
                   onChanged: controller.setQuery,
-                  onSubmitted: (_) => controller.search(),
+                  onSubmitted:
+                      state.activeCountryIso2 == null
+                          ? null
+                          : (_) => controller.search(),
                   decoration: InputDecoration(
                     hintText: '도시 또는 국가 검색',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: IconButton(
                       tooltip: '검색',
-                      onPressed: controller.search,
+                      onPressed:
+                          state.activeCountryIso2 == null
+                              ? null
+                              : controller.search,
                       icon: const Icon(Icons.arrow_forward),
                     ),
                     filled: true,
@@ -147,7 +154,9 @@ class _GlobalCityPickerScreenState
                     ),
                     Expanded(
                       child: Text(
-                        '도시',
+                        state.globalResults
+                            ? '전체 도시 검색 결과'
+                            : '${state.countryDisplayName(state.activeCountryIso2!)} 도시',
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                     ),
@@ -181,7 +190,7 @@ class _GlobalCityPickerScreenState
                             return Semantics(
                               selected: selected,
                               button: true,
-                              label: country.nameEn,
+                              label: country.displayName,
                               child: InkWell(
                                 onTap: () {
                                   _searchController.clear();
@@ -198,7 +207,7 @@ class _GlobalCityPickerScreenState
                                       vertical: AppSpacing.s16,
                                     ),
                                     child: Text(
-                                      country.nameEn,
+                                      country.displayName,
                                       style: AppTextStyles.bodySmall.copyWith(
                                         color:
                                             selected
@@ -454,9 +463,10 @@ class _CityResults extends ConsumerWidget {
         final selected = state.selections.any(
           (item) => item.key == city.cityId,
         );
+        final countryLabel = state.countryDisplayName(city.countryIso2);
         return Semantics(
           selected: selected,
-          label: '${city.name}, ${city.countryIso2}',
+          label: '${city.name}, $countryLabel, ${city.countryIso2}',
           child: InkWell(
             onTap:
                 () => controller.toggleCity(city, allowMultiple: allowMultiple),
@@ -477,6 +487,24 @@ class _CityResults extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(city.name, style: AppTextStyles.titleMedium),
+                          if (state.globalResults) ...[
+                            Gaps.h4,
+                            Text(
+                              '$countryLabel · ${city.countryIso2}',
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
+                          if (city.nameAscii != city.name) ...[
+                            Gaps.h4,
+                            Text(city.nameAscii, style: AppTextStyles.caption),
+                          ],
+                          if (city.timezoneScope == 'representative_point') ...[
+                            Gaps.h4,
+                            Text(
+                              '지역·관광지 · 일정 시간대는 별도 확인',
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
                           if (city.personalVisitCount > 0) ...[
                             Gaps.h4,
                             AppChip(

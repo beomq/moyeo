@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/adaptive_layout.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/util/result.dart';
@@ -14,8 +15,10 @@ import 'package:moyeo/presentation/schedule/widgets/add_schedule_dialog.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
 
 class TripScheduleTab extends ConsumerStatefulWidget {
@@ -32,9 +35,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   late String _selectedDate;
   bool _requestedPhotoRefresh = false;
   bool _isOpeningReorder = false;
-  bool _showGlobalItinerary = false;
-  bool _isReturningToDaySchedule = false;
-  String? _returnToDayScheduleError;
+  bool _showCityView = false;
 
   @override
   void initState() {
@@ -141,36 +142,44 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     });
   }
 
-  Future<void> _returnToDaySchedule() async {
-    if (_isReturningToDaySchedule) return;
-    setState(() {
-      _isReturningToDaySchedule = true;
-      _returnToDayScheduleError = null;
-    });
+  void _selectView(bool showCityView) {
+    if (_showCityView == showCityView) return;
+    setState(() => _showCityView = showCityView);
+    if (!showCityView) {
+      ref
+          .read(
+            currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
+          )
+          .loadWorkspace(widget.workspace.trip.id, includePhotos: false);
+    }
+  }
 
-    final result = await ref
-        .read(
-          currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
-        )
-        .loadWorkspace(widget.workspace.trip.id, includePhotos: false);
-    if (!mounted) return;
+  bool get _isViewer => !_canManageSharedSchedule;
 
-    result.when(
-      success:
-          (_) => setState(() {
-            _isReturningToDaySchedule = false;
-            _showGlobalItinerary = false;
-          }),
-      failure:
-          (_) => setState(() {
-            _isReturningToDaySchedule = false;
-            _returnToDayScheduleError = '일별 일정을 새로고침하지 못했습니다.';
-          }),
+  bool get _canManageSharedSchedule {
+    final role = _memo.memberOrViewer(_currentUserId).role;
+    return role == 'owner' || role == 'editor';
+  }
+
+  void _openTripManagement() {
+    showWorkspaceSettingsDialog(
+      context,
+      ref,
+      widget.workspace,
+      _canManageSharedSchedule,
     );
   }
 
-  bool get _isViewer {
-    return _memo.memberOrViewer(_currentUserId).role == 'viewer';
+  bool get _canManageParticipation {
+    final member = _memo.memberFor(_currentUserId);
+    return member != null &&
+        (member.status == 'accepted' || member.status == 'active');
+  }
+
+  Future<void> _openPersonalDates() async {
+    await context.push(
+      '/trips/${Uri.encodeComponent(widget.workspace.trip.id)}/attendance',
+    );
   }
 
   WorkspaceMemo get _memo => WorkspaceMemo(widget.workspace);
@@ -239,67 +248,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    if (_showGlobalItinerary) {
-      return Column(
-        children: [
-          Material(
-            color: colors.surface,
-            child: SafeArea(
-              bottom: false,
-              child: SizedBox(
-                height: 52,
-                child: Row(
-                  children: [
-                    IconButton(
-                      key: const Key('return-to-day-schedule'),
-                      tooltip: '일별 일정으로 돌아가기',
-                      onPressed:
-                          _isReturningToDaySchedule
-                              ? null
-                              : _returnToDaySchedule,
-                      icon:
-                          _isReturningToDaySchedule
-                              ? const SizedBox.square(
-                                key: Key('return-to-day-schedule-progress'),
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                              : const Icon(Icons.arrow_back),
-                    ),
-                    Text(
-                      '전체 여정',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (_returnToDayScheduleError != null)
-            MaterialBanner(
-              content: Text(_returnToDayScheduleError!),
-              actions: [
-                TextButton(
-                  onPressed:
-                      _isReturningToDaySchedule ? null : _returnToDaySchedule,
-                  child: const Text('다시 시도'),
-                ),
-              ],
-            ),
-          Expanded(
-            child: GlobalItineraryScreen(
-              tripId: widget.workspace.trip.id,
-              embedded: true,
-              onAddRequested: _isViewer ? null : _showAddScheduleDialog,
-            ),
-          ),
-        ],
-      );
-    }
     final days = getTripDays(
       widget.workspace.trip.startDate,
       widget.workspace.trip.endDate,
@@ -317,7 +265,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     final memo =
         ref.watch(currentUserWorkspaceMemoProvider(widget.workspace.trip.id)) ??
         WorkspaceMemo(widget.workspace);
-
     return Material(
       color: colors.background,
       child: Stack(
@@ -325,32 +272,78 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ScheduleHeader(
-                isViewer: _isViewer,
-                onOpenReorder: _openReorderScreen,
-                onOpenGlobal: () => setState(() => _showGlobalItinerary = true),
-              ),
-              ScheduleDateSelector(
-                days: days,
-                selectedDate: _selectedDate,
-                showUndated: widget.workspace.schedules.any(
-                  (schedule) =>
-                      schedule.status == 'confirmed' &&
-                      scheduleIsUndated(schedule),
-                ),
-                onSelect: (day) => setState(() => _selectedDate = day),
-              ),
-              Expanded(
-                child: ScheduleListView(
-                  memo: memo,
-                  selectedSchedules: selectedSchedules,
-                  isWishlistSelected: isWishlistSelected,
-                  selectedDate: _selectedDate,
+              if (AdaptiveLayout.of(context).isCompact)
+                _CompactScheduleHeader(
                   isViewer: _isViewer,
-                  currentUserId: _currentUserId,
-                  onAddSchedule: _showAddScheduleDialog,
-                  onDeleteSchedule: _deleteSchedule,
-                  onVoteOnWishlistPlace: _voteOnWishlistPlace,
+                  onOpenReorder: _openReorderScreen,
+                  onManageTrip:
+                      _canManageSharedSchedule ? _openTripManagement : null,
+                  onManageParticipation:
+                      !_canManageSharedSchedule && _canManageParticipation
+                          ? _openPersonalDates
+                          : null,
+                )
+              else
+                ScheduleHeader(
+                  isViewer: _isViewer,
+                  onOpenReorder: _openReorderScreen,
+                  onManageTrip:
+                      _canManageSharedSchedule ? _openTripManagement : null,
+                  onManageParticipation:
+                      !_canManageSharedSchedule && _canManageParticipation
+                          ? _openPersonalDates
+                          : null,
+                ),
+              ScheduleViewToggle(
+                showCityView: _showCityView,
+                onChanged: _selectView,
+              ),
+              if (!_showCityView)
+                ScheduleTripActions(
+                  tripId: widget.workspace.trip.id,
+                  endDate: widget.workspace.trip.endDate,
+                  onManageTrip:
+                      _canManageSharedSchedule ? _openTripManagement : null,
+                ),
+              Expanded(
+                child: IndexedStack(
+                  index: _showCityView ? 1 : 0,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ScheduleDateSelector(
+                          days: days,
+                          selectedDate: _selectedDate,
+                          showUndated: widget.workspace.schedules.any(
+                            (schedule) =>
+                                schedule.status == 'confirmed' &&
+                                scheduleIsUndated(schedule),
+                          ),
+                          onSelect:
+                              (day) => setState(() => _selectedDate = day),
+                        ),
+                        Expanded(
+                          child: ScheduleListView(
+                            memo: memo,
+                            selectedSchedules: selectedSchedules,
+                            isWishlistSelected: isWishlistSelected,
+                            selectedDate: _selectedDate,
+                            isViewer: _isViewer,
+                            currentUserId: _currentUserId,
+                            onAddSchedule: _showAddScheduleDialog,
+                            onDeleteSchedule: _deleteSchedule,
+                            onVoteOnWishlistPlace: _voteOnWishlistPlace,
+                          ),
+                        ),
+                      ],
+                    ),
+                    GlobalItineraryScreen(
+                      tripId: widget.workspace.trip.id,
+                      embedded: true,
+                      onAddRequested: _isViewer ? null : _showAddScheduleDialog,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -370,4 +363,87 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       ),
     );
   }
+}
+
+class _CompactScheduleHeader extends StatelessWidget {
+  const _CompactScheduleHeader({
+    required this.isViewer,
+    required this.onOpenReorder,
+    required this.onManageTrip,
+    required this.onManageParticipation,
+  });
+
+  final bool isViewer;
+  final VoidCallback onOpenReorder;
+  final VoidCallback? onManageTrip;
+  final VoidCallback? onManageParticipation;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: context.colors.surface,
+    child: SizedBox(
+      height: AppSpacing.s24 * 2 + AppSpacing.s4,
+      child: Padding(
+        padding: const EdgeInsets.only(left: AppSpacing.s16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '일별 일정',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.titleMedium.copyWith(
+                  color: context.colors.textPrimary,
+                ),
+              ),
+            ),
+            if (onManageTrip != null)
+              IconButton(
+                key: const Key('schedule-trip-management'),
+                tooltip: '여행 관리',
+                onPressed: onManageTrip,
+                icon: const Icon(Icons.tune, size: AppSpacing.s20),
+              )
+            else if (onManageParticipation != null)
+              IconButton(
+                key: const Key('schedule-personal-dates'),
+                tooltip: '내 참여 날짜',
+                onPressed: onManageParticipation,
+                icon: const Icon(Icons.person_outline, size: AppSpacing.s20),
+              ),
+            if (!isViewer)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onOpenReorder,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.s24 * 2,
+                    minHeight: AppSpacing.s24 * 2,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s8,
+                  ),
+                  decoration: BoxDecoration(
+                    color:
+                        Theme.of(context).brightness == Brightness.dark
+                            ? context.colors.border
+                            : context.colors.primaryLight,
+                    borderRadius: AppDecorations.borderMedium,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '순서 변경',
+                    style: AppTextStyles.caption.copyWith(
+                      color: context.colors.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            Gaps.w4,
+          ],
+        ),
+      ),
+    ),
+  );
 }

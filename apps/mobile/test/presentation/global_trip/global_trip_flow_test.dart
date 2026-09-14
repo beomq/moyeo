@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_destination.dart';
+import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
@@ -17,6 +18,11 @@ import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_controller.dart';
 import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_screen.dart';
 import 'package:moyeo/presentation/global_trip/trip_create/global_trip_create_controller.dart';
+import 'package:moyeo/presentation/global_trip/trip_create/global_trip_create_screen.dart';
+import 'package:moyeo/presentation/profile/viewmodels/profile_state.dart';
+import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 import 'fake_global_trip_gateway.dart';
 
@@ -71,9 +77,258 @@ void main() {
 
       final state = container.read(globalCityPickerControllerProvider);
       expect(state.selections.map((item) => item.key), ['zurich', 'milan']);
+      expect(state.selections.map((item) => item.countryName), ['스위스', '이탈리아']);
+      expect(state.selections.map((item) => item.defaultCurrency), [
+        'CHF',
+        'EUR',
+      ]);
       expect(state.cities.single.name, 'Milan');
     },
   );
+
+  test(
+    'nonblank city search uses the global catalog after country choice',
+    () async {
+      final gateway = FakeGlobalTripGateway();
+      final container = ProviderContainer(
+        overrides: [
+          globalTripGatewayProvider.overrideWithValue(gateway),
+          currentWorkspaceViewerProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        globalCityPickerControllerProvider,
+        (_, __) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      final controller = container.read(
+        globalCityPickerControllerProvider.notifier,
+      );
+
+      await controller.initialize(const []);
+      controller.setQuery('Milan');
+      await controller.search();
+
+      final state = container.read(globalCityPickerControllerProvider);
+      expect(state.cities.map((city) => city.name), ['Milan']);
+      expect(gateway.browseCalls.last.countryIso2, isNull);
+      expect(gateway.browseCalls.last.query, 'Milan');
+    },
+  );
+
+  test(
+    'exact Korean, English, and ISO country search stays country-filtered',
+    () async {
+      final gateway = FakeGlobalTripGateway();
+      final container = ProviderContainer(
+        overrides: [
+          globalTripGatewayProvider.overrideWithValue(gateway),
+          currentWorkspaceViewerProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        globalCityPickerControllerProvider,
+        (_, __) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      final controller = container.read(
+        globalCityPickerControllerProvider.notifier,
+      );
+
+      await controller.initialize(const []);
+      for (final query in ['이탈리아', 'Italy', 'it']) {
+        controller.setQuery(query);
+        await controller.search();
+
+        final state = container.read(globalCityPickerControllerProvider);
+        expect(state.activeCountryIso2, 'IT');
+        expect(state.cities.map((city) => city.name), ['Milan']);
+        expect(gateway.browseCalls.last.countryIso2, 'IT');
+        expect(gateway.browseCalls.last.query, isNull);
+      }
+    },
+  );
+
+  test('pagination retains submitted query when the draft changes', () async {
+    final gateway = FakeGlobalTripGateway();
+    gateway.citiesByCountry['CH'] = [
+      for (var index = 0; index < 30; index++)
+        city(id: 'match-$index', country: 'CH', name: 'Match $index'),
+    ];
+    gateway.pageTwoByCountry['CH'] = [
+      city(id: 'match-next', country: 'CH', name: 'Match next'),
+    ];
+    final container = ProviderContainer(
+      overrides: [
+        globalTripGatewayProvider.overrideWithValue(gateway),
+        currentWorkspaceViewerProvider.overrideWithValue(null),
+      ],
+    );
+    addTearDown(container.dispose);
+    final subscription = container.listen(
+      globalCityPickerControllerProvider,
+      (_, __) {},
+      fireImmediately: true,
+    );
+    addTearDown(subscription.close);
+    final controller = container.read(
+      globalCityPickerControllerProvider.notifier,
+    );
+
+    await controller.initialize(const []);
+    controller.setQuery('Match');
+    await controller.search();
+    controller.setQuery('Unsubmitted');
+    await controller.loadMore();
+
+    expect(gateway.browseCalls.last.countryIso2, isNull);
+    expect(gateway.browseCalls.last.query, 'Match');
+    expect(
+      container.read(globalCityPickerControllerProvider).cities.last.name,
+      'Match next',
+    );
+  });
+
+  test(
+    'catalog selection omits representative timezone but retains locality and legacy',
+    () {
+      final representative = GlobalDestinationSelection.catalog(
+        city(
+          id: 'broad-region',
+          country: 'CH',
+          name: 'Broad region',
+          timezoneScope: 'representative_point',
+        ),
+      );
+      final locality = GlobalDestinationSelection.catalog(
+        city(
+          id: 'zurich',
+          country: 'CH',
+          name: 'Zurich',
+          timezoneScope: 'locality',
+        ),
+      );
+      final legacy = GlobalDestinationSelection.catalog(
+        city(id: 'legacy', country: 'CH', name: 'Legacy city'),
+      );
+
+      expect(representative.timezone, isNull);
+      expect(locality.timezone, 'Europe/Zurich');
+      expect(legacy.timezone, 'Europe/Zurich');
+    },
+  );
+
+  test(
+    'country-only and manual picker selections carry country currency',
+    () async {
+      final gateway = FakeGlobalTripGateway();
+      final container = ProviderContainer(
+        overrides: [
+          globalTripGatewayProvider.overrideWithValue(gateway),
+          currentWorkspaceViewerProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        globalCityPickerControllerProvider,
+        (_, __) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      final controller = container.read(
+        globalCityPickerControllerProvider.notifier,
+      );
+
+      await controller.initialize(const []);
+      controller.addCountryOnly(allowMultiple: true);
+      controller.addUnresolved('Lucerne', null, allowMultiple: true);
+
+      expect(
+        container
+            .read(globalCityPickerControllerProvider)
+            .selections
+            .map((selection) => selection.defaultCurrency),
+        ['CHF', 'CHF'],
+      );
+    },
+  );
+
+  test(
+    'new trip uses profile currency regardless of destination order',
+    () async {
+      final gateway = FakeGlobalTripGateway();
+      final container = ProviderContainer(
+        overrides: [
+          globalTripGatewayProvider.overrideWithValue(gateway),
+          currentWorkspaceViewerProvider.overrideWithValue(
+            const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
+          ),
+          profileViewModelProvider.overrideWith(_UsdProfileViewModel.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        globalTripCreateControllerProvider,
+        (_, __) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      final controller = container.read(
+        globalTripCreateControllerProvider.notifier,
+      );
+      const swiss = GlobalDestinationSelection.countryOnly(
+        countryIso2: 'CH',
+        countryName: 'Switzerland',
+        defaultCurrency: 'CHF',
+      );
+      const italian = GlobalDestinationSelection.countryOnly(
+        countryIso2: 'IT',
+        countryName: 'Italy',
+        defaultCurrency: 'EUR',
+      );
+
+      expect(
+        container.read(globalTripCreateControllerProvider).currency,
+        'USD',
+      );
+      controller.setDestinations([italian, swiss]);
+      expect(
+        container.read(globalTripCreateControllerProvider).currency,
+        'USD',
+      );
+      controller.setTitle('Europe');
+      controller.setDates(
+        DateTimeRangeValue(DateTime(2026, 6, 1), DateTime(2026, 6, 9)),
+      );
+      await controller.submit();
+
+      expect(gateway.createdCurrency, 'USD');
+    },
+  );
+
+  testWidgets('trip creation does not expose settlement currency', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          globalTripGatewayProvider.overrideWithValue(FakeGlobalTripGateway()),
+          currentWorkspaceViewerProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: const GlobalTripCreateScreen(),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('trip-currency')), findsNothing);
+    expect(find.textContaining('정산 기준 통화'), findsNothing);
+  });
 
   test('partial stop failure retries without creating another trip', () async {
     final gateway = FakeGlobalTripGateway()..failUpsertCallOnce = 2;
@@ -106,8 +361,22 @@ void main() {
     expect(first.when(success: (_) => false, failure: (_) => true), isTrue);
     var state = container.read(globalTripCreateControllerProvider);
     expect(state.createdTripId, 'trip-1');
+    expect(gateway.createdCurrency, 'KRW');
     expect(state.completedStopCount, 1);
     expect(state.pendingDestinationId, 'milan');
+
+    controller.setDestinations([
+      const GlobalDestinationSelection.countryOnly(
+        countryIso2: 'IT',
+        countryName: 'Italy',
+        defaultCurrency: 'EUR',
+      ),
+    ]);
+    expect(
+      container.read(globalTripCreateControllerProvider).currency,
+      'KRW',
+      reason: 'partial create retries must keep the creation inputs frozen',
+    );
 
     final second = await controller.submit();
     expect(second.when(success: (_) => true, failure: (_) => false), isTrue);
@@ -256,7 +525,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Switzerland'), findsOneWidget);
+      expect(find.text('스위스'), findsOneWidget);
       expect(find.text('Zurich'), findsOneWidget);
       expect(find.text('다녀옴 2회'), findsOneWidget);
       await tester.tap(find.text('Zurich'));
@@ -266,8 +535,33 @@ void main() {
     },
   );
 
+  testWidgets('global results label each city with its Korean country', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          globalTripGatewayProvider.overrideWithValue(FakeGlobalTripGateway()),
+          currentWorkspaceViewerProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: const GlobalCityPickerScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Milan');
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('전체 도시 검색 결과'), findsOneWidget);
+    expect(find.text('이탈리아 · IT'), findsOneWidget);
+  });
+
   testWidgets(
-    'route editor performs real nullable-date and timezone form save',
+    'route editor performs a bounded calendar and timezone form save',
     (tester) async {
       final gateway = FakeGlobalTripGateway();
       final selection = GlobalDestinationSelection.catalog(
@@ -291,6 +585,7 @@ void main() {
             currentWorkspaceViewerProvider.overrideWithValue(
               const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
             ),
+            currentUserTripWorkspaceProvider.overrideWith(_RouteWorkspace.new),
           ],
           child: MaterialApp(
             theme: lightTheme,
@@ -303,14 +598,24 @@ void main() {
 
       await tester.tap(find.byTooltip('구간 수정'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const Key('stop-start-date')),
-        '2026-06-04',
+      expect(find.byKey(const Key('stop-start-date')), findsNothing);
+      expect(find.byKey(const Key('stop-end-date')), findsNothing);
+      await tester.tap(find.byKey(const Key('stop-date-range')));
+      await tester.pumpAndSettle();
+
+      final dialog = tester.widget<DateRangePickerDialog>(
+        find.byType(DateRangePickerDialog),
       );
-      await tester.enterText(
-        find.byKey(const Key('stop-end-date')),
-        '2026-06-07',
-      );
+      expect(dialog.firstDate, DateTime(2026, 6, 3));
+      expect(dialog.lastDate, DateTime(2026, 6, 9));
+      expect(dialog.initialEntryMode, DatePickerEntryMode.calendarOnly);
+      await tester.tap(find.text('4'));
+      await tester.pump();
+      await tester.tap(find.text('7'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
       await tester.enterText(
         find.byKey(const Key('stop-timezone')),
         'Europe/Zurich',
@@ -319,6 +624,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('2026-06-04 - 2026-06-07'), findsOneWidget);
+      expect(gateway.stops.single.localStartDate, '2026-06-04');
+      expect(gateway.stops.single.localEndDate, '2026-06-07');
       expect(gateway.stops.single.timezone, 'Europe/Zurich');
     },
   );
@@ -378,6 +685,44 @@ void main() {
     );
   });
 }
+
+class _RouteWorkspace extends CurrentUserTripWorkspaceViewModel {
+  @override
+  TripWorkspaceState build(String tripId) =>
+      const TripWorkspaceState.success(_routeWorkspace);
+}
+
+class _UsdProfileViewModel extends ProfileViewModel {
+  @override
+  ProfileState build() => const ProfileState.success(
+    UserProfile(
+      id: 'user-1',
+      email: 'user@example.com',
+      name: 'User',
+      avatarUrl: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      baseCurrency: 'USD',
+    ),
+  );
+}
+
+const _routeWorkspace = TripWorkspace(
+  trip: Trip(
+    id: 'trip-1',
+    title: 'Alps',
+    startDate: '2026-06-03',
+    endDate: '2026-06-09',
+    description: '',
+    baseCurrency: 'CHF',
+  ),
+  members: [],
+  places: [],
+  schedules: [],
+  expenses: [],
+  photos: [],
+  scheduleVotes: [],
+  shoppingItems: [],
+);
 
 class _DeferredCountriesGateway extends FakeGlobalTripGateway {
   final started = Completer<void>();

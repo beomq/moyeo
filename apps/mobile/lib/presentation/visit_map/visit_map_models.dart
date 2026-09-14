@@ -50,7 +50,9 @@ class VisitMapState {
   String countryName(String iso2) {
     final normalized = iso2.toUpperCase();
     for (final country in countries) {
-      if (country.iso2.toUpperCase() == normalized) return country.nameEn;
+      if (country.iso2.toUpperCase() == normalized) {
+        return country.displayName;
+      }
     }
     return normalized;
   }

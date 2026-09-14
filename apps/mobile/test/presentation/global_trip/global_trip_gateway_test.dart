@@ -52,6 +52,42 @@ void main() {
       });
     },
   );
+
+  test('repository gateway sends local dates and preserves timezone', () async {
+    final transport = _RecordingClient();
+    final client = SupabaseClient(
+      'http://test.invalid',
+      'test-key',
+      accessToken: () async => 'test-token',
+      httpClient: transport,
+    );
+    addTearDown(client.dispose);
+    final gateway = RepositoryGlobalTripGateway(
+      destinations: DestinationRepository(client: client),
+      trips: TripRepository(client: client),
+    );
+
+    await gateway.upsertStop(
+      stopId: null,
+      tripId: 'trip-1',
+      destinationId: 'destination-1',
+      position: 1,
+      localStartDate: '2026-06-03',
+      localEndDate: '2026-06-07',
+      timezone: 'Europe/Zurich',
+    );
+
+    expect(jsonDecode(transport.body), {
+      'p_stop_id': null,
+      'p_trip_id': 'trip-1',
+      'p_destination_id': 'destination-1',
+      'p_position': 1,
+      'p_local_start_date': '2026-06-03',
+      'p_local_end_date': '2026-06-07',
+      'p_timezone': 'Europe/Zurich',
+      'p_visit_kind': 'visit',
+    });
+  });
 }
 
 class _RecordingClient extends http.BaseClient {

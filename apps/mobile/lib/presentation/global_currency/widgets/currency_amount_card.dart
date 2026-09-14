@@ -3,6 +3,7 @@ import 'package:moyeo/core/theme/app_component_themes.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
+import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
 class CurrencyAmountCard extends StatelessWidget {
@@ -18,6 +19,9 @@ class CurrencyAmountCard extends StatelessWidget {
     required this.fx,
     this.subtitle,
     this.onTap,
+    this.displayCurrency,
+    this.ratesBaseCurrency,
+    this.displayRates,
   });
 
   final String title;
@@ -30,10 +34,30 @@ class CurrencyAmountCard extends StatelessWidget {
   final FxSnapshot fx;
   final String? subtitle;
   final VoidCallback? onTap;
+  final String? displayCurrency;
+  final String? ratesBaseCurrency;
+  final Map<String, double>? displayRates;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final approximate =
+        displayCurrency == null
+            ? null
+            : baseCurrency == displayCurrency
+            ? ApproximateCurrencyDisplay.fromKnownMinor(
+              amountMinor: baseAmountMinor,
+              exponent: baseExponent,
+              currency: displayCurrency!,
+            )
+            : ApproximateCurrencyDisplay.resolve(
+              originalAmountMinor: originalAmountMinor,
+              originalExponent: originalExponent,
+              originalCurrency: originalCurrency,
+              displayCurrency: displayCurrency!,
+              ratesBaseCurrency: ratesBaseCurrency ?? displayCurrency!,
+              rates: displayRates,
+            );
     final content = Padding(
       padding: AppSpacing.all16,
       child: Column(
@@ -65,9 +89,14 @@ class CurrencyAmountCard extends StatelessWidget {
           ),
           Gaps.h4,
           Text(
-            formatMinorAmount(baseAmountMinor, baseCurrency, baseExponent),
+            approximate?.label ??
+                formatMinorAmount(baseAmountMinor, baseCurrency, baseExponent),
             style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.w700,
+              color:
+                  approximate != null && !approximate.isAvailable
+                      ? colors.warning
+                      : null,
             ),
           ),
           Gaps.h4,

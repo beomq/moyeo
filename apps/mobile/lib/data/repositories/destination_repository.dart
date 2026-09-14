@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
@@ -9,24 +11,22 @@ final class DestinationRepository {
 
   final SupabaseClient _client;
 
-  Future<Result<List<CountryOption>, Exception>> listCountries() =>
-      _capture(() async {
-        final response = await _client
-            .from('country_catalog')
-            .select('iso2,name_en,default_currency')
-            .order('name_en', ascending: true);
-        return response.map(CountryOption.fromJson).toList(growable: false);
-      });
+  Future<Result<List<CountryOption>, Exception>> listCountries() => _capture(
+    () async {
+      final response = await _client.rpc('list_curated_destination_countries');
+      return _mapList(response, CountryOption.fromJson);
+    },
+  );
 
   Future<Result<List<CatalogCity>, Exception>> browseCities({
-    required String countryIso2,
+    required String? countryIso2,
     String? query,
     int? afterPopulation,
     String? afterCityId,
     int limit = 30,
   }) => _capture(() async {
     final response = await _client.rpc(
-      'browse_destination_cities',
+      'browse_curated_destinations',
       params: {
         'p_country_iso2': countryIso2,
         'p_query': query,
@@ -121,8 +121,71 @@ final class DestinationRepository {
             .eq('trip_id', tripId)
             .order('position', ascending: true)
             .order('id', ascending: true);
-        return response.map(TripStop.fromJson).toList(growable: false);
+        final stops = response.map(TripStop.fromJson).toList(growable: false);
+        return _projectCuratedCityNames(stops);
       });
+
+  /// Projects current curated Korean names onto historical identity snapshots.
+  ///
+  /// A catalog result is authoritative only when its city ID exactly matches
+  /// the snapshot city ID. Missing and failed lookups retain the saved snapshot
+  /// label; this method never rewrites destination identities.
+  Future<List<TripStop>> _projectCuratedCityNames(List<TripStop> stops) async {
+    final cityIdsByCountry = <String, Set<String>>{};
+    for (final stop in stops) {
+      final destination = stop.destination;
+      final cityId = destination?.cityId;
+      if (destination != null && cityId != null) {
+        cityIdsByCountry
+            .putIfAbsent(destination.countryIso2, () => <String>{})
+            .add(cityId);
+      }
+    }
+
+    final namesByCityId = <String, String>{};
+    for (final entry in cityIdsByCountry.entries) {
+      final remaining = {...entry.value};
+      int? afterPopulation;
+      String? afterCityId;
+      while (remaining.isNotEmpty) {
+        final result = await browseCities(
+          countryIso2: entry.key,
+          afterPopulation: afterPopulation,
+          afterCityId: afterCityId,
+          limit: 50,
+        );
+        List<CatalogCity>? page;
+        result.when(
+          success: (cities) => page = cities,
+          failure: (error) {
+            developer.log(
+              'Keeping destination snapshot labels after a curated city lookup failed.',
+              name: 'DestinationRepository',
+              error: error,
+            );
+          },
+        );
+        if (page == null || page!.isEmpty) break;
+        for (final city in page!) {
+          if (remaining.remove(city.cityId)) {
+            namesByCityId[city.cityId] = city.name;
+          }
+        }
+        if (page!.length < 50) break;
+        final last = page!.last;
+        if (afterPopulation == last.nextAfterPopulation &&
+            afterCityId == last.nextAfterCityId) {
+          break;
+        }
+        afterPopulation = last.nextAfterPopulation;
+        afterCityId = last.nextAfterCityId;
+      }
+    }
+    if (namesByCityId.isEmpty) return stops;
+    return stops
+        .map((stop) => _withProjectedCityName(stop, namesByCityId))
+        .toList(growable: false);
+  }
 
   Future<Result<TripStop, Exception>> upsertStop({
     required String? stopId,
@@ -163,8 +226,55 @@ final class DestinationRepository {
 
   Future<Result<void, Exception>> deleteStop(String stopId) =>
       _capture(() async {
-        await _client.from('trip_stops').delete().eq('id', stopId);
+        await _client
+            .from('trip_stops')
+            .delete()
+            .eq('id', stopId)
+            .select('id')
+            .single();
       });
+}
+
+TripStop _withProjectedCityName(
+  TripStop stop,
+  Map<String, String> namesByCityId,
+) {
+  final destination = stop.destination;
+  final cityId = destination?.cityId;
+  final name = cityId == null ? null : namesByCityId[cityId];
+  if (destination == null || name == null || name == destination.cityName) {
+    return stop;
+  }
+  return TripStop(
+    id: stop.id,
+    tripId: stop.tripId,
+    destinationId: stop.destinationId,
+    position: stop.position,
+    localStartDate: stop.localStartDate,
+    localEndDate: stop.localEndDate,
+    timezone: stop.timezone,
+    visitKind: stop.visitKind,
+    createdBy: stop.createdBy,
+    createdAt: stop.createdAt,
+    updatedAt: stop.updatedAt,
+    destination: DestinationIdentity(
+      id: destination.id,
+      scope: destination.scope,
+      cityId: destination.cityId,
+      countryIso2: destination.countryIso2,
+      admin1Code: destination.admin1Code,
+      admin1Name: destination.admin1Name,
+      cityName: name,
+      latitude: destination.latitude,
+      longitude: destination.longitude,
+      timezone: destination.timezone,
+      resolutionSource: destination.resolutionSource,
+      providerPlaceId: destination.providerPlaceId,
+      rawLabel: destination.rawLabel,
+      confirmedBy: destination.confirmedBy,
+      confirmedAt: destination.confirmedAt,
+    ),
+  );
 }
 
 Future<Result<T, Exception>> _capture<T>(Future<T> Function() action) async {

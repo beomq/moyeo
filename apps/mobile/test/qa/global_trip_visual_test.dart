@@ -147,7 +147,7 @@ void main() {
     _Surface('manual_history', _history),
     _Surface('trip_history_confirmation', _confirmHistory),
     _Surface('manual_history_entry', _manual),
-    _Surface('manual_history_unknown', _manual, prepare: _prepareUnknown),
+    _Surface('manual_history_unknown', _manualUnknown),
     _Surface('manual_history_imported_readonly', _manualReadonly),
     _Surface('country_detail', _countryDetail),
     _Surface('share_country_only_privacy', _share, overrides: _shareOverrides),
@@ -380,6 +380,7 @@ Widget _route() => _scope([
   currentWorkspaceViewerProvider.overrideWithValue(
     const WorkspaceViewerIdentity(userId: 'owner', generation: 1),
   ),
+  currentUserTripWorkspaceProvider.overrideWith(_StaticWorkspace.new),
 ], const TripRouteEditorScreen(tripId: 'trip'));
 
 Widget _routeEmpty() => _scope([
@@ -461,7 +462,7 @@ Widget _attendanceScope(PartialAttendanceController Function() controller) =>
       currentWorkspaceViewerProvider.overrideWithValue(
         const WorkspaceViewerIdentity(userId: 'owner', generation: 1),
       ),
-      currentUserTripWorkspaceProvider.overrideWith(_StaticWorkspace.new),
+      currentUserTripWorkspaceProvider.overrideWith(_AttendanceWorkspace.new),
     ], const PartialAttendanceScreen(tripId: 'trip'));
 
 Widget _currencyComplete() => Scaffold(
@@ -653,6 +654,8 @@ Widget _historyScope(PersonalHistoryGateway gateway) => _scope([
 
 Widget _manual() =>
     _manualScope(const ManualVisitScreen(onPickDestinations: _pick));
+Widget _manualUnknown() =>
+    _manualScope(ManualVisitScreen(journey: _unknownJourney));
 Widget _manualReadonly() =>
     _manualScope(ManualVisitScreen(journey: _importedJourney));
 Widget _manualScope(Widget child) => _scope([
@@ -728,19 +731,29 @@ void _setTextWithoutFocus(WidgetTester tester, Finder field, String value) {
 Future<void> _prepareWishlist(WidgetTester tester) async {
   await tester.tap(find.text('Milan'));
   await tester.pump();
-  await tester.tap(find.text('관광'));
+  await _selectItineraryCategory(tester, '관광');
 }
 
 Future<void> _prepareWishlistEmpty(WidgetTester tester) async {
   await tester.tap(find.text('London'));
   await tester.pump();
-  await tester.tap(find.text('관광'));
+  await _selectItineraryCategory(tester, '관광');
 }
 
-Future<void> _prepareUnknown(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('visit-precision')));
+Future<void> _selectItineraryCategory(
+  WidgetTester tester,
+  String category,
+) async {
+  final screen = tester.widget<GlobalItineraryScreen>(
+    find.byType(GlobalItineraryScreen),
+  );
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(GlobalItineraryScreen)),
+  );
+  container
+      .read(globalItineraryControllerProvider(screen.tripId).notifier)
+      .selectCategory(category);
   await tester.pump();
-  await tester.tap(find.text('기간 기억 안 남').last);
 }
 
 Future<void> _openBaseCurrencyReview(WidgetTester tester) async {
@@ -1005,26 +1018,16 @@ class _AttendanceLoaded extends PartialAttendanceController {
   @override
   PartialAttendanceState build(String tripId) => PartialAttendanceState(
     stops: _stops,
-    schedules: _schedules,
-    selectedStopId: 'milan',
-    joinLocalDate: '2026-06-04',
-    joinLocalTime: '18:00',
-    leaveLocalDate: '2026-06-07',
-    leaveLocalTime: '09:15',
-    scheduleAttendance: {
-      for (final schedule in _schedules)
-        schedule.id: [
-          ScheduleAttendance(
-            scheduleId: schedule.id,
-            userId: 'owner',
-            status:
-                schedule.id == 'dinner' || schedule.id == 'duomo'
-                    ? 'attending'
-                    : 'declined',
-            updatedAt: 'now',
-          ),
-        ],
-    },
+    preference: const PersonalItineraryPreference(
+      tripId: 'trip',
+      userId: 'owner',
+      startDate: '2026-06-04',
+      endDate: '2026-06-07',
+      updatedAt: 'now',
+    ),
+    followsTrip: false,
+    startDate: '2026-06-04',
+    endDate: '2026-06-07',
   );
 }
 
@@ -1042,7 +1045,7 @@ class _AttendanceEmpty extends PartialAttendanceController {
 class _AttendanceError extends PartialAttendanceController {
   @override
   PartialAttendanceState build(String tripId) =>
-      const PartialAttendanceState(error: '참석 정보를 불러오지 못했어요.');
+      const PartialAttendanceState(error: '내 참여 날짜를 불러오지 못했어요.');
 }
 
 class _ShareLoaded extends VisitShareController {
@@ -1139,6 +1142,18 @@ class _StaticWorkspace extends CurrentUserTripWorkspaceViewModel {
       const TripWorkspaceState.success(_workspace);
 }
 
+class _AttendanceWorkspace extends CurrentUserTripWorkspaceViewModel {
+  @override
+  TripWorkspaceState build(String tripId) => TripWorkspaceState.success(
+    _workspace.copyWith(
+      members: const [
+        TripMember(id: 'owner', name: '민서', role: 'owner', status: 'accepted'),
+        TripMember(id: 'mate', name: '현우', role: 'editor', status: 'accepted'),
+      ],
+    ),
+  );
+}
+
 class _TripGateway implements GlobalTripGateway {
   _TripGateway({
     List<TripStop> stops = const [],
@@ -1154,13 +1169,14 @@ class _TripGateway implements GlobalTripGateway {
       const Result.success(_countries);
   @override
   Future<Result<List<CatalogCity>, Exception>> browseCities({
-    required String countryIso2,
+    required String? countryIso2,
     String? query,
     int? afterPopulation,
     String? afterCityId,
     int limit = 30,
   }) async {
     final values = switch (countryIso2) {
+      null => const [_zurich, _lucerne, _milan, _london],
       'CH' => const [_zurich, _lucerne],
       'IT' => const [_milan],
       'GB' => const [_london],
@@ -1491,6 +1507,15 @@ final _knownJourney = PersonalVisitJourney(
   createdAt: DateTime.utc(2024, 6),
   updatedAt: DateTime.utc(2024, 6),
 );
+final _unknownJourney = PersonalVisitJourney(
+  id: 'unknown',
+  sourceTripId: null,
+  title: null,
+  period: const PersonalVisitPeriod.unknown(),
+  isImported: false,
+  createdAt: DateTime.utc(2022),
+  updatedAt: DateTime.utc(2022),
+);
 final _importedJourney = PersonalVisitJourney(
   id: 'imported',
   sourceTripId: 'deleted-trip',
@@ -1582,6 +1607,7 @@ PersonalHistoryGateway _historyGateway({
 }) {
   final wait = Completer<Result<List<PersonalVisitJourney>, Exception>>();
   return PersonalHistoryGateway(
+    listQuickCityVisits: () async => const Result.success([]),
     listJourneys:
         () =>
             pending
@@ -1601,6 +1627,22 @@ PersonalHistoryGateway _historyGateway({
               ? [_visitDestinations.first]
               : _visitDestinations.skip(1).toList(),
         ),
+    addQuickCityVisits:
+        ({required rows, required idempotencyKey}) async =>
+            const Result.success([]),
+    setQuickCityVisitCount:
+        ({required cityId, required count, required idempotencyKey}) async =>
+            const Result.success(true),
+    convertQuickCityVisit:
+        ({
+          required cityId,
+          required title,
+          required period,
+          required idempotencyKey,
+        }) async => const Result.success('converted'),
+    createDetailedVisitsBulk:
+        ({required rows, required idempotencyKey}) async =>
+            const Result.success(['detailed']),
     createManualVisit:
         ({
           required title,

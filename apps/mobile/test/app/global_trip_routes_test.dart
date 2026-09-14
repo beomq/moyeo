@@ -6,20 +6,26 @@ import 'package:moyeo/app/global_trip_routes.dart';
 void main() {
   test('global feature routes match their intended screens and identities', () {
     // Given the same root and workspace composition used by the application.
-    final router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, _) => const SizedBox.shrink()),
-      ...globalTripRoutes(),
-      GoRoute(
-        path: '/trips/:tripId',
-        builder: (_, _) => const SizedBox.shrink(),
-        routes: tripGlobalFeatureRoutes(),
-      ),
-    ]);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const SizedBox.shrink()),
+        ...globalTripRoutes(),
+        GoRoute(
+          path: '/trips/:tripId',
+          builder: (_, _) => const SizedBox.shrink(),
+          routes: tripGlobalFeatureRoutes(),
+        ),
+      ],
+    );
     addTearDown(router.dispose);
     final expected = {
       '/global-trips/new': 'global-trip-create',
       '/visits': 'personal-history',
-      '/visits/new': 'manual-visit-create',
+      '/visits/new': 'past-travel-mode',
+      '/visits/new/quick': 'quick-visit-create',
+      '/visits/new/detailed': 'detailed-visit-bulk-create',
+      '/visits/quick/city-1': 'quick-visit-edit',
+      '/visits/quick/city-1/date': 'quick-visit-convert',
       '/visits/edit/journey-1': 'manual-visit-edit',
       '/visits/map': 'personal-visit-map',
       '/visits/country/CH': 'personal-visit-country',
@@ -45,6 +51,9 @@ void main() {
       }
       if (entry.key.contains('/journey-1')) {
         expect(match.pathParameters['journeyId'], 'journey-1');
+      }
+      if (entry.key.contains('/city-1')) {
+        expect(match.pathParameters['cityId'], 'city-1');
       }
     }
   });

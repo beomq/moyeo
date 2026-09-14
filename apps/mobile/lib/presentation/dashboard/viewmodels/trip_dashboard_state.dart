@@ -1,14 +1,23 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'daily_weather.dart';
+import 'trip_weather_provider.dart';
 
 part 'trip_dashboard_state.freezed.dart';
 
 @freezed
 abstract class TripDashboardState with _$TripDashboardState {
   const factory TripDashboardState({
-    @Default("가고시마") String cityName,
-    @Default("일본") String countryName,
-    @Default("JPY") String targetCurrency,
+    @Default('') String cityName,
+    @Default('') String countryName,
+    @Default([]) List<WeatherStopOption> weatherStops,
+    @Default({}) Map<String, StopWeatherForecast> weatherForecasts,
+    String? selectedWeatherStopId,
+    String? weatherUnavailableReason,
+    @Default('') String sourceCurrency,
+    @Default('') String targetCurrency,
+    @Default([]) List<String> destinationCurrencies,
+    @Default(true) bool destinationCurrenciesLoading,
+    String? destinationCurrenciesError,
     @Default(true) bool weatherLoading,
     @Default(true) bool ratesLoading,
     @Default([]) List<DailyWeather> dailyWeather,

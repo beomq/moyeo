@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 
 class ScheduleHeader extends StatelessWidget {
-  final bool isViewer;
-  final VoidCallback onOpenReorder;
-  final VoidCallback? onOpenGlobal;
-
   const ScheduleHeader({
     super.key,
     required this.isViewer,
     required this.onOpenReorder,
-    this.onOpenGlobal,
+    this.onManageTrip,
+    this.onManageParticipation,
   });
+
+  final bool isViewer;
+  final VoidCallback onOpenReorder;
+  final VoidCallback? onManageTrip;
+  final VoidCallback? onManageParticipation;
 
   @override
   Widget build(BuildContext context) {
@@ -36,24 +38,30 @@ class ScheduleHeader extends StatelessWidget {
               ),
             ),
           ),
-          if (onOpenGlobal != null) ...[
+          if (onManageTrip != null) ...[
             TextButton.icon(
-              onPressed: onOpenGlobal,
-              icon: const Icon(Icons.public, size: 18),
-              label: const Text('전체 여정'),
+              key: const Key('schedule-trip-management'),
+              onPressed: onManageTrip,
+              icon: const Icon(Icons.tune, size: 18),
+              label: const Text('여행 관리'),
+            ),
+            Gaps.w4,
+          ] else if (onManageParticipation != null) ...[
+            TextButton.icon(
+              key: const Key('schedule-personal-dates'),
+              onPressed: onManageParticipation,
+              icon: const Icon(Icons.person_outline, size: 18),
+              label: const Text('내 참여 날짜'),
             ),
             Gaps.w4,
           ],
-          if (!isViewer) ...[
+          if (!isViewer)
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onOpenReorder,
               child: Container(
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s12,
-                  vertical: AppSpacing.s8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
                 decoration: BoxDecoration(
                   color: isDark ? colors.border : colors.primaryLight,
                   borderRadius: AppDecorations.borderMedium,
@@ -68,8 +76,51 @@ class ScheduleHeader extends StatelessWidget {
                 ),
               ),
             ),
-          ],
         ],
+      ),
+    );
+  }
+}
+
+class ScheduleViewToggle extends StatelessWidget {
+  const ScheduleViewToggle({
+    super.key,
+    required this.showCityView,
+    required this.onChanged,
+  });
+
+  final bool showCityView;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: context.colors.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16,
+          0,
+          AppSpacing.s16,
+          AppSpacing.s8,
+        ),
+        child: SegmentedButton<bool>(
+          key: const Key('schedule-view-toggle'),
+          segments: const [
+            ButtonSegment(
+              value: false,
+              label: Text('날짜별 보기'),
+              icon: Icon(Icons.calendar_view_day_outlined),
+            ),
+            ButtonSegment(
+              value: true,
+              label: Text('도시별 보기'),
+              icon: Icon(Icons.location_city_outlined),
+            ),
+          ],
+          selected: {showCityView},
+          showSelectedIcon: false,
+          onSelectionChanged: (selection) => onChanged(selection.single),
+        ),
       ),
     );
   }

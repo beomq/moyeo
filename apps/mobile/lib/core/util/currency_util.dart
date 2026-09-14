@@ -29,18 +29,62 @@ class CurrencyUtil {
     return 1 / r;
   }
 
-  /// target 통화 금액을 base 통화로 환산. 환율 없으면 원금액 그대로 반환.
-  static double convertToBase({
+  /// A rate table uses [ratesBaseCurrency] as its common base and stores
+  /// `1 ratesBaseCurrency = rates[currency] currency`.
+  static double? tryConvert({
+    required double amount,
+    required String fromCurrency,
+    required String toCurrency,
+    required String ratesBaseCurrency,
+    required Map<String, double>? rates,
+  }) {
+    if (fromCurrency == toCurrency) return amount;
+    final fromRate =
+        fromCurrency == ratesBaseCurrency ? 1.0 : rates?[fromCurrency];
+    final toRate = toCurrency == ratesBaseCurrency ? 1.0 : rates?[toCurrency];
+    if (fromRate == null ||
+        toRate == null ||
+        !fromRate.isFinite ||
+        !toRate.isFinite ||
+        fromRate <= 0 ||
+        toRate <= 0) {
+      return null;
+    }
+    final converted = amount * toRate / fromRate;
+    return converted.isFinite ? converted : null;
+  }
+
+  /// target 통화 금액을 base 통화로 환산. 환율이 없거나 유효하지 않으면 null.
+  static double? tryConvertToBase({
     required double amount,
     required String fromCurrency,
     required String base,
     required Map<String, double>? rates,
   }) {
-    if (fromCurrency == base) return amount;
-    final r = rates?[fromCurrency];
-    if (r == null || r == 0) return amount;
-    return amount / r;
+    return tryConvert(
+      amount: amount,
+      fromCurrency: fromCurrency,
+      toCurrency: base,
+      ratesBaseCurrency: base,
+      rates: rates,
+    );
   }
+
+  /// Legacy conversion contract. New display code must use
+  /// [tryConvertToBase] so missing FX is never presented as a rate of 1.
+  static double convertToBase({
+    required double amount,
+    required String fromCurrency,
+    required String base,
+    required Map<String, double>? rates,
+  }) =>
+      tryConvertToBase(
+        amount: amount,
+        fromCurrency: fromCurrency,
+        base: base,
+        rates: rates,
+      ) ??
+      amount;
 
   /// "1 JPY = 9.8 ₩" 또는 소액 통화는 "100 JPY = 980 ₩" 형식의 환율 표시 문자열.
   /// 1 target 의 base 환산값이 10 미만이면 100단위(엔·동 등 관례)로 표기한다.
@@ -60,6 +104,9 @@ class CurrencyUtil {
     final converted = perUnit * (use100 ? 100 : 1);
     return '$unitLabel $target = ${formatAmount(converted, base)}';
   }
+
+  static String formatAmountWithCode(double amount, String currency) =>
+      '$currency ${formatAmount(amount, currency)}';
 
   /// 천 단위 콤마 + 통화 기호. base가 KRW/JPY면 정수, 그 외엔 소수 2자리.
   static String formatAmount(double amount, String currency) {

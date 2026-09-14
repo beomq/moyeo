@@ -19,7 +19,17 @@ final _privateConstructorUsedError = UnsupportedError(
 mixin _$TripDashboardState {
   String get cityName => throw _privateConstructorUsedError;
   String get countryName => throw _privateConstructorUsedError;
+  List<WeatherStopOption> get weatherStops =>
+      throw _privateConstructorUsedError;
+  Map<String, StopWeatherForecast> get weatherForecasts =>
+      throw _privateConstructorUsedError;
+  String? get selectedWeatherStopId => throw _privateConstructorUsedError;
+  String? get weatherUnavailableReason => throw _privateConstructorUsedError;
+  String get sourceCurrency => throw _privateConstructorUsedError;
   String get targetCurrency => throw _privateConstructorUsedError;
+  List<String> get destinationCurrencies => throw _privateConstructorUsedError;
+  bool get destinationCurrenciesLoading => throw _privateConstructorUsedError;
+  String? get destinationCurrenciesError => throw _privateConstructorUsedError;
   bool get weatherLoading => throw _privateConstructorUsedError;
   bool get ratesLoading => throw _privateConstructorUsedError;
   List<DailyWeather> get dailyWeather => throw _privateConstructorUsedError;
@@ -51,7 +61,15 @@ abstract class $TripDashboardStateCopyWith<$Res> {
   $Res call({
     String cityName,
     String countryName,
+    List<WeatherStopOption> weatherStops,
+    Map<String, StopWeatherForecast> weatherForecasts,
+    String? selectedWeatherStopId,
+    String? weatherUnavailableReason,
+    String sourceCurrency,
     String targetCurrency,
+    List<String> destinationCurrencies,
+    bool destinationCurrenciesLoading,
+    String? destinationCurrenciesError,
     bool weatherLoading,
     bool ratesLoading,
     List<DailyWeather> dailyWeather,
@@ -82,7 +100,15 @@ class _$TripDashboardStateCopyWithImpl<$Res, $Val extends TripDashboardState>
   $Res call({
     Object? cityName = null,
     Object? countryName = null,
+    Object? weatherStops = null,
+    Object? weatherForecasts = null,
+    Object? selectedWeatherStopId = freezed,
+    Object? weatherUnavailableReason = freezed,
+    Object? sourceCurrency = null,
     Object? targetCurrency = null,
+    Object? destinationCurrencies = null,
+    Object? destinationCurrenciesLoading = null,
+    Object? destinationCurrenciesError = freezed,
     Object? weatherLoading = null,
     Object? ratesLoading = null,
     Object? dailyWeather = null,
@@ -106,11 +132,51 @@ class _$TripDashboardStateCopyWithImpl<$Res, $Val extends TripDashboardState>
                     ? _value.countryName
                     : countryName // ignore: cast_nullable_to_non_nullable
                         as String,
+            weatherStops:
+                null == weatherStops
+                    ? _value.weatherStops
+                    : weatherStops // ignore: cast_nullable_to_non_nullable
+                        as List<WeatherStopOption>,
+            weatherForecasts:
+                null == weatherForecasts
+                    ? _value.weatherForecasts
+                    : weatherForecasts // ignore: cast_nullable_to_non_nullable
+                        as Map<String, StopWeatherForecast>,
+            selectedWeatherStopId:
+                freezed == selectedWeatherStopId
+                    ? _value.selectedWeatherStopId
+                    : selectedWeatherStopId // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            weatherUnavailableReason:
+                freezed == weatherUnavailableReason
+                    ? _value.weatherUnavailableReason
+                    : weatherUnavailableReason // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            sourceCurrency:
+                null == sourceCurrency
+                    ? _value.sourceCurrency
+                    : sourceCurrency // ignore: cast_nullable_to_non_nullable
+                        as String,
             targetCurrency:
                 null == targetCurrency
                     ? _value.targetCurrency
                     : targetCurrency // ignore: cast_nullable_to_non_nullable
                         as String,
+            destinationCurrencies:
+                null == destinationCurrencies
+                    ? _value.destinationCurrencies
+                    : destinationCurrencies // ignore: cast_nullable_to_non_nullable
+                        as List<String>,
+            destinationCurrenciesLoading:
+                null == destinationCurrenciesLoading
+                    ? _value.destinationCurrenciesLoading
+                    : destinationCurrenciesLoading // ignore: cast_nullable_to_non_nullable
+                        as bool,
+            destinationCurrenciesError:
+                freezed == destinationCurrenciesError
+                    ? _value.destinationCurrenciesError
+                    : destinationCurrenciesError // ignore: cast_nullable_to_non_nullable
+                        as String?,
             weatherLoading:
                 null == weatherLoading
                     ? _value.weatherLoading
@@ -179,7 +245,15 @@ abstract class _$$TripDashboardStateImplCopyWith<$Res>
   $Res call({
     String cityName,
     String countryName,
+    List<WeatherStopOption> weatherStops,
+    Map<String, StopWeatherForecast> weatherForecasts,
+    String? selectedWeatherStopId,
+    String? weatherUnavailableReason,
+    String sourceCurrency,
     String targetCurrency,
+    List<String> destinationCurrencies,
+    bool destinationCurrenciesLoading,
+    String? destinationCurrenciesError,
     bool weatherLoading,
     bool ratesLoading,
     List<DailyWeather> dailyWeather,
@@ -209,7 +283,15 @@ class __$$TripDashboardStateImplCopyWithImpl<$Res>
   $Res call({
     Object? cityName = null,
     Object? countryName = null,
+    Object? weatherStops = null,
+    Object? weatherForecasts = null,
+    Object? selectedWeatherStopId = freezed,
+    Object? weatherUnavailableReason = freezed,
+    Object? sourceCurrency = null,
     Object? targetCurrency = null,
+    Object? destinationCurrencies = null,
+    Object? destinationCurrenciesLoading = null,
+    Object? destinationCurrenciesError = freezed,
     Object? weatherLoading = null,
     Object? ratesLoading = null,
     Object? dailyWeather = null,
@@ -233,11 +315,51 @@ class __$$TripDashboardStateImplCopyWithImpl<$Res>
                 ? _value.countryName
                 : countryName // ignore: cast_nullable_to_non_nullable
                     as String,
+        weatherStops:
+            null == weatherStops
+                ? _value._weatherStops
+                : weatherStops // ignore: cast_nullable_to_non_nullable
+                    as List<WeatherStopOption>,
+        weatherForecasts:
+            null == weatherForecasts
+                ? _value._weatherForecasts
+                : weatherForecasts // ignore: cast_nullable_to_non_nullable
+                    as Map<String, StopWeatherForecast>,
+        selectedWeatherStopId:
+            freezed == selectedWeatherStopId
+                ? _value.selectedWeatherStopId
+                : selectedWeatherStopId // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        weatherUnavailableReason:
+            freezed == weatherUnavailableReason
+                ? _value.weatherUnavailableReason
+                : weatherUnavailableReason // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        sourceCurrency:
+            null == sourceCurrency
+                ? _value.sourceCurrency
+                : sourceCurrency // ignore: cast_nullable_to_non_nullable
+                    as String,
         targetCurrency:
             null == targetCurrency
                 ? _value.targetCurrency
                 : targetCurrency // ignore: cast_nullable_to_non_nullable
                     as String,
+        destinationCurrencies:
+            null == destinationCurrencies
+                ? _value._destinationCurrencies
+                : destinationCurrencies // ignore: cast_nullable_to_non_nullable
+                    as List<String>,
+        destinationCurrenciesLoading:
+            null == destinationCurrenciesLoading
+                ? _value.destinationCurrenciesLoading
+                : destinationCurrenciesLoading // ignore: cast_nullable_to_non_nullable
+                    as bool,
+        destinationCurrenciesError:
+            freezed == destinationCurrenciesError
+                ? _value.destinationCurrenciesError
+                : destinationCurrenciesError // ignore: cast_nullable_to_non_nullable
+                    as String?,
         weatherLoading:
             null == weatherLoading
                 ? _value.weatherLoading
@@ -297,9 +419,17 @@ class __$$TripDashboardStateImplCopyWithImpl<$Res>
 
 class _$TripDashboardStateImpl implements _TripDashboardState {
   const _$TripDashboardStateImpl({
-    this.cityName = "가고시마",
-    this.countryName = "일본",
-    this.targetCurrency = "JPY",
+    this.cityName = '',
+    this.countryName = '',
+    final List<WeatherStopOption> weatherStops = const [],
+    final Map<String, StopWeatherForecast> weatherForecasts = const {},
+    this.selectedWeatherStopId,
+    this.weatherUnavailableReason,
+    this.sourceCurrency = '',
+    this.targetCurrency = '',
+    final List<String> destinationCurrencies = const [],
+    this.destinationCurrenciesLoading = true,
+    this.destinationCurrenciesError,
     this.weatherLoading = true,
     this.ratesLoading = true,
     final List<DailyWeather> dailyWeather = const [],
@@ -310,7 +440,10 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
     this.userBaseCurrency = 'KRW',
     final Map<String, double>? rates,
     this.errorMessage,
-  }) : _dailyWeather = dailyWeather,
+  }) : _weatherStops = weatherStops,
+       _weatherForecasts = weatherForecasts,
+       _destinationCurrencies = destinationCurrencies,
+       _dailyWeather = dailyWeather,
        _rates = rates;
 
   @override
@@ -319,9 +452,49 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
   @override
   @JsonKey()
   final String countryName;
+  final List<WeatherStopOption> _weatherStops;
+  @override
+  @JsonKey()
+  List<WeatherStopOption> get weatherStops {
+    if (_weatherStops is EqualUnmodifiableListView) return _weatherStops;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_weatherStops);
+  }
+
+  final Map<String, StopWeatherForecast> _weatherForecasts;
+  @override
+  @JsonKey()
+  Map<String, StopWeatherForecast> get weatherForecasts {
+    if (_weatherForecasts is EqualUnmodifiableMapView) return _weatherForecasts;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(_weatherForecasts);
+  }
+
+  @override
+  final String? selectedWeatherStopId;
+  @override
+  final String? weatherUnavailableReason;
+  @override
+  @JsonKey()
+  final String sourceCurrency;
   @override
   @JsonKey()
   final String targetCurrency;
+  final List<String> _destinationCurrencies;
+  @override
+  @JsonKey()
+  List<String> get destinationCurrencies {
+    if (_destinationCurrencies is EqualUnmodifiableListView)
+      return _destinationCurrencies;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_destinationCurrencies);
+  }
+
+  @override
+  @JsonKey()
+  final bool destinationCurrenciesLoading;
+  @override
+  final String? destinationCurrenciesError;
   @override
   @JsonKey()
   final bool weatherLoading;
@@ -367,7 +540,7 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
 
   @override
   String toString() {
-    return 'TripDashboardState(cityName: $cityName, countryName: $countryName, targetCurrency: $targetCurrency, weatherLoading: $weatherLoading, ratesLoading: $ratesLoading, dailyWeather: $dailyWeather, currentTemp: $currentTemp, currentWeatherCode: $currentWeatherCode, tomorrowWeatherCode: $tomorrowWeatherCode, exchangeRate: $exchangeRate, userBaseCurrency: $userBaseCurrency, rates: $rates, errorMessage: $errorMessage)';
+    return 'TripDashboardState(cityName: $cityName, countryName: $countryName, weatherStops: $weatherStops, weatherForecasts: $weatherForecasts, selectedWeatherStopId: $selectedWeatherStopId, weatherUnavailableReason: $weatherUnavailableReason, sourceCurrency: $sourceCurrency, targetCurrency: $targetCurrency, destinationCurrencies: $destinationCurrencies, destinationCurrenciesLoading: $destinationCurrenciesLoading, destinationCurrenciesError: $destinationCurrenciesError, weatherLoading: $weatherLoading, ratesLoading: $ratesLoading, dailyWeather: $dailyWeather, currentTemp: $currentTemp, currentWeatherCode: $currentWeatherCode, tomorrowWeatherCode: $tomorrowWeatherCode, exchangeRate: $exchangeRate, userBaseCurrency: $userBaseCurrency, rates: $rates, errorMessage: $errorMessage)';
   }
 
   @override
@@ -379,8 +552,41 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
                 other.cityName == cityName) &&
             (identical(other.countryName, countryName) ||
                 other.countryName == countryName) &&
+            const DeepCollectionEquality().equals(
+              other._weatherStops,
+              _weatherStops,
+            ) &&
+            const DeepCollectionEquality().equals(
+              other._weatherForecasts,
+              _weatherForecasts,
+            ) &&
+            (identical(other.selectedWeatherStopId, selectedWeatherStopId) ||
+                other.selectedWeatherStopId == selectedWeatherStopId) &&
+            (identical(
+                  other.weatherUnavailableReason,
+                  weatherUnavailableReason,
+                ) ||
+                other.weatherUnavailableReason == weatherUnavailableReason) &&
+            (identical(other.sourceCurrency, sourceCurrency) ||
+                other.sourceCurrency == sourceCurrency) &&
             (identical(other.targetCurrency, targetCurrency) ||
                 other.targetCurrency == targetCurrency) &&
+            const DeepCollectionEquality().equals(
+              other._destinationCurrencies,
+              _destinationCurrencies,
+            ) &&
+            (identical(
+                  other.destinationCurrenciesLoading,
+                  destinationCurrenciesLoading,
+                ) ||
+                other.destinationCurrenciesLoading ==
+                    destinationCurrenciesLoading) &&
+            (identical(
+                  other.destinationCurrenciesError,
+                  destinationCurrenciesError,
+                ) ||
+                other.destinationCurrenciesError ==
+                    destinationCurrenciesError) &&
             (identical(other.weatherLoading, weatherLoading) ||
                 other.weatherLoading == weatherLoading) &&
             (identical(other.ratesLoading, ratesLoading) ||
@@ -405,11 +611,19 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     cityName,
     countryName,
+    const DeepCollectionEquality().hash(_weatherStops),
+    const DeepCollectionEquality().hash(_weatherForecasts),
+    selectedWeatherStopId,
+    weatherUnavailableReason,
+    sourceCurrency,
     targetCurrency,
+    const DeepCollectionEquality().hash(_destinationCurrencies),
+    destinationCurrenciesLoading,
+    destinationCurrenciesError,
     weatherLoading,
     ratesLoading,
     const DeepCollectionEquality().hash(_dailyWeather),
@@ -420,7 +634,7 @@ class _$TripDashboardStateImpl implements _TripDashboardState {
     userBaseCurrency,
     const DeepCollectionEquality().hash(_rates),
     errorMessage,
-  );
+  ]);
 
   /// Create a copy of TripDashboardState
   /// with the given fields replaced by the non-null parameter values.
@@ -438,7 +652,15 @@ abstract class _TripDashboardState implements TripDashboardState {
   const factory _TripDashboardState({
     final String cityName,
     final String countryName,
+    final List<WeatherStopOption> weatherStops,
+    final Map<String, StopWeatherForecast> weatherForecasts,
+    final String? selectedWeatherStopId,
+    final String? weatherUnavailableReason,
+    final String sourceCurrency,
     final String targetCurrency,
+    final List<String> destinationCurrencies,
+    final bool destinationCurrenciesLoading,
+    final String? destinationCurrenciesError,
     final bool weatherLoading,
     final bool ratesLoading,
     final List<DailyWeather> dailyWeather,
@@ -456,7 +678,23 @@ abstract class _TripDashboardState implements TripDashboardState {
   @override
   String get countryName;
   @override
+  List<WeatherStopOption> get weatherStops;
+  @override
+  Map<String, StopWeatherForecast> get weatherForecasts;
+  @override
+  String? get selectedWeatherStopId;
+  @override
+  String? get weatherUnavailableReason;
+  @override
+  String get sourceCurrency;
+  @override
   String get targetCurrency;
+  @override
+  List<String> get destinationCurrencies;
+  @override
+  bool get destinationCurrenciesLoading;
+  @override
+  String? get destinationCurrenciesError;
   @override
   bool get weatherLoading;
   @override

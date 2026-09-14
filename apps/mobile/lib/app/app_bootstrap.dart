@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -62,13 +63,17 @@ final class BootstrapFailure extends BootstrapResult {
 /// Flutter renders anything.
 Future<BootstrapResult> bootstrapApp({
   ClientConfig? config,
+  bool localPreview = false,
   BootstrapInitializers initializers = const BootstrapInitializers(),
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final resolvedConfig = config ?? const ClientConfig.fromEnvironment();
   try {
-    final validatedConfig = resolvedConfig.validated();
+    final validatedConfig =
+        localPreview
+            ? resolvedConfig.validatedForLocalPreview(isDebugBuild: kDebugMode)
+            : resolvedConfig.validated();
     await initializers.initializeSupabase(
       url: validatedConfig.supabaseUrl,
       publishableKey: validatedConfig.supabasePublishableKey,

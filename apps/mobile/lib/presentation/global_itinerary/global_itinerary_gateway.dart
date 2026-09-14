@@ -16,6 +16,8 @@ final class GlobalItineraryGateway {
     required this.createPlace,
     required this.saveScheduleContext,
     required this.searchGooglePlaces,
+    this.getMyPersonalItinerary,
+    this.setMyPersonalItinerary,
     required this.listStopAttendance,
     required this.setMyStopAttendance,
     required this.listScheduleAttendance,
@@ -80,6 +82,16 @@ final class GlobalItineraryGateway {
     required GoogleSearchContext context,
   })
   searchGooglePlaces;
+  final Future<Result<PersonalItineraryPreference?, Exception>> Function(
+    String tripId,
+  )?
+  getMyPersonalItinerary;
+  final Future<Result<PersonalItineraryPreference, Exception>> Function({
+    required String tripId,
+    required String? startDate,
+    required String? endDate,
+  })?
+  setMyPersonalItinerary;
   final Future<Result<List<StopAttendance>, Exception>> Function(String stopId)
   listStopAttendance;
   final Future<Result<StopAttendance, Exception>> Function({
@@ -113,6 +125,8 @@ final globalItineraryGatewayProvider = Provider<GlobalItineraryGateway>((ref) {
     createPlace: itinerary.createPlace,
     saveScheduleContext: itinerary.saveScheduleContext,
     searchGooglePlaces: itinerary.searchGooglePlaces,
+    getMyPersonalItinerary: itinerary.getMyPersonalItinerary,
+    setMyPersonalItinerary: itinerary.setMyPersonalItinerary,
     listStopAttendance: itinerary.listStopAttendance,
     setMyStopAttendance: itinerary.setMyStopAttendance,
     listScheduleAttendance: itinerary.listScheduleAttendance,

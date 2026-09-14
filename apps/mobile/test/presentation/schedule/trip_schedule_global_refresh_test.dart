@@ -12,7 +12,9 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_weather_provider.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
@@ -46,6 +48,12 @@ void main() {
               _RefreshingWorkspaceViewModel.new,
             ),
             globalItineraryGatewayProvider.overrideWithValue(gateway),
+            scheduleSetupControllerProvider.overrideWith(
+              _CompleteScheduleSetup.new,
+            ),
+            stopWeatherForecastLoaderProvider.overrideWithValue(
+              (_, __) async => StopWeatherForecast.unavailable('test'),
+            ),
           ],
           child: MaterialApp(
             theme: lightTheme,
@@ -56,7 +64,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('박물관'), findsOneWidget);
-      await tester.tap(find.text('전체 여정'));
+      await tester.tap(find.text('도시별 보기'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('일정 편집'));
       await tester.pumpAndSettle();
@@ -70,7 +78,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_freshWorkspace.schedules.single.localStartDate, '2026-06-05');
 
-      await tester.tap(find.byTooltip('일별 일정으로 돌아가기'));
+      await tester.tap(find.text('날짜별 보기'));
       await tester.pumpAndSettle();
 
       expect(_workspaceLoadCount, 1);
@@ -85,55 +93,37 @@ void main() {
     },
   );
 
-  testWidgets('pending return disables duplicate refresh and shows progress', (
-    tester,
-  ) async {
-    final refresh = Completer<Result<TripWorkspace, Exception>>();
-    _workspaceLoader = () => refresh.future;
-    await _pumpTab(tester);
-    await tester.tap(find.text('전체 여정'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'same-page view toggle retains the selected day while refreshing',
+    (tester) async {
+      final refresh = Completer<Result<TripWorkspace, Exception>>();
+      _workspaceLoader = () => refresh.future;
+      await _pumpTab(tester);
 
-    await tester.tap(find.byTooltip('일별 일정으로 돌아가기'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('일별 일정으로 돌아가기'));
-    await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ScheduleDateSelector),
+          matching: find.text('5'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('도시별 보기'));
+      await tester.pump();
 
-    expect(_workspaceLoadCount, 1);
-    expect(
-      find.byKey(const Key('return-to-day-schedule-progress')),
-      findsOneWidget,
-    );
-    expect(find.text('여행 전체 흐름'), findsOneWidget);
+      expect(find.text('여행 전체 흐름'), findsOneWidget);
+      expect(find.byTooltip('일별 일정으로 돌아가기'), findsNothing);
+      expect(find.text('날짜별 보기'), findsOneWidget);
 
-    refresh.complete(Result.success(_freshWorkspace));
-    await tester.pumpAndSettle();
-    expect(find.text('시간별 타임라인'), findsOneWidget);
-  });
+      await tester.tap(find.text('날짜별 보기'));
+      await tester.pump();
+      expect(_workspaceLoadCount, 1);
+      expect(find.text('5'), findsWidgets);
+      expect(find.text('도시별 보기'), findsOneWidget);
 
-  testWidgets('failed return stays global and exposes a retry', (tester) async {
-    final refresh = Completer<Result<TripWorkspace, Exception>>();
-    _workspaceLoader = () => refresh.future;
-    await _pumpTab(tester);
-    await tester.tap(find.text('전체 여정'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('일별 일정으로 돌아가기'));
-    await tester.pump();
-    refresh.complete(Result.failure(Exception('offline')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('여행 전체 흐름'), findsOneWidget);
-    expect(find.text('일별 일정을 새로고침하지 못했습니다.'), findsOneWidget);
-    expect(find.text('다시 시도'), findsOneWidget);
-
-    _workspaceLoader = () async => Result.success(_freshWorkspace);
-    await tester.tap(find.text('다시 시도'));
-    await tester.pumpAndSettle();
-
-    expect(_workspaceLoadCount, 2);
-    expect(find.text('시간별 타임라인'), findsOneWidget);
-  });
+      refresh.complete(Result.success(_freshWorkspace));
+      await tester.pumpAndSettle();
+    },
+  );
 }
 
 Future<void> _pumpTab(WidgetTester tester) async {
@@ -146,6 +136,12 @@ Future<void> _pumpTab(WidgetTester tester) async {
         ),
         globalItineraryGatewayProvider.overrideWithValue(
           _itineraryGateway(onSave: (_) {}),
+        ),
+        scheduleSetupControllerProvider.overrideWith(
+          _CompleteScheduleSetup.new,
+        ),
+        stopWeatherForecastLoaderProvider.overrideWithValue(
+          (_, __) async => StopWeatherForecast.unavailable('test'),
         ),
       ],
       child: MaterialApp(
@@ -162,6 +158,14 @@ Future<void> _pumpTab(WidgetTester tester) async {
 var _workspaceLoadCount = 0;
 late TripWorkspace _freshWorkspace;
 late Future<Result<TripWorkspace, Exception>> Function() _workspaceLoader;
+
+class _CompleteScheduleSetup extends ScheduleSetupController {
+  @override
+  ScheduleSetupState build(String tripId) => const ScheduleSetupState(
+    cityPeriodComplete: true,
+    personalComplete: true,
+  );
+}
 
 class _RefreshingWorkspaceViewModel extends CurrentUserTripWorkspaceViewModel {
   @override

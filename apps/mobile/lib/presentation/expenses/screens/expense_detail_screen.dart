@@ -12,12 +12,14 @@ import 'package:moyeo/core/util/settlement_helper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/currency_provider.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_detail_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_member_card.dart';
+import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
 class ExpenseDetailScreen extends ConsumerWidget {
@@ -132,6 +134,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
       ref.watch(tripCurrencyLedgersProvider(tripId)),
     );
     final currencyLedgerLookupComplete = ledgers != null;
+    final dashboard = ref.watch(tripDashboardViewModelProvider(tripId));
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -205,7 +208,6 @@ class ExpenseDetailScreen extends ConsumerWidget {
             return const ExpenseNotFoundState();
           }
 
-          final baseCurrency = workspace.trip.baseCurrency;
           final currencyLedger =
               ledgers
                   ?.where((ledger) => ledger.expenseId == expense.id)
@@ -218,6 +220,31 @@ class ExpenseDetailScreen extends ConsumerWidget {
                   .firstOrNull
                   ?.exponent ??
               2;
+          final originalCurrency =
+              currencyLedger?.originalCurrency ?? expense.currency;
+          final approximateDisplay =
+              currencyLedger?.baseCurrency == 'KRW'
+                  ? ApproximateCurrencyDisplay.fromKnownMinor(
+                    amountMinor: currencyLedger!.baseAmountMinor,
+                    exponent: exponent('KRW'),
+                    currency: 'KRW',
+                  )
+                  : currencyLedger == null
+                  ? ApproximateCurrencyDisplay.fromMajor(
+                    originalAmount: expense.totalAmount,
+                    originalCurrency: originalCurrency,
+                    displayCurrency: 'KRW',
+                    ratesBaseCurrency: dashboard.userBaseCurrency,
+                    rates: dashboard.rates,
+                  )
+                  : ApproximateCurrencyDisplay.resolve(
+                    originalAmountMinor: currencyLedger.originalAmountMinor,
+                    originalExponent: exponent(originalCurrency),
+                    originalCurrency: originalCurrency,
+                    displayCurrency: 'KRW',
+                    ratesBaseCurrency: dashboard.userBaseCurrency,
+                    rates: dashboard.rates,
+                  );
           final splitResult = calculateExpenseSplits(
             expense: expense,
             members: workspace.members,
@@ -291,7 +318,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                   ),
                                   child: Text(
                                     currencyLedger == null
-                                        ? CurrencyUtil.formatAmount(
+                                        ? CurrencyUtil.formatAmountWithCode(
                                           expense.totalAmount,
                                           expense.currency,
                                         )
@@ -311,30 +338,26 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                                if (currencyLedger != null)
+                                if (currencyLedgerLookupComplete &&
+                                    currencyLedger == null &&
+                                    expense.visibility ==
+                                        ExpenseVisibility.trip)
                                   Text(
-                                    formatMinorAmount(
-                                      currencyLedger.baseAmountMinor,
-                                      currencyLedger.baseCurrency,
-                                      exponent(currencyLedger.baseCurrency),
-                                    ),
+                                    '이전 기록 · 기준 금액 수동 검토 필요',
                                     style: AppTextStyles.bodySmall.copyWith(
-                                      color:
-                                          AppColors.of(context).textSecondary,
+                                      color: AppColors.of(context).warning,
                                     ),
                                   )
-                                else if (expense.currency != baseCurrency)
+                                else if (originalCurrency != 'KRW')
                                   Text(
-                                    currencyLedgerLookupComplete
-                                        ? '이전 기록 · 기준 금액 수동 검토 필요'
-                                        : '≈ ${CurrencyUtil.formatAmount(expense.amountBase, baseCurrency)}',
+                                    approximateDisplay.label,
                                     style: AppTextStyles.bodySmall.copyWith(
                                       color:
-                                          currencyLedgerLookupComplete
-                                              ? AppColors.of(context).warning
-                                              : AppColors.of(
+                                          approximateDisplay.isAvailable
+                                              ? AppColors.of(
                                                 context,
-                                              ).textSecondary,
+                                              ).textSecondary
+                                              : AppColors.of(context).warning,
                                     ),
                                   ),
                               ],
