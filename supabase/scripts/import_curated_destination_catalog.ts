@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
+import {
+	argumentValue,
+	CatalogRuntimeError,
+	parseImportOptions,
+	runDatabasePhases,
+	type CommandExecutor,
+} from "./curated_catalog_import_runtime";
 
 export class CatalogImportError extends Error {
 	override readonly name = "CatalogImportError";
@@ -99,40 +105,32 @@ export function validateCuratedCatalog(countries: readonly CuratedCountry[], des
 		if (country.defaultCurrency !== destination.defaultCurrency || country.minorUnits !== destination.minorUnits) fail("destination_currency_mismatch");
 	}
 }
-function arg(args: readonly string[], name: string): string | undefined { const index=args.indexOf(name); return index < 0 ? undefined : args[index+1]; }
 function copyCell(value: string | number): string { return String(value).replaceAll("\\","\\\\").replaceAll("\t","\\t").replaceAll("\n","\\n").replaceAll("\r","\\r"); }
 function tsv(rows: readonly (readonly (string|number)[])[]): string { return rows.map((row)=>row.map(copyCell).join("\t")).join("\n")+"\n"; }
 function sqlLiteral(value: string): string { return `'${value.replaceAll("'", "''")}'`; }
-function run(command: string[], stdin?: string): { stdout: string; stderr: string } {
-	const process=Bun.spawnSync(command,{stdin:stdin===undefined?undefined:Buffer.from(stdin),stdout:"pipe",stderr:"pipe"});
-	const stdout=new TextDecoder().decode(process.stdout), stderr=new TextDecoder().decode(process.stderr);
-	if (process.exitCode !== 0) fail("command_failed",stderr.trim()); return {stdout,stderr};
-}
-async function backupCatalog(dbUrl: URL, backupPath: string): Promise<void> {
-	const port=dbUrl.port || "5432";
-	const containers=run(["docker","ps","--filter",`publish=${port}`,"--format","{{.Names}}"])
-		.stdout.trim().split(/\r?\n/).filter((name)=>name.startsWith("supabase_db_"));
-	if (containers.length !== 1) fail("local_database_container_not_found");
-	const process=Bun.spawnSync(["docker","exec",containers[0]!,"pg_dump","-U",decodeURIComponent(dbUrl.username),"-d",dbUrl.pathname.slice(1),"--format=custom","--table=public.country_catalog","--table=public.city_catalog","--table=public.city_aliases","--table=public.catalog_versions","--table=public.destination_identities"],{stdout:"pipe",stderr:"pipe"});
-	if (process.exitCode !== 0) fail("backup_failed",new TextDecoder().decode(process.stderr).trim());
-	await writeFile(backupPath,process.stdout);
-}
+const execute: CommandExecutor = (command, stdin, environment = {}) => {
+	const baseEnvironment=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith("PG") && !["CURATED_CATALOG_DB_URL","CURATED_CATALOG_PRODUCTION_DB_URL"].includes(key)));
+	const spawned=Bun.spawnSync([...command],{env:{...baseEnvironment,...environment},stdin:stdin===undefined?undefined:Buffer.from(stdin),stdout:"pipe",stderr:"pipe"});
+	const stderr=new TextDecoder().decode(spawned.stderr);
+	if (spawned.exitCode !== 0) fail("command_failed",stderr.trim());
+	return {stdout:spawned.stdout,stderr};
+};
 
-export async function runImporter(args=Bun.argv.slice(2)): Promise<Record<string,number>> {
-	if (!args.includes("--local-only")) fail("local_only_required");
-	const dbUrl=process.env.CURATED_CATALOG_DB_URL; if (!dbUrl) fail("local_database_url_missing");
-	const parsedUrl=new URL(dbUrl); if (!["127.0.0.1","localhost"].includes(parsedUrl.hostname)) fail("local_database_remote");
-	const destinationsPath=resolve(arg(args,"--destinations") ?? "supabase/data/curated/destinations-final.csv");
-	const countriesPath=resolve(arg(args,"--countries") ?? "supabase/data/curated/country-currencies-final.csv");
-	const backupPath=resolve(arg(args,"--backup") ?? ""); if (!arg(args,"--backup")) fail("backup_path_required");
-	if (existsSync(backupPath)) fail("backup_path_exists"); await mkdir(dirname(backupPath),{recursive:true});
+export async function runImporter(args=Bun.argv.slice(2)): Promise<Record<string,number|string|boolean>> {
+	const options=parseImportOptions(args,process.env);
+	const destinationsPath=resolve(argumentValue(args,"--destinations") ?? "supabase/data/curated/destinations-final.csv");
+	const countriesPath=resolve(argumentValue(args,"--countries") ?? "supabase/data/curated/country-currencies-final.csv");
+	const backupArgument=argumentValue(args,"--backup");
+	if (!options.dryRun && !backupArgument) fail("backup_path_required");
+	const backupPath=backupArgument ? resolve(backupArgument) : "";
+	const clientVersionEvidenceArgument=argumentValue(args,"--client-version-evidence");
+	const clientVersionEvidencePath=clientVersionEvidenceArgument ? resolve(clientVersionEvidenceArgument) : undefined;
 	const countryText=await Bun.file(countriesPath).text(), destinationText=await Bun.file(destinationsPath).text();
 	const countries=parseCuratedCountries(countryText);
 	const destinations=parseCuratedDestinations(destinationText);
 	validateCuratedCatalog(countries,destinations);
 	const sourceHash=createHash("sha256").update(countryText).update(destinationText).digest("hex");
 	if (countries.length !== 87 || destinations.length !== 1023) fail("catalog_count_invalid");
-	await backupCatalog(parsedUrl,backupPath);
 	const temp=join(process.env.TMPDIR ?? "/tmp",`curated-catalog-${crypto.randomUUID()}`); await mkdir(temp,{recursive:true});
 	try {
 		const countryFile=join(temp,"countries.tsv"), destinationFile=join(temp,"destinations.tsv"), aliasFile=join(temp,"aliases.tsv");
@@ -141,18 +139,44 @@ export async function runImporter(args=Bun.argv.slice(2)): Promise<Record<string
 			writeFile(destinationFile,tsv(destinations.map((x)=>[x.curatedDestinationId,x.countryIso2,x.nameKo,x.nameAscii,x.entityType,x.identitySource,x.identitySourceId,x.latitude,x.longitude,x.timezone,x.timezoneScope,x.coordinateTimezoneSemantics,x.defaultCurrency]))),
 			writeFile(aliasFile,tsv(destinations.flatMap((x)=>[x.nameKo,x.nameAscii,...x.aliasesKo].map((alias)=>[x.identitySource,x.identitySourceId,alias,alias.normalize("NFKC").trim().toLocaleLowerCase("und")])))),
 		]);
-		const sql=`begin;
-create temp table stage_country(iso2 text,name_en text,default_currency text,minor_units smallint) on commit drop;
+		const stageSql=`create temp table stage_country(iso2 text,name_en text,default_currency text,minor_units smallint) on commit drop;
 create temp table stage_destination(curated_destination_id uuid,country_iso2 text,name_ko text,name_ascii text,entity_type text,identity_source text,identity_source_id text,latitude numeric,longitude numeric,timezone text,timezone_scope text,semantics text,default_currency text) on commit drop;
 create temp table stage_alias(identity_source text,identity_source_id text,alias text,normalized_alias text) on commit drop;
 \\copy stage_country from ${sqlLiteral(countryFile)};
 \\copy stage_destination from ${sqlLiteral(destinationFile)};
 \\copy stage_alias from ${sqlLiteral(aliasFile)};
 do $$ begin
+ if (select count(*) from stage_country)<>${countries.length} or (select count(*) from stage_destination)<>${destinations.length} then raise exception 'staging_count_mismatch'; end if;
  if exists(select 1 from stage_country s left join public.currency_catalog c on c.code=s.default_currency where c.code is null) then raise exception 'unknown_currency'; end if;
  if exists(select 1 from stage_country s join public.currency_catalog c on c.code=s.default_currency where c.exponent<>s.minor_units) then raise exception 'currency_exponent_mismatch'; end if;
  if exists(select 1 from stage_destination s left join pg_catalog.pg_timezone_names z on z.name=s.timezone where z.name is null) then raise exception 'unknown_timezone'; end if;
+end $$;`;
+		const countryValues=countries.map((country)=>`(${sqlLiteral(country.defaultCurrency)},${country.minorUnits})`).join(",");
+		const timezoneValues=destinations.map((destination)=>`(${sqlLiteral(destination.timezone)})`).join(",");
+		const preflightSql=`begin read only;
+do $$ begin
+ if not exists(select 1 from supabase_migrations.schema_migrations where version='202609120002') then raise exception 'required_migration_missing'; end if;
+ if array_position(array[
+  to_regclass('public.currency_catalog'),to_regclass('public.country_catalog'),to_regclass('public.city_catalog'),
+  to_regclass('public.city_aliases'),to_regclass('public.catalog_versions'),to_regclass('public.destination_identities'),
+  to_regclass('public.curated_country_catalog'),to_regclass('public.curated_destination_catalog')
+ ],null) is not null then raise exception 'catalog_schema_missing'; end if;
+ if exists(select 1 from (values ${countryValues}) s(code,minor_units) left join public.currency_catalog c using(code) where c.code is null) then raise exception 'unknown_currency'; end if;
+ if exists(select 1 from (values ${countryValues}) s(code,minor_units) join public.currency_catalog c using(code) where c.exponent<>s.minor_units) then raise exception 'currency_exponent_mismatch'; end if;
+ if exists(select 1 from (values ${timezoneValues}) s(name) left join pg_catalog.pg_timezone_names z using(name) where z.name is null) then raise exception 'unknown_timezone'; end if;
 end $$;
+commit;`;
+		const postconditionSql=`do $$ begin
+ if (select count(*) from public.curated_country_catalog)<>${countries.length} then raise exception 'curated_country_count_invalid'; end if;
+ if (select count(*) from public.curated_destination_catalog)<>${destinations.length} then raise exception 'curated_destination_count_invalid'; end if;
+ if (select count(*) from public.catalog_versions where source='curated' and is_current and version='2026-09-12' and manifest_sha256=${sqlLiteral(sourceHash)} and country_count=${countries.length} and city_count=${destinations.length})<>1 then raise exception 'catalog_version_invalid'; end if;
+ if exists(select 1 from public.curated_destination_catalog d left join public.curated_country_catalog c on c.iso2=d.country_iso2 left join public.city_catalog city on city.city_id=d.city_id where c.iso2 is null or city.city_id is null) then raise exception 'orphan_curated_destination'; end if;
+ if exists(select 1 from public.curated_country_catalog c left join public.country_catalog country on country.iso2=c.iso2 where country.iso2 is null) then raise exception 'orphan_curated_country'; end if;
+ if exists(select 1 from public.city_catalog city left join public.country_catalog country on country.iso2=city.country_iso2 where country.iso2 is null) then raise exception 'orphan_catalog_city'; end if;
+ if exists(select 1 from public.city_aliases alias left join public.city_catalog city on city.city_id=alias.city_id where city.city_id is null) then raise exception 'orphan_city_alias'; end if;
+end $$;`;
+		const importSql=`begin;
+${stageSql}
 insert into public.country_catalog(iso2,name_en,default_currency) select iso2,name_en,default_currency from stage_country on conflict(iso2) do update set name_en=excluded.name_en,default_currency=excluded.default_currency;
 insert into public.curated_country_catalog(iso2,name_en,default_currency) select iso2,name_en,default_currency from stage_country on conflict(iso2) do update set name_en=excluded.name_en,default_currency=excluded.default_currency,updated_at=now();
 insert into public.city_catalog(city_id,source,source_city_id,country_iso2,name,name_ascii,latitude,longitude,timezone,population,catalog_version)
@@ -172,10 +196,14 @@ delete from public.curated_country_catalog c where not exists(select 1 from stag
 delete from public.city_catalog c where not exists(select 1 from public.curated_destination_catalog d where d.city_id=c.city_id) and not exists(select 1 from public.destination_identities d where d.city_id=c.city_id) and not exists(select 1 from public.personal_visit_destinations h where h.city_id_snapshot=c.city_id);
 update public.catalog_versions set is_current=false where source='curated' and is_current;
 insert into public.catalog_versions(source,version,manifest_sha256,country_count,city_count,alias_count,is_current) values('curated','2026-09-12',${sqlLiteral(sourceHash)},${countries.length},${destinations.length},(select count(*) from public.city_aliases a join public.curated_destination_catalog d using(city_id)),true) on conflict(source,version) do update set manifest_sha256=excluded.manifest_sha256,imported_at=now(),country_count=excluded.country_count,city_count=excluded.city_count,alias_count=excluded.alias_count,is_current=true;
+${postconditionSql}
 commit;`;
-		run(["psql",dbUrl,"--no-psqlrc","--set","ON_ERROR_STOP=1"],sql);
-		return {countries:countries.length,destinations:destinations.length};
+		const verificationSql=`begin read only;
+${postconditionSql}
+commit;`;
+		await runDatabasePhases({...options,backupPath,clientVersionEvidencePath,execute,preflightSql,importSql,verificationSql});
+		return {mode:options.mode,dryRun:options.dryRun,countries:countries.length,destinations:destinations.length,sourceHash};
 	} finally { await rm(temp,{recursive:true,force:true}); }
 }
 
-if (import.meta.main) runImporter().then((result)=>console.log(JSON.stringify(result))).catch((error)=>{console.error(error instanceof CatalogImportError ? error.message : error); process.exitCode=1;});
+if (import.meta.main) runImporter().then((result)=>console.log(JSON.stringify(result))).catch((error)=>{console.error(error instanceof CatalogImportError || error instanceof CatalogRuntimeError ? error.message : error); process.exitCode=1;});
