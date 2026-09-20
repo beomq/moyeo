@@ -38,7 +38,7 @@ void main() {
           personalHistoryAccountKeyProvider.overrideWithValue('golden-user'),
         ],
         child: MaterialApp(
-          theme: lightTheme,
+          theme: _goldenTheme(lightTheme),
           home: const PersonalHistoryScreen(onAddManual: _noop),
         ),
       ),
@@ -63,7 +63,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        theme: lightTheme,
+        theme: _goldenTheme(lightTheme),
         home: PastTravelModeScreen(onQuick: _noop, onDetailed: _noop),
       ),
     );
@@ -90,7 +90,7 @@ void main() {
             personalHistoryAccountKeyProvider.overrideWithValue('golden-user'),
           ],
           child: MaterialApp(
-            theme: lightTheme,
+            theme: _goldenTheme(lightTheme),
             home: const DetailedVisitBulkScreen(),
           ),
         ),
@@ -147,7 +147,7 @@ void main() {
           personalHistoryAccountKeyProvider.overrideWithValue('golden-user'),
         ],
         child: MaterialApp(
-          theme: lightTheme,
+          theme: _goldenTheme(lightTheme),
           home: QuickVisitScreen(
             visit: _quickVisit,
             onAddDateInformation: _noopVisit,
@@ -174,10 +174,20 @@ Future<void> _loadSuitFonts() async {
         ..addFont(rootBundle.load('assets/fonts/SUIT-SemiBold.ttf'))
         ..addFont(rootBundle.load('assets/fonts/SUIT-Bold.ttf'));
   await loader.load();
+  final latinFallback = FontLoader('Roboto')
+    ..addFont(_loadFontFile(robotoRegularFontPath));
+  await latinFallback.load();
   final icons = FontLoader('MaterialIcons')
     ..addFont(_loadFontFile(materialIconsFontPath));
   await icons.load();
 }
+
+ThemeData _goldenTheme(ThemeData theme) => theme.copyWith(
+  textTheme: theme.textTheme.apply(fontFamilyFallback: const ['Roboto']),
+  primaryTextTheme: theme.primaryTextTheme.apply(
+    fontFamilyFallback: const ['Roboto'],
+  ),
+);
 
 Future<ByteData> _loadFontFile(String path) async {
   final bytes = await File(path).readAsBytes();
@@ -228,6 +238,12 @@ final _gateway = PersonalHistoryGateway(
   listJourneys: () async => Result.success([_journey]),
   listQuickCityVisits: () async => const Result.success([]),
   listDestinations: (_) async => const Result.success([_destination]),
+  createQuickVisitJourney:
+      ({required cityIds, required idempotencyKey}) async =>
+          const Result.success('unused'),
+  convertLegacyQuickVisitsToJourney:
+      ({required cityIds, required idempotencyKey}) async =>
+          const Result.success('unused'),
   addQuickCityVisits:
       ({required rows, required idempotencyKey}) async =>
           const Result.success([]),

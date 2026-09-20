@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/repositories/world_geometry_repository.dart';
+import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_models.dart';
 import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
 
@@ -9,7 +11,7 @@ import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
 ///
 /// Visit frequency is encoded only by [countryVisitCounts]. Selection adds an
 /// outline and never changes a country's fill. City markers are opt-in.
-class CountryVisitMap extends ConsumerWidget {
+class CountryVisitMap extends ConsumerStatefulWidget {
   const CountryVisitMap({
     super.key,
     required this.countryVisitCounts,
@@ -26,7 +28,24 @@ class CountryVisitMap extends ConsumerWidget {
   final bool showCityMarkers;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CountryVisitMap> createState() => _CountryVisitMapState();
+}
+
+class _CountryVisitMapState extends ConsumerState<CountryVisitMap> {
+  static const double _maxScale = 8;
+  final _transformationController = TransformationController();
+
+  bool get _isInteractive =>
+      widget.onCountryTap != null || widget.selectedCountryIso2 != null;
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final geometry = ref.watch(worldGeometryControllerProvider);
     return switch (geometry.status) {
       WorldGeometryLoadStatus.loading => const _MapMessage(
@@ -42,39 +61,75 @@ class CountryVisitMap extends ConsumerWidget {
       WorldGeometryLoadStatus.data => LayoutBuilder(
         builder: (context, constraints) {
           final size = Size(constraints.maxWidth, constraints.maxHeight);
-          return Semantics(
+          final map = Semantics(
             image: true,
-            label: '방문 세계지도, ${countryVisitCounts.length}개 국가',
+            label: '방문 세계지도, ${widget.countryVisitCounts.length}개 국가',
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapUp:
-                  onCountryTap == null
+                  widget.onCountryTap == null
                       ? null
                       : (details) {
                         final iso2 = hitTestWorldCountry(
                           geometry.countries,
                           size,
                           details.localPosition,
+                          fallbackCountryIso2s: {
+                            for (final entry
+                                in widget.countryVisitCounts.entries)
+                              if (entry.value > 0) entry.key.toUpperCase(),
+                          },
                         );
-                        if (iso2 != null) onCountryTap!(iso2);
+                        if (iso2 != null) widget.onCountryTap!(iso2);
                       },
               child: CustomPaint(
                 key: const ValueKey('country-visit-map-canvas'),
                 painter: CountryVisitMapPainter(
                   countries: geometry.countries,
-                  countryVisitCounts: countryVisitCounts,
-                  cityMarkers: cityMarkers,
-                  selectedCountryIso2: selectedCountryIso2,
-                  showCityMarkers: showCityMarkers,
+                  countryVisitCounts: widget.countryVisitCounts,
+                  cityMarkers: widget.cityMarkers,
+                  selectedCountryIso2: widget.selectedCountryIso2,
+                  showCityMarkers: widget.showCityMarkers,
                   colors: AppColors.of(context),
                 ),
-                size: Size.infinite,
+                size: size,
               ),
             ),
+          );
+          if (!_isInteractive) return map;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  transformationController: _transformationController,
+                  minScale: 1,
+                  maxScale: _maxScale,
+                  panEnabled: true,
+                  scaleEnabled: true,
+                  boundaryMargin: EdgeInsets.zero,
+                  child: SizedBox.fromSize(size: size, child: map),
+                ),
+              ),
+              Positioned(
+                right: AppSpacing.s8,
+                bottom: AppSpacing.s8,
+                child: AppIconButton(
+                  key: const ValueKey('visit-map-reset-world-view'),
+                  icon: Icons.center_focus_strong_rounded,
+                  tooltip: '지도 위치 초기화',
+                  variant: AppIconButtonVariant.neutral,
+                  onPressed: _resetView,
+                ),
+              ),
+            ],
           );
         },
       ),
     };
+  }
+
+  void _resetView() {
+    _transformationController.value = Matrix4.identity();
   }
 }
 
@@ -117,17 +172,82 @@ class _MapMessage extends StatelessWidget {
 String? hitTestWorldCountry(
   List<WorldCountryGeometry> countries,
   Size size,
-  Offset point,
-) {
+  Offset point, {
+  Set<String> fallbackCountryIso2s = const {},
+  double fallbackRadius = 22,
+}) {
+  final viewport = _WorldViewport.global(size);
   for (final country in countries.reversed) {
     if (country.iso2 == null) continue;
     for (final polygon in country.polygons) {
-      if (_polygonPath(polygon, _WorldViewport.global(size)).contains(point)) {
+      if (_polygonPath(polygon, viewport).contains(point)) {
         return country.iso2;
       }
     }
   }
-  return null;
+  if (fallbackCountryIso2s.isEmpty) return null;
+
+  String? nearestIso2;
+  var nearestDistance = double.infinity;
+  var secondNearestDistance = double.infinity;
+  for (final country in countries) {
+    final iso2 = country.iso2?.toUpperCase();
+    if (iso2 == null || !fallbackCountryIso2s.contains(iso2)) continue;
+    var countryDistance = double.infinity;
+    for (final polygon in country.polygons) {
+      countryDistance = _nearestPolygonDistance(
+        polygon,
+        viewport,
+        point,
+        countryDistance,
+      );
+    }
+    if (countryDistance < nearestDistance) {
+      secondNearestDistance = nearestDistance;
+      nearestDistance = countryDistance;
+      nearestIso2 = iso2;
+    } else if (countryDistance < secondNearestDistance) {
+      secondNearestDistance = countryDistance;
+    }
+  }
+  if (nearestDistance > fallbackRadius) return null;
+  if (secondNearestDistance - nearestDistance < 8) return null;
+  return nearestIso2;
+}
+
+double _nearestPolygonDistance(
+  WorldPolygon polygon,
+  _WorldViewport viewport,
+  Offset point,
+  double currentBest,
+) {
+  var best = currentBest;
+  for (final ring in polygon) {
+    if (ring.isEmpty) continue;
+    var previous = viewport.project(ring.first.longitude, ring.first.latitude);
+    for (final coordinate in ring.skip(1)) {
+      final next = viewport.project(coordinate.longitude, coordinate.latitude);
+      final distance = _distanceToSegment(point, previous, next);
+      if (distance < best) best = distance;
+      previous = next;
+    }
+    final first = viewport.project(ring.first.longitude, ring.first.latitude);
+    final closingDistance = _distanceToSegment(point, previous, first);
+    if (closingDistance < best) best = closingDistance;
+  }
+  return best;
+}
+
+double _distanceToSegment(Offset point, Offset start, Offset end) {
+  final segment = end - start;
+  final lengthSquared = segment.dx * segment.dx + segment.dy * segment.dy;
+  if (lengthSquared == 0) return (point - start).distance;
+  final fromStart = point - start;
+  final projection = ((fromStart.dx * segment.dx + fromStart.dy * segment.dy) /
+          lengthSquared)
+      .clamp(0.0, 1.0);
+  final nearest = start + segment * projection;
+  return (point - nearest).distance;
 }
 
 class CountryVisitMapPainter extends CustomPainter {

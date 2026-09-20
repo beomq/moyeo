@@ -63,7 +63,9 @@ class _QuickVisitScreenState extends ConsumerState<QuickVisitScreen> {
                 AppCard(
                   color: colors.infoLight,
                   child: Text(
-                    '날짜가 기억나지 않아도 도시와 방문 횟수만 저장할 수 있어요.',
+                    widget.visit == null
+                        ? '같은 여행에서 방문한 도시를 함께 선택해 주세요. 날짜는 나중에 추가할 수 있어요.'
+                        : '이전 빠른 기록의 방문 횟수를 수정할 수 있어요.',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: colors.textSecondary,
                     ),
@@ -84,18 +86,44 @@ class _QuickVisitScreenState extends ConsumerState<QuickVisitScreen> {
                 ...state.rows.map(
                   (row) => Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.s8),
-                    child: _QuickRow(
-                      row: row,
-                      enabled: !state.isSubmitting,
-                      onDecrease:
-                          () => ref
-                              .read(quickVisitControllerProvider.notifier)
-                              .changeCount(row.destination.cityId!, -1),
-                      onIncrease:
-                          () => ref
-                              .read(quickVisitControllerProvider.notifier)
-                              .changeCount(row.destination.cityId!, 1),
-                    ),
+                    child:
+                        widget.visit == null
+                            ? AppCard(
+                              padding: AppSpacing.all16,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.place_outlined,
+                                    color: colors.primary,
+                                  ),
+                                  Gaps.w12,
+                                  Expanded(
+                                    child: Text(
+                                      row.destination.label,
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                            : _QuickRow(
+                              row: row,
+                              enabled: !state.isSubmitting,
+                              onDecrease:
+                                  () => ref
+                                      .read(
+                                        quickVisitControllerProvider.notifier,
+                                      )
+                                      .changeCount(row.destination.cityId!, -1),
+                              onIncrease:
+                                  () => ref
+                                      .read(
+                                        quickVisitControllerProvider.notifier,
+                                      )
+                                      .changeCount(row.destination.cityId!, 1),
+                            ),
                   ),
                 ),
                 if (widget.visit == null) ...[
@@ -156,7 +184,12 @@ class _QuickVisitScreenState extends ConsumerState<QuickVisitScreen> {
                 AppSpacing.s12,
               ),
               child: CustomButton(
-                text: state.isSubmitting ? '저장 중' : '빠른 기록 저장',
+                text:
+                    state.isSubmitting
+                        ? '저장 중'
+                        : widget.visit == null
+                        ? '1개 여행으로 저장'
+                        : '빠른 기록 저장',
                 isLoading: state.isSubmitting,
                 onPressed: ref.read(quickVisitControllerProvider.notifier).save,
               ),

@@ -17,11 +17,13 @@ class PersonalHistoryScreen extends ConsumerWidget {
     this.onAddManual,
     this.onOpenJourney,
     this.onOpenQuickVisit,
+    this.onOrganizeLegacyQuickVisits,
   });
 
   final VoidCallback? onAddManual;
   final ValueChanged<PersonalVisitJourney>? onOpenJourney;
   final ValueChanged<PersonalQuickCityVisit>? onOpenQuickVisit;
+  final VoidCallback? onOrganizeLegacyQuickVisits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,6 +73,10 @@ class PersonalHistoryScreen extends ConsumerWidget {
                           (sum, visit) => sum + visit.undatedVisitCount,
                         ),
                         onAddManual: onAddManual,
+                        onOrganizeLegacyQuickVisits:
+                            state.quickVisits.isEmpty
+                                ? null
+                                : onOrganizeLegacyQuickVisits,
                       );
                     }
                     final quickIndex = index - 1;
@@ -186,10 +192,12 @@ class _HistoryHeader extends StatelessWidget {
     required this.detailedCount,
     required this.quickCount,
     this.onAddManual,
+    this.onOrganizeLegacyQuickVisits,
   });
   final int detailedCount;
   final int quickCount;
   final VoidCallback? onAddManual;
+  final VoidCallback? onOrganizeLegacyQuickVisits;
 
   @override
   Widget build(BuildContext context) {
@@ -208,12 +216,20 @@ class _HistoryHeader extends StatelessWidget {
               : '날짜 없는 빠른 기록 $quickCount회 · 나에게만 보여요.',
           style: AppTextStyles.bodySmall.copyWith(color: colors.textSecondary),
         ),
-        if (onAddManual != null) ...[
+        if (onAddManual != null || onOrganizeLegacyQuickVisits != null)
           Gaps.h16,
+        if (onAddManual != null)
           CustomButton.outlined(
             text: '과거 여행 기록 추가',
             icon: Icons.history_rounded,
             onPressed: onAddManual!,
+          ),
+        if (onOrganizeLegacyQuickVisits != null) ...[
+          if (onAddManual != null) Gaps.h8,
+          CustomButton.outlined(
+            text: '이전 빠른 기록을 여행으로 정리',
+            icon: Icons.auto_awesome_outlined,
+            onPressed: onOrganizeLegacyQuickVisits!,
           ),
         ],
         Gaps.h8,

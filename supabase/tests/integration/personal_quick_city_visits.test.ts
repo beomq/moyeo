@@ -7,8 +7,20 @@ type City = { readonly city_id: string; readonly country_iso2: string; readonly 
 type QuickRow = { readonly city_id: string; readonly undated_visit_count: number };
 type Summary = {
   readonly journeyCount: number;
-  readonly countries: readonly { readonly countryIso2: string; readonly visitCount: number }[];
-  readonly cities: readonly { readonly cityId: string; readonly countryIso2: string; readonly visitCount: number }[];
+  readonly countries: readonly {
+    readonly countryIso2: string;
+    readonly visitCount: number;
+    readonly detailedJourneyCount: number;
+    readonly hasLegacyQuickVisits: boolean;
+  }[];
+  readonly cities: readonly {
+    readonly cityId: string;
+    readonly countryIso2: string;
+    readonly cityName: string | null;
+    readonly latitude: number | null;
+    readonly longitude: number | null;
+    readonly visitCount: number;
+  }[];
 };
 
 const fixture = new GlobalTripFixture();
@@ -75,6 +87,10 @@ describe("personal quick city visits", () => {
       name: "Tokyo",
       timezone: "Asia/Tokyo",
     });
+    const localized = data<readonly { city_id: string; city_name: string }[]>(
+      await fixture.ready().owner.client.rpc("list_my_quick_city_visits"),
+    );
+    expect(localized.find((row) => row.city_id === tokyo.city_id)?.city_name).toBe("도쿄");
 
     const conflict = await add([{ city_id: tokyo.city_id, visit_count: 1 }], key);
     expect(conflict.error?.message).toContain("idempotency_conflict");
@@ -183,7 +199,7 @@ describe("personal quick city visits", () => {
   it("counts only detailed journeys globally, combines quick and distinct detailed city visits, and treats quick countries as visited", async () => {
     const { owner } = fixture.ready();
     const before = data<Summary>(await owner.client.rpc("get_my_visit_summary"));
-    await data(await owner.client.rpc("create_manual_visit", {
+    const manualJourneyId = data<string>(await owner.client.rpc("create_manual_visit", {
       p_title: null,
       p_date_precision: "day",
       p_start_date: "2024-03-01",
@@ -194,7 +210,25 @@ describe("personal quick city visits", () => {
     const after = data<Summary>(await owner.client.rpc("get_my_visit_summary"));
     const quickTokyo = (await quickRows()).find((row) => row.city_id === tokyo.city_id)!.undated_visit_count;
     expect(after.journeyCount).toBe(before.journeyCount + 1);
-    expect(after.cities.find((row) => row.cityId === tokyo.city_id)?.visitCount).toBe(quickTokyo + 1);
+    const tokyoSummary = after.cities.find((row) => row.cityId === tokyo.city_id);
+    expect(tokyoSummary?.visitCount).toBe(quickTokyo + 1);
+    expect(tokyoSummary?.cityName).toBe("도쿄");
+    expect(typeof tokyoSummary?.latitude).toBe("number");
+    expect(typeof tokyoSummary?.longitude).toBe("number");
+
+    const stored = await owner.client.from("personal_visit_destinations")
+      .select("city_name").eq("journey_id", manualJourneyId).single();
+    expect(stored.error).toBeNull();
+    expect(stored.data?.city_name).toBe("Tokyo");
+    const projected = data<readonly { city_id_snapshot: string; city_name: string }[]>(
+      await owner.client.rpc("list_my_visit_destinations", {
+        p_journey_id: null,
+        p_after_id: null,
+        p_limit: 1000,
+      }),
+    );
+    expect(projected.find((row) => row.city_id_snapshot === tokyo.city_id)?.city_name).toBe("도쿄");
+
     const countryBefore = before.countries.find((row) => row.countryIso2 === "JP")?.visitCount ?? 0;
     expect(after.countries.find((row) => row.countryIso2 === "JP")?.visitCount).toBe(countryBefore + 1);
   });
@@ -239,8 +273,20 @@ describe("personal quick city visits", () => {
     expect(result.error).toBeNull();
     const summary = data<Summary>(await outsider.client.rpc("get_my_visit_summary"));
     expect(summary.journeyCount).toBe(0);
-    expect(summary.countries).toContainEqual({ countryIso2: "JP", visitCount: 1 });
-    expect(summary.cities).toContainEqual({ cityId: tokyo.city_id, countryIso2: "JP", visitCount: 7 });
+    expect(summary.countries).toContainEqual({
+      countryIso2: "JP",
+      visitCount: 1,
+      detailedJourneyCount: 0,
+      hasLegacyQuickVisits: true,
+    });
+    expect(summary.cities).toContainEqual({
+      cityId: tokyo.city_id,
+      countryIso2: "JP",
+      cityName: "도쿄",
+      latitude: expect.any(Number),
+      longitude: expect.any(Number),
+      visitCount: 7,
+    });
   });
 
   it("keeps quick rows owner-only and denies anonymous and direct writes", async () => {

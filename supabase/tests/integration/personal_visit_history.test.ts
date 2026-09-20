@@ -18,6 +18,8 @@ type VisitSummary = {
   readonly countries: readonly {
     readonly countryIso2: string;
     readonly visitCount: number;
+    readonly detailedJourneyCount: number;
+    readonly hasLegacyQuickVisits: boolean;
   }[];
   readonly cities: readonly {
     readonly cityId: string;
@@ -285,11 +287,23 @@ describe("C4 private personal visit history", () => {
         a.countryIso2.localeCompare(b.countryIso2),
       ),
     ).toEqual([
-      { countryIso2: "JP", visitCount: 1 },
-      { countryIso2: "PE", visitCount: 1 },
+      {
+        countryIso2: "JP",
+        visitCount: 1,
+        detailedJourneyCount: 1,
+        hasLegacyQuickVisits: false,
+      },
+      {
+        countryIso2: "PE",
+        visitCount: 1,
+        detailedJourneyCount: 1,
+        hasLegacyQuickVisits: false,
+      },
     ]);
     expect(
-      [...summary.cities].sort((a, b) => a.cityId.localeCompare(b.cityId)),
+      summary.cities
+        .map(({ cityId, countryIso2, visitCount }) => ({ cityId, countryIso2, visitCount }))
+        .sort((a, b) => a.cityId.localeCompare(b.cityId)),
     ).toEqual(
       [
         { cityId: tokyo.city_id, countryIso2: "JP", visitCount: 1 },

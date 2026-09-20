@@ -44,6 +44,8 @@ List<RouteBase> globalTripRoutes() => [
                 '/visits/quick/${Uri.encodeComponent(visit.cityId)}',
                 extra: visit,
               ),
+          onOrganizeLegacyQuickVisits:
+              () => _openVisitPage(context, '/visits/quick/organize'),
         ),
   ),
   GoRoute(
@@ -51,8 +53,8 @@ List<RouteBase> globalTripRoutes() => [
     name: 'past-travel-mode',
     builder:
         (context, _) => PastTravelModeScreen(
-          onQuick: () => context.push('/visits/new/quick'),
-          onDetailed: () => context.push('/visits/new/detailed'),
+          onQuick: () => _openNewVisitChild(context, '/visits/new/quick'),
+          onDetailed: () => _openNewVisitChild(context, '/visits/new/detailed'),
         ),
   ),
   GoRoute(
@@ -74,6 +76,14 @@ List<RouteBase> globalTripRoutes() => [
         ),
   ),
   GoRoute(
+    path: '/visits/quick/organize',
+    name: 'legacy-quick-visit-organize',
+    builder:
+        (context, _) => LegacyQuickVisitOrganizerScreen(
+          onSaved: () => _finishVisit(context),
+        ),
+  ),
+  GoRoute(
     path: '/visits/quick/:cityId',
     name: 'quick-visit-edit',
     builder: (context, state) {
@@ -82,10 +92,7 @@ List<RouteBase> globalTripRoutes() => [
         visit: visit,
         onSaved: () => _finishVisit(context),
         onAddDateInformation:
-            (value) => context.push(
-              '/visits/quick/${Uri.encodeComponent(value.cityId)}/date',
-              extra: value,
-            ),
+            (value) => _openQuickVisitConversion(context, value),
       );
     },
   ),
@@ -209,9 +216,33 @@ Future<void> _openVisitPage(BuildContext context, String path) async {
   if (context.mounted) _refreshVisits(context);
 }
 
+Future<void> _openNewVisitChild(BuildContext context, String path) async {
+  final saved = await context.push<bool>(path);
+  if (saved == true && context.mounted) {
+    context.pop(true);
+  }
+}
+
+Future<void> _openQuickVisitConversion(
+  BuildContext context,
+  PersonalQuickCityVisit visit,
+) async {
+  final converted = await context.push<bool>(
+    '/visits/quick/${Uri.encodeComponent(visit.cityId)}/date',
+    extra: visit,
+  );
+  if (converted == true && context.mounted) {
+    _finishVisit(context);
+  }
+}
+
 void _completeNewVisit(BuildContext context) {
   _refreshVisits(context);
-  context.go('/visits');
+  if (context.canPop()) {
+    context.pop(true);
+  } else {
+    context.go('/visits');
+  }
 }
 
 void _finishVisit(BuildContext context) {

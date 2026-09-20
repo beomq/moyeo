@@ -222,18 +222,16 @@ final class PersonalQuickCityVisit {
     required this.updatedAt,
   });
 
-  factory PersonalQuickCityVisit.fromJson(Map<String, dynamic> json) {
-    final city = _map(json['city_catalog']);
-    return PersonalQuickCityVisit(
-      cityId: _string(json['city_id']),
-      countryIso2: _string(city['country_iso2']),
-      cityName: _string(city['name']),
-      timezone: _optionalString(city['timezone']),
-      undatedVisitCount: _integer(json['undated_visit_count']),
-      createdAt: _timestamp(json['created_at']),
-      updatedAt: _timestamp(json['updated_at']),
-    );
-  }
+  factory PersonalQuickCityVisit.fromJson(Map<String, dynamic> json) =>
+      PersonalQuickCityVisit(
+        cityId: _string(json['city_id']),
+        countryIso2: _string(json['country_iso2']),
+        cityName: _string(json['city_name']),
+        timezone: _optionalString(json['timezone']),
+        undatedVisitCount: _integer(json['undated_visit_count']),
+        createdAt: _timestamp(json['created_at']),
+        updatedAt: _timestamp(json['updated_at']),
+      );
 
   final String cityId;
   final String countryIso2;
@@ -286,16 +284,27 @@ final class PersonalVisitCountrySummary {
   const PersonalVisitCountrySummary({
     required this.countryIso2,
     required this.visitCount,
+    this.detailedJourneyCount = 0,
+    this.hasLegacyQuickVisits = false,
   });
 
-  factory PersonalVisitCountrySummary.fromJson(Map<String, dynamic> json) =>
-      PersonalVisitCountrySummary(
-        countryIso2: _string(json['countryIso2']),
-        visitCount: _integer(json['visitCount']),
-      );
+  factory PersonalVisitCountrySummary.fromJson(Map<String, dynamic> json) {
+    final visitCount = _integer(json['visitCount']);
+    return PersonalVisitCountrySummary(
+      countryIso2: _string(json['countryIso2']),
+      visitCount: visitCount,
+      detailedJourneyCount:
+          json['detailedJourneyCount'] == null
+              ? visitCount
+              : _integer(json['detailedJourneyCount']),
+      hasLegacyQuickVisits: json['hasLegacyQuickVisits'] == true,
+    );
+  }
 
   final String countryIso2;
   final int visitCount;
+  final int detailedJourneyCount;
+  final bool hasLegacyQuickVisits;
 }
 
 final class PersonalVisitCitySummary {
@@ -303,17 +312,26 @@ final class PersonalVisitCitySummary {
     required this.cityId,
     required this.countryIso2,
     required this.visitCount,
+    this.cityName,
+    this.latitude,
+    this.longitude,
   });
 
   factory PersonalVisitCitySummary.fromJson(Map<String, dynamic> json) =>
       PersonalVisitCitySummary(
         cityId: _string(json['cityId']),
         countryIso2: _string(json['countryIso2']),
+        cityName: _optionalString(json['cityName']),
+        latitude: _optionalDouble(json['latitude']),
+        longitude: _optionalDouble(json['longitude']),
         visitCount: _integer(json['visitCount']),
       );
 
   final String cityId;
   final String countryIso2;
+  final String? cityName;
+  final double? latitude;
+  final double? longitude;
   final int visitCount;
 }
 

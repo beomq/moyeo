@@ -68,21 +68,27 @@ void main() {
                     PersonalVisitCountrySummary(
                       countryIso2: 'JP',
                       visitCount: 2,
+                      detailedJourneyCount: 2,
                     ),
                     PersonalVisitCountrySummary(
                       countryIso2: 'FR',
                       visitCount: 1,
+                      detailedJourneyCount: 1,
                     ),
                   ],
                   cities: [
                     PersonalVisitCitySummary(
                       cityId: 'tokyo',
                       countryIso2: 'JP',
+                      cityName: '도쿄',
+                      latitude: 35.68,
+                      longitude: 139.76,
                       visitCount: 2,
                     ),
                     PersonalVisitCitySummary(
                       cityId: 'paris',
                       countryIso2: 'FR',
+                      cityName: '파리',
                       visitCount: 1,
                     ),
                   ],
@@ -430,12 +436,19 @@ void main() {
             PersonalVisitSummary(
               journeyCount: 1,
               countries: [
-                PersonalVisitCountrySummary(countryIso2: 'JP', visitCount: 1),
+                PersonalVisitCountrySummary(
+                  countryIso2: 'JP',
+                  visitCount: 1,
+                  detailedJourneyCount: 1,
+                ),
               ],
               cities: [
                 PersonalVisitCitySummary(
                   cityId: 'tokyo',
                   countryIso2: 'JP',
+                  cityName: '도쿄',
+                  latitude: 35.68,
+                  longitude: 139.76,
                   visitCount: 1,
                 ),
               ],
@@ -478,7 +491,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('1회 방문 · 1개 도시'), findsOneWidget);
+    expect(find.text('1번의 여행 · 1개 도시'), findsOneWidget);
     expect(find.byKey(const ValueKey('visit-city-tokyo')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('visit-journey-journey-1')));
     expect(openedJourney, 'journey-1');
@@ -493,7 +506,11 @@ void main() {
               PersonalVisitSummary(
                 journeyCount: 1,
                 countries: [
-                  PersonalVisitCountrySummary(countryIso2: 'AQ', visitCount: 1),
+                  PersonalVisitCountrySummary(
+                    countryIso2: 'AQ',
+                    visitCount: 1,
+                    detailedJourneyCount: 1,
+                  ),
                 ],
                 cities: [],
               ),
@@ -534,7 +551,7 @@ void main() {
 
       expect(find.text('1개국 · 0개 도시 · 1번의 여행'), findsOneWidget);
       expect(find.text('Antarctica'), findsOneWidget);
-      expect(find.text('1회 방문'), findsOneWidget);
+      expect(find.text('1번의 여행'), findsOneWidget);
     },
   );
 }

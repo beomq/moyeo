@@ -78,7 +78,7 @@ void main() {
       () async {
         final fixture = _fixture(
           responses: {
-            'personal_visit_destinations': [
+            'list_my_visit_destinations': [
               {
                 'id': 'destination-country',
                 'journey_id': 'journey-1',
@@ -110,9 +110,13 @@ void main() {
         expect(destinations.single.latitude, isNull);
         expect(destinations.single.localStartDate, isNull);
         final request = fixture.transport.requests.single;
-        expect(request.endpoint, 'personal_visit_destinations');
-        expect(request.url.queryParameters['journey_id'], 'eq.journey-1');
-        expect(request.url.queryParameters['order'], 'id.asc.nullslast');
+        expect(request.method, 'POST');
+        expect(request.endpoint, 'list_my_visit_destinations');
+        expect(jsonDecode(request.body), {
+          'p_journey_id': 'journey-1',
+          'p_after_id': null,
+          'p_limit': 1000,
+        });
       },
     );
 
@@ -123,7 +127,7 @@ void main() {
         final lastRow = _destinationRow(1000);
         final fixture = _fixture(
           responses: {
-            'personal_visit_destinations': _HttpPages([
+            'list_my_visit_destinations': _HttpPages([
               firstPage,
               [lastRow],
             ]),
@@ -141,28 +145,34 @@ void main() {
         expect(fixture.transport.requests, hasLength(2));
         final firstRequest = fixture.transport.requests.first;
         final secondRequest = fixture.transport.requests.last;
-        expect(firstRequest.url.queryParameters['limit'], '1000');
-        expect(firstRequest.url.queryParameters['order'], 'id.asc.nullslast');
-        expect(firstRequest.url.queryParameters, isNot(contains('id')));
-        expect(secondRequest.url.queryParameters['id'], 'gt.destination-0999');
-        expect(secondRequest.url.queryParameters['limit'], '1000');
+        expect(firstRequest.endpoint, 'list_my_visit_destinations');
+        expect(jsonDecode(firstRequest.body), {
+          'p_journey_id': null,
+          'p_after_id': null,
+          'p_limit': 1000,
+        });
+        expect(jsonDecode(secondRequest.body), {
+          'p_journey_id': null,
+          'p_after_id': 'destination-0999',
+          'p_limit': 1000,
+        });
       },
     );
 
     test('all-destination reads leave owner isolation to server RLS', () async {
       final fixture = _fixture(
         responses: const {
-          'personal_visit_destinations': _HttpPages([<Object>[]]),
+          'list_my_visit_destinations': _HttpPages([<Object>[]]),
         },
       );
       addTearDown(fixture.dispose);
 
       _success(await fixture.repository.listAllDestinations());
 
-      final query = fixture.transport.requests.single.url.queryParameters;
-      expect(query, isNot(contains('owner_id')));
-      expect(query, isNot(contains('journey_id')));
-      expect(query.keys, isNot(contains(contains('user'))));
+      final body = jsonDecode(fixture.transport.requests.single.body);
+      expect(body, isNot(contains('owner_id')));
+      expect(body, isNot(contains(contains('user'))));
+      expect(body['p_journey_id'], isNull);
     });
 
     test('returns failure for an unknown remote date precision', () async {
@@ -191,7 +201,7 @@ void main() {
     test('returns failure for an unknown remote visit kind', () async {
       final fixture = _fixture(
         responses: {
-          'personal_visit_destinations': [
+          'list_my_visit_destinations': [
             {
               'id': 'destination-1',
               'journey_id': 'journey-1',
@@ -225,7 +235,14 @@ void main() {
               {'countryIso2': 'KR', 'visitCount': 2},
             ],
             'cities': [
-              {'cityId': 'city-seoul', 'countryIso2': 'KR', 'visitCount': 1},
+              {
+                'cityId': 'city-seoul',
+                'countryIso2': 'KR',
+                'cityName': '서울',
+                'latitude': 37.5665,
+                'longitude': 126.978,
+                'visitCount': 1,
+              },
             ],
           },
         },
@@ -236,13 +253,30 @@ void main() {
 
       expect(summary.journeyCount, 3);
       expect(summary.countries.single.visitCount, 2);
+      expect(summary.countries.single.detailedJourneyCount, 2);
+      expect(summary.countries.single.hasLegacyQuickVisits, isFalse);
       expect(summary.cities.single.cityId, 'city-seoul');
+      expect(summary.cities.single.cityName, '서울');
+      expect(summary.cities.single.latitude, 37.5665);
+      expect(summary.cities.single.longitude, 126.978);
       expect(
         fixture.transport.requests.single.endpoint,
         'get_my_visit_summary',
       );
       expect(jsonDecode(fixture.transport.requests.single.body), isEmpty);
     });
+  });
+
+  test('country summary parses explicit journey and legacy metadata', () {
+    final summary = PersonalVisitCountrySummary.fromJson(const {
+      'countryIso2': 'JP',
+      'visitCount': 5,
+      'detailedJourneyCount': 2,
+      'hasLegacyQuickVisits': true,
+    });
+
+    expect(summary.detailedJourneyCount, 2);
+    expect(summary.hasLegacyQuickVisits, isTrue);
   });
 
   group('PersonalVisitPeriod', () {
@@ -266,17 +300,15 @@ void main() {
     test('parses canonical city aggregate rows', () async {
       final fixture = _fixture(
         responses: {
-          'personal_quick_city_visits': [
+          'list_my_quick_city_visits': [
             {
               'city_id': 'city-seoul',
+              'country_iso2': 'KR',
+              'city_name': '서울',
+              'timezone': 'Asia/Seoul',
               'undated_visit_count': 4,
               'created_at': '2026-09-13T00:00:00Z',
               'updated_at': '2026-09-13T01:00:00Z',
-              'city_catalog': {
-                'country_iso2': 'KR',
-                'name': 'Seoul',
-                'timezone': 'Asia/Seoul',
-              },
             },
           ],
         },
@@ -288,40 +320,58 @@ void main() {
       expect(visits.single.cityId, 'city-seoul');
       expect(visits.single.undatedVisitCount, 4);
       expect(visits.single.countryIso2, 'KR');
+      expect(visits.single.cityName, '서울');
       expect(
-        fixture.transport.requests.single.url.queryParameters,
-        isNot(contains('owner_id')),
+        fixture.transport.requests.single.endpoint,
+        'list_my_quick_city_visits',
       );
+      expect(jsonDecode(fixture.transport.requests.single.body), isEmpty);
     });
 
-    test('sends one bulk payload and one fixed idempotency key', () async {
+    test('creates one unknown-date journey from selected cities', () async {
       final fixture = _fixture(
-        responses: const {
-          'add_my_quick_city_visits': <Object>[],
-          'personal_quick_city_visits': <Object>[],
-        },
+        responses: const {'create_my_quick_visit_journey': 'journey-quick'},
       );
       addTearDown(fixture.dispose);
 
-      _success(
-        await fixture.repository.addQuickCityVisits(
-          rows: const [
-            PersonalQuickCityVisitInput(cityId: 'tokyo', visitCount: 2),
-            PersonalQuickCityVisitInput(cityId: 'osaka', visitCount: 1),
-          ],
-          idempotencyKey: 'bulk-fixed',
+      final id = _success(
+        await fixture.repository.createQuickVisitJourney(
+          cityIds: const ['tokyo', 'osaka'],
+          idempotencyKey: 'quick-fixed',
         ),
       );
 
-      expect(jsonDecode(fixture.transport.requests.first.body), {
-        'p_rows': [
-          {'city_id': 'tokyo', 'visit_count': 2},
-          {'city_id': 'osaka', 'visit_count': 1},
-        ],
-        'p_idempotency_key': 'bulk-fixed',
+      expect(id, 'journey-quick');
+      expect(jsonDecode(fixture.transport.requests.single.body), {
+        'p_city_ids': ['tokyo', 'osaka'],
+        'p_idempotency_key': 'quick-fixed',
       });
-      expect(fixture.transport.requests, hasLength(2));
     });
+
+    test(
+      'converts one legacy occurrence per selected city into one journey',
+      () async {
+        final fixture = _fixture(
+          responses: const {
+            'convert_my_legacy_quick_visits_to_journey': 'journey-organized',
+          },
+        );
+        addTearDown(fixture.dispose);
+
+        final id = _success(
+          await fixture.repository.convertLegacyQuickVisitsToJourney(
+            cityIds: const ['tokyo', 'osaka'],
+            idempotencyKey: 'organize-fixed',
+          ),
+        );
+
+        expect(id, 'journey-organized');
+        expect(jsonDecode(fixture.transport.requests.single.body), {
+          'p_city_ids': ['tokyo', 'osaka'],
+          'p_idempotency_key': 'organize-fixed',
+        });
+      },
+    );
 
     test('converts exactly one quick city count with a dated period', () async {
       final fixture = _fixture(

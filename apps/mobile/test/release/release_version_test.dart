@@ -13,6 +13,6 @@ void main() {
         .firstWhere((line) => line.startsWith('version:'));
 
     // Then
-    expect(versionLine.trim(), 'version: 1.0.4+13');
+    expect(versionLine.trim(), 'version: 1.0.5+14');
   });
 }
