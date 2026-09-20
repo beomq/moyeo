@@ -75,8 +75,11 @@ class VisitMapController extends AutoDisposeNotifier<VisitMapState> {
 
     final counts = <String, int>{
       for (final item in summary!.countries)
-        if (item.visitCount > 0)
-          item.countryIso2.toUpperCase(): item.visitCount,
+        if (item.visitCount > 0 ||
+            item.detailedJourneyCount > 0 ||
+            item.hasLegacyQuickVisits)
+          item.countryIso2.toUpperCase():
+              item.detailedJourneyCount > 0 ? item.detailedJourneyCount : 1,
     };
     final confirmedDestinations = destinations!
         .where(
@@ -89,7 +92,8 @@ class VisitMapController extends AutoDisposeNotifier<VisitMapState> {
       status: VisitMapLoadStatus.data,
       journeyCount: summary!.journeyCount,
       countryVisitCounts: Map.unmodifiable(counts),
-      cityMarkers: _buildMarkers(summary!, confirmedDestinations),
+      countrySummaries: List.unmodifiable(summary!.countries),
+      cityMarkers: _buildMarkers(summary!),
       cities: List.unmodifiable(summary!.cities),
       countries: List.unmodifiable(countries!),
       destinations: List.unmodifiable(confirmedDestinations),
@@ -97,16 +101,24 @@ class VisitMapController extends AutoDisposeNotifier<VisitMapState> {
   }
 }
 
-List<VisitMapMarker> _buildMarkers(
-  PersonalVisitSummary summary,
-  List<PersonalVisitDestination> destinations,
-) {
-  final snapshotsByCity = <String, PersonalVisitDestination>{};
-  for (final destination in destinations) {
-    final cityId = destination.cityId;
-    final latitude = destination.latitude;
-    final longitude = destination.longitude;
-    if (cityId == null ||
+String countryVisitLabel(PersonalVisitCountrySummary? country) {
+  if (country == null) return '방문함';
+  final count = country.detailedJourneyCount;
+  if (count <= 0) {
+    return country.hasLegacyQuickVisits ? '방문함 · 이전 기록 정리 필요' : '방문함';
+  }
+  final countLabel = '$count번의 여행';
+  return country.hasLegacyQuickVisits
+      ? '$countLabel · 이전 기록 정리 필요'
+      : countLabel;
+}
+
+List<VisitMapMarker> _buildMarkers(PersonalVisitSummary summary) {
+  final markers = <VisitMapMarker>[];
+  for (final city in summary.cities) {
+    final latitude = city.latitude;
+    final longitude = city.longitude;
+    if (city.visitCount <= 0 ||
         latitude == null ||
         longitude == null ||
         !latitude.isFinite ||
@@ -117,22 +129,14 @@ List<VisitMapMarker> _buildMarkers(
         longitude > 180) {
       continue;
     }
-    snapshotsByCity.putIfAbsent(cityId, () => destination);
-  }
-  final markers = <VisitMapMarker>[];
-  for (final city in summary.cities) {
-    final snapshot = snapshotsByCity[city.cityId];
-    if (city.visitCount <= 0 || snapshot == null) continue;
+    final cityName = city.cityName?.trim();
     markers.add(
       VisitMapMarker(
         countryIso2: city.countryIso2.toUpperCase(),
         cityId: city.cityId,
-        label:
-            snapshot.cityName?.trim().isNotEmpty == true
-                ? snapshot.cityName!.trim()
-                : city.cityId,
-        latitude: snapshot.latitude!,
-        longitude: snapshot.longitude!,
+        label: cityName == null || cityName.isEmpty ? '도시 이름 없음' : cityName,
+        latitude: latitude,
+        longitude: longitude,
         visitCount: city.visitCount,
       ),
     );

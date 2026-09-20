@@ -13,6 +13,7 @@ import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 import 'package:moyeo/presentation/personal_history/confirm_trip_visit_screen.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_controller.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_screen.dart';
+import 'package:moyeo/presentation/personal_history/legacy_quick_visit_organizer_screen.dart';
 import 'package:moyeo/presentation/personal_history/manual_visit_screen.dart';
 import 'package:moyeo/presentation/personal_history/past_travel_mode_screen.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_controllers.dart';
@@ -341,16 +342,19 @@ void main() {
     expect(selected, 'detailed');
   });
 
-  testWidgets('quick entry saves repeatable canonical city rows atomically', (
+  testWidgets('quick entry groups selected canonical cities into one journey', (
     tester,
   ) async {
-    List<PersonalQuickCityVisitInput>? savedRows;
+    List<String>? savedCityIds;
     await _pump(
       tester,
       gateway: _gateway(
-        addQuick: ({required rows, required idempotencyKey}) async {
-          savedRows = rows;
-          return const Result.success([]);
+        createQuickJourney: ({
+          required cityIds,
+          required idempotencyKey,
+        }) async {
+          savedCityIds = cityIds;
+          return const Result.success('quick-journey');
         },
       ),
       child: QuickVisitScreen(
@@ -370,21 +374,22 @@ void main() {
     expect(find.text('IT · Milan'), findsOneWidget);
     expect(find.text('JP · Osaka'), findsOneWidget);
     expect(find.text('Switzerland'), findsNothing);
-    await tester.tap(find.byTooltip('방문 횟수 늘리기').first);
-    await tester.tap(find.text('빠른 기록 저장'));
+    expect(find.byTooltip('방문 횟수 늘리기'), findsNothing);
+    expect(find.textContaining('날짜는 나중에 추가'), findsOneWidget);
+    await tester.tap(find.text('1개 여행으로 저장'));
     await tester.pumpAndSettle();
-    expect(savedRows?.map((row) => (row.cityId, row.visitCount)).toList(), [
-      ('milan', 2),
-      ('osaka', 1),
-    ]);
+    expect(savedCityIds, ['milan', 'osaka']);
   });
 
-  testWidgets('quick save retry reuses one idempotency key', (tester) async {
+  testWidgets('quick journey retry reuses one idempotency key', (tester) async {
     final keys = <String>[];
     await _pump(
       tester,
       gateway: _gateway(
-        addQuick: ({required rows, required idempotencyKey}) async {
+        createQuickJourney: ({
+          required cityIds,
+          required idempotencyKey,
+        }) async {
           keys.add(idempotencyKey);
           return Result.failure(Exception('다시 시도해 주세요'));
         },
@@ -396,9 +401,61 @@ void main() {
     );
     await tester.tap(find.text('도시 선택'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('빠른 기록 저장'));
+    await tester.tap(find.text('1개 여행으로 저장'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('빠른 기록 저장'));
+    await tester.tap(find.text('1개 여행으로 저장'));
+    await tester.pumpAndSettle();
+    expect(keys, hasLength(2));
+    expect(keys.first, keys.last);
+  });
+
+  testWidgets(
+    'legacy organizer moves one occurrence per selected city and shows remaining',
+    (tester) async {
+      List<String>? convertedCityIds;
+      await _pump(
+        tester,
+        gateway: _gateway(
+          quickVisits: () async => Result.success([_quickVisit, _osakaQuick]),
+          organizeLegacy: ({required cityIds, required idempotencyKey}) async {
+            convertedCityIds = cityIds;
+            return const Result.success('organized');
+          },
+        ),
+        child: const LegacyQuickVisitOrganizerScreen(),
+      );
+
+      expect(find.text('3회 남음'), findsOneWidget);
+      await tester.tap(find.text('Milan'));
+      await tester.pump();
+      expect(find.text('1회 선택 · 정리 후 2회 남음'), findsOneWidget);
+      expect(find.text('2회 남음'), findsOneWidget);
+      await tester.tap(find.text('선택한 도시를 1개 여행으로 정리'));
+      await tester.pumpAndSettle();
+      expect(convertedCityIds, ['milan']);
+    },
+  );
+
+  testWidgets('legacy organizer retry preserves its idempotency key', (
+    tester,
+  ) async {
+    final keys = <String>[];
+    await _pump(
+      tester,
+      gateway: _gateway(
+        quickVisits: () async => Result.success([_quickVisit]),
+        organizeLegacy: ({required cityIds, required idempotencyKey}) async {
+          keys.add(idempotencyKey);
+          return Result.failure(Exception('retry'));
+        },
+      ),
+      child: const LegacyQuickVisitOrganizerScreen(),
+    );
+    await tester.tap(find.text('Milan'));
+    await tester.pump();
+    await tester.tap(find.text('선택한 도시를 1개 여행으로 정리'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('선택한 도시를 1개 여행으로 정리'));
     await tester.pumpAndSettle();
     expect(keys, hasLength(2));
     expect(keys.first, keys.last);
@@ -446,6 +503,46 @@ void main() {
       await tester.tap(find.text('상세 여행으로 전환'));
       await tester.pumpAndSettle();
       expect(convertedCity, 'milan');
+    },
+  );
+
+  testWidgets(
+    'unknown-date journey adds dates through ordinary edit and keeps its ID',
+    (tester) async {
+      String? updatedJourneyId;
+      final unknownJourney = _journey(
+        period: const PersonalVisitPeriod.unknown(),
+      );
+      await _pump(
+        tester,
+        gateway: _gateway(
+          journeys: () async => Result.success([unknownJourney]),
+          destinations: (_) async => const Result.success([_destination]),
+          update: ({
+            required journeyId,
+            required title,
+            required period,
+            required destinations,
+            required idempotencyKey,
+          }) async {
+            updatedJourneyId = journeyId;
+            expect(period.precision, PersonalVisitDatePrecision.day);
+            return Result.success(journeyId);
+          },
+        ),
+        child: const ManualVisitScreen(journeyId: 'journey'),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ManualVisitScreen)),
+      );
+      final controller = container.read(manualVisitControllerProvider.notifier);
+      controller
+        ..setPrecision(PersonalVisitDatePrecision.day)
+        ..setStartInput('2024-03-01')
+        ..setEndInput('2024-03-04');
+
+      expect(await controller.save(), isTrue);
+      expect(updatedJourneyId, 'journey');
     },
   );
 
@@ -611,6 +708,8 @@ PersonalHistoryGateway _gateway({
   quickVisits,
   Future<Result<List<PersonalVisitDestination>, Exception>> Function(String)?
   destinations,
+  QuickJourneyWriter? createQuickJourney,
+  QuickJourneyWriter? organizeLegacy,
   QuickVisitWriter? addQuick,
   QuickVisitCountWriter? setQuick,
   QuickVisitConverter? convertQuick,
@@ -625,6 +724,14 @@ PersonalHistoryGateway _gateway({
   listJourneys: journeys ?? () async => const Result.success([]),
   listQuickCityVisits: quickVisits ?? () async => const Result.success([]),
   listDestinations: destinations ?? (_) async => const Result.success([]),
+  createQuickVisitJourney:
+      createQuickJourney ??
+      ({required cityIds, required idempotencyKey}) async =>
+          const Result.success('quick'),
+  convertLegacyQuickVisitsToJourney:
+      organizeLegacy ??
+      ({required cityIds, required idempotencyKey}) async =>
+          const Result.success('organized'),
   addQuickCityVisits:
       addQuick ??
       ({required rows, required idempotencyKey}) async =>
@@ -727,6 +834,16 @@ final _quickVisit = PersonalQuickCityVisit(
   cityName: 'Milan',
   timezone: 'Europe/Rome',
   undatedVisitCount: 3,
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+);
+
+final _osakaQuick = PersonalQuickCityVisit(
+  cityId: 'osaka',
+  countryIso2: 'JP',
+  cityName: 'Osaka',
+  timezone: 'Asia/Tokyo',
+  undatedVisitCount: 2,
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
 );

@@ -67,7 +67,7 @@ class _CountryDetailContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final count = state.countryVisitCounts[iso2] ?? 0;
+    final visitLabel = countryVisitLabel(state.countrySummary(iso2));
     final cities =
         state.citiesForCountry(iso2).toList()
           ..sort((a, b) => b.visitCount.compareTo(a.visitCount));
@@ -81,7 +81,7 @@ class _CountryDetailContent extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
       children: [
         Text(
-          '$count회 방문 · ${cities.length}개 도시',
+          '$visitLabel · ${cities.length}개 도시',
           style: AppTextStyles.titleLarge.copyWith(color: colors.textPrimary),
         ),
         Gaps.h4,
@@ -130,7 +130,7 @@ class _CountryDetailContent extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               minTileHeight: 52,
               leading: Icon(Icons.location_on_outlined, color: colors.primary),
-              title: Text(_cityLabel(city.cityId, destinations)),
+              title: Text(_cityLabel(city)),
               trailing: Text('${city.visitCount}회'),
             ),
         Gaps.h24,
@@ -183,12 +183,7 @@ class _CountryDetailContent extends StatelessWidget {
   }
 }
 
-String _cityLabel(String cityId, List<PersonalVisitDestination> destinations) {
-  for (final destination in destinations) {
-    if (destination.cityId == cityId &&
-        destination.cityName?.trim().isNotEmpty == true) {
-      return destination.cityName!.trim();
-    }
-  }
-  return cityId;
+String _cityLabel(PersonalVisitCitySummary city) {
+  final name = city.cityName?.trim();
+  return name == null || name.isEmpty ? '도시 이름 없음' : name;
 }

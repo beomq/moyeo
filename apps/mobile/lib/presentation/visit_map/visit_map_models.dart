@@ -29,6 +29,7 @@ class VisitMapState {
     this.status = VisitMapLoadStatus.loading,
     this.journeyCount = 0,
     this.countryVisitCounts = const {},
+    this.countrySummaries = const [],
     this.cityMarkers = const [],
     this.cities = const [],
     this.countries = const [],
@@ -39,6 +40,7 @@ class VisitMapState {
   final VisitMapLoadStatus status;
   final int journeyCount;
   final Map<String, int> countryVisitCounts;
+  final List<PersonalVisitCountrySummary> countrySummaries;
   final List<VisitMapMarker> cityMarkers;
   final List<PersonalVisitCitySummary> cities;
   final List<CountryOption> countries;
@@ -55,6 +57,14 @@ class VisitMapState {
       }
     }
     return normalized;
+  }
+
+  PersonalVisitCountrySummary? countrySummary(String iso2) {
+    final normalized = iso2.toUpperCase();
+    for (final country in countrySummaries) {
+      if (country.countryIso2.toUpperCase() == normalized) return country;
+    }
+    return null;
   }
 
   List<PersonalVisitCitySummary> citiesForCountry(String iso2) =>

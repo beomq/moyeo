@@ -90,14 +90,9 @@ class QuickVisitController extends AutoDisposeNotifier<QuickVisitState> {
     final editing = state.editing;
     final result =
         editing == null
-            ? await gateway.addQuickCityVisits(
-              rows: state.rows
-                  .map(
-                    (row) => PersonalQuickCityVisitInput(
-                      cityId: row.destination.cityId!,
-                      visitCount: row.visitCount,
-                    ),
-                  )
+            ? await gateway.createQuickVisitJourney(
+              cityIds: state.rows
+                  .map((row) => row.destination.cityId!)
                   .toList(growable: false),
               idempotencyKey: _idempotencyKey,
             )

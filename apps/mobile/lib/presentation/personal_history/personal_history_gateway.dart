@@ -17,6 +17,8 @@ final personalHistoryGatewayProvider = Provider<PersonalHistoryGateway>((ref) {
     listJourneys: visits.listJourneys,
     listQuickCityVisits: visits.listQuickCityVisits,
     listDestinations: visits.listDestinations,
+    createQuickVisitJourney: visits.createQuickVisitJourney,
+    convertLegacyQuickVisitsToJourney: visits.convertLegacyQuickVisitsToJourney,
     addQuickCityVisits: visits.addQuickCityVisits,
     setQuickCityVisitCount: visits.setQuickCityVisitCount,
     convertQuickCityVisit: visits.convertQuickCityVisit,
@@ -29,6 +31,12 @@ final personalHistoryGatewayProvider = Provider<PersonalHistoryGateway>((ref) {
     listStopAttendance: itinerary.listStopAttendance,
   );
 });
+
+typedef QuickJourneyWriter =
+    Future<Result<String, Exception>> Function({
+      required List<String> cityIds,
+      required String idempotencyKey,
+    });
 
 typedef QuickVisitWriter =
     Future<Result<List<PersonalQuickCityVisit>, Exception>> Function({
@@ -86,6 +94,8 @@ class PersonalHistoryGateway {
     required this.listJourneys,
     required this.listQuickCityVisits,
     required this.listDestinations,
+    required this.createQuickVisitJourney,
+    required this.convertLegacyQuickVisitsToJourney,
     required this.addQuickCityVisits,
     required this.setQuickCityVisitCount,
     required this.convertQuickCityVisit,
@@ -106,6 +116,8 @@ class PersonalHistoryGateway {
     String journeyId,
   )
   listDestinations;
+  final QuickJourneyWriter createQuickVisitJourney;
+  final QuickJourneyWriter convertLegacyQuickVisitsToJourney;
   final QuickVisitWriter addQuickCityVisits;
   final QuickVisitCountWriter setQuickCityVisitCount;
   final QuickVisitConverter convertQuickCityVisit;

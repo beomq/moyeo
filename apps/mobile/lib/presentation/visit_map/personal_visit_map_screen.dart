@@ -92,11 +92,13 @@ class _VisitMapContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final countryRows =
-        state.countryVisitCounts.entries.toList()..sort((a, b) {
-          final byCount = b.value.compareTo(a.value);
+        state.countryVisitCounts.keys.toList()..sort((a, b) {
+          final aCount = state.countrySummary(a)?.detailedJourneyCount ?? 0;
+          final bCount = state.countrySummary(b)?.detailedJourneyCount ?? 0;
+          final byCount = bCount.compareTo(aCount);
           return byCount != 0
               ? byCount
-              : state.countryName(a.key).compareTo(state.countryName(b.key));
+              : state.countryName(a).compareTo(state.countryName(b));
         });
     return RefreshIndicator(
       onRefresh:
@@ -159,13 +161,12 @@ class _VisitMapContent extends StatelessWidget {
             ],
           ),
           Gaps.h8,
-          for (final row in countryRows)
+          for (final iso2 in countryRows)
             _CountryRow(
-              iso2: row.key,
-              name: state.countryName(row.key),
-              count: row.value,
-              onTap:
-                  onOpenCountry == null ? null : () => onOpenCountry!(row.key),
+              iso2: iso2,
+              name: state.countryName(iso2),
+              visitLabel: countryVisitLabel(state.countrySummary(iso2)),
+              onTap: onOpenCountry == null ? null : () => onOpenCountry!(iso2),
             ),
           if (onAddVisit != null) ...[
             Gaps.h16,
@@ -193,13 +194,13 @@ class _CountryRow extends StatelessWidget {
   const _CountryRow({
     required this.iso2,
     required this.name,
-    required this.count,
+    required this.visitLabel,
     this.onTap,
   });
 
   final String iso2;
   final String name;
-  final int count;
+  final String visitLabel;
   final VoidCallback? onTap;
 
   @override
@@ -216,7 +217,7 @@ class _CountryRow extends StatelessWidget {
           child: Text(iso2, style: TextStyle(color: colors.primary)),
         ),
         title: Text(name),
-        subtitle: Text('$count회 방문'),
+        subtitle: Text(visitLabel),
         trailing:
             onTap == null ? null : const Icon(Icons.chevron_right_rounded),
         onTap: onTap,
@@ -231,7 +232,12 @@ class _FrequencyLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    const entries = [(1, '1회'), (2, '2회'), (3, '3-4회'), (5, '5회 이상')];
+    const entries = [
+      (1, '방문'),
+      (2, '2번의 여행'),
+      (3, '3-4번의 여행'),
+      (5, '5번 이상의 여행'),
+    ];
     return Wrap(
       spacing: 12,
       runSpacing: 4,

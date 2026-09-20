@@ -1627,6 +1627,12 @@ PersonalHistoryGateway _historyGateway({
               ? [_visitDestinations.first]
               : _visitDestinations.skip(1).toList(),
         ),
+    createQuickVisitJourney:
+        ({required cityIds, required idempotencyKey}) async =>
+            const Result.success('quick'),
+    convertLegacyQuickVisitsToJourney:
+        ({required cityIds, required idempotencyKey}) async =>
+            const Result.success('organized'),
     addQuickCityVisits:
         ({required rows, required idempotencyKey}) async =>
             const Result.success([]),

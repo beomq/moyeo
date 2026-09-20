@@ -9,28 +9,19 @@ final class PersonalVisitRepository {
       'id,source_trip_id,title,date_precision,start_date,end_date,'
       'created_at,updated_at,'
       'personal_visit_destinations(source_stop_id)';
-  static const _destinationSelect =
-      'id,journey_id,source_stop_id,destination_id,country_iso2,admin1_code,'
-      'city_id_snapshot,city_name,latitude,longitude,timezone,visit_kind,'
-      'local_start_date,local_end_date';
-
   final SupabaseClient _client;
 
   Future<Result<List<PersonalQuickCityVisit>, Exception>>
   listQuickCityVisits() async {
     try {
-      final response = await _client
-          .from('personal_quick_city_visits')
-          .select(
-            'city_id,undated_visit_count,created_at,updated_at,'
-            'city_catalog(country_iso2,name,timezone)',
-          )
-          .order('updated_at', ascending: false)
-          .order('city_id', ascending: true);
+      final response = await _client.rpc(
+        'list_my_quick_city_visits',
+        params: const {},
+      );
       return Result.success(
-        response
-            .map((row) => PersonalQuickCityVisit.fromJson(row))
-            .toList(growable: false),
+        _responseRows(
+          response,
+        ).map(PersonalQuickCityVisit.fromJson).toList(growable: false),
       );
     } on PostgrestException catch (error) {
       return _postgrestFailure('빠른 방문 목록 조회 실패', error);
@@ -60,52 +51,39 @@ final class PersonalVisitRepository {
 
   Future<Result<List<PersonalVisitDestination>, Exception>> listDestinations(
     String journeyId,
-  ) async {
-    try {
-      final response = await _client
-          .from('personal_visit_destinations')
-          .select(_destinationSelect)
-          .eq('journey_id', journeyId)
-          .order('id', ascending: true);
-      return Result.success(
-        response
-            .map((row) => PersonalVisitDestination.fromJson(row))
-            .toList(growable: false),
-      );
-    } on PostgrestException catch (error) {
-      return _postgrestFailure('개인 방문 목적지 조회 실패', error);
-    } on Exception catch (error) {
-      return Result.failure(Exception('개인 방문 목적지 응답 오류: $error'));
-    }
-  }
+  ) => _listDestinationPages(journeyId: journeyId, operation: '개인 방문 목적지 조회');
 
   Future<Result<List<PersonalVisitDestination>, Exception>>
-  listAllDestinations() async {
+  listAllDestinations() => _listDestinationPages(operation: '전체 개인 방문 목적지 조회');
+
+  Future<Result<List<PersonalVisitDestination>, Exception>>
+  _listDestinationPages({String? journeyId, required String operation}) async {
     const pageSize = 1000;
     final destinations = <PersonalVisitDestination>[];
     String? afterId;
 
     try {
       while (true) {
-        var query = _client
-            .from('personal_visit_destinations')
-            .select(_destinationSelect);
-        if (afterId != null) query = query.gt('id', afterId);
-        final response = await query
-            .order('id', ascending: true)
-            .limit(pageSize);
-        final page = response
-            .map((row) => PersonalVisitDestination.fromJson(row))
-            .toList(growable: false);
+        final response = await _client.rpc(
+          'list_my_visit_destinations',
+          params: {
+            'p_journey_id': journeyId,
+            'p_after_id': afterId,
+            'p_limit': pageSize,
+          },
+        );
+        final page = _responseRows(
+          response,
+        ).map(PersonalVisitDestination.fromJson).toList(growable: false);
         destinations.addAll(page);
         if (page.length < pageSize) break;
         afterId = page.last.id;
       }
       return Result.success(List.unmodifiable(destinations));
     } on PostgrestException catch (error) {
-      return _postgrestFailure('전체 개인 방문 목적지 조회 실패', error);
+      return _postgrestFailure('$operation 실패', error);
     } on Exception catch (error) {
-      return Result.failure(Exception('전체 개인 방문 목적지 응답 오류: $error'));
+      return Result.failure(Exception('$operation 응답 오류: $error'));
     }
   }
 
@@ -124,6 +102,22 @@ final class PersonalVisitRepository {
       return Result.failure(Exception('개인 방문 요약 응답 오류: $error'));
     }
   }
+
+  Future<Result<String, Exception>> createQuickVisitJourney({
+    required List<String> cityIds,
+    required String idempotencyKey,
+  }) => _journeyMutation('create_my_quick_visit_journey', {
+    'p_city_ids': cityIds,
+    'p_idempotency_key': idempotencyKey,
+  }, '빠른 여행 저장 실패');
+
+  Future<Result<String, Exception>> convertLegacyQuickVisitsToJourney({
+    required List<String> cityIds,
+    required String idempotencyKey,
+  }) => _journeyMutation('convert_my_legacy_quick_visits_to_journey', {
+    'p_city_ids': cityIds,
+    'p_idempotency_key': idempotencyKey,
+  }, '이전 빠른 기록 정리 실패');
 
   Future<Result<List<PersonalQuickCityVisit>, Exception>> addQuickCityVisits({
     required List<PersonalQuickCityVisitInput> rows,
@@ -306,6 +300,13 @@ final class PersonalVisitRepository {
     if (response is Map<String, dynamic>) return response;
     if (response is Map) return Map<String, dynamic>.from(response);
     throw const FormatException('Expected object response');
+  }
+
+  static List<Map<String, dynamic>> _responseRows(Object? response) {
+    if (response is! List) {
+      throw const FormatException('Expected list response');
+    }
+    return response.map(_responseMap).toList(growable: false);
   }
 
   static Result<T, Exception> _postgrestFailure<T>(
