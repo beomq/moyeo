@@ -41,7 +41,7 @@ void main() {
     UrlLauncherPlatform.instance = originalLauncher;
   });
 
-  test('Google OAuth opens in the in-app browser', () async {
+  test('non-iOS Google OAuth keeps the existing browser flow', () async {
     await repository.signInWithGoogle();
 
     expect(launcher.launches, hasLength(1));
@@ -52,6 +52,235 @@ void main() {
     expect(
       Uri.parse(launcher.launches.single.url).queryParameters,
       containsPair('provider', 'google'),
+    );
+  });
+
+  group('iOS Google authentication session', () {
+    test(
+      'gateway requests a persistent system authentication session',
+      () async {
+        const channel = MethodChannel('flutter_web_auth_2');
+        MethodCall? recordedCall;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              recordedCall = call;
+              return '${Config.loginCallbackDeepLink}?code=fixture';
+            });
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null),
+        );
+
+        final callback = await const ASGoogleWebAuthSession().authenticate(
+          Uri.parse('https://fixture.supabase.co/auth/v1/authorize'),
+          Config.nativeScheme,
+        );
+
+        expect(callback.queryParameters['code'], 'fixture');
+        expect(recordedCall?.method, 'authenticate');
+        final arguments = recordedCall?.arguments as Map<Object?, Object?>;
+        expect(arguments['callbackUrlScheme'], Config.nativeScheme);
+        expect(
+          (arguments['options'] as Map<Object?, Object?>)['preferEphemeral'],
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'valid callback exchanges PKCE exactly once and requires a session',
+      () async {
+        var exchanges = 0;
+        final pkceClient = _pkceClientWith((request) async {
+          exchanges += 1;
+          expect(request.method, 'POST');
+          expect(request.url.path, '/auth/v1/token');
+          expect(request.url.queryParameters['grant_type'], 'pkce');
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body, containsPair('auth_code', 'auth-code'));
+          expect(body['code_verifier'], isNotEmpty);
+          return http.Response(
+            jsonEncode({
+              'access_token': 'supabase-access-token',
+              'expires_in': 3600,
+              'refresh_token': 'supabase-refresh-token',
+              'token_type': 'bearer',
+              'user': _userJson,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        addTearDown(pkceClient.dispose);
+        var signedInEvents = 0;
+        final signedIn = Completer<void>();
+        final authSubscription = pkceClient.auth.onAuthStateChange.listen((
+          state,
+        ) {
+          if (state.event == AuthChangeEvent.signedIn) {
+            signedInEvents += 1;
+            if (!signedIn.isCompleted) signedIn.complete();
+          }
+        });
+        addTearDown(authSubscription.cancel);
+        final webAuth = _RecordingGoogleWebAuthSession(
+          callback: Uri.parse('${Config.loginCallbackDeepLink}?code=auth-code'),
+        );
+        final iosRepository = AuthRepository(
+          client: pkceClient,
+          googleWebAuthSession: webAuth,
+          isIOSPlatform: () => true,
+        );
+
+        final result = await iosRepository.signInWithGoogle();
+        await signedIn.future.timeout(const Duration(seconds: 1));
+
+        result.when(
+          success: (authenticated) => expect(authenticated, isTrue),
+          failure: (error) => fail('expected session, got $error'),
+        );
+        expect(exchanges, 1);
+        expect(signedInEvents, 1);
+        expect(pkceClient.auth.currentSession, isNotNull);
+        expect(webAuth.calls, 1);
+        expect(webAuth.callbackSchemes.single, Config.nativeScheme);
+        final parameters = webAuth.authorizationUrls.single.queryParameters;
+        expect(parameters, containsPair('provider', 'google'));
+        expect(
+          parameters,
+          containsPair('redirect_to', Config.loginCallbackDeepLink),
+        );
+        expect(parameters, containsPair('flow_type', 'pkce'));
+        expect(launcher.launches, isEmpty);
+        expect(launcher.closeCount, 0);
+      },
+    );
+
+    test('user cancellation is quiet and never exchanges a code', () async {
+      final pkceClient = _pkceClientWith(
+        (request) async => fail('cancellation must not call ${request.url}'),
+      );
+      addTearDown(pkceClient.dispose);
+      final iosRepository = AuthRepository(
+        client: pkceClient,
+        googleWebAuthSession: _RecordingGoogleWebAuthSession(
+          error: PlatformException(code: 'CANCELED'),
+        ),
+        isIOSPlatform: () => true,
+      );
+
+      final result = await iosRepository.signInWithGoogle();
+
+      result.when(
+        success: (authenticated) => expect(authenticated, isFalse),
+        failure: (error) => fail('cancellation must be quiet: $error'),
+      );
+      expect(pkceClient.auth.currentSession, isNull);
+    });
+
+    for (final callback in <Uri>[
+      Uri.parse('other.scheme://login-callback?code=auth-code'),
+      Uri.parse('${Config.nativeScheme}://other-host?code=auth-code'),
+      Uri.parse(Config.loginCallbackDeepLink),
+      Uri.parse('${Config.loginCallbackDeepLink}?code=%20%20'),
+      Uri.parse('${Config.loginCallbackDeepLink}?code=one&code=two'),
+      Uri.parse('${Config.loginCallbackDeepLink}?code=one#code=two'),
+      Uri.parse('${Config.loginCallbackDeepLink}?error=access_denied'),
+      Uri.parse('${Config.loginCallbackDeepLink}?error_code=provider_failure'),
+      Uri.parse('${Config.loginCallbackDeepLink}#error=access_denied'),
+      Uri.parse('${Config.loginCallbackDeepLink}/?code=auth-code'),
+      Uri.parse('${Config.loginCallbackDeepLink}:443?code=auth-code'),
+      Uri.parse('${Config.nativeScheme}://user@login-callback?code=auth-code'),
+    ]) {
+      test('rejects invalid callback ${callback.toString()}', () async {
+        final pkceClient = _pkceClientWith(
+          (request) async =>
+              fail('invalid callback must not call ${request.url}'),
+        );
+        addTearDown(pkceClient.dispose);
+        final iosRepository = AuthRepository(
+          client: pkceClient,
+          googleWebAuthSession: _RecordingGoogleWebAuthSession(
+            callback: callback,
+          ),
+          isIOSPlatform: () => true,
+        );
+
+        final result = await iosRepository.signInWithGoogle();
+
+        result.when(
+          success: (_) => fail('invalid callback must fail'),
+          failure: (error) => expect(error, isA<Exception>()),
+        );
+        expect(pkceClient.auth.currentSession, isNull);
+      });
+    }
+
+    test('exchange failure remains a real failure and runs once', () async {
+      var exchanges = 0;
+      final pkceClient = _pkceClientWith((request) async {
+        exchanges += 1;
+        return http.Response(
+          jsonEncode({'message': 'authorization code rejected'}),
+          400,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      addTearDown(pkceClient.dispose);
+      final iosRepository = AuthRepository(
+        client: pkceClient,
+        googleWebAuthSession: _RecordingGoogleWebAuthSession(
+          callback: Uri.parse(
+            '${Config.loginCallbackDeepLink}?code=rejected-code',
+          ),
+        ),
+        isIOSPlatform: () => true,
+      );
+
+      final result = await iosRepository.signInWithGoogle();
+
+      result.when(
+        success: (_) => fail('rejected exchange must fail'),
+        failure: (error) => expect(error, isA<Exception>()),
+      );
+      expect(exchanges, 1);
+      expect(pkceClient.auth.currentSession, isNull);
+    });
+
+    test(
+      'a callback is not success when exchange returns no session',
+      () async {
+        var exchanges = 0;
+        final pkceClient = _pkceClientWith((request) async {
+          exchanges += 1;
+          return http.Response(
+            jsonEncode({'user': _userJson}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        addTearDown(pkceClient.dispose);
+        final iosRepository = AuthRepository(
+          client: pkceClient,
+          googleWebAuthSession: _RecordingGoogleWebAuthSession(
+            callback: Uri.parse(
+              '${Config.loginCallbackDeepLink}?code=auth-code',
+            ),
+          ),
+          isIOSPlatform: () => true,
+        );
+
+        final result = await iosRepository.signInWithGoogle();
+
+        result.when(
+          success: (_) => fail('missing session must fail'),
+          failure: (error) => expect(error, isA<Exception>()),
+        );
+        expect(exchanges, 1);
+        expect(pkceClient.auth.currentSession, isNull);
+      },
     );
   });
 
@@ -347,6 +576,17 @@ SupabaseClient _clientWith(MockClientHandler handler) => SupabaseClient(
   httpClient: MockClient(handler),
 );
 
+SupabaseClient _pkceClientWith(MockClientHandler handler) => SupabaseClient(
+  'https://fixture.supabase.co',
+  'fixture-anon-key',
+  authOptions: AuthClientOptions(
+    autoRefreshToken: false,
+    authFlowType: AuthFlowType.pkce,
+    pkceAsyncStorage: _MemoryAuthStorage(),
+  ),
+  httpClient: MockClient(handler),
+);
+
 kakao.OAuthToken _token({String? idToken = 'fixture-id-token'}) =>
     kakao.OAuthToken(
       'fixture-access-token',
@@ -356,6 +596,43 @@ kakao.OAuthToken _token({String? idToken = 'fixture-id-token'}) =>
       const [],
       idToken: idToken,
     );
+
+class _MemoryAuthStorage extends GotrueAsyncStorage {
+  final _values = <String, String>{};
+
+  @override
+  Future<String?> getItem({required String key}) async => _values[key];
+
+  @override
+  Future<void> removeItem({required String key}) async {
+    _values.remove(key);
+  }
+
+  @override
+  Future<void> setItem({required String key, required String value}) async {
+    _values[key] = value;
+  }
+}
+
+class _RecordingGoogleWebAuthSession implements GoogleWebAuthSession {
+  _RecordingGoogleWebAuthSession({this.callback, this.error});
+
+  final Uri? callback;
+  final Object? error;
+  final authorizationUrls = <Uri>[];
+  final callbackSchemes = <String>[];
+  var calls = 0;
+
+  @override
+  Future<Uri> authenticate(Uri authorizationUrl, String callbackScheme) async {
+    calls += 1;
+    authorizationUrls.add(authorizationUrl);
+    callbackSchemes.add(callbackScheme);
+    final failure = error;
+    if (failure != null) throw failure;
+    return callback!;
+  }
+}
 
 class _LaunchRecord {
   const _LaunchRecord(this.url, this.options);

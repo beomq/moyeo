@@ -63,11 +63,13 @@ Future<void> initDI() async {
   sl.registerLazySingleton<AppleProfileNameWriter>(
     () => AppleProfileNameWriter(store: sl<AppleProfileNameStore>()),
   );
+  sl.registerLazySingleton<GoogleWebAuthSession>(ASGoogleWebAuthSession.new);
   sl.registerLazySingleton<AuthRepository>(
     () => AuthRepository(
       client: sl<SupabaseClient>(),
       appleSignInDataSource: sl<AppleSignInDataSource>(),
       appleProfileNameWriter: sl<AppleProfileNameWriter>(),
+      googleWebAuthSession: sl<GoogleWebAuthSession>(),
       onSignedOut: () async {
         final result = await sl<PendingInviteStore>().clear();
         result.when(
@@ -93,7 +95,9 @@ Future<void> initDI() async {
   sl.registerLazySingleton<PersonalVisitRepository>(
     () => PersonalVisitRepository(client: sl<SupabaseClient>()),
   );
-  sl.registerLazySingleton<WorldGeometryRepository>(WorldGeometryRepository.new);
+  sl.registerLazySingleton<WorldGeometryRepository>(
+    WorldGeometryRepository.new,
+  );
   sl.registerLazySingleton<ReceiptByteClient>(
     () => SupabaseReceiptByteClient(sl<SupabaseClient>()),
   );
