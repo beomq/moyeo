@@ -73,6 +73,25 @@ void main() {
       expect(find.textContaining('세션'), findsOneWidget);
     });
 
+    testWidgets('Google cancellation clears loading without registering push', (
+      tester,
+    ) async {
+      final repository = _CharacterizationAuthRepository(
+        googleResult: const Result.success(false),
+      );
+      final registrar = _RecordingPostLoginRegistrar();
+      await _pumpLogin(tester, repository, registrar: registrar);
+
+      await tester.tap(_buttonOfType(ButtonType.google));
+      await tester.pump();
+
+      expect(repository.googleCalls, 1);
+      expect(repository.currentSession, isNull);
+      expect(registrar.calls, 0);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
     testWidgets(
       'Google action calls Google auth once and surfaces its failure',
       (tester) async {
@@ -324,16 +343,20 @@ Future<void> _pumpLogin(
 }
 
 class _CharacterizationAuthRepository extends AuthRepository {
-  _CharacterizationAuthRepository({this.appleHandler, this.kakaoResult})
-    : super(
-        client: SupabaseClient(
-          'https://characterization.invalid',
-          'characterization-anon-key',
-          authOptions: const AuthClientOptions(autoRefreshToken: false),
-        ),
-      );
+  _CharacterizationAuthRepository({
+    this.appleHandler,
+    this.googleResult,
+    this.kakaoResult,
+  }) : super(
+         client: SupabaseClient(
+           'https://characterization.invalid',
+           'characterization-anon-key',
+           authOptions: const AuthClientOptions(autoRefreshToken: false),
+         ),
+       );
 
   final Future<AppleAuthenticationResult> Function()? appleHandler;
+  final Result<bool, Exception>? googleResult;
   final Result<bool, Exception>? kakaoResult;
 
   int appleCalls = 0;
@@ -349,7 +372,8 @@ class _CharacterizationAuthRepository extends AuthRepository {
   @override
   Future<Result<bool, Exception>> signInWithGoogle() async {
     googleCalls += 1;
-    return Result.failure(Exception('characterized Google failure'));
+    return googleResult ??
+        Result.failure(Exception('characterized Google failure'));
   }
 
   @override

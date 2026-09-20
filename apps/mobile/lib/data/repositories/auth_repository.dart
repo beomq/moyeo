@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/result.dart';
@@ -12,6 +13,28 @@ import 'package:url_launcher/url_launcher.dart' show closeInAppWebView;
 
 typedef KakaoLogin = Future<kakao.OAuthToken> Function();
 typedef KakaoTalkInstalled = Future<bool> Function();
+typedef IOSPlatformCheck = bool Function();
+
+abstract interface class GoogleWebAuthSession {
+  Future<Uri> authenticate(Uri authorizationUrl, String callbackScheme);
+}
+
+class ASGoogleWebAuthSession implements GoogleWebAuthSession {
+  const ASGoogleWebAuthSession();
+
+  @override
+  Future<Uri> authenticate(Uri authorizationUrl, String callbackScheme) async =>
+      Uri.parse(
+        await FlutterWebAuth2.authenticate(
+          url: authorizationUrl.toString(),
+          callbackUrlScheme: callbackScheme,
+          options: const FlutterWebAuth2Options(preferEphemeral: false),
+        ),
+      );
+}
+
+bool _defaultIsIOSPlatform() =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 Future<kakao.OAuthToken> _loginWithKakaoTalk() =>
     kakao.UserApi.instance.loginWithKakaoTalk();
@@ -82,12 +105,16 @@ class AuthRepository {
     AppleProfileNameWriter? appleProfileNameWriter,
     Future<void> Function()? onSignedOut,
     KakaoLogin? kakaoLogin,
+    GoogleWebAuthSession? googleWebAuthSession,
+    IOSPlatformCheck? isIOSPlatform,
   }) : this._(
          client ?? Supabase.instance.client,
          appleSignInDataSource,
          appleProfileNameWriter,
          onSignedOut,
          kakaoLogin,
+         googleWebAuthSession,
+         isIOSPlatform,
        );
 
   AuthRepository._(
@@ -96,6 +123,8 @@ class AuthRepository {
     AppleProfileNameWriter? appleProfileNameWriter,
     Future<void> Function()? onSignedOut,
     KakaoLogin? kakaoLogin,
+    GoogleWebAuthSession? googleWebAuthSession,
+    IOSPlatformCheck? isIOSPlatform,
   ) : _client = client,
       _appleSignInDataSource =
           appleSignInDataSource ??
@@ -107,12 +136,17 @@ class AuthRepository {
           appleProfileNameWriter ??
           AppleProfileNameWriter(store: SupabaseAppleProfileNameStore(client)),
       _onSignedOut = onSignedOut,
-      _kakaoLogin = kakaoLogin ?? KakaoSdkLogin().call;
+      _kakaoLogin = kakaoLogin ?? KakaoSdkLogin().call,
+      _googleWebAuthSession =
+          googleWebAuthSession ?? const ASGoogleWebAuthSession(),
+      _isIOSPlatform = isIOSPlatform ?? _defaultIsIOSPlatform;
 
   final AppleProfileNameWriter _appleProfileNameWriter;
   final AppleSignInDataSource _appleSignInDataSource;
   final SupabaseClient _client;
   final Future<void> Function()? _onSignedOut;
+  final GoogleWebAuthSession _googleWebAuthSession;
+  final IOSPlatformCheck _isIOSPlatform;
   final KakaoLogin _kakaoLogin;
   StreamSubscription<AuthState>? _oauthReturnSubscription;
   var _oauthBrowserOpen = false;
@@ -128,14 +162,65 @@ class AuthRepository {
 
   // 1. Google OAuth Login
   Future<Result<bool, Exception>> signInWithGoogle() async {
+    if (_isIOSPlatform()) return _signInWithGoogleAuthSession();
+
     try {
       await _launchOAuth(OAuthProvider.google);
       return const Result.success(true);
-    } on AuthException catch (e) {
-      return Result.failure(Exception('구글 로그인 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('구글 로그인 중 알 수 없는 오류 발생: $e'));
+    } on AuthException catch (error) {
+      return Result.failure(Exception('구글 로그인 실패: ${error.message}'));
+    } catch (error) {
+      return Result.failure(Exception('구글 로그인 중 알 수 없는 오류 발생: $error'));
     }
+  }
+
+  Future<Result<bool, Exception>> _signInWithGoogleAuthSession() async {
+    try {
+      final oauth = await _client.auth.getOAuthSignInUrl(
+        provider: OAuthProvider.google,
+        redirectTo: Config.loginCallbackDeepLink,
+      );
+      final callback = await _googleWebAuthSession.authenticate(
+        Uri.parse(oauth.url),
+        Config.nativeScheme,
+      );
+      final code = _authorizationCodeFrom(callback);
+      final exchange = await _client.auth.exchangeCodeForSession(code);
+      if (exchange.session.accessToken.trim().isEmpty) {
+        return Result.failure(Exception('구글 로그인 세션을 만들지 못했습니다.'));
+      }
+      return const Result.success(true);
+    } on PlatformException catch (error) {
+      if (error.code == 'CANCELED') return const Result.success(false);
+      return Result.failure(Exception('구글 로그인 오류: ${error.code}'));
+    } on AuthException catch (error) {
+      return Result.failure(Exception('구글 로그인 실패: ${error.message}'));
+    } catch (error) {
+      return Result.failure(Exception('구글 로그인 중 알 수 없는 오류 발생: $error'));
+    }
+  }
+
+  String _authorizationCodeFrom(Uri callback) {
+    if (callback.scheme != Config.nativeScheme ||
+        callback.host != 'login-callback' ||
+        callback.userInfo.isNotEmpty ||
+        callback.hasPort ||
+        callback.path.isNotEmpty ||
+        callback.fragment.isNotEmpty) {
+      throw const AuthException('올바른 구글 로그인 응답을 받지 못했습니다.');
+    }
+
+    if (callback.queryParametersAll.keys.any(
+      (key) => key == 'error' || key.startsWith('error_'),
+    )) {
+      throw const AuthException('구글 로그인 요청이 거절되었습니다.');
+    }
+
+    final codes = callback.queryParametersAll['code'] ?? const <String>[];
+    if (codes.length != 1 || codes.single.trim().isEmpty) {
+      throw const AuthException('구글 로그인 인증 코드를 받지 못했습니다.');
+    }
+    return codes.single;
   }
 
   // 2. Kakao SDK Login

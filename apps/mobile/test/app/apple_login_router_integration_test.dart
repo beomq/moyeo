@@ -261,6 +261,7 @@ class _RouterAuthRepository extends AuthRepository {
   @override
   Future<Result<bool, Exception>> signInWithGoogle() async {
     googleCalls += 1;
+    _establishSession();
     return const Result.success(true);
   }
 
