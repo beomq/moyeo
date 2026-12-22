@@ -1,0 +1,34 @@
+{
+  "version": "5",
+  "remote": {
+    "https://esm.sh/ky@2.0.2": "8752ebb7e3b6709f4745a60271f382804305f8e6b123657a4c59db480b80d503",
+    "https://esm.sh/ky@2.0.2/denonext/ky.mjs": "a1219e4e9bc5cd1fa1e72d89d3587a1da4a46e5a5dd95a4bc7059d592f5533ae",
+    "https://esm.sh/zod@4.4.3": "8b57814a30b65743a4e41e1e9e086909ceac3ce85825ba13b3139d9cd86313ad",
+    "https://esm.sh/zod@4.4.3/denonext/v4/classic/checks.mjs": "f0b536ac4c7bbf984af1116c9a2e46a0ffd91b9d40b0ab4ee670a4b8b6c86e38",
+    "https://esm.sh/zod@4.4.3/denonext/v4/classic/errors.mjs": "2439da4880bc9840df3ea1662e7a2f66be3aec8894ae1618d44df57a8c69de5e",
+    "https://esm.sh/zod@4.4.3/denonext/v4/classic/external.mjs": "3f8cc804cd99584a4b70a68f34e3a1f9fec441afd2873db5ba225f5f45521f8e",
+    "https://esm.sh/zod@4.4.3/denonext/v4/classic/iso.mjs": "745871605ff2c3eb63a08c6ee79ee1e13c460e5daf5728e4df796f3c992a630b",
+    "https://esm.sh/zod@4.4.3/denonext/v4/classic/parse.mjs": "6b9e1d75a63261ecc4850b123e5169f1c86a0f529e702f479586a0724d049f01",
+    "https://esm.sh/zod@4.4.3/denonext/v4/classic/schemas.mjs": "42bce51418a9280b4c85e0b88a1e5c145ef08b7c0798557184b205309c56fc94",
+    "https://esm.sh/zod@4.4.3/denonext/v4/core.mjs": "53e82204b83ed57c157f26da596b951617ff1521ed5d4c87327efa99d50596cc",
+    "https://esm.sh/zod@4.4.3/denonext/v4/core/core.mjs": "1f2f3d156bb15e651dd585b982cf1a23a8bc13f9e65dcf07d74e8532b9f4d137",
+    "https://esm.sh/zod@4.4.3/denonext/v4/core/json-schema-processors.mjs": "fbbbf8151fdc5c780ecce5e36b2abc814bbdb61a66e331a345e4914fb643ab4d",
+    "https://esm.sh/zod@4.4.3/denonext/v4/core/registries.mjs": "4880f066e51582b69fda971f78f2e13b928834ef21149f80981b04dfc3321661",
+    "https://esm.sh/zod@4.4.3/denonext/v4/core/to-json-schema.mjs": "685eb18128076efb3705cb8bb710818519b127c77a9a5d786f38e1bcca13fb2e",
+    "https://esm.sh/zod@4.4.3/denonext/v4/core/util.mjs": "3b5738868f9becae707ca2b233ac44a67c3df86d193bb5de4412451f438af410",
+    "https://esm.sh/zod@4.4.3/denonext/v4/locales.mjs": "495190bd178b2165eca4df2b7d04a8f15a4fede105c90b3f0492f6d00184a8f3",
+    "https://esm.sh/zod@4.4.3/denonext/v4/locales/en.mjs": "d2b8f154ef20abbad679c9f33898ead2519c536b9e2e840c183fcda8de08bccb",
+    "https://esm.sh/zod@4.4.3/denonext/zod.mjs": "00707061a40606b5062ee8eaada685bc08bf6d2c17d3ac8b059192f83f87eb41"
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/supabase-js@2.57.4",
+        "npm:@types/bun@1.3.14",
+        "npm:ky@1.10.0",
+        "npm:web-push@3.6.7",
+        "npm:zod@4.1.5"
+      ]
+    }
+  }
+}
