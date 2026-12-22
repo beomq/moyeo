@@ -1,0 +1,146 @@
+# Pushing a v* tag tests the app and uploads it to TestFlight and Play internal testing.
+# Publishing to the stores stays manual in App Store Connect and Play Console.
+name: Release app
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Store to upload to
+        type: choice
+        options: [all, ios, android]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-app
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag against pubspec.yaml
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(sed -n 's/^version: *//p' apps/mobile/pubspec.yaml)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match pubspec.yaml version $version"
+            exit 1
+          fi
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  ios:
+    name: TestFlight
+    needs: ci
+    if: inputs.platform != 'android'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+      - name: Write client configuration
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          KAKAO_NATIVE_APP_KEY: ${{ secrets.KAKAO_NATIVE_APP_KEY }}
+        run: scripts/ci/write_client_config.sh
+      - name: Write App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          : "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" "${ASC_KEY_P8:?}"
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          key="$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+      - name: Build signed IPA
+        run: scripts/ci/build_ipa.sh build/ios/ipa/moyeo.ipa
+      - name: Upload to TestFlight
+        env:
+          API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/asc
+        run: |
+          xcrun altool --upload-app -f build/ios/ipa/moyeo.ipa \
+            --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID"
+      - name: Remove App Store Connect key
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/asc"
+
+  android:
+    name: Play internal testing
+    needs: ci
+    if: inputs.platform != 'ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      MOYEO_ANDROID_APPLICATION_ID: ${{ secrets.MOYEO_ANDROID_APPLICATION_ID }}
+      MOYEO_ANDROID_CERT_SHA256: ${{ secrets.MOYEO_ANDROID_CERT_SHA256 }}
+      MOYEO_ANDROID_KEY_ALIAS: ${{ secrets.MOYEO_ANDROID_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/free-disk-space
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: ./.github/actions/setup-flutter
+      - name: Write client configuration
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          KAKAO_NATIVE_APP_KEY: ${{ secrets.KAKAO_NATIVE_APP_KEY }}
+        run: scripts/ci/write_client_config.sh
+      - name: Build signed AAB
+        env:
+          MOYEO_ANDROID_KEYSTORE_B64: ${{ secrets.MOYEO_ANDROID_KEYSTORE_B64 }}
+          MOYEO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MOYEO_ANDROID_KEYSTORE_PASSWORD }}
+          MOYEO_ANDROID_KEY_PASSWORD: ${{ secrets.MOYEO_ANDROID_KEY_PASSWORD }}
+        run: |
+          signing="$RUNNER_TEMP/android-signing"
+          fvm dart run scripts/ci/materialize_signing.dart android \
+            --schema config/release-signing.schema.json --output "$signing"
+          export MOYEO_ANDROID_KEYSTORE_PATH="$signing/upload.jks"
+          fvm flutter build appbundle --release --no-pub \
+            --dart-define-from-file=.dart_tool/client-config.release.json
+      - name: Verify AAB signature
+        run: |
+          fvm dart run scripts/ci/verify_android_artifact.dart \
+            --aab build/app/outputs/bundle/release/app-release.aab \
+            --expected-sha256 "$MOYEO_ANDROID_CERT_SHA256"
+      - name: Upload to Play internal testing
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.beomseok.moyeo
+          releaseFiles: apps/mobile/build/app/outputs/bundle/release/app-release.aab
+          track: internal
+      - name: Remove signing key
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/android-signing"
