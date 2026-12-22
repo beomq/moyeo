@@ -83,8 +83,7 @@ export async function stageQaWorkspace(lane: string, mode: "current" | "before" 
 		.replace(/^project_id = .*$/m, `project_id = "${projectId}"`)
 		.replace(/^port = 54321$/m, `port = ${ports.apiPort}`)
 		.replace(/^port = 54322$/m, `port = ${ports.dbPort}`)
-		.replace(/^shadow_port = 54320$/m, `shadow_port = ${ports.shadowPort}`)
-		.replace("[inbucket]", nativeRuntime ? "[local_smtp]" : "[inbucket]");
+		.replace(/^shadow_port = 54320$/m, `shadow_port = ${ports.shadowPort}`);
 	requireQa(z.object({
 		project_id: z.literal(projectId), api: z.object({ port: z.literal(ports.apiPort) }),
 		db: z.object({ port: z.literal(ports.dbPort), shadow_port: z.literal(ports.shadowPort) }),
