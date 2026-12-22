@@ -12,7 +12,7 @@ const REQUIRED_POSTGRES_MAJOR = 17;
 
 type ImportMode = "local" | "production";
 type Environment = Readonly<Record<string, string | undefined>>;
-export type ImportOptions = { readonly mode: ImportMode; readonly dbUrl: string; readonly dryRun: boolean };
+export type ImportOptions = { readonly mode: ImportMode; readonly dbUrl: string; readonly dryRun: boolean; readonly nativeLocal?: boolean };
 type CommandResult = { readonly stdout: string | Uint8Array; readonly stderr: string };
 export type CommandExecutor = (
 	command: readonly string[], stdin?: string | Uint8Array, environment?: Environment,
@@ -68,7 +68,12 @@ export function parseImportOptions(args: readonly string[], environment: Environ
 		let parsed: URL;
 		try { parsed = new URL(dbUrl); } catch { fail("local_database_url_invalid"); }
 		if (!["localhost", "127.0.0.1"].includes(parsed.hostname)) fail("local_database_remote");
-		return { mode: "local", dbUrl, dryRun: args.includes("--dry-run") };
+		const dryRun = args.includes("--dry-run");
+		if (environment.SUPABASE_EXPERIMENTAL_STACK_ENABLED !== "1") return { mode: "local", dbUrl, dryRun };
+		const owned = (parsed.protocol === "postgres:" || parsed.protocol === "postgresql:") && /^[1-9]\d{0,4}$/.test(parsed.port)
+			&& parsed.pathname === "/postgres" && parsed.search === "" && parsed.hash === "";
+		if (!owned) fail("local_native_database_url_invalid");
+		return { mode: "local", dbUrl, dryRun, nativeLocal: true };
 	}
 	if (projectRef !== EXPECTED_PRODUCTION_PROJECT_REF || confirmation !== projectRef) fail("production_confirmation_required");
 	const raw = environment.CURATED_CATALOG_PRODUCTION_DB_URL;
@@ -111,7 +116,7 @@ async function connectionEnvironment(options: DatabasePhases): Promise<{ readonl
 
 function backupCommands(options: DatabasePhases, environment: Environment): BackupCommands {
 	const tables = MUTATED_CATALOG_TABLES.map((table) => `--table=public.${table}`);
-	if (options.mode === "production") return {
+	if (options.mode === "production" || options.nativeLocal) return {
 		dump: ["pg_dump", "--format=custom", ...tables], list: ["pg_restore", "--list", options.backupPath], listFromStdin: false,
 	};
 	const containers = text(options.execute(["docker", "ps", "--filter", `publish=${environment.PGPORT ?? "5432"}`, "--format", "{{.Names}}"]).stdout).trim()

@@ -1,18 +1,14 @@
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
+import { isUuid } from "./lifecycle_contract.ts";
 import type { AccountErasurePort } from "./lifecycle_account_operation.ts";
 import {
   createLifecycleStorage,
   createServiceClient,
   type LifecycleSupabaseConfig,
+  type SupabaseClient,
 } from "./lifecycle_supabase.ts";
-import {
-  removeStoragePaths,
-  removeStoragePrefixes,
-  tripStoragePrefixes,
-} from "./lifecycle_storage.ts";
+import { removeStoragePaths, removeStoragePrefixes } from "./lifecycle_storage.ts";
+import { accountWorker } from "./lifecycle_account_worker.ts";
 
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const storagePathPattern = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/u;
 
 type StorageReference =
@@ -27,10 +23,6 @@ type PlaceStoragePrefix = {
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isUuid(value: unknown): value is string {
-  return typeof value === "string" && uuidPattern.test(value);
 }
 
 async function retryCapabilityHash(value: string): Promise<string> {
@@ -89,19 +81,6 @@ function parsePathRows(
   return [...paths];
 }
 
-function parseIdRows(
-  data: unknown,
-  field = "id",
-): readonly string[] | null {
-  if (!Array.isArray(data)) return null;
-  const ids: string[] = [];
-  for (const value of data) {
-    if (!isRecord(value) || !isUuid(value[field])) return null;
-    ids.push(value[field] as string);
-  }
-  return ids;
-}
-
 function parsePlacePrefixes(
   data: unknown,
 ): readonly PlaceStoragePrefix[] | null {
@@ -123,8 +102,14 @@ async function selectRows(
   column: string,
   subjectId: string,
 ): Promise<unknown | null> {
-  const result = await client.from(table).select(columns).eq(column, subjectId);
-  return result.error === null ? result.data : null;
+  const rows: unknown[] = [];
+  for (let start = 0;; start += 500) {
+    const result = await client.from(table).select(columns).eq(column, subjectId)
+      .order("id").range(start, start + 499);
+    if (result.error !== null || !Array.isArray(result.data)) return null;
+    rows.push(...result.data);
+    if (result.data.length < 500) return rows;
+  }
 }
 
 async function deleteRows(
@@ -134,7 +119,9 @@ async function deleteRows(
   subjectId: string,
 ): Promise<boolean> {
   const result = await client.from(table).delete().eq(column, subjectId);
-  return result.error === null;
+  if (result.error !== null) return false;
+  const remaining = await client.from(table).select(column).eq(column, subjectId).limit(1);
+  return remaining.error === null && remaining.data?.length === 0;
 }
 
 async function removeSubjectStorage(
@@ -200,10 +187,10 @@ async function removeSubjectStorage(
     `avatars/${subjectId}`,
     ...placePrefixes.map((place) => `trips/${place.tripId}/places/${place.id}`),
   ];
-  return (
-    (await removeStoragePaths(storage, [...pathSet])) &&
-    (await removeStoragePrefixes(storage, prefixes))
-  );
+  if (!(await removeStoragePaths(storage, [...pathSet])) ||
+    !(await removeStoragePrefixes(storage, prefixes))) return false;
+  const residue = await client.rpc("account_owned_storage_paths", { p_subject_id: subjectId });
+  return residue.error === null && Array.isArray(residue.data) && residue.data.length === 0;
 }
 
 async function deleteSubjectRows(
@@ -212,7 +199,6 @@ async function deleteSubjectRows(
 ): Promise<boolean> {
   const directRows = [
     ["expense_item_members", "user_id"],
-    ["expense_participants", "user_id"],
     ["receipts", "created_by"],
     ["photos", "uploaded_by"],
     ["shopping_items", "created_by"],
@@ -225,7 +211,6 @@ async function deleteSubjectRows(
     ["schedule_votes", "user_id"],
     ["notifications", "user_id"],
     ["push_subscriptions", "user_id"],
-    ["trip_members", "user_id"],
   ] as const;
   for (const [table, column] of directRows) {
     if (!(await deleteRows(client, table, column, subjectId))) return false;
@@ -234,26 +219,15 @@ async function deleteSubjectRows(
     p_subject_id: subjectId,
   });
   if (expenses.error !== null || expenses.data !== true) return false;
-  const profile = await client.from("profiles").delete().eq("id", subjectId);
-  return profile.error === null;
+  return (await deleteRows(client, "trip_members", "user_id", subjectId)) &&
+    (await deleteRows(client, "profiles", "id", subjectId));
 }
 
 export function createSupabaseAccountErasurePort(
   config: LifecycleSupabaseConfig,
 ): AccountErasurePort {
   const service = createServiceClient(config);
-  let ownedTripIds: readonly string[] = [];
-
-  async function updateJob(
-    jobId: string,
-    status: "running" | "failed" | "completed",
-  ): Promise<boolean> {
-    const result = await service.rpc("write_account_erasure_status", {
-      p_job_id: jobId,
-      p_status: status,
-    });
-    return result.error === null && result.data === true;
-  }
+  const worker = accountWorker(service);
 
   return {
     async begin(command) {
@@ -262,36 +236,16 @@ export function createSupabaseAccountErasurePort(
         p_subject_id: command.subjectId,
         p_retry_capability_hash: capabilityHash,
       });
-      return result.error === null && isUuid(result.data)
-        ? { id: result.data }
-        : null;
+      if (result.error !== null || !isUuid(result.data)) return null;
+      worker.bind(result.data, command.subjectId);
+      return { id: result.data };
     },
-    async markRunning(jobId) {
-      return updateJob(jobId, "running");
+    markRunning(jobId) {
+      return worker.step(jobId, "claim");
     },
     async removeSubjectData(subjectId) {
-      const trips = await service
-        .from("trip_members")
-        .select("trip_id")
-        .eq("user_id", subjectId)
-        .eq("status", "accepted")
-        .eq("role", "owner");
-      const parsedTripIds = trips.error === null
-        ? parseIdRows(trips.data, "trip_id")
-        : null;
-      if (parsedTripIds === null) return false;
-      ownedTripIds = parsedTripIds;
-      const storage = createLifecycleStorage(service);
-      for (const tripId of ownedTripIds) {
-        if (
-          !(await removeStoragePrefixes(storage, tripStoragePrefixes(tripId)))
-        ) {
-          return false;
-        }
-        const deleted = await service.from("trips").delete().eq("id", tripId);
-        if (deleted.error !== null) return false;
-      }
       return (
+        (await worker.removeOwnedTrips(subjectId)) &&
         (await removeSubjectStorage(service, subjectId)) &&
         (await deleteSubjectRows(service, subjectId))
       );
@@ -299,14 +253,14 @@ export function createSupabaseAccountErasurePort(
     async drainSubjectQueues(subjectId) {
       const result = await service.rpc("drain_account_erasure_queues", {
         p_subject_id: subjectId,
-        p_owned_trip_ids: [...ownedTripIds],
+        p_owned_trip_ids: worker.ownedTripIds,
       });
       return result.error === null && result.data === true;
     },
     async hasQueueResidue(subjectId) {
       const result = await service.rpc("account_erasure_queue_residue", {
         p_subject_id: subjectId,
-        p_owned_trip_ids: [...ownedTripIds],
+        p_owned_trip_ids: worker.ownedTripIds,
       });
       return result.error !== null || result.data !== false;
     },
@@ -314,11 +268,11 @@ export function createSupabaseAccountErasurePort(
       const result = await service.auth.admin.deleteUser(subjectId);
       return result.error === null;
     },
-    async markCompleted(jobId) {
-      return updateJob(jobId, "completed");
+    markCompleted(jobId) {
+      return worker.step(jobId, "completed");
     },
     async markFailed(jobId) {
-      await updateJob(jobId, "failed");
+      await worker.step(jobId, "failed");
     },
     async hasCompletedRetryCapability(retryCapability) {
       const capabilityHash = await retryCapabilityHash(retryCapability);

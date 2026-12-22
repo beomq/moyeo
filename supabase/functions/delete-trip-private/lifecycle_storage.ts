@@ -15,11 +15,13 @@ export interface LifecycleStorage {
 }
 
 const storagePageSize = 1000;
+type Renew = () => Promise<boolean>;
 
 function isSafeSegment(value: string): boolean {
   return (
     value.length > 0 &&
     !value.includes("/") &&
+    !value.includes("\\") &&
     value !== "." &&
     value !== ".."
   );
@@ -32,9 +34,11 @@ function childPath(prefix: string, name: string): string {
 async function collectPaths(
   storage: LifecycleStorage,
   prefix: string,
+  renew?: Renew,
 ): Promise<readonly string[] | null> {
   const paths: string[] = [];
   for (let offset = 0;; offset += storagePageSize) {
+    if (renew && !(await renew())) return null;
     const listed = await storage.list(prefix, {
       limit: storagePageSize,
       offset,
@@ -44,7 +48,7 @@ async function collectPaths(
       if (!isSafeSegment(entry.name)) return null;
       const path = childPath(prefix, entry.name);
       if (entry.id === null) {
-        const nested = await collectPaths(storage, path);
+        const nested = await collectPaths(storage, path, renew);
         if (nested === null) return null;
         paths.push(...nested);
       } else {
@@ -58,8 +62,10 @@ async function collectPaths(
 export async function removeStoragePaths(
   storage: LifecycleStorage,
   paths: readonly string[],
+  renew?: Renew,
 ): Promise<boolean> {
   for (let start = 0; start < paths.length; start += storagePageSize) {
+    if (renew && !(await renew())) return false;
     const removed = await storage.remove(
       paths.slice(start, start + storagePageSize),
     );
@@ -71,14 +77,21 @@ export async function removeStoragePaths(
 export async function removeStoragePrefixes(
   storage: LifecycleStorage,
   prefixes: readonly string[],
+  renew?: Renew,
 ): Promise<boolean> {
   const paths = new Set<string>();
   for (const prefix of prefixes) {
-    const nested = await collectPaths(storage, prefix);
+    const nested = await collectPaths(storage, prefix, renew);
     if (nested === null) return false;
     for (const path of nested) paths.add(path);
   }
-  return removeStoragePaths(storage, [...paths]);
+  if (!(await removeStoragePaths(storage, [...paths], renew))) return false;
+  for (const prefix of prefixes) {
+    if (renew && !(await renew())) return false;
+    const check = await storage.list(prefix, { limit: 1, offset: 0 });
+    if (check.error !== null || check.data?.length !== 0) return false;
+  }
+  return true;
 }
 
 export function tripStoragePrefixes(tripId: string): readonly string[] {

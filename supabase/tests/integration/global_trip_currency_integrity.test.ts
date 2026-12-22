@@ -578,6 +578,7 @@ describe("global trip currency integrity", () => {
 			amount_base: 180_000,
 		});
 		expect(ledgerBefore.error).toBeNull();
+		if (ledgerBefore.data === null) throw new TypeError("ledger_before_missing");
 		expect(ledgerBefore.data).toMatchObject({
 			expense_id: expenseId,
 			original_amount_minor: 10_000,

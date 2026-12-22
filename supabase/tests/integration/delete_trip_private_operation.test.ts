@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { AccountErasurePort } from "../../functions/delete-trip-private/lifecycle_account_operation.ts";
 import { runAccountErasure } from "../../functions/delete-trip-private/lifecycle_account_operation.ts";
 import { runTripDeletion } from "../../functions/delete-trip-private/lifecycle_trip_operation.ts";
+import { removeStoragePrefixes } from "../../functions/delete-trip-private/lifecycle_storage.ts";
 import type {
 	TripDeletionJobStatus,
 	TripDeletionPort,
@@ -22,7 +23,7 @@ class InMemoryTripDeletionPort implements TripDeletionPort {
 		if (this.jobStatus !== "completed") {
 			this.jobStatus = "running";
 		}
-		return { id: "job", status: this.jobStatus, claimed: true };
+		return { id: "job", status: this.jobStatus, claimed: true, attempt: 1 };
 	}
 
 	async readStatus(): Promise<TripDeletionJobStatus> {
@@ -113,6 +114,39 @@ class InMemoryAccountErasurePort implements AccountErasurePort {
 }
 
 describe("Todo 9 lifecycle operations", () => {
+	it("stops between provider pages on lease loss and retries only the remaining objects", async () => {
+		const objects = new Set(Array.from({ length: 1001 }, (_, i) => `file-${i}`));
+		let lease = true;
+		let firstRemoval = true;
+		const remove = () => removeStoragePrefixes({
+			async list(_, { offset, limit }) {
+				const names = [...objects].slice(offset, offset + limit);
+				return { data: names.map(name => ({ name, id: name })), error: null };
+			},
+			async remove(paths) {
+				if (!lease) throw new TypeError("expired_worker_deleted_objects");
+				for (const path of paths) expect(objects.delete(path.slice("trip/".length))).toBeTrue();
+				if (firstRemoval) {
+					firstRemoval = false;
+					lease = false;
+				}
+				return { error: null };
+			},
+		}, ["trip"], async () => lease);
+		expect(await remove()).toBeFalse();
+		expect([...objects]).toEqual(["file-1000"]);
+		lease = true;
+		expect(await remove()).toBeTrue();
+		expect(objects.size).toBe(0);
+	});
+
+	it("does not complete a provider delete that leaves a live object", async () => {
+		expect(await removeStoragePrefixes({
+			async list() { return { data: [{ name: "kept.jpg", id: "object" }], error: null }; },
+			async remove() { return { error: null }; },
+		}, ["trip"])).toBeFalse();
+	});
+
 	it("does not report success when storage, database, or completion persistence fails", async () => {
 		// Given
 		const ports = [

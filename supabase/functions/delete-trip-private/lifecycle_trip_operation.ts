@@ -10,6 +10,7 @@ export type TripDeletionJob = {
   readonly id: string;
   readonly status: TripDeletionJobStatus;
   readonly claimed: boolean;
+  readonly attempt: number;
 };
 
 export interface TripDeletionPort {
@@ -18,22 +19,14 @@ export interface TripDeletionPort {
     jobId: string,
     command: TripDeletionCommand,
   ): Promise<TripDeletionJobStatus | null>;
-  removeStorage(tripId: string): Promise<boolean>;
-  deleteTripRow(tripId: string): Promise<boolean>;
-  markCompleted(jobId: string): Promise<boolean>;
-  markFailed(jobId: string): Promise<void>;
+  removeStorage(tripId: string, job: TripDeletionJob): Promise<boolean>;
+  deleteTripRow(tripId: string, job: TripDeletionJob): Promise<boolean>;
+  markCompleted(tripId: string, job: TripDeletionJob): Promise<boolean>;
+  markFailed(tripId: string, job: TripDeletionJob): Promise<void>;
 }
 
 const runningWaitAttempts = 200;
 const runningWaitDelayMs = 25;
-
-async function failed(
-  port: TripDeletionPort,
-  jobId: string,
-): Promise<LifecycleOutcome> {
-  await port.markFailed(jobId);
-  return { kind: "failed" };
-}
 
 async function waitForRunningJob(
   port: TripDeletionPort,
@@ -59,9 +52,12 @@ export async function runTripDeletion(
   if (job === null) return { kind: "denied" };
   if (job.status === "completed") return { kind: "completed" };
   if (!job.claimed) return waitForRunningJob(port, job.id, command);
-  if (!(await port.removeStorage(command.tripId))) return failed(port, job.id);
-  if (!(await port.deleteTripRow(command.tripId))) return failed(port, job.id);
-  if (!(await port.markCompleted(job.id))) {
+  if (!(await port.removeStorage(command.tripId, job)) ||
+    !(await port.deleteTripRow(command.tripId, job))) {
+    await port.markFailed(command.tripId, job);
+    return { kind: "failed" };
+  }
+  if (!(await port.markCompleted(command.tripId, job))) {
     return (await port.readStatus(job.id, command)) === "completed"
       ? { kind: "completed" }
       : { kind: "failed" };

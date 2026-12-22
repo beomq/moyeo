@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { resolve } from "node:path";
 import {
 	requireSeed,
 	seedPrivateExpense,
@@ -73,7 +74,7 @@ describe("Todo 8 local OCR Edge HTTP authorization", () => {
 				"supabase/functions/ocr-receipt/index.ts",
 			],
 			{
-				cwd: "/Users/beomseok/Desktop/프로젝트/trip",
+				cwd: resolve(import.meta.dir, "../../.."),
 				stdout: "pipe",
 				stderr: "pipe",
 				env: {
