@@ -1,14 +1,17 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/util/local_cache_helper.dart';
 import 'package:moyeo/core/util/result.dart';
-import 'package:moyeo/data/mappers/expense_mapper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/currency_provider.dart';
+import 'package:moyeo/data/providers/settlement_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_cover_cache.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
@@ -16,13 +19,72 @@ final workspaceCacheStoreProvider = Provider<WorkspaceCacheStore>(
   (ref) => const LocalWorkspaceCacheStore(),
 );
 
+typedef _WorkspaceResult = Result<TripWorkspace, Exception>;
+
+class WorkspaceReadStatus {
+  const WorkspaceReadStatus({
+    this.loaded = const {},
+    this.failed = const {},
+    this.saved = false,
+  });
+  final Set<WorkspaceSection> loaded;
+  final Set<WorkspaceSection> failed;
+  final bool saved;
+  bool get photosLoaded => loaded.contains(WorkspaceSection.photos);
+  bool get readOnly => loaded.isEmpty || failed.isNotEmpty;
+  bool canWrite(WorkspaceSection section) => !readOnly && loaded.contains(section);
+  bool get savedButRefreshFailed => saved && failed.isNotEmpty;
+}
+
+final workspaceReadStatusProvider = StateProvider.family<WorkspaceReadStatus, String>(
+  (ref, tripId) {
+    ref.watch(currentWorkspaceViewerProvider);
+    return const WorkspaceReadStatus();
+  },
+);
+
 class _ViewerTripWorkspaceViewModel
     extends FamilyNotifier<TripWorkspaceState, ViewerWorkspaceKey> {
   late TripRepository _tripRepository;
   late WorkspaceCacheStore _cacheStore;
+  int _revision = 0;
+  int _writeSequence = 0;
+  Future<_WorkspaceResult>? _loading;
+  final _sections = <WorkspaceSection, Future<_WorkspaceResult>>{};
+  final _tickets = <WorkspaceSection, int>{};
+  int? _explicitExpenseTicket;
+  final _loaded = <WorkspaceSection>{};
+  final _failed = <WorkspaceSection>{};
+  final _committed = <WorkspaceSection>{};
+  final _pendingWrites = <WorkspaceSection>{};
+  bool _fullCache = false;
+
+  int _resetRequests() {
+    _loading = null;
+    _sections.clear();
+    _tickets.clear();
+    _writeSequence++;
+    return ++_revision;
+  }
+
+  void _publishStatus() {
+    ref.read(workspaceReadStatusProvider(_key.tripId).notifier).state =
+        WorkspaceReadStatus(
+          loaded: Set.unmodifiable(_loaded),
+          failed: Set.unmodifiable(_failed),
+          saved: _committed.intersection(_failed).isNotEmpty,
+        );
+  }
 
   @override
   TripWorkspaceState build(ViewerWorkspaceKey key) {
+    final revision = _resetRequests();
+    _loaded.clear();
+    _failed.clear();
+    _committed.clear();
+    _pendingWrites.clear();
+    _fullCache = false;
+    ref.onDispose(_resetRequests);
     _tripRepository = ref.watch(tripRepositoryProvider);
     _cacheStore = ref.watch(workspaceCacheStoreProvider);
     final identity = ref.watch(currentWorkspaceViewerProvider);
@@ -31,9 +93,22 @@ class _ViewerTripWorkspaceViewModel
     }
 
     final generation = identity!.generation;
+    ref.onDispose(_tripRepository.observeCommits((section, trip, expense) {
+      if (trip != null && trip != key.tripId) return;
+      if (expense != null && state.whenOrNull(
+        success: (w) => w.expenses.any((e) => e.id == expense),
+      ) != true) {
+        return;
+      }
+      if (_currentGeneration() != generation) return;
+      // Old callers follow their successful write with loadWorkspace(). Keep
+      // that API, but scope its read to the acknowledged mutation.
+      _pendingWrites.add(section);
+      _markWritten({section});
+    }));
     Future.microtask(() {
-      if (_isCurrentGeneration(generation)) {
-        unawaited(loadWorkspace(key.tripId));
+      if (_isCurrent(generation, revision)) {
+        unawaited(ensureWorkspace());
       }
     });
     return const TripWorkspaceState.loading();
@@ -49,62 +124,132 @@ class _ViewerTripWorkspaceViewModel
     return _matchesKey(identity) ? identity!.generation : null;
   }
 
-  bool _isCurrentGeneration(int generation) {
-    final identity = ref.read(currentWorkspaceViewerProvider);
-    return _matchesKey(identity) && identity!.generation == generation;
-  }
+  bool _isCurrent(int generation, int revision) =>
+      revision == _revision && _currentGeneration() == generation;
 
   Result<T, Exception> _identityChanged<T>() =>
       Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
 
+  Set<WorkspaceSection> _needed(Set<WorkspaceSection> requested) => {
+    for (final section in requested)
+      if (!_loaded.contains(section) ||
+          _failed.contains(section) ||
+          _sections.containsKey(section))
+        section,
+  };
+
+  Future<_WorkspaceResult> ensureSections(Set<WorkspaceSection> requested) {
+    if (_currentGeneration() == null) return Future.value(_identityChanged());
+    final current = state.whenOrNull(success: (w) => w);
+    final missing = _needed(requested);
+    if (current != null && missing.isEmpty && _loading == null) {
+      return Future.value(Result.success(current));
+    }
+    return refreshSections(missing, reuse: true);
+  }
+
   /// Stale-while-revalidate loading scoped to one immutable viewer/trip key.
+  Future<_WorkspaceResult> ensureWorkspace({bool homeOnly = false}) {
+    final needed = WorkspaceSection.values.toSet()..remove(WorkspaceSection.photos);
+    if (homeOnly) {
+      needed.removeAll({WorkspaceSection.shopping, WorkspaceSection.expenses});
+    }
+    // A cached seed may be visible but never contributes to _loaded. Once
+    // there is a base, repair only requested sections against the latest
+    // in-memory value; unrelated failures must not trigger a disk reload.
+    if (_loading != null || state.whenOrNull(success: (_) => true) == true) {
+      return ensureSections(needed);
+    }
+    final generation = _currentGeneration();
+    if (generation == null) return Future.value(_identityChanged());
+    final revision = _resetRequests();
+    return _loading = _load(_key.tripId, false, generation, revision, homeOnly: homeOnly)
+        .whenComplete(() {
+          if (_revision == revision) _loading = null;
+        });
+  }
+
   Future<Result<TripWorkspace, Exception>> loadWorkspace(
     String targetTripId, {
     bool includePhotos = true,
-  }) async {
+  }) {
     if (targetTripId != _key.tripId) {
-      return Result.failure(Exception('여행 정보 요청이 올바르지 않습니다.'));
+      return Future.value(Result.failure(Exception('여행 정보 요청이 올바르지 않습니다.')));
     }
     final generation = _currentGeneration();
     if (generation == null) {
-      return _identityChanged();
+      return Future.value(_identityChanged());
     }
+    if (_pendingWrites.isNotEmpty) {
+      final changes = _pendingWrites.toSet();
+      _pendingWrites.clear();
+      // The commit already invalidated these readers synchronously.
+      return refreshSections(changes, reuse: true);
+    }
+    _invalidateSettlement();
+    final revision = _resetRequests();
+    return _loading = _load(targetTripId, includePhotos, generation, revision,
+        authoritative: true)
+        .whenComplete(() {
+          if (_revision == revision) _loading = null;
+        });
+  }
 
-    final hasCurrentSuccess = state.maybeWhen(
-      success: (_) => true,
-      orElse: () => false,
-    );
+  Future<_WorkspaceResult> _load(
+    String targetTripId, bool includePhotos, int generation, int revision, {
+    bool homeOnly = false,
+    bool authoritative = false,
+  }) async {
+    final requested = WorkspaceSection.values.toSet();
+    if (!includePhotos) requested.remove(WorkspaceSection.photos);
+    if (homeOnly) {
+      requested.removeAll({WorkspaceSection.expenses, WorkspaceSection.shopping});
+    }
+    bool isCurrent() => _isCurrent(generation, revision);
+    Result<TripWorkspace, Exception> superseded() =>
+        Result.failure(Exception('여행 정보 요청이 취소되었습니다.'));
+
+    final current = state.whenOrNull(success: (w) => w);
 
     final cachedRaw = await _cacheStore.readWorkspaceCache(_key);
-    if (!_isCurrentGeneration(generation)) {
-      return _identityChanged();
+    if (!isCurrent()) {
+      return superseded();
     }
     final cachedWorkspace =
-        cachedRaw == null
+        cachedRaw == null || cachedRaw.trip.id != targetTripId
             ? null
-            : sanitizeTripWorkspaceForViewer(
+            : LocalCacheHelper.cacheableWorkspace(
               workspace: cachedRaw,
               viewerId: _key.userId,
             );
 
-    if (!hasCurrentSuccess) {
+    if (current == null) {
+      _fullCache = cachedWorkspace != null;
       state =
           cachedWorkspace == null
               ? const TripWorkspaceState.loading()
               : TripWorkspaceState.success(cachedWorkspace);
     }
 
-    final result = await _tripRepository.getTripWorkspace(
-      targetTripId,
-      includePhotos: includePhotos,
-    );
-    if (!_isCurrentGeneration(generation)) {
-      return _identityChanged();
+    final result = homeOnly || authoritative
+        ? await _tripRepository.getWorkspaceSections(targetTripId, requested,
+            base: current ?? cachedWorkspace, current: isCurrent,
+            completeExpenses: authoritative ? _completeExpenses : null)
+        : await _tripRepository.getTripWorkspace(
+            targetTripId, includePhotos: includePhotos,
+          );
+    if (!isCurrent()) {
+      return superseded();
     }
 
     return result.when(
       success: (workspace) async {
-        final sanitizedWorkspace = sanitizeTripWorkspaceForViewer(
+        if (workspace.trip.id != targetTripId) {
+          _failed.addAll(requested);
+          _publishStatus();
+          return Result.failure(Exception('여행 정보가 일치하지 않습니다.'));
+        }
+        final sanitizedWorkspace = LocalCacheHelper.cacheableWorkspace(
           workspace: workspace,
           viewerId: _key.userId,
         );
@@ -113,21 +258,26 @@ class _ViewerTripWorkspaceViewModel
           cachedWorkspace: cachedWorkspace,
           includePhotos: includePhotos,
         );
-        if (!_isCurrentGeneration(generation)) {
-          return _identityChanged();
-        }
-
+        _loaded.addAll(requested);
+        _failed.removeAll(requested);
+        _committed.removeAll(requested);
+        _publishStatus();
         state = TripWorkspaceState.success(hydratedWorkspace);
         if (includePhotos) {
-          await _saveWorkspaceIfCurrent(hydratedWorkspace, generation);
-          if (!_isCurrentGeneration(generation)) {
-            return _identityChanged();
-          }
+          _fullCache = true;
+          await _cacheStore.saveWorkspaceCache(
+            _key,
+            hydratedWorkspace,
+            isCurrent: isCurrent,
+          );
         }
+        if (!isCurrent()) return superseded();
         return Result.success(hydratedWorkspace);
       },
       failure: (error) {
-        if (cachedWorkspace == null && _isCurrentGeneration(generation)) {
+        _failed.addAll(requested);
+        _publishStatus();
+        if (cachedWorkspace == null && current == null) {
           state = TripWorkspaceState.error(
             error.toString().replaceAll('Exception: ', ''),
           );
@@ -135,26 +285,6 @@ class _ViewerTripWorkspaceViewModel
         return Result.failure(error);
       },
     );
-  }
-
-  Future<void> _saveWorkspaceIfCurrent(
-    TripWorkspace workspace,
-    int generation,
-  ) async {
-    if (!_isCurrentGeneration(generation)) {
-      return;
-    }
-    await _cacheStore.saveWorkspaceCache(
-      _key,
-      sanitizeTripWorkspaceForViewer(
-        workspace: workspace,
-        viewerId: _key.userId,
-      ),
-      isCurrent: () => _isCurrentGeneration(generation),
-    );
-    if (!_isCurrentGeneration(generation)) {
-      await _cacheStore.deleteWorkspaceCache(_key);
-    }
   }
 
   TripWorkspace _preservePhotosForPartialLoad({
@@ -169,10 +299,7 @@ class _ViewerTripWorkspaceViewModel
     final currentPhotos = state.whenOrNull(
       success: (currentWorkspace) => currentWorkspace.photos,
     );
-    final preservedPhotos =
-        currentPhotos?.isNotEmpty == true
-            ? currentPhotos!
-            : cachedWorkspace?.photos ?? const <Photo>[];
+    final preservedPhotos = currentPhotos ?? cachedWorkspace?.photos ?? const <Photo>[];
 
     return preservedPhotos.isEmpty
         ? workspace
@@ -184,12 +311,173 @@ class _ViewerTripWorkspaceViewModel
     if (generation == null || workspace.trip.id != _key.tripId) {
       return;
     }
-    final sanitized = sanitizeTripWorkspaceForViewer(
+    final revision = _resetRequests();
+    final sanitized = LocalCacheHelper.cacheableWorkspace(
       workspace: workspace,
       viewerId: _key.userId,
     );
     state = TripWorkspaceState.success(sanitized);
-    unawaited(_saveWorkspaceIfCurrent(sanitized, generation));
+    if (!_fullCache && _loaded.isNotEmpty &&
+        _loaded.length != WorkspaceSection.values.length) {
+      return;
+    }
+    final write = ++_writeSequence;
+    unawaited(
+      _cacheStore.saveWorkspaceCache(
+        _key,
+        sanitized,
+        isCurrent: () => write == _writeSequence && _isCurrent(generation, revision),
+      ),
+    );
+  }
+
+  void _invalidateSettlement() {
+    ref.invalidate(settlementProvider(_key.tripId));
+    ref.invalidate(tripCurrencyRevisionProvider(_key.tripId));
+  }
+
+  void _markWritten(Set<WorkspaceSection> requested) {
+    _committed.addAll(requested);
+    if (requested.contains(WorkspaceSection.expenses) ||
+        requested.contains(WorkspaceSection.members)) {
+      _invalidateSettlement();
+    }
+    if (requested.contains(WorkspaceSection.members) ||
+        requested.contains(WorkspaceSection.metadata)) {
+      ref.invalidate(myPageStatsProvider);
+      ref.invalidate(tripCoverRevisionProvider(_key.tripId));
+    }
+    if (_loading != null) _resetRequests();
+    _writeSequence++;
+    for (final section in requested) {
+      _sections.remove(section);
+      _tickets.remove(section);
+      _loaded.remove(section);
+    }
+    _publishStatus();
+  }
+
+  Future<_WorkspaceResult> refreshSections(
+    Set<WorkspaceSection> requested, {
+    bool afterWrite = false,
+    bool reuse = false,
+  }) async {
+    final generation = _currentGeneration();
+    if (generation == null) return _identityChanged();
+    _pendingWrites.removeAll(requested);
+    const expenses = WorkspaceSection.expenses;
+    final sameRefresh = _sections.containsKey(expenses) &&
+        _tickets[expenses] == _explicitExpenseTicket &&
+        !_failed.contains(expenses);
+    if (afterWrite) {
+      _markWritten(requested);
+    } else if (!reuse && requested.contains(expenses) && !sameRefresh) {
+      // A user refresh is a new read barrier even if a previous ensure/retry
+      // is held on a page. Never join its cursor or reuse its published rows.
+      _invalidateSettlement();
+      if (_loading != null) _resetRequests();
+      _sections.remove(expenses);
+      _tickets.remove(expenses);
+      _loaded.remove(expenses);
+      _writeSequence++;
+      _publishStatus();
+    } else if (_loading case final pending?) {
+      final revision = _revision;
+      final result = await pending;
+      if (!_isCurrent(generation, revision)) return _identityChanged();
+      if (result is Failure) return result;
+      requested = _needed(requested);
+      if (requested.isEmpty) return result;
+    }
+    final base = state.whenOrNull(success: (w) => w);
+    if (base == null) {
+      final home = ensureWorkspace(homeOnly: true);
+      final revision = _revision;
+      final result = await home;
+      if (!_isCurrent(generation, revision)) return _identityChanged();
+      if (result is Failure) return result;
+      return ensureSections(requested);
+    }
+    final revision = _revision;
+    final reads = await Future.wait([
+      for (final section in requested)
+        _sections.putIfAbsent(section, () {
+          final ticket = _tickets[section] = ++_ticket;
+          if (section == expenses && !reuse && !afterWrite) {
+            _explicitExpenseTicket = ticket;
+          }
+          bool current() => _tickets[section] == ticket && _isCurrent(generation, revision);
+          return _readSection(section, base, current).whenComplete(() {
+            if (current()) _sections.remove(section);
+          });
+        }),
+    ]);
+    if (!_isCurrent(generation, revision)) return _identityChanged();
+    for (final result in reads) {
+      if (result is Failure<TripWorkspace, Exception>) return result;
+    }
+    return Result.success(state.whenOrNull(success: (w) => w)!);
+  }
+
+  int _ticket = 0;
+
+  Future<List<Expense>> _completeExpenses() async {
+    final result = await ref.read(settlementProvider(_key.tripId).notifier).loadAll();
+    final data = result.asData?.value;
+    if (data == null || !data.current || !data.complete) {
+      throw Exception('경비 전체를 확인할 수 없습니다. 다시 조회해 주세요.');
+    }
+    return [for (final row in data.rows) row.expense];
+  }
+
+  Future<_WorkspaceResult> _readSection(
+    WorkspaceSection section, TripWorkspace base, bool Function() current,
+  ) async {
+    final result = await _tripRepository.getWorkspaceSections(
+      _key.tripId, {section}, base: base, current: current,
+      completeExpenses: section == WorkspaceSection.expenses ? _completeExpenses : null,
+    );
+    if (!current()) return _identityChanged();
+    return result.when(
+      failure: (error) {
+        _failed.add(section);
+        _publishStatus();
+        return Result.failure(error);
+      },
+      success: (fresh) async {
+        final latest = state.whenOrNull(success: (w) => w)!;
+        // Other sections may have advanced while this one was in flight.
+        final merged = switch (section) {
+          WorkspaceSection.metadata => latest.copyWith(trip: fresh.trip),
+          WorkspaceSection.members => latest.copyWith(members: fresh.members),
+          WorkspaceSection.places => latest.copyWith(places: fresh.places),
+          WorkspaceSection.schedules => latest.copyWith(schedules: fresh.schedules),
+          WorkspaceSection.expenses => latest.copyWith(expenses: fresh.expenses),
+          WorkspaceSection.votes => latest.copyWith(scheduleVotes: fresh.scheduleVotes),
+          WorkspaceSection.photos => latest.copyWith(photos: fresh.photos),
+          WorkspaceSection.shopping => latest.copyWith(shoppingItems: fresh.shoppingItems),
+        };
+        final sanitized = LocalCacheHelper.cacheableWorkspace(
+          workspace: merged,
+          viewerId: _key.userId,
+        );
+        _loaded.add(section);
+        _failed.remove(section);
+        _committed.remove(section);
+        _publishStatus();
+        final sequence = ++_writeSequence;
+        state = TripWorkspaceState.success(sanitized);
+        if (_loaded.length == WorkspaceSection.values.length && _failed.isEmpty) {
+          _fullCache = true;
+          await _cacheStore.saveWorkspaceCache(
+            _key, sanitized,
+            isCurrent: () => sequence == _writeSequence && current(),
+          );
+        }
+        if (!current()) return _identityChanged();
+        return Result.success(sanitized);
+      },
+    );
   }
 
   Future<MemberRoleCasResult> compareAndSetMemberRole({
@@ -208,26 +496,42 @@ class _ViewerTripWorkspaceViewModel
   }
 
   Future<Result<void, Exception>> leaveTrip(String userId) async {
-    if (userId != _key.userId) {
+    final generation = _currentGeneration();
+    if (generation == null || userId != _key.userId) {
       return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
     }
     final result = await _tripRepository.leaveTrip(
       tripId: _key.tripId,
       userId: userId,
     );
-    return result.when(
-      success: (_) async {
-        await _cacheStore.deleteWorkspaceCache(_key);
-        return const Result.success(null);
-      },
-      failure: Result.failure,
-    );
+    return _finishRemoval(result, generation);
   }
 
   Future<Result<void, Exception>> deleteTrip() async {
+    final generation = _currentGeneration();
+    if (generation == null) return _identityChanged();
     final result = await _tripRepository.deleteTrip(_key.tripId);
+    return _finishRemoval(result, generation);
+  }
+
+  Future<Result<void, Exception>> _finishRemoval(
+    Result<void, Exception> result, int generation,
+  ) async {
+    if (_currentGeneration() != generation) return _identityChanged();
     return result.when(
       success: (_) async {
+        _resetRequests();
+        _loaded.clear();
+        _committed.clear();
+        _failed.clear();
+        _pendingWrites.clear();
+        _fullCache = false;
+        _publishStatus();
+        ref.invalidate(myPageStatsProvider);
+        ref.invalidate(settlementProvider(_key.tripId));
+        ref.invalidate(tripCurrencyRevisionProvider(_key.tripId));
+        ref.invalidate(tripCoverRevisionProvider(_key.tripId));
+        state = const TripWorkspaceState.initial();
         await _cacheStore.deleteWorkspaceCache(_key);
         return const Result.success(null);
       },
@@ -235,32 +539,23 @@ class _ViewerTripWorkspaceViewModel
     );
   }
 
-  Future<Result<void, Exception>> updateTrip({
-    required String title,
-    required String startDate,
-    required String endDate,
-    required String baseCurrency,
-    required String country,
-    required String city,
-    required String? existingCoverPath,
-    required File? pickedImageFile,
-    required bool isImageDeleted,
-  }) async {
-    final result = await _tripRepository.updateTrip(
-      tripId: _key.tripId,
-      title: title,
-      startDate: startDate,
-      endDate: endDate,
-      baseCurrency: baseCurrency,
-      country: country,
-      city: city,
-      existingCoverPath: existingCoverPath,
-      pickedImageFile: pickedImageFile,
-      isImageDeleted: isImageDeleted,
-    );
+  /// Server-merged metadata edit; base currency, destinations and every
+  /// description key outside the patch are preserved.
+  Future<Result<void, Exception>> patchTripMetadata(
+    TripMetadataPatch patch,
+  ) async {
+    final generation = _currentGeneration();
+    if (generation == null) return _identityChanged();
+    if (!_loaded.contains(WorkspaceSection.metadata) || _failed.isNotEmpty) {
+      return Result.failure(Exception('여행 정보를 다시 조회한 뒤 수정해 주세요.'));
+    }
+    final result = await ref
+        .read(tripMetadataRepositoryProvider)
+        .patchTripMetadata(tripId: _key.tripId, patch: patch);
     return result.when(
       success: (_) async {
-        await loadWorkspace(_key.tripId);
+        if (_currentGeneration() != generation) return _identityChanged<void>();
+        await refreshSections({WorkspaceSection.metadata}, afterWrite: true);
         return const Result.success(null);
       },
       failure: Result.failure,
@@ -269,24 +564,6 @@ class _ViewerTripWorkspaceViewModel
 
   Future<Result<String, Exception>> createTripInvite({required String role}) =>
       _tripRepository.createTripInvite(tripId: _key.tripId, role: role);
-
-  Future<Result<void, Exception>> updateTreasurer({
-    required String newTreasurerId,
-    required String currentDescription,
-  }) async {
-    final result = await _tripRepository.updateTreasurer(
-      tripId: _key.tripId,
-      newTreasurerId: newTreasurerId,
-      currentDescription: currentDescription,
-    );
-    return result.when(
-      success: (_) async {
-        await loadWorkspace(_key.tripId);
-        return const Result.success(null);
-      },
-      failure: Result.failure,
-    );
-  }
 
   Future<Result<void, Exception>> addWishlistPlace({
     required String name,
@@ -307,7 +584,8 @@ class _ViewerTripWorkspaceViewModel
     );
     return result.when(
       success: (_) async {
-        await loadWorkspace(_key.tripId);
+        await refreshSections({WorkspaceSection.places, WorkspaceSection.schedules},
+            afterWrite: true);
         return const Result.success(null);
       },
       failure: Result.failure,
@@ -339,6 +617,33 @@ class CurrentUserTripWorkspaceViewModel
   }
 
   String get tripId => arg;
+
+  Future<Result<TripWorkspace, Exception>> ensureWorkspace() =>
+      _delegate()?.ensureWorkspace() ?? Future.value(_identityChanged());
+
+  /// Call synchronously when mounting the home before the deferred full
+  /// compatibility load. Unvisited collections are not empty server results.
+  Future<Result<TripWorkspace, Exception>> ensureHome() =>
+      _delegate()?.ensureWorkspace(homeOnly: true) ?? Future.value(_identityChanged());
+
+  Future<Result<TripWorkspace, Exception>> ensureSections(
+    Set<WorkspaceSection> sections,
+  ) => _delegate()?.ensureSections(sections) ?? Future.value(_identityChanged());
+
+  Future<Result<TripWorkspace, Exception>> refreshSections(
+    Set<WorkspaceSection> sections, {
+    bool afterWrite = false,
+  }) => _delegate()?.refreshSections(sections, afterWrite: afterWrite) ??
+      Future.value(_identityChanged());
+
+  Future<Result<TripWorkspace, Exception>> ensurePhotos() {
+    return ensureSections({WorkspaceSection.photos});
+  }
+
+  Future<Result<TripWorkspace, Exception>> retryFailedReads() {
+    final failed = ref.read(workspaceReadStatusProvider(tripId)).failed;
+    return failed.isEmpty ? ensureWorkspace() : refreshSections(failed);
+  }
 
   _ViewerTripWorkspaceViewModel? _delegate() {
     final identity = ref.read(currentWorkspaceViewerProvider);
@@ -409,31 +714,11 @@ class CurrentUserTripWorkspaceViewModel
         : delegate.deleteTrip();
   }
 
-  Future<Result<void, Exception>> updateTrip({
-    required String title,
-    required String startDate,
-    required String endDate,
-    required String baseCurrency,
-    required String country,
-    required String city,
-    required String? existingCoverPath,
-    required File? pickedImageFile,
-    required bool isImageDeleted,
-  }) {
+  Future<Result<void, Exception>> patchTripMetadata(TripMetadataPatch patch) {
     final delegate = _delegate();
     return delegate == null
         ? Future.value(_identityChanged())
-        : delegate.updateTrip(
-          title: title,
-          startDate: startDate,
-          endDate: endDate,
-          baseCurrency: baseCurrency,
-          country: country,
-          city: city,
-          existingCoverPath: existingCoverPath,
-          pickedImageFile: pickedImageFile,
-          isImageDeleted: isImageDeleted,
-        );
+        : delegate.patchTripMetadata(patch);
   }
 
   Future<Result<String, Exception>> createTripInvite({required String role}) {
@@ -441,19 +726,6 @@ class CurrentUserTripWorkspaceViewModel
     return delegate == null
         ? Future.value(_identityChanged())
         : delegate.createTripInvite(role: role);
-  }
-
-  Future<Result<void, Exception>> updateTreasurer({
-    required String newTreasurerId,
-    required String currentDescription,
-  }) {
-    final delegate = _delegate();
-    return delegate == null
-        ? Future.value(_identityChanged())
-        : delegate.updateTreasurer(
-          newTreasurerId: newTreasurerId,
-          currentDescription: currentDescription,
-        );
   }
 
   Future<Result<void, Exception>> addWishlistPlace({

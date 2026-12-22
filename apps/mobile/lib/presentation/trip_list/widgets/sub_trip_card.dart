@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
-import 'package:moyeo/core/util/storage_url.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_cover_cache.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
-import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 
 class SubTripCard extends StatelessWidget {
   final Trip trip;
@@ -33,7 +32,8 @@ class SubTripCard extends StatelessWidget {
       ),
       child:
           imageUrl != null && imageUrl.isNotEmpty
-              ? AppNetworkImage(
+              ? TripCoverImage(
+                tripId: trip.id,
                 imageUrl: imageUrl,
                 width: 60,
                 height: 60,
@@ -63,20 +63,20 @@ class SubTripCard extends StatelessWidget {
       if (trip.description.startsWith('{')) {
         final parsed = jsonDecode(trip.description);
         if (parsed is Map && parsed.containsKey('coverImageUrl')) {
-          imageUrl = toPublicStorageUrl(parsed['coverImageUrl'] as String?);
+          imageUrl = parsed['coverImageUrl'] as String?;
         }
       }
     } catch (_) {}
 
     final start = DateTime.tryParse(trip.startDate) ?? todayMidnight;
 
-    String dDayText = '';
     final diff = start.difference(todayMidnight).inDays;
-    if (diff == 0) {
-      dDayText = 'D-Day';
-    } else {
-      dDayText = 'D-$diff';
-    }
+    final dDayText =
+        diff > 0
+            ? 'D-$diff'
+            : diff == 0
+            ? 'D-Day'
+            : '진행 중';
 
     final formattedStart = trip.startDate.replaceAll('-', '.');
     final formattedEnd = trip.endDate.replaceAll('-', '.');

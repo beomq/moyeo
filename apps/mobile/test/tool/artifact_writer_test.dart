@@ -302,6 +302,38 @@ void main() {
     },
   );
 
+  test('exact-private preserves the legacy wrapper leading LF', () async {
+    final temporary = await _temporary('moyeo-writer-legacy-wrapper-');
+    addTearDown(() => temporary.delete(recursive: true));
+    final producer = _child(
+      temporary,
+      '''void main() => print('{"ok":true}');''',
+    );
+    final wrapper = [
+      '-c',
+      r'''printf '\n' && exec "$@"''',
+      'legacy-wrapper',
+      _dart,
+      producer.path,
+    ];
+    final expected = '\n{"ok":true}\n'.codeUnits;
+    final raw = await Process.run('/bin/sh', wrapper, stdoutEncoding: null);
+    expect(raw.exitCode, 0, reason: '${raw.stderr}');
+    expect(raw.stdout, expected);
+
+    final result = await _runWriter(temporary, [
+      '--relative-path',
+      'legacy.json',
+      '--mode',
+      'exact-private',
+      '--',
+      '/bin/sh',
+      ...wrapper,
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(File('${temporary.path}/legacy.json').readAsBytesSync(), expected);
+  });
+
   test(
     'artifact writer requires a real Git mobile root and direct Dart preserves canonical bytes',
     () async {
@@ -331,16 +363,21 @@ void main() {
         temporary,
         "import 'dart:io'; void main() => stdout.write('{\\\"ok\\\":true}\\n');",
       );
-      final direct = await Process.run(_dart, <String>[child.path]);
-      final wrapped = await Process.run('fvm', <String>['dart', child.path]);
+      final direct = await Process.run(_dart, <String>[
+        child.path,
+      ], stdoutEncoding: null);
+      final wrapped = await Process.run('fvm', <String>[
+        'dart',
+        child.path,
+      ], stdoutEncoding: null);
       expect(direct.exitCode, 0, reason: '${direct.stdout}\n${direct.stderr}');
       expect(
         wrapped.exitCode,
         0,
         reason: '${wrapped.stdout}\n${wrapped.stderr}',
       );
-      expect(direct.stdout, '{"ok":true}\n');
-      expect(wrapped.stdout, '\n{"ok":true}\n');
+      expect(direct.stdout, _canonical);
+      expect(wrapped.stdout, _canonical);
 
       final exact = await _runWriter(temporary, <String>[
         '--relative-path',
@@ -353,14 +390,31 @@ void main() {
       ]);
       expect(exact.exitCode, 0, reason: '${exact.stdout}\n${exact.stderr}');
       expect(
-        File('${temporary.path}/direct.json').readAsStringSync(),
-        direct.stdout,
+        File('${temporary.path}/direct.json').readAsBytesSync(),
+        _canonical,
+      );
+
+      final viaFvm = await _runWriter(temporary, <String>[
+        '--relative-path',
+        'wrapped.json',
+        '--mode',
+        'exact-private',
+        '--',
+        'fvm',
+        'dart',
+        child.path,
+      ]);
+      expect(viaFvm.exitCode, 0, reason: '${viaFvm.stdout}\n${viaFvm.stderr}');
+      expect(
+        File('${temporary.path}/wrapped.json').readAsBytesSync(),
+        _canonical,
       );
     },
   );
 }
 
 final _dart = flutterDartExecutable;
+final _canonical = '{"ok":true}\n'.codeUnits;
 
 Future<Directory> _temporary(String prefix) =>
     Directory.systemTemp.createTemp(prefix);

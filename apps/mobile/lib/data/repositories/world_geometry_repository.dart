@@ -60,7 +60,7 @@ class WorldGeometryRepository {
   }
 
   Future<List<WorldCountryGeometry>> _loadCountries() async {
-    final source = await _bundle.loadString(assetPath);
+    final source = await _bundle.loadString(assetPath, cache: false);
     final decoded = jsonDecode(source);
     if (decoded is! Map || decoded['features'] is! List) {
       throw const FormatException('World geometry must be a FeatureCollection');
@@ -75,7 +75,7 @@ class WorldGeometryRepository {
       if (name is! String || name.isEmpty) continue;
       final rawIso2 = properties['iso2'];
       final iso2 =
-          rawIso2 is String && rawIso2.length == 2
+          rawIso2 is String && RegExp(r'^[a-zA-Z]{2}$').hasMatch(rawIso2)
               ? rawIso2.toUpperCase()
               : null;
       final polygons = _decodeGeometry(geometry);
@@ -100,7 +100,8 @@ List<WorldPolygon> _decodeGeometry(Map geometry) {
   final coordinates = geometry['coordinates'];
   if (coordinates is! List) return const [];
   return switch (type) {
-    'Polygon' => [_decodePolygon(coordinates)],
+    'Polygon' =>
+      [_decodePolygon(coordinates)].where((p) => p.isNotEmpty).toList(),
     'MultiPolygon' => coordinates
         .whereType<List>()
         .map(_decodePolygon)
@@ -110,20 +111,24 @@ List<WorldPolygon> _decodeGeometry(Map geometry) {
   };
 }
 
-WorldPolygon _decodePolygon(List rawPolygon) => rawPolygon
-    .whereType<List>()
-    .map(
-      (rawRing) => rawRing
-          .whereType<List>()
-          .where((point) => point.length >= 2)
-          .map((point) {
-            final longitude = point[0];
-            final latitude = point[1];
-            if (longitude is! num || latitude is! num) return null;
-            return WorldCoordinate(longitude.toDouble(), latitude.toDouble());
-          })
-          .whereType<WorldCoordinate>()
-          .toList(growable: false),
-    )
-    .where((ring) => ring.length >= 3)
-    .toList(growable: false);
+WorldPolygon _decodePolygon(List rawPolygon) {
+  // Never bridge a broken edge or promote a hole to the outer boundary.
+  final rings = <List<WorldCoordinate>>[];
+  for (final rawRing in rawPolygon) {
+    if (rawRing is! List || rawRing.length < 4) return const [];
+    final ring = <WorldCoordinate>[];
+    for (final point in rawRing) {
+      if (point case [num x, num y, ...] when x.abs() <= 180 && y.abs() <= 90) {
+        ring.add(WorldCoordinate(x.toDouble(), y.toDouble()));
+      } else {
+        return const [];
+      }
+    }
+    if (ring.first.longitude != ring.last.longitude ||
+        ring.first.latitude != ring.last.latitude) {
+      return const [];
+    }
+    rings.add(List.unmodifiable(ring));
+  }
+  return List.unmodifiable(rings);
+}

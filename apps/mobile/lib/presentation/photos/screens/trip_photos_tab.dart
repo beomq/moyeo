@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/di/injection_container.dart';
@@ -38,22 +39,11 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
   @override
   void initState() {
     super.initState();
-    _initPhotos();
-  }
-
-  @override
-  void didUpdateWidget(covariant TripPhotosTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.workspace.photos != widget.workspace.photos) {
-      _initPhotos();
-    }
-  }
-
-  void _initPhotos() {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
     Future.microtask(() {
-      ref
-          .read(photoListViewModelProvider(widget.workspace.trip.id).notifier)
-          .initialize(widget.workspace.photos);
+      if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
+      ref.read(currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier)
+          .ensurePhotos();
     });
   }
 
@@ -175,13 +165,15 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
   }
 
   Future<void> _pickAndUploadImage(ImageSource source) async {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    bool current() => mounted && viewer == ref.read(currentWorkspaceViewerProvider);
     try {
       final pickedFile = await sl<ImagePickerService>().pickSingleImage(
         source,
         imageQuality: 95, // 압축 파이프라인에서 WebP 변환하므로 높은 원본 화질 유지
       );
 
-      if (pickedFile == null) return;
+      if (pickedFile == null || !current()) return;
 
       setState(() {
         _isUploading = true;
@@ -189,13 +181,15 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
       });
 
       final viewModel = ref.read(
-        photoListViewModelProvider(widget.workspace.trip.id).notifier,
+        photoListViewModelProvider(widget.workspace.trip.id),
       );
       final result = await viewModel.uploadPhoto(File(pickedFile.path));
+      if (!current()) return;
 
       result.when(
         success: (_) {
-          if (mounted) {
+          if (!ref.read(workspaceReadStatusProvider(widget.workspace.trip.id))
+              .savedButRefreshFailed) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')),
             );
@@ -214,7 +208,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
         },
       );
     } catch (e) {
-      if (mounted) {
+      if (mounted && current()) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('오류 발생: $e')));
@@ -246,7 +240,26 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
   @override
   Widget build(BuildContext context) {
     final tripId = widget.workspace.trip.id;
-    final photos = ref.watch(photoListViewModelProvider(tripId));
+    final status = ref.watch(workspaceReadStatusProvider(tripId));
+    if (status.failed.contains(WorkspaceSection.photos)) {
+      return Center(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(status.savedButRefreshFailed
+              ? '사진을 저장했지만 목록을 불러오지 못했어요.'
+              : '사진을 불러오지 못했어요.'),
+          TextButton(
+            onPressed: () => ref.read(currentUserTripWorkspaceProvider(tripId).notifier)
+                .retryFailedReads(),
+            child: const Text('다시 시도'),
+          ),
+        ],
+      ));
+    }
+    if (!status.photosLoaded) {
+      return const Center(child: LoadingIndicator(message: '사진을 불러오는 중...'));
+    }
+    final photos = widget.workspace.photos;
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -261,7 +274,8 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
             status: 'accepted',
           ),
     );
-    final isViewer = currentUserMember.role == 'viewer';
+    final isViewer = currentUserMember.role == 'viewer' ||
+        !status.canWrite(WorkspaceSection.photos);
 
     return Material(
       color: colors.background,
@@ -312,10 +326,13 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                   tripId,
                                 ).notifier,
                               )
-                              .loadWorkspace(tripId, includePhotos: true),
+                              .refreshSections({WorkspaceSection.photos}),
                       child:
                           (_uploadingLocalFile == null && photos.isEmpty)
-                              ? Center(
+                              ? CustomScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                slivers: [SliverFillRemaining(
+                                  hasScrollBody: false,
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
@@ -338,8 +355,9 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                     ),
                                   ],
                                 ),
-                              )
+                              )])
                               : GridView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
                                 padding: EdgeInsets.fromLTRB(
                                   horizontalPadding,
                                   AppSpacing.s4,

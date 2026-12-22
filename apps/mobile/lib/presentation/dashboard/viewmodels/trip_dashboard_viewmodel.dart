@@ -1,65 +1,121 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart';
 import 'trip_weather_provider.dart';
-import '../../../../core/di/injection_container.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
-import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 
 class TripDashboardViewModel
-    extends FamilyNotifier<TripDashboardState, String> {
+    extends AutoDisposeFamilyNotifier<TripDashboardState, String> {
   @override
   TripDashboardState build(String arg) {
+    _viewer = ref.watch(currentWorkspaceViewerProvider);
+    _period = null;
+    ref.onDispose(() {
+      _weatherGeneration++;
+      _ratesGeneration++;
+      _revision++;
+    });
+    ref.listen(tripDestinationRevisionProvider(arg), (_, next) {
+      if (_period == null) return;
+      // Listeners run before watched providers are marked dirty. Revoke the
+      // old work now, then read the new shared stop future after propagation.
+      _weatherGeneration++;
+      _ratesGeneration++;
+      final revision = ++_revision;
+      _refresh = Future.microtask(() async {
+        if (revision == _revision && ref.read(currentWorkspaceViewerProvider) == _viewer) {
+          await _start();
+        }
+      });
+    });
     ref.listen<AsyncValue<Result<List<String>, Exception>>>(
       tripDestinationCurrenciesProvider(arg),
       _onDestinationCurrenciesChanged,
     );
+    final current = ref.read(tripDestinationCurrenciesProvider(arg));
+    if (current case AsyncData(isLoading: false, value: Success(:final value))) {
+      return _withCurrencies(const TripDashboardState(), value);
+    }
+    if (!current.isLoading) {
+      return const TripDashboardState(
+        destinationCurrenciesLoading: false,
+        destinationCurrenciesError: '목적지 통화를 불러올 수 없습니다.',
+      );
+    }
     return const TripDashboardState();
   }
 
   String get tripId => arg;
-  TripWorkspace? _workspace;
+  WorkspaceViewerIdentity? _viewer;
+  (String, String)? _period;
   int _weatherGeneration = 0;
+  int _ratesGeneration = 0;
+  int _revision = 0;
+  Future<void>? _refresh;
+  static const _timeout = Duration(seconds: 15);
 
-  // 대시보드 초기 데이터 구성 및 비동기 API 호출 시작
   void initialize(TripWorkspace workspace) {
-    _workspace = workspace;
-    state = state.copyWith(
-      destinationCurrenciesLoading: true,
-      destinationCurrenciesError: null,
-      weatherLoading: true,
-      ratesLoading: true,
-      errorMessage: null,
-    );
-
-    ref.invalidate(tripDestinationCurrenciesProvider(arg));
-    _refreshWeatherStops();
-    _fetchExchangeRates();
-  }
-
-  /// 현재 로그인 사용자의 기준 통화. 조회 실패 시 KRW.
-  Future<String> _fetchUserBaseCurrency() async {
-    final userId = ref.read(currentUserProvider)?.id;
-    if (userId == null) return 'KRW';
-    final result = await sl<TripRepository>().getProfile(userId);
-    if (result is Success<UserProfile, Exception>) {
-      return result.value.baseCurrency;
+    if (_viewer == null || workspace.trip.id != arg) return;
+    final period = (workspace.trip.startDate, workspace.trip.endDate);
+    if (_period == period) return;
+    final first = _period == null;
+    _period = period;
+    if (first) {
+      _start();
+    } else {
+      invalidateTripDestinationCurrencies(ref, arg);
     }
-    return 'KRW';
   }
 
-  Future<void> refreshWeather() => _refreshWeatherStops();
+  Future<void> refresh(TripWorkspace workspace) async {
+    _period = (workspace.trip.startDate, workspace.trip.endDate);
+    invalidateTripDestinationCurrencies(ref, arg);
+    await _refresh;
+  }
+
+  Future<void> _start() async {
+    await Future.wait([
+      _refreshWeatherStops(),
+      _fetchExchangeRates(),
+    ]);
+  }
+
+  void profileCurrencyChanged(String base) {
+    if (_period != null && (state.ratesLoading || base != state.userBaseCurrency)) {
+      _fetchExchangeRates(base);
+    }
+  }
+
+  Future<void> refreshWeather() async {
+    final lease = ref.keepAlive();
+    try {
+      await _refreshWeatherStops();
+    } finally {
+      lease.close();
+    }
+  }
 
   Future<void> _refreshWeatherStops() async {
     final generation = ++_weatherGeneration;
-    final result = await ref.read(tripWeatherStopsLoaderProvider)(arg);
-    if (generation != _weatherGeneration) return;
+    state = state.copyWith(
+      weatherLoading: true, weatherStops: const [], weatherForecasts: const {},
+      selectedWeatherStopId: null, cityName: '', dailyWeather: const [],
+      currentTemp: null, currentWeatherCode: null, tomorrowWeatherCode: null,
+      weatherUnavailableReason: null,
+    );
+    bool current() => generation == _weatherGeneration &&
+        ref.read(currentWorkspaceViewerProvider) == _viewer;
+    final result = await Future.sync(() => ref.read(tripWeatherStopsLoaderProvider)(arg))
+        .timeout(_timeout).catchError((Object _) =>
+            Result<List<TripStop>, Exception>.failure(Exception('도시 조회 실패')));
+    if (!current()) return;
 
     await result.when(
       success: (rawStops) async {
@@ -81,10 +137,15 @@ class TripDashboardViewModel
         );
         if (selected == null) return;
 
-        final entries = await Future.wait(
-          stops.map((stop) async => MapEntry(stop.id, await _loadForecast(stop))),
-        );
-        if (generation != _weatherGeneration) return;
+        final requests = <(double?, double?, String?, String?, String?),
+            Future<StopWeatherForecast>>{};
+        final entries = await Future.wait(stops.map((stop) async {
+          final key = (stop.latitude, stop.longitude, stop.timezone,
+              stop.localStartDate, stop.localEndDate);
+          final forecast = requests.putIfAbsent(key, () => _loadForecast(stop));
+          return MapEntry(stop.id, await forecast);
+        }));
+        if (!current()) return;
         final forecasts = Map<String, StopWeatherForecast>.fromEntries(entries);
         final summary = forecasts[selected.id]!;
         state = state.copyWith(
@@ -116,9 +177,10 @@ class TripDashboardViewModel
 
   Future<StopWeatherForecast> _loadForecast(WeatherStopOption stop) async {
     try {
-      return await ref.read(stopWeatherForecastProvider(stop).future);
-    } catch (error, stackTrace) {
-      debugPrint('[Weather] ${stop.id} fetch failed: $error\n$stackTrace');
+      return await ref.read(stopWeatherForecastLoaderProvider)(
+        stop, ref.read(weatherNowProvider),
+      ).timeout(_timeout);
+    } catch (_) {
       return StopWeatherForecast.unavailable('날씨 정보를 불러오지 못했어요.');
     }
   }
@@ -128,27 +190,32 @@ class TripDashboardViewModel
     AsyncValue<Result<List<String>, Exception>> next,
   ) {
     next.when(
-      loading: () => state = state.copyWith(destinationCurrenciesLoading: true),
+      skipLoadingOnRefresh: false,
+      loading: () => state = state.copyWith(
+        destinationCurrenciesLoading: true, destinationCurrencies: const [],
+        destinationCurrenciesError: null,
+      ),
       error: (error, _) => _setDestinationCurrenciesFailure(error),
       data:
           (result) => result.when(
             success: (currencies) {
-              if (_workspace != null) _refreshWeatherStops();
-              final normalized = normalizeDashboardCurrencySelection(
-                currencies: currencies,
-                sourceCurrency: state.sourceCurrency,
-                targetCurrency: state.targetCurrency,
-              );
-              state = state.copyWith(
-                destinationCurrencies: currencies,
-                sourceCurrency: normalized.source,
-                targetCurrency: normalized.target,
-                destinationCurrenciesLoading: false,
-                destinationCurrenciesError: null,
-              );
+              state = _withCurrencies(state, currencies);
             },
             failure: _setDestinationCurrenciesFailure,
           ),
+    );
+  }
+
+  TripDashboardState _withCurrencies(TripDashboardState previous, List<String> currencies) {
+    final selection = normalizeDashboardCurrencySelection(
+      currencies: currencies,
+      sourceCurrency: previous.sourceCurrency,
+      targetCurrency: previous.targetCurrency,
+    );
+    return previous.copyWith(
+      destinationCurrencies: currencies, sourceCurrency: selection.source,
+      targetCurrency: selection.target, destinationCurrenciesLoading: false,
+      destinationCurrenciesError: null,
     );
   }
 
@@ -158,7 +225,7 @@ class TripDashboardViewModel
       sourceCurrency: '',
       targetCurrency: '',
       destinationCurrenciesLoading: false,
-      destinationCurrenciesError: error.toString(),
+      destinationCurrenciesError: '목적지 통화를 불러올 수 없습니다.',
     );
   }
 
@@ -174,33 +241,49 @@ class TripDashboardViewModel
 
   // 환율 API 호출. 사용자 기준 통화(userBase) 기준으로 rates 맵을 가져온다.
   // rates[currency] = 1 userBase 당 currency.
-  Future<void> _fetchExchangeRates() async {
-    final userBase = await _fetchUserBaseCurrency();
+  Future<void> _fetchExchangeRates([String? base]) async {
+    final viewer = _viewer;
+    if (viewer == null) return;
+    final generation = ++_ratesGeneration;
+    bool current() => generation == _ratesGeneration &&
+        ref.read(currentWorkspaceViewerProvider) == viewer;
+    state = state.copyWith(rates: null, exchangeRate: null, ratesLoading: true);
     try {
-      final url = 'https://open.er-api.com/v6/latest/$userBase';
-      final response = await http.get(Uri.parse(url));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data != null && data['rates'] != null) {
-          final ratesRaw = data['rates'] as Map<String, dynamic>;
-          final rates = ratesRaw.map(
-            (key, value) => MapEntry(key, (value as num).toDouble()),
-          );
-          state = state.copyWith(
-            userBaseCurrency: userBase,
-            exchangeRate:
-                state.targetCurrency.isEmpty
-                    ? null
-                    : rates[state.targetCurrency],
-            rates: rates,
-            ratesLoading: false,
-          );
-          return;
+      if (base == null) {
+        final profile = await ref.read(tripRepositoryProvider)
+            .getProfile(viewer.userId).timeout(_timeout);
+        if (!current()) return;
+        if (profile is! Success<UserProfile, Exception> ||
+            profile.value.id != viewer.userId) {
+          throw const FormatException();
         }
+        base = profile.value.baseCurrency;
       }
-      state = state.copyWith(userBaseCurrency: userBase, ratesLoading: false);
+      if (!RegExp(r'^[A-Z]{3}$').hasMatch(base)) throw const FormatException();
+      final url = Uri.https('open.er-api.com', '/v6/latest/$base');
+      final response = await http.get(url).timeout(_timeout);
+      if (!current()) return;
+      if (response.statusCode != 200) throw const FormatException();
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final raw = data['rates'] as Map<String, dynamic>;
+      if ((data['base_code'] != null && data['base_code'] != base) ||
+          (data['result'] != null && data['result'] != 'success') ||
+          raw[base] != 1) {
+        throw const FormatException();
+      }
+      final rates = <String, double>{
+        for (final entry in raw.entries)
+          if (entry.value case final num rate when rate.isFinite && rate > 0)
+            entry.key: rate.toDouble(),
+      };
+      state = state.copyWith(
+        userBaseCurrency: base, rates: rates,
+        exchangeRate: rates[state.targetCurrency], ratesLoading: false,
+      );
     } catch (_) {
-      state = state.copyWith(userBaseCurrency: userBase, ratesLoading: false);
+      if (current()) {
+        state = state.copyWith(userBaseCurrency: base ?? '', ratesLoading: false);
+      }
     }
   }
 }
@@ -226,6 +309,6 @@ class TripDashboardViewModel
 
 // Riverpod NotifierProvider.family 정의
 final tripDashboardViewModelProvider =
-    NotifierProvider.family<TripDashboardViewModel, TripDashboardState, String>(
+    NotifierProvider.autoDispose.family<TripDashboardViewModel, TripDashboardState, String>(
       TripDashboardViewModel.new,
     );

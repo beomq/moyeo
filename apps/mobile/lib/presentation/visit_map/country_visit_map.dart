@@ -5,7 +5,10 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/repositories/world_geometry_repository.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_models.dart';
+import 'package:moyeo/presentation/visit_map/visit_pins.dart';
 import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
+
+part 'map_projection.dart';
 
 /// Reusable, offline vector map used by the visit map and share previews.
 ///
@@ -19,6 +22,8 @@ class CountryVisitMap extends ConsumerStatefulWidget {
     this.selectedCountryIso2,
     this.onCountryTap,
     this.showCityMarkers = false,
+    this.selectedCityId,
+    this.onCitiesTap,
   });
 
   final Map<String, int> countryVisitCounts;
@@ -26,14 +31,59 @@ class CountryVisitMap extends ConsumerStatefulWidget {
   final String? selectedCountryIso2;
   final ValueChanged<String>? onCountryTap;
   final bool showCityMarkers;
+  final String? selectedCityId;
+  final ValueChanged<List<String>>? onCitiesTap;
 
   @override
   ConsumerState<CountryVisitMap> createState() => _CountryVisitMapState();
 }
 
-class _CountryVisitMapState extends ConsumerState<CountryVisitMap> {
+class _CountryVisitMapState extends ConsumerState<CountryVisitMap>
+    with AutomaticKeepAliveClientMixin {
   static const double _maxScale = 8;
   final _transformationController = TransformationController();
+
+  @override
+  bool get wantKeepAlive => _isInteractive;
+
+  @override
+  void didUpdateWidget(CountryVisitMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedCountryIso2 != widget.selectedCountryIso2) {
+      _resetView();
+    }
+    if (oldWidget.selectedCityId == widget.selectedCityId ||
+        widget.selectedCityId == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || context.size == null) return;
+      final size = context.size!;
+      final projection = _projectMap(
+        ref.read(worldGeometryControllerProvider).countries,
+        size,
+        widget.selectedCountryIso2,
+        widget.cityMarkers,
+      );
+      if (projection == null) return;
+      for (final marker in widget.cityMarkers) {
+        if (marker.cityId == widget.selectedCityId) {
+          _focus(projection.project(marker), size, _maxScale);
+          return;
+        }
+      }
+    });
+  }
+
+  void _focus(Offset scene, Size size, double scale) {
+    final delta = size.center(Offset.zero) - scene * scale;
+    _transformationController.value = Matrix4.diagonal3Values(scale, scale, 1)
+      ..setTranslationRaw(
+        delta.dx.clamp(size.width * (1 - scale), 0.0),
+        delta.dy.clamp(size.height * (1 - scale), 0.0),
+        0,
+      );
+  }
 
   bool get _isInteractive =>
       widget.onCountryTap != null || widget.selectedCountryIso2 != null;
@@ -46,6 +96,7 @@ class _CountryVisitMapState extends ConsumerState<CountryVisitMap> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final geometry = ref.watch(worldGeometryControllerProvider);
     return switch (geometry.status) {
       WorldGeometryLoadStatus.loading => const _MapMessage(
@@ -61,20 +112,31 @@ class _CountryVisitMapState extends ConsumerState<CountryVisitMap> {
       WorldGeometryLoadStatus.data => LayoutBuilder(
         builder: (context, constraints) {
           final size = Size(constraints.maxWidth, constraints.maxHeight);
+          final projection = _projectMap(
+            geometry.countries,
+            size,
+            widget.selectedCountryIso2,
+            widget.cityMarkers,
+          );
+          if (projection == null) return const SizedBox.shrink();
           final map = Semantics(
             image: true,
-            label: '방문 세계지도, ${widget.countryVisitCounts.length}개 국가',
+            label:
+                widget.selectedCountryIso2 == null
+                    ? '방문 세계지도, ${widget.countryVisitCounts.length}개 국가'
+                    : '방문 도시 지도, ${widget.cityMarkers.length}개 위치',
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapUp:
                   widget.onCountryTap == null
                       ? null
                       : (details) {
-                        final iso2 = hitTestWorldCountry(
-                          geometry.countries,
-                          size,
+                        final iso2 = projection.hit(
                           details.localPosition,
-                          fallbackCountryIso2s: {
+                          scale:
+                              _transformationController.value
+                                  .getMaxScaleOnAxis(),
+                          visited: {
                             for (final entry
                                 in widget.countryVisitCounts.entries)
                               if (entry.value > 0) entry.key.toUpperCase(),
@@ -89,7 +151,7 @@ class _CountryVisitMapState extends ConsumerState<CountryVisitMap> {
                   countryVisitCounts: widget.countryVisitCounts,
                   cityMarkers: widget.cityMarkers,
                   selectedCountryIso2: widget.selectedCountryIso2,
-                  showCityMarkers: widget.showCityMarkers,
+                  showCityMarkers: widget.showCityMarkers && !_isInteractive,
                   colors: AppColors.of(context),
                 ),
                 size: size,
@@ -97,31 +159,67 @@ class _CountryVisitMapState extends ConsumerState<CountryVisitMap> {
             ),
           );
           if (!_isInteractive) return map;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: InteractiveViewer(
-                  transformationController: _transformationController,
-                  minScale: 1,
-                  maxScale: _maxScale,
-                  panEnabled: true,
-                  scaleEnabled: true,
-                  boundaryMargin: EdgeInsets.zero,
-                  child: SizedBox.fromSize(size: size, child: map),
+          return Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    transformationController: _transformationController,
+                    minScale: 1,
+                    maxScale: _maxScale,
+                    panEnabled: true,
+                    scaleEnabled: true,
+                    boundaryMargin: EdgeInsets.zero,
+                    child: SizedBox.fromSize(size: size, child: map),
+                  ),
                 ),
-              ),
-              Positioned(
-                right: AppSpacing.s8,
-                bottom: AppSpacing.s8,
-                child: AppIconButton(
-                  key: const ValueKey('visit-map-reset-world-view'),
-                  icon: Icons.center_focus_strong_rounded,
-                  tooltip: '지도 위치 초기화',
-                  variant: AppIconButtonVariant.neutral,
-                  onPressed: _resetView,
+                if (widget.showCityMarkers)
+                  Positioned.fill(
+                    child: ListenableBuilder(
+                      listenable: _transformationController,
+                      builder: (context, _) {
+                        final matrix = _transformationController.value;
+                        final scale = matrix.getMaxScaleOnAxis();
+                        return VisitPins(
+                          size: size,
+                          pointsOnly: projection.land.isEmpty,
+                          points: {
+                            for (final marker in widget.cityMarkers)
+                              if (marker.countryIso2 ==
+                                  widget.selectedCountryIso2)
+                                marker: MatrixUtils.transformPoint(
+                                  matrix,
+                                  projection.project(marker),
+                                ),
+                          },
+                          selectedId: widget.selectedCityId,
+                          canZoom: scale < _maxScale,
+                          onZoom:
+                              (center) => _focus(
+                                _transformationController.toScene(center),
+                                size,
+                                _maxScale,
+                              ),
+                          onChoose: widget.onCitiesTap,
+                        );
+                      },
+                    ),
+                  ),
+                Positioned(
+                  right: AppSpacing.s8,
+                  bottom: AppSpacing.s8,
+                  child: AppIconButton(
+                    key: const ValueKey('visit-map-reset-world-view'),
+                    icon: Icons.center_focus_strong_rounded,
+                    tooltip: '지도 위치 초기화',
+                    variant: AppIconButtonVariant.neutral,
+                    onPressed: _resetView,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
@@ -173,69 +271,17 @@ String? hitTestWorldCountry(
   List<WorldCountryGeometry> countries,
   Size size,
   Offset point, {
-  Set<String> fallbackCountryIso2s = const {},
+  Set<String>? fallbackCountryIso2s,
   double fallbackRadius = 22,
+  double scale = 1,
+  String? selectedCountryIso2,
 }) {
-  final viewport = _WorldViewport.global(size);
-  for (final country in countries.reversed) {
-    if (country.iso2 == null) continue;
-    for (final polygon in country.polygons) {
-      if (_polygonPath(polygon, viewport).contains(point)) {
-        return country.iso2;
-      }
-    }
-  }
-  if (fallbackCountryIso2s.isEmpty) return null;
-
-  String? nearestIso2;
-  var nearestDistance = double.infinity;
-  var secondNearestDistance = double.infinity;
-  for (final country in countries) {
-    final iso2 = country.iso2?.toUpperCase();
-    if (iso2 == null || !fallbackCountryIso2s.contains(iso2)) continue;
-    var countryDistance = double.infinity;
-    for (final polygon in country.polygons) {
-      countryDistance = _nearestPolygonDistance(
-        polygon,
-        viewport,
-        point,
-        countryDistance,
-      );
-    }
-    if (countryDistance < nearestDistance) {
-      secondNearestDistance = nearestDistance;
-      nearestDistance = countryDistance;
-      nearestIso2 = iso2;
-    } else if (countryDistance < secondNearestDistance) {
-      secondNearestDistance = countryDistance;
-    }
-  }
-  if (nearestDistance > fallbackRadius) return null;
-  if (secondNearestDistance - nearestDistance < 8) return null;
-  return nearestIso2;
-}
-
-double _nearestPolygonDistance(
-  WorldPolygon polygon,
-  _WorldViewport viewport,
-  Offset point,
-  double currentBest,
-) {
-  var best = currentBest;
-  for (final ring in polygon) {
-    if (ring.isEmpty) continue;
-    var previous = viewport.project(ring.first.longitude, ring.first.latitude);
-    for (final coordinate in ring.skip(1)) {
-      final next = viewport.project(coordinate.longitude, coordinate.latitude);
-      final distance = _distanceToSegment(point, previous, next);
-      if (distance < best) best = distance;
-      previous = next;
-    }
-    final first = viewport.project(ring.first.longitude, ring.first.latitude);
-    final closingDistance = _distanceToSegment(point, previous, first);
-    if (closingDistance < best) best = closingDistance;
-  }
-  return best;
+  return _projectMap(countries, size, selectedCountryIso2, const [])?.hit(
+    point,
+    visited: fallbackCountryIso2s,
+    radius: fallbackRadius,
+    scale: scale,
+  );
 }
 
 double _distanceToSegment(Offset point, Offset start, Offset end) {
@@ -271,13 +317,28 @@ class CountryVisitMapPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = colors.surface);
     final isDark = colors.surface.computeLuminance() < 0.5;
-    final viewport = _WorldViewport.forSelection(
+    final projection = _projectMap(
       countries,
-      selectedCountryIso2,
       size,
+      selectedCountryIso2,
+      cityMarkers,
     );
-    for (final country in countries) {
+    if (projection == null) return;
+    if (projection.land.isEmpty && selectedCountryIso2 != null) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()..color = colors.primary.withValues(alpha: 0.06),
+      );
+    }
+    canvas.save();
+    canvas.translate(projection.origin.dx, projection.origin.dy);
+    canvas.scale(projection.factor);
+    final visible =
+        (-projection.origin / projection.factor) & (size / projection.factor);
+    final selectedIso = selectedCountryIso2?.toUpperCase();
+    for (final country in projection.land) {
       final iso2 = country.iso2;
+      final selected = selectedIso != null && iso2 == selectedIso;
       final count = iso2 == null ? 0 : countryVisitCounts[iso2] ?? 0;
       final fill =
           Paint()
@@ -290,23 +351,24 @@ class CountryVisitMapPainter extends CustomPainter {
       final border =
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth =
-                iso2 == selectedCountryIso2?.toUpperCase() ? 2.5 : 0.65
+            ..strokeWidth = selected ? 2.5 : 0.65
             ..color =
-                iso2 == selectedCountryIso2?.toUpperCase()
+                selected
                     ? colors.primary
                     : isDark
                     ? colors.textSecondary
                     : colors.borderDark;
       for (final polygon in country.polygons) {
-        final path = _polygonPath(polygon, viewport);
+        if (!polygon.bounds.overlaps(visible)) continue;
+        final path = polygon.path;
         canvas.drawPath(path, fill);
         canvas.drawPath(path, border);
       }
     }
+    canvas.restore();
     if (!showCityMarkers) return;
     for (final marker in cityMarkers) {
-      final center = viewport.project(marker.longitude, marker.latitude);
+      final center = projection.project(marker);
       canvas.drawCircle(center, 6, Paint()..color = colors.surface);
       canvas.drawCircle(center, 4.5, Paint()..color = colors.primary);
       if (marker.visitCount > 1) {
@@ -316,6 +378,7 @@ class CountryVisitMapPainter extends CustomPainter {
             style: TextStyle(
               color: colors.textPrimary,
               backgroundColor: colors.surface,
+              fontFamily: 'SUIT',
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -323,6 +386,7 @@ class CountryVisitMapPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
         )..layout();
         textPainter.paint(canvas, center + const Offset(7, -7));
+        textPainter.dispose();
       }
     }
   }
@@ -349,25 +413,28 @@ Color visitFrequencyColor(Color primary, Color unvisited, int count) =>
           },
         );
 
-Path _polygonPath(WorldPolygon polygon, _WorldViewport viewport) {
+_ProjectedPolygon _polygonPath(WorldPolygon polygon, _WorldViewport viewport) {
   final path = Path()..fillType = PathFillType.evenOdd;
+  final edges = <(Offset, Offset)>[];
   for (final ring in polygon) {
     if (ring.isEmpty) continue;
     var previous = ring.first;
     var projected = viewport.project(previous.longitude, previous.latitude);
     path.moveTo(projected.dx, projected.dy);
     for (final coordinate in ring.skip(1)) {
+      final from = projected;
       projected = viewport.project(coordinate.longitude, coordinate.latitude);
       if ((coordinate.longitude - previous.longitude).abs() > 180) {
         path.moveTo(projected.dx, projected.dy);
       } else {
         path.lineTo(projected.dx, projected.dy);
+        edges.add((from, projected));
       }
       previous = coordinate;
     }
     path.close();
   }
-  return path;
+  return _ProjectedPolygon(path, path.getBounds(), edges);
 }
 
 class _WorldViewport {
@@ -387,22 +454,11 @@ class _WorldViewport {
     maxLatitude: 90,
   );
 
-  factory _WorldViewport.forSelection(
-    List<WorldCountryGeometry> countries,
-    String? selectedIso2,
-    Size size,
-  ) {
-    if (selectedIso2 == null) return _WorldViewport.global(size);
-    WorldCountryGeometry? selected;
-    for (final country in countries) {
-      if (country.iso2 == selectedIso2.toUpperCase()) selected = country;
-    }
-    if (selected == null) return _WorldViewport.global(size);
-    final points = selected.polygons
-        .expand((polygon) => polygon)
-        .expand((ring) => ring)
-        .toList(growable: false);
-    if (points.isEmpty) return _WorldViewport.global(size);
+  factory _WorldViewport.fit(
+    List<WorldCoordinate> points,
+    Size size, {
+    bool pins = false,
+  }) {
     var minLongitude = points.first.longitude;
     var maxLongitude = points.first.longitude;
     var minLatitude = points.first.latitude;
@@ -417,9 +473,11 @@ class _WorldViewport {
     }
     final longitudeSpan = maxLongitude - minLongitude;
     final latitudeSpan = maxLatitude - minLatitude;
-    if (longitudeSpan > 180) return _WorldViewport.global(size);
-    final horizontalPadding = (longitudeSpan * .18).clamp(2.0, 20.0);
-    final verticalPadding = (latitudeSpan * .18).clamp(2.0, 12.0);
+    final horizontalPadding = (longitudeSpan * .18).clamp(
+      pins ? 0.01 : 2.0,
+      20.0,
+    );
+    final verticalPadding = (latitudeSpan * .18).clamp(pins ? 0.01 : 2.0, 12.0);
     return _WorldViewport(
       size: size,
       minLongitude: (minLongitude - horizontalPadding).clamp(-180, 180),

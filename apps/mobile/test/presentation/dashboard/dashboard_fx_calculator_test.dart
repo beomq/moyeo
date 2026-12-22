@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -16,17 +15,11 @@ import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_car
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_controller.dart';
 
+import '../../support/golden_fonts.dart';
 import '../global_trip/fake_global_trip_gateway.dart';
 
 void main() {
-  setUpAll(() async {
-    await (FontLoader('SUIT')
-          ..addFont(rootBundle.load('assets/fonts/SUIT-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/SUIT-Medium.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/SUIT-SemiBold.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/SUIT-Bold.ttf')))
-        .load();
-  });
+  setUpAll(loadGoldenFonts);
 
   for (final fixture in const [
     (name: 'phone', size: Size(390, 844)),
@@ -63,12 +56,34 @@ void main() {
           ),
         ),
       );
+      expect(find.text('100 JPY = 910 KRW'), findsOneWidget);
       await tester.tap(find.byType(DashboardFxCalculatorCard));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('fx-source-currency')));
       await tester.pumpAndSettle();
 
       expect(find.text('통화 코드 검색'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.byIcon(Icons.search_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'JPY'),
+          matching: find.byIcon(Icons.check_circle_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'VND'),
+          matching: find.byIcon(Icons.circle_outlined),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(MaterialApp),

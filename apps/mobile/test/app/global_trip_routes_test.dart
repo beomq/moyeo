@@ -6,6 +6,8 @@ import 'package:moyeo/app/global_trip_routes.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_controller.dart';
 import 'package:moyeo/presentation/personal_history/legacy_quick_visit_organizer_controller.dart';
 import 'package:moyeo/presentation/personal_history/legacy_quick_visit_organizer_screen.dart';
@@ -15,8 +17,48 @@ import 'package:moyeo/presentation/personal_history/personal_history_gateway.dar
 import 'package:moyeo/presentation/personal_history/personal_history_state.dart';
 import 'package:moyeo/presentation/personal_history/quick_visit_controller.dart';
 import 'package:moyeo/presentation/personal_history/quick_visit_screen.dart';
+import '../presentation/global_trip/fake_global_trip_gateway.dart';
 
 void main() {
+  testWidgets('quick route only offers catalog cities and rejects excess IDs', (
+    tester,
+  ) async {
+    await _pumpNavigation(tester, launchPath: '/visits/new/quick');
+    await tester.tap(find.byKey(const ValueKey('launch-visit-flow')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('도시 선택'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('다른 방식으로 목적지 추가'), findsNothing);
+    await tester.tap(find.text('Zurich'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('city-picker-submit')));
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(QuickVisitScreen)),
+    );
+    final controller = scope.read(quickVisitControllerProvider.notifier);
+    expect(
+      scope.read(quickVisitControllerProvider).rows.single.destination.cityId,
+      'zurich',
+    );
+    final hundred = [
+      for (var i = 0; i < 100; i++)
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'IT',
+          countryName: '이탈리아',
+          cityId: 'city-$i',
+        ),
+    ];
+    controller.setDestinations([...hundred, hundred.first]);
+    expect(scope.read(quickVisitControllerProvider).rows, hasLength(100));
+    controller.setDestinations([_destination, ...hundred]);
+    final draft = scope.read(quickVisitControllerProvider);
+    expect(
+      draft.rows.map((row) => row.destination.cityId),
+      hundred.map((d) => d.cityId),
+    );
+    expect(draft.validationMessage, contains('100'));
+  });
   test('global feature routes match their intended screens and identities', () {
     // Given the same root and workspace composition used by the application.
     final router = GoRouter(
@@ -206,6 +248,8 @@ Future<GoRouter> _pumpNavigation(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        currentWorkspaceViewerProvider.overrideWithValue(null),
+        globalTripGatewayProvider.overrideWithValue(FakeGlobalTripGateway()),
         personalHistoryAccountKeyProvider.overrideWithValue('test-account'),
         personalHistoryGatewayProvider.overrideWithValue(gateway ?? _gateway()),
       ],

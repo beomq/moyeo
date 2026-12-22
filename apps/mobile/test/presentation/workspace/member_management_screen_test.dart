@@ -191,6 +191,22 @@ class _SuccessTripRepository implements TripRepository {
   final transferCalls = <String>[];
 
   @override
+  Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
+    String tripId,
+    Set<WorkspaceSection> sections, {
+    TripWorkspace? base,
+    Future<List<Expense>> Function()? completeExpenses,
+    bool Function()? current,
+  }) {
+    expect(tripId, _workspace.trip.id);
+    expect(sections, contains(WorkspaceSection.members));
+    return getTripWorkspace(
+      tripId,
+      includePhotos: sections.contains(WorkspaceSection.photos),
+    );
+  }
+
+  @override
   Future<Result<TripWorkspace, Exception>> getTripWorkspace(
     String tripId, {
     bool includePhotos = true,

@@ -982,7 +982,7 @@ mixin _$ScheduleItem {
   String get description => throw _privateConstructorUsedError;
   String? get startAt => throw _privateConstructorUsedError;
   String? get endAt => throw _privateConstructorUsedError;
-  int get sortOrder => throw _privateConstructorUsedError;
+  num get sortOrder => throw _privateConstructorUsedError;
   String get createdBy => throw _privateConstructorUsedError;
   String get status => throw _privateConstructorUsedError;
   String? get stopId => throw _privateConstructorUsedError;
@@ -1020,7 +1020,7 @@ abstract class $ScheduleItemCopyWith<$Res> {
     String description,
     String? startAt,
     String? endAt,
-    int sortOrder,
+    num sortOrder,
     String createdBy,
     String status,
     String? stopId,
@@ -1111,7 +1111,7 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
                 null == sortOrder
                     ? _value.sortOrder
                     : sortOrder // ignore: cast_nullable_to_non_nullable
-                        as int,
+                        as num,
             createdBy:
                 null == createdBy
                     ? _value.createdBy
@@ -1190,7 +1190,7 @@ abstract class _$$ScheduleItemImplCopyWith<$Res>
     String description,
     String? startAt,
     String? endAt,
-    int sortOrder,
+    num sortOrder,
     String createdBy,
     String status,
     String? stopId,
@@ -1280,7 +1280,7 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
             null == sortOrder
                 ? _value.sortOrder
                 : sortOrder // ignore: cast_nullable_to_non_nullable
-                    as int,
+                    as num,
         createdBy:
             null == createdBy
                 ? _value.createdBy
@@ -1384,7 +1384,7 @@ class _$ScheduleItemImpl implements _ScheduleItem {
   @override
   final String? endAt;
   @override
-  final int sortOrder;
+  final num sortOrder;
   @override
   final String createdBy;
   @override
@@ -1498,7 +1498,7 @@ abstract class _ScheduleItem implements ScheduleItem {
     required final String description,
     required final String? startAt,
     required final String? endAt,
-    required final int sortOrder,
+    required final num sortOrder,
     required final String createdBy,
     required final String status,
     final String? stopId,
@@ -1530,7 +1530,7 @@ abstract class _ScheduleItem implements ScheduleItem {
   @override
   String? get endAt;
   @override
-  int get sortOrder;
+  num get sortOrder;
   @override
   String get createdBy;
   @override
@@ -3374,6 +3374,8 @@ mixin _$ShoppingItem {
   String get category => throw _privateConstructorUsedError;
   double? get targetPrice => throw _privateConstructorUsedError;
   double? get actualPrice => throw _privateConstructorUsedError;
+  String? get targetPriceText => throw _privateConstructorUsedError;
+  String? get actualPriceText => throw _privateConstructorUsedError;
   String get currency => throw _privateConstructorUsedError;
   String? get memo => throw _privateConstructorUsedError;
   String? get imageUrl => throw _privateConstructorUsedError;
@@ -3406,6 +3408,8 @@ abstract class $ShoppingItemCopyWith<$Res> {
     String category,
     double? targetPrice,
     double? actualPrice,
+    String? targetPriceText,
+    String? actualPriceText,
     String currency,
     String? memo,
     String? imageUrl,
@@ -3437,6 +3441,8 @@ class _$ShoppingItemCopyWithImpl<$Res, $Val extends ShoppingItem>
     Object? category = null,
     Object? targetPrice = freezed,
     Object? actualPrice = freezed,
+    Object? targetPriceText = freezed,
+    Object? actualPriceText = freezed,
     Object? currency = null,
     Object? memo = freezed,
     Object? imageUrl = freezed,
@@ -3477,6 +3483,16 @@ class _$ShoppingItemCopyWithImpl<$Res, $Val extends ShoppingItem>
                     ? _value.actualPrice
                     : actualPrice // ignore: cast_nullable_to_non_nullable
                         as double?,
+            targetPriceText:
+                freezed == targetPriceText
+                    ? _value.targetPriceText
+                    : targetPriceText // ignore: cast_nullable_to_non_nullable
+                        as String?,
+            actualPriceText:
+                freezed == actualPriceText
+                    ? _value.actualPriceText
+                    : actualPriceText // ignore: cast_nullable_to_non_nullable
+                        as String?,
             currency:
                 null == currency
                     ? _value.currency
@@ -3534,6 +3550,8 @@ abstract class _$$ShoppingItemImplCopyWith<$Res>
     String category,
     double? targetPrice,
     double? actualPrice,
+    String? targetPriceText,
+    String? actualPriceText,
     String currency,
     String? memo,
     String? imageUrl,
@@ -3564,6 +3582,8 @@ class __$$ShoppingItemImplCopyWithImpl<$Res>
     Object? category = null,
     Object? targetPrice = freezed,
     Object? actualPrice = freezed,
+    Object? targetPriceText = freezed,
+    Object? actualPriceText = freezed,
     Object? currency = null,
     Object? memo = freezed,
     Object? imageUrl = freezed,
@@ -3604,6 +3624,16 @@ class __$$ShoppingItemImplCopyWithImpl<$Res>
                 ? _value.actualPrice
                 : actualPrice // ignore: cast_nullable_to_non_nullable
                     as double?,
+        targetPriceText:
+            freezed == targetPriceText
+                ? _value.targetPriceText
+                : targetPriceText // ignore: cast_nullable_to_non_nullable
+                    as String?,
+        actualPriceText:
+            freezed == actualPriceText
+                ? _value.actualPriceText
+                : actualPriceText // ignore: cast_nullable_to_non_nullable
+                    as String?,
         currency:
             null == currency
                 ? _value.currency
@@ -3654,6 +3684,8 @@ class _$ShoppingItemImpl implements _ShoppingItem {
     this.category = 'etc',
     this.targetPrice,
     this.actualPrice,
+    this.targetPriceText,
+    this.actualPriceText,
     this.currency = 'JPY',
     this.memo,
     this.imageUrl,
@@ -3680,6 +3712,10 @@ class _$ShoppingItemImpl implements _ShoppingItem {
   @override
   final double? actualPrice;
   @override
+  final String? targetPriceText;
+  @override
+  final String? actualPriceText;
+  @override
   @JsonKey()
   final String currency;
   @override
@@ -3698,7 +3734,7 @@ class _$ShoppingItemImpl implements _ShoppingItem {
 
   @override
   String toString() {
-    return 'ShoppingItem(id: $id, tripId: $tripId, name: $name, category: $category, targetPrice: $targetPrice, actualPrice: $actualPrice, currency: $currency, memo: $memo, imageUrl: $imageUrl, isPurchased: $isPurchased, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ShoppingItem(id: $id, tripId: $tripId, name: $name, category: $category, targetPrice: $targetPrice, actualPrice: $actualPrice, targetPriceText: $targetPriceText, actualPriceText: $actualPriceText, currency: $currency, memo: $memo, imageUrl: $imageUrl, isPurchased: $isPurchased, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -3715,6 +3751,10 @@ class _$ShoppingItemImpl implements _ShoppingItem {
                 other.targetPrice == targetPrice) &&
             (identical(other.actualPrice, actualPrice) ||
                 other.actualPrice == actualPrice) &&
+            (identical(other.targetPriceText, targetPriceText) ||
+                other.targetPriceText == targetPriceText) &&
+            (identical(other.actualPriceText, actualPriceText) ||
+                other.actualPriceText == actualPriceText) &&
             (identical(other.currency, currency) ||
                 other.currency == currency) &&
             (identical(other.memo, memo) || other.memo == memo) &&
@@ -3740,6 +3780,8 @@ class _$ShoppingItemImpl implements _ShoppingItem {
     category,
     targetPrice,
     actualPrice,
+    targetPriceText,
+    actualPriceText,
     currency,
     memo,
     imageUrl,
@@ -3771,6 +3813,8 @@ abstract class _ShoppingItem implements ShoppingItem {
     final String category,
     final double? targetPrice,
     final double? actualPrice,
+    final String? targetPriceText,
+    final String? actualPriceText,
     final String currency,
     final String? memo,
     final String? imageUrl,
@@ -3795,6 +3839,10 @@ abstract class _ShoppingItem implements ShoppingItem {
   double? get targetPrice;
   @override
   double? get actualPrice;
+  @override
+  String? get targetPriceText;
+  @override
+  String? get actualPriceText;
   @override
   String get currency;
   @override

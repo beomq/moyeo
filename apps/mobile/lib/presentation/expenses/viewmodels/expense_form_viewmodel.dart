@@ -2,10 +2,48 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
+import 'expense_submission.dart';
+import 'expenses_viewmodel.dart';
+
 class ExpenseFormViewModel
     extends AutoDisposeFamilyNotifier<ExpenseFormState, ExpenseFormKey> {
+  UnconfirmedPrivateCreate? _unconfirmed;
+
   @override
-  ExpenseFormState build(ExpenseFormKey arg) => const ExpenseFormState();
+  ExpenseFormState build(ExpenseFormKey arg) {
+    final viewer = ref.watch(expenseFormViewerProvider);
+    if (arg.expenseId == null &&
+        viewer != null &&
+        ref.watch(expenseBackendProvider)) {
+      ref.listen(expenseAccessProvider(arg.tripId), (_, access) {
+        if (access != null && access.viewer == viewer && access.read.current) {
+          _reconcileMembers(access);
+        }
+      });
+    }
+    _unconfirmed = null;
+    return const ExpenseFormState();
+  }
+
+  void _reconcileMembers(ExpenseAccess access) {
+    if (!state.isInitialized || state.saved || state.editingExpense != null) {
+      return;
+    }
+    final valid = access.members.containsKey;
+    final lostPayer = state.paidBy != null && !valid(state.paidBy);
+    final remaining = state.splitMemberIds.where(valid).toList();
+    final lostShare = remaining.length != state.splitMemberIds.length;
+    if (!lostPayer && !lostShare) return;
+    // Never edit the submitted command, even if its reply is still pending.
+    state = state.copyWith(
+      paidBy: lostPayer ? null : state.paidBy,
+      splitMemberIds: remaining,
+      reselectPayer: state.reselectPayer || lostPayer,
+      reselectBeneficiaries: state.reselectBeneficiaries || lostShare,
+    );
+  }
 
   void initializeForCreate({
     required String currency,
@@ -21,6 +59,10 @@ class ExpenseFormViewModel
       paidBy: paidBy,
       isInitialized: true,
     );
+    if (ref.read(expenseBackendProvider)) {
+      final access = ref.read(expenseAccessProvider(arg.tripId));
+      if (access != null && access.read.current) _reconcileMembers(access);
+    }
   }
 
   void initializeForEdit(Expense expense) {
@@ -51,7 +93,9 @@ class ExpenseFormViewModel
   }
 
   bool applySuggestedCurrency(String currency) {
-    if (!state.isInitialized ||
+    if (state.isSaving ||
+        state.intent != null ||
+        !state.isInitialized ||
         state.editingExpense != null ||
         state.currencySelectionTouched ||
         state.currency == currency) {
@@ -66,8 +110,18 @@ class ExpenseFormViewModel
   }
 
   void selectPayer(String memberId) {
-    state = state.copyWith(paidBy: memberId, validationMessage: null);
+    if (!_selectable(memberId)) return;
+    state = state.copyWith(
+      paidBy: memberId,
+      reselectPayer: false,
+      validationMessage: null,
+    );
   }
+
+  bool _selectable(String id) =>
+      !ref.read(expenseBackendProvider) ||
+      ref.read(expenseAccessProvider(arg.tripId))?.members.containsKey(id) ==
+          true;
 
   void replaceSplitMemberIds(List<String> memberIds) {
     state = state.copyWith(
@@ -77,26 +131,39 @@ class ExpenseFormViewModel
   }
 
   void toggleSplitMember(String memberId, bool selected) {
+    if (!_selectable(memberId) ||
+        state.splitMemberIds.contains(memberId) == selected) {
+      return;
+    }
     final next = [...state.splitMemberIds];
     if (selected) {
-      if (!next.contains(memberId)) next.add(memberId);
+      next.add(memberId);
     } else {
       next.remove(memberId);
     }
-    replaceSplitMemberIds(next);
+    state = state.copyWith(
+      splitMemberIds: next,
+      reselectBeneficiaries: next.isEmpty && state.reselectBeneficiaries,
+      validationMessage: null,
+    );
   }
 
-  ExpenseFormSubmission? validate({
+  void showValidation(String message) =>
+      state = state.copyWith(validationMessage: message);
+
+  String? validate({
     required String title,
     required String amountText,
     required String fxRateText,
   }) {
     final trimmedTitle = title.trim();
+    if (state.memberNotice case final message?) return _invalid(message);
     if (trimmedTitle.isEmpty) return _invalid('지출 내용을 입력해 주세요.');
-    final amount = double.tryParse(amountText.trim());
-    if (amount == null || amount <= 0) return _invalid('올바른 금액을 입력해 주세요.');
-    final fxRate = double.tryParse(fxRateText.trim());
-    if (fxRate == null || fxRate <= 0) return _invalid('올바른 환율을 입력해 주세요.');
+    if (amountText.trim().isEmpty) return _invalid('올바른 금액을 입력해 주세요.');
+    if (state.visibility == ExpenseVisibility.private &&
+        fxRateText.trim().isEmpty) {
+      return _invalid('이 경비에는 양수 환율이 필요합니다.');
+    }
     final expenseDate = state.expenseDate;
     if (state.currency.isEmpty || expenseDate == null) {
       return _invalid('통화와 결제 일자를 확인해 주세요.');
@@ -111,22 +178,84 @@ class ExpenseFormViewModel
     }
 
     state = state.copyWith(validationMessage: null);
-    return ExpenseFormSubmission(
-      title: trimmedTitle,
-      totalAmount: amount,
-      fxRate: fxRate,
-      currency: state.currency,
-      expenseDate: expenseDate,
-      usage: state.usage,
-      visibility: state.visibility,
-    );
+    return trimmedTitle;
   }
 
-  void beginSaving() => state = state.copyWith(isSaving: true);
+  Future<ExpenseSave?> submit({
+    required ExpenseAccess access,
+    required String title,
+    required String amount,
+    required String rate,
+    required String note,
+    ExpenseDecimals? decimals,
+    bool review = false,
+  }) async {
+    if (state.isSaving || state.saved) return null;
+    if (access.tripId != arg.tripId ||
+        access.viewer != ref.read(expenseFormViewerProvider) ||
+        !identical(access, ref.read(expenseAccessProvider(arg.tripId)))) {
+      throw ExpenseWriteError.denied;
+    }
+    if (validate(title: title, amountText: amount, fxRateText: rate) == null) {
+      throw FormatException(state.validationMessage ?? '입력값을 확인해 주세요.');
+    }
+    final next = expenseSubmission(
+      access: access,
+      key: arg,
+      form: state,
+      title: title,
+      amount: amount,
+      rate: rate,
+      note: note,
+      decimals: decimals,
+      review: review,
+    );
+    final prior = state.intent;
+    final retry = _unconfirmed;
+    final replay =
+        retry != null &&
+        retry.viewer == access.viewer &&
+        retry.command.samePrivateCreateInput(next);
+    if (!replay) _unconfirmed = null;
+    final command =
+        prior != null && !prior.isPrivateCreate && prior.sameIntent(next)
+            ? prior
+            : next;
+    state = state.copyWith(
+      isSaving: true,
+      unknownResult: false,
+      intent: replay ? retry.command : command,
+    );
+    var active = true;
+    ref.onDispose(() => active = false);
+    try {
+      final result = await ref
+          .read(expensesViewModelProvider(arg.tripId).notifier)
+          .submit(
+            access,
+            command,
+            retry: replay ? retry : null,
+            onUnknown: (pending) {
+              if (active) _unconfirmed = pending;
+            },
+          );
+      if (active) {
+        _unconfirmed = null;
+        state = state.copyWith(saved: true);
+      }
+      return result;
+    } on ExpenseWriteError catch (error) {
+      if (active && error == ExpenseWriteError.unknown) {
+        state = state.copyWith(unknownResult: true);
+      }
+      if (active && error == ExpenseWriteError.stale) _unconfirmed = null;
+      rethrow;
+    } finally {
+      if (active) state = state.copyWith(isSaving: false);
+    }
+  }
 
-  void endSaving() => state = state.copyWith(isSaving: false);
-
-  ExpenseFormSubmission? _invalid(String message) {
+  String? _invalid(String message) {
     state = state.copyWith(validationMessage: message);
     return null;
   }

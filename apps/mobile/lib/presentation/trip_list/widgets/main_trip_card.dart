@@ -6,10 +6,9 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar_stack.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
-import 'package:moyeo/core/util/storage_url.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_cover_cache.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
-import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
 
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
@@ -120,7 +119,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
       if (widget.trip.description.startsWith('{')) {
         final parsed = jsonDecode(widget.trip.description);
         if (parsed is Map && parsed.containsKey('coverImageUrl')) {
-          imageUrl = toPublicStorageUrl(parsed['coverImageUrl'] as String?);
+          imageUrl = parsed['coverImageUrl'] as String?;
         }
       }
     } catch (_) {}
@@ -176,7 +175,8 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                   ),
                   child:
                       imageUrl != null && imageUrl.isNotEmpty
-                          ? AppNetworkImage(
+                          ? TripCoverImage(
+                            tripId: widget.trip.id,
                             imageUrl: imageUrl,
                             width: double.infinity,
                             height: 220,

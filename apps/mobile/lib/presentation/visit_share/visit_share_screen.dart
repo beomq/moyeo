@@ -9,6 +9,7 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/visit_map/country_visit_map.dart';
+import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
 import 'package:moyeo/presentation/visit_share/visit_share_controller.dart';
 import 'package:moyeo/presentation/visit_share/visit_share_service.dart';
 
@@ -20,8 +21,8 @@ class VisitShareScreen extends ConsumerStatefulWidget {
     this.nickname,
   });
 
-  /// Supplying neither value loads the confirmed personal ledger. Supplying
-  /// both supports route extras and deterministic previews without trip data.
+  /// Production loads the summary and dedicated share RPC. Injected previews
+  /// must provide that same eligible subset, never the editing ledger.
   final PersonalVisitSummary? summary;
   final List<PersonalVisitDestination>? destinations;
   final String? nickname;
@@ -36,15 +37,16 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref
+    Future.microtask(() async {
+      if (!mounted) return;
+      await ref
           .read(visitShareControllerProvider.notifier)
           .initialize(
             summary: widget.summary,
             destinations: widget.destinations,
             nickname: widget.nickname,
-          ),
-    );
+          );
+    });
   }
 
   @override
@@ -75,6 +77,10 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
 
   Widget _readyBody(VisitShareState state) {
     final metrics = AdaptiveLayout.of(context);
+    final geometry =
+        state.includeMap ? ref.watch(worldGeometryControllerProvider) : null;
+    final mapReady =
+        geometry == null || geometry.status == WorldGeometryLoadStatus.data;
     final content = ListView(
       padding: EdgeInsets.fromLTRB(
         metrics.horizontalPadding,
@@ -87,14 +93,31 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
         Gaps.h12,
         _ScopeControls(state: state),
         Gaps.h16,
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AdaptiveLayoutMetrics.compactContentMaxWidth,
+        if (!mapReady)
+          SizedBox(
+            height: 230,
+            child:
+                geometry.status == WorldGeometryLoadStatus.error
+                    ? _LoadMessage(
+                      icon: Icons.map_outlined,
+                      title: '지도 윤곽을 불러오지 못했어요.',
+                      actionLabel: '다시 시도',
+                      onAction:
+                          ref
+                              .read(worldGeometryControllerProvider.notifier)
+                              .load,
+                    )
+                    : const Center(child: CircularProgressIndicator()),
+          )
+        else
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AdaptiveLayoutMetrics.compactContentMaxWidth,
+              ),
+              child: _KeptAlivePreview(boundaryKey: _boundaryKey, state: state),
             ),
-            child: _KeptAlivePreview(boundaryKey: _boundaryKey, state: state),
           ),
-        ),
         Gaps.h16,
         _InclusionControls(state: state),
         Gaps.h16,
@@ -107,7 +130,7 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
                         ? '공유 이미지 만드는 중...'
                         : '공유 이미지 만들기',
                 icon: Icons.ios_share_rounded,
-                enabled: state.canShare,
+                enabled: state.canShare && mapReady,
                 isLoading:
                     state.actionStatus == VisitShareActionStatus.rendering ||
                     state.actionStatus == VisitShareActionStatus.sharing,
@@ -333,10 +356,13 @@ class _VisitShareExport extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final showCities = state.scope == VisitShareScope.countriesAndCities;
+    final compact =
+        state.ratio == VisitShareRatio.square &&
+        MediaQuery.sizeOf(context).width < 360;
     return AppCard(
       key: const ValueKey('visit-share-export'),
       margin: EdgeInsets.zero,
-      padding: AppSpacing.all20,
+      padding: compact ? AppSpacing.all12 : AppSpacing.all20,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -344,9 +370,10 @@ class _VisitShareExport extends StatelessWidget {
             state.includeNickname ? '${state.nickname}의 여행 지도' : '나의 여행 지도',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.titleLarge,
+            style:
+                compact ? AppTextStyles.titleMedium : AppTextStyles.titleLarge,
           ),
-          Gaps.h12,
+          if (compact) Gaps.h4 else Gaps.h12,
           if (state.includeMap)
             Expanded(
               child: ClipRRect(
@@ -375,12 +402,18 @@ class _VisitShareExport extends StatelessWidget {
             ),
           ],
           if (state.includeCountryCount || state.includeJourneyCount) ...[
-            Gaps.h12,
+            if (compact) Gaps.h4 else Gaps.h12,
             Text(
               [
-                if (state.includeCountryCount) '${state.countryCount}개 국가',
+                if (state.includeCountryCount)
+                  compact
+                      ? '${state.countryCount}개국'
+                      : '${state.countryCount}개 국가',
                 if (showCities) '${state.cityCount}개 도시',
-                if (state.includeJourneyCount) '${state.journeyCount}번의 여행',
+                if (state.includeJourneyCount)
+                  compact
+                      ? '여행 ${state.journeyCount}회'
+                      : '${state.journeyCount}번의 여행',
               ].join(' · '),
               style: AppTextStyles.bodySmall.copyWith(
                 fontWeight: FontWeight.w700,

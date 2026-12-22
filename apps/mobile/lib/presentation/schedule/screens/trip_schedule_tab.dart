@@ -8,6 +8,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
+import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
@@ -18,6 +19,7 @@ import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/workspace/screens/workspace_tab_stack.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
 
@@ -33,7 +35,7 @@ class TripScheduleTab extends ConsumerStatefulWidget {
 class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   String? _currentUserId;
   late String _selectedDate;
-  bool _requestedPhotoRefresh = false;
+  bool _visitedCityView = false;
   bool _isOpeningReorder = false;
   bool _showCityView = false;
 
@@ -47,7 +49,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     _selectedDate = _initialDateSelection(days, widget.workspace.schedules);
     _currentUserId = ref.read(currentUserProvider)?.id;
     _initSchedules();
-    _ensurePhotosLoaded();
   }
 
   @override
@@ -65,8 +66,9 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         _selectedDate = _initialDateSelection(days, widget.workspace.schedules);
       }
       _currentUserId = ref.read(currentUserProvider)?.id;
-      _initSchedules();
-      _ensurePhotosLoaded();
+      if (oldWidget.workspace.schedules != widget.workspace.schedules) {
+        _initSchedules();
+      }
     }
   }
 
@@ -93,22 +95,12 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         .push(
           '/trips/${widget.workspace.trip.id}/schedule/reorder?startDate=${widget.workspace.trip.startDate}&endDate=${widget.workspace.trip.endDate}',
         )
-        .then((_) {
-          if (mounted) {
-            _isOpeningReorder = false;
-            ref
-                .read(
-                  currentUserTripWorkspaceProvider(
-                    widget.workspace.trip.id,
-                  ).notifier,
-                )
-                .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
-          }
-        });
+        .whenComplete(() => _isOpeningReorder = false);
   }
 
   void _initSchedules() {
     Future.microtask(() {
+      if (!mounted) return;
       ref
           .read(
             tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
@@ -130,27 +122,18 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     );
   }
 
-  void _ensurePhotosLoaded() {
-    if (_requestedPhotoRefresh || widget.workspace.photos.isNotEmpty) return;
-    _requestedPhotoRefresh = true;
-    Future.microtask(() {
-      ref
-          .read(
-            currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
-          )
-          .loadWorkspace(widget.workspace.trip.id, includePhotos: true);
-    });
-  }
-
   void _selectView(bool showCityView) {
     if (_showCityView == showCityView) return;
-    setState(() => _showCityView = showCityView);
+    setState(() {
+      _showCityView = showCityView;
+      if (showCityView) _visitedCityView = true;
+    });
     if (!showCityView) {
       ref
           .read(
             currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
           )
-          .loadWorkspace(widget.workspace.trip.id, includePhotos: false);
+          .refreshSections({WorkspaceSection.schedules, WorkspaceSection.votes});
     }
   }
 
@@ -222,15 +205,19 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   }
 
   Future<void> _deleteSchedule(ScheduleItem item) async {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
     final confirmed = await _confirmDelete(item.title);
-    if (!confirmed) return;
+    if (!mounted || !confirmed || ref.read(currentWorkspaceViewerProvider) != viewer) {
+      return;
+    }
 
     try {
       final result = await ref
           .read(
             tripScheduleViewModelProvider(widget.workspace.trip.id).notifier,
           )
-          .deleteSchedule(item.id, includePhotos: true);
+          .deleteSchedule(item.id, includePhotos:
+              ref.read(workspaceReadStatusProvider(widget.workspace.trip.id)).photosLoaded);
 
       if (result is Failure && mounted) {
         ScaffoldMessenger.of(
@@ -306,7 +293,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                       _canManageSharedSchedule ? _openTripManagement : null,
                 ),
               Expanded(
-                child: IndexedStack(
+                child: WorkspaceTabStack(
                   index: _showCityView ? 1 : 0,
                   children: [
                     Column(
@@ -338,11 +325,11 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                         ),
                       ],
                     ),
-                    GlobalItineraryScreen(
+                    if (_visitedCityView) GlobalItineraryScreen(
                       tripId: widget.workspace.trip.id,
                       embedded: true,
                       onAddRequested: _isViewer ? null : _showAddScheduleDialog,
-                    ),
+                    ) else const SizedBox.shrink(),
                   ],
                 ),
               ),

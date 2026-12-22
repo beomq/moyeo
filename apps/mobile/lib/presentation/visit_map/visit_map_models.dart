@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:moyeo/core/util/country_name.dart';
 import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
 
@@ -56,7 +57,7 @@ class VisitMapState {
         return country.displayName;
       }
     }
-    return normalized;
+    return koreanCountryName(normalized);
   }
 
   PersonalVisitCountrySummary? countrySummary(String iso2) {
@@ -80,11 +81,17 @@ class VisitMapState {
     ),
   );
 
-  List<PersonalVisitDestination> destinationsForCountry(String iso2) =>
-      List.unmodifiable(
-        destinations.where(
-          (destination) =>
-              destination.countryIso2.toUpperCase() == iso2.toUpperCase(),
-        ),
-      );
+}
+
+@immutable
+class VisitCountryState {
+  const VisitCountryState({
+    this.status = VisitMapLoadStatus.loading,
+    this.journeys = const {},
+    this.next,
+  });
+
+  final VisitMapLoadStatus status;
+  final Map<String, List<PersonalVisitDestination>> journeys;
+  final String? next;
 }

@@ -7,6 +7,9 @@ import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_scr
 import 'package:moyeo/presentation/global_itinerary/screens/partial_attendance_screen.dart';
 import 'package:moyeo/presentation/personal_history/personal_history.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_controllers.dart';
+import 'package:moyeo/presentation/personal_history/personal_history_state.dart'
+    show PersonalHistoryLoadStatus;
+import 'package:moyeo/presentation/personal_history/quick_visit_controller.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/visit_map/visit_map.dart';
@@ -32,20 +35,36 @@ List<RouteBase> globalTripRoutes() => [
     path: '/visits',
     name: 'personal-history',
     builder:
-        (context, _) => PersonalHistoryScreen(
-          onAddManual: () => _openVisitPage(context, '/visits/new'),
-          onOpenJourney:
-              (journey) => _openVisitPage(
-                context,
-                '/visits/edit/${Uri.encodeComponent(journey.id)}',
-              ),
-          onOpenQuickVisit:
-              (visit) => context.push(
-                '/visits/quick/${Uri.encodeComponent(visit.cityId)}',
-                extra: visit,
-              ),
-          onOrganizeLegacyQuickVisits:
-              () => _openVisitPage(context, '/visits/quick/organize'),
+        (context, _) => Consumer(
+          builder: (context, ref, _) {
+            // Inline deletes do not pop an editor. Only the confirmed removal
+            // from a reloaded history can invalidate the underlying map.
+            ref.listen(personalHistoryControllerProvider, (previous, next) {
+              final id = previous?.deletingJourneyId;
+              if (id != null &&
+                  previous?.status == PersonalHistoryLoadStatus.loading &&
+                  next.status == PersonalHistoryLoadStatus.data &&
+                  !next.items.any((item) => item.journey.id == id) &&
+                  !next.quickVisits.any((item) => item.cityId == id)) {
+                ref.invalidate(visitMapControllerProvider);
+              }
+            });
+            return PersonalHistoryScreen(
+              onAddManual: () => _openVisitPage(context, '/visits/new'),
+              onOpenJourney:
+                  (journey) => _openVisitPage(
+                    context,
+                    '/visits/edit/${Uri.encodeComponent(journey.id)}',
+                  ),
+              onOpenQuickVisit:
+                  (visit) => context.push(
+                    '/visits/quick/${Uri.encodeComponent(visit.cityId)}',
+                    extra: visit,
+                  ),
+              onOrganizeLegacyQuickVisits:
+                  () => _openVisitPage(context, '/visits/quick/organize'),
+            );
+          },
         ),
   ),
   GoRoute(
@@ -62,8 +81,10 @@ List<RouteBase> globalTripRoutes() => [
     name: 'quick-visit-create',
     builder:
         (context, _) => QuickVisitScreen(
-          onPickDestinations: _pickDestinations,
-          onSaved: () => _completeNewVisit(context),
+          onPickDestinations:
+              (context, current) =>
+                  _pickDestinations(context, current, quick: true),
+          onSaved: () => _finishVisit(context),
         ),
   ),
   GoRoute(
@@ -72,7 +93,7 @@ List<RouteBase> globalTripRoutes() => [
     builder:
         (context, _) => DetailedVisitBulkScreen(
           onPickDestinations: _pickDestinations,
-          onSaved: () => _completeNewVisit(context),
+          onSaved: () => _finishVisit(context),
         ),
   ),
   GoRoute(
@@ -102,7 +123,7 @@ List<RouteBase> globalTripRoutes() => [
     builder:
         (context, state) => ManualVisitScreen(
           quickVisit: state.extra! as PersonalQuickCityVisit,
-          onSaved: () => _completeNewVisit(context),
+          onSaved: () => _finishVisit(context),
         ),
   ),
   GoRoute(
@@ -137,6 +158,7 @@ List<RouteBase> globalTripRoutes() => [
     builder:
         (context, state) => CountryVisitDetailScreen(
           countryIso2: state.pathParameters['countryIso2']!,
+          onReturnToMap: () => context.go('/visits/map'),
           onOpenJourney:
               (id) => _openVisitPage(
                 context,
@@ -198,23 +220,21 @@ List<RouteBase> tripGlobalFeatureRoutes() => [
 
 Future<List<GlobalDestinationSelection>?> _pickDestinations(
   BuildContext context,
-  List<GlobalDestinationSelection> current,
-) => Navigator.of(context).push<List<GlobalDestinationSelection>>(
+  List<GlobalDestinationSelection> current, {
+  bool quick = false,
+}) => Navigator.of(context).push<List<GlobalDestinationSelection>>(
   MaterialPageRoute(
-    builder: (_) => GlobalCityPickerScreen(initialSelections: current),
+    builder:
+        (_) => GlobalCityPickerScreen(
+          initialSelections: current,
+          allowCountryOnly: !quick,
+          allowUnresolved: !quick,
+          maxSelections: quick ? QuickVisitController.maxCities : null,
+        ),
   ),
 );
 
-void _refreshVisits(BuildContext context) {
-  final container = ProviderScope.containerOf(context, listen: false);
-  container.invalidate(personalHistoryControllerProvider);
-  container.invalidate(visitMapControllerProvider);
-}
-
-Future<void> _openVisitPage(BuildContext context, String path) async {
-  await context.push(path);
-  if (context.mounted) _refreshVisits(context);
-}
+void _openVisitPage(BuildContext context, String path) => context.push(path);
 
 Future<void> _openNewVisitChild(BuildContext context, String path) async {
   final saved = await context.push<bool>(path);
@@ -232,21 +252,21 @@ Future<void> _openQuickVisitConversion(
     extra: visit,
   );
   if (converted == true && context.mounted) {
-    _finishVisit(context);
-  }
-}
-
-void _completeNewVisit(BuildContext context) {
-  _refreshVisits(context);
-  if (context.canPop()) {
-    context.pop(true);
-  } else {
-    context.go('/visits');
+    _returnAfterSave(context);
   }
 }
 
 void _finishVisit(BuildContext context) {
-  _refreshVisits(context);
+  // The writing controller already invalidates history. Refresh the map
+  // once here, not on each intermediate pop through the navigation stack.
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).invalidate(visitMapControllerProvider);
+  _returnAfterSave(context);
+}
+
+void _returnAfterSave(BuildContext context) {
   if (context.canPop()) {
     context.pop(true);
   } else {

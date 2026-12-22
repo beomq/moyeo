@@ -33,8 +33,8 @@ void main() {
       final gateway = FakeGlobalTripGateway();
       gateway.citiesByCountry['CH'] = [
         city(id: 'zurich', country: 'CH', name: 'Zurich', visits: 2),
-        for (var index = 1; index < 30; index++)
-          city(id: 'ch-$index', country: 'CH', name: 'Swiss city $index'),
+        for (var index = 1; index <= 30; index++)
+          city(id: 'ch-$index', country: 'CH', name: 'Swiss place $index'),
       ];
       gateway.pageTwoByCountry['CH'] = [
         city(id: 'geneva', country: 'CH', name: 'Geneva'),
@@ -61,6 +61,16 @@ void main() {
       controller.toggleCity(
         gateway.citiesByCountry['CH']!.first,
         allowMultiple: true,
+      );
+      expect(
+        container.read(globalCityPickerControllerProvider).hasMore,
+        isFalse,
+      );
+      controller.setQuery('e');
+      await controller.search();
+      expect(
+        container.read(globalCityPickerControllerProvider).cities,
+        hasLength(30),
       );
       await controller.loadMore();
       expect(
@@ -113,8 +123,8 @@ void main() {
 
       final state = container.read(globalCityPickerControllerProvider);
       expect(state.cities.map((city) => city.name), ['Milan']);
-      expect(gateway.browseCalls.last.countryIso2, isNull);
-      expect(gateway.browseCalls.last.query, 'Milan');
+      expect(gateway.discoveryCalls.last.countryIso2, isNull);
+      expect(gateway.discoveryCalls.last.query, 'Milan');
     },
   );
 
@@ -147,8 +157,8 @@ void main() {
         final state = container.read(globalCityPickerControllerProvider);
         expect(state.activeCountryIso2, 'IT');
         expect(state.cities.map((city) => city.name), ['Milan']);
-        expect(gateway.browseCalls.last.countryIso2, 'IT');
-        expect(gateway.browseCalls.last.query, isNull);
+        expect(gateway.discoveryCalls.last.countryIso2, 'IT');
+        expect(gateway.discoveryCalls.last.query, isNull);
       }
     },
   );
@@ -185,8 +195,8 @@ void main() {
     controller.setQuery('Unsubmitted');
     await controller.loadMore();
 
-    expect(gateway.browseCalls.last.countryIso2, isNull);
-    expect(gateway.browseCalls.last.query, 'Match');
+    expect(gateway.discoveryCalls.last.countryIso2, isNull);
+    expect(gateway.discoveryCalls.last.query, 'Match');
     expect(
       container.read(globalCityPickerControllerProvider).cities.last.name,
       'Match next',
@@ -556,7 +566,7 @@ void main() {
     await tester.tap(find.byTooltip('검색'));
     await tester.pumpAndSettle();
 
-    expect(find.text('전체 도시 검색 결과'), findsOneWidget);
+    expect(find.text('여행지'), findsOneWidget);
     expect(find.text('이탈리아 · IT'), findsOneWidget);
   });
 
@@ -627,6 +637,33 @@ void main() {
       expect(gateway.stops.single.localStartDate, '2026-06-04');
       expect(gateway.stops.single.localEndDate, '2026-06-07');
       expect(gateway.stops.single.timezone, 'Europe/Zurich');
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TripRouteEditorScreen)),
+      );
+      final route = tripRouteEditorControllerProvider('trip-1');
+      await container.read(route.notifier).addAll([
+        GlobalDestinationSelection.catalog(
+          gateway.citiesByCountry['IT']!.single,
+        ),
+        selection,
+      ]);
+      container.read(_currentTrip.notifier).state = _routeWorkspace.trip
+          .copyWith(title: '새 제목', description: '{"treasurerId":"user-2"}');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('구간 수정').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('save-stop-edit')));
+      await tester.pumpAndSettle();
+      final stops = container.read(route).stops;
+      expect(stops.map((s) => s.destination?.cityId), [
+        'zurich',
+        'milan',
+        'zurich',
+      ]);
+      expect(stops.map((s) => s.position), [0, 1, 2]);
+      expect(stops.map((s) => s.localStartDate), ['2026-06-04', null, null]);
+      expect(stops.map((s) => s.localEndDate), ['2026-06-07', null, null]);
+      expect(stops.map((s) => s.id).toSet(), hasLength(3));
     },
   );
 
@@ -686,10 +723,13 @@ void main() {
   });
 }
 
+final _currentTrip = StateProvider((_) => _routeWorkspace.trip);
+
 class _RouteWorkspace extends CurrentUserTripWorkspaceViewModel {
   @override
-  TripWorkspaceState build(String tripId) =>
-      const TripWorkspaceState.success(_routeWorkspace);
+  TripWorkspaceState build(String tripId) => TripWorkspaceState.success(
+    _routeWorkspace.copyWith(trip: ref.watch(_currentTrip)),
+  );
 }
 
 class _UsdProfileViewModel extends ProfileViewModel {

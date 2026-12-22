@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:moyeo/core/util/country_name.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
@@ -15,13 +16,24 @@ class PersonalHistoryDestinationSelection {
     this.pickerSelection,
   });
 
+  factory PersonalHistoryDestinationSelection.fromStored(
+    PersonalVisitDestination item,
+  ) => PersonalHistoryDestinationSelection(
+    countryIso2: item.countryIso2,
+    countryName: koreanCountryName(item.countryIso2),
+    cityId: item.cityId,
+    cityName: item.cityId == null ? null : item.cityName,
+    rawLabel: item.cityId == null ? item.cityName : null,
+    timezone: item.timezone,
+  );
+
   factory PersonalHistoryDestinationSelection.fromPicker(
     GlobalDestinationSelection selection,
   ) => PersonalHistoryDestinationSelection(
     countryIso2: selection.countryIso2,
     countryName: selection.countryName,
-    cityId: selection.city?.cityId,
-    cityName: selection.city?.name,
+    cityId: selection.cityId,
+    cityName: selection.cityName,
     rawLabel: selection.rawLabel,
     timezone: selection.timezone,
     pickerSelection: selection,
@@ -45,32 +57,34 @@ class PersonalHistoryDestinationSelection {
   PersonalVisitDestinationInput toInput() => PersonalVisitDestinationInput(
     countryIso2: countryIso2,
     cityId: cityId,
-    rawLabel: rawLabel,
+    rawLabel: cityId == null ? rawLabel ?? cityName : null,
     timezone: timezone,
   );
 
   GlobalDestinationSelection toPickerSelection() =>
       pickerSelection ??
-      (cityName != null
-          ? GlobalDestinationSelection.unresolved(
+      (cityId != null
+          ? GlobalDestinationSelection.snapshot(
             countryIso2: countryIso2,
             countryName: countryName,
-            rawLabel: cityName!,
+            cityId: cityId!,
+            cityName: cityName,
             timezone: timezone,
           )
-          : rawLabel != null
+          : rawLabel != null || cityName != null
           ? GlobalDestinationSelection.unresolved(
             countryIso2: countryIso2,
             countryName: countryName,
-            rawLabel: rawLabel!,
+            rawLabel: rawLabel ?? cityName!,
             timezone: timezone,
           )
           : GlobalDestinationSelection.countryOnly(
             countryIso2: countryIso2,
             countryName: countryName,
+            timezone: timezone,
           ));
 
-  String get identity => '$countryIso2:${cityId ?? rawLabel ?? ''}';
+  DestinationSelectionIdentity get identity => toPickerSelection().identity;
 }
 
 /// Integration seam for the shared global-trip country/city picker.

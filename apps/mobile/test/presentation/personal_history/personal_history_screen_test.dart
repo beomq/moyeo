@@ -9,6 +9,9 @@ import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/global_trip/city_picker/global_city_picker_screen.dart';
+import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 import 'package:moyeo/presentation/personal_history/confirm_trip_visit_screen.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_controller.dart';
@@ -22,7 +25,354 @@ import 'package:moyeo/presentation/personal_history/personal_history_screen.dart
 import 'package:moyeo/presentation/personal_history/personal_history_state.dart';
 import 'package:moyeo/presentation/personal_history/quick_visit_screen.dart';
 
+import '../global_trip/picker_catalog.dart';
+
 void main() {
+  test(
+    'country and literal identities survive picker conversion across countries',
+    () {
+      const saved = [
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'JP',
+          countryName: '일본',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'JP',
+          countryName: '일본',
+          rawLabel: '#country',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'KR',
+          countryName: '대한민국',
+          rawLabel: '#country',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'JP',
+          countryName: '일본',
+          rawLabel: 'old-id',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'JP',
+          countryName: '일본',
+          cityId: 'old-id',
+          cityName: '도쿄',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'JP',
+          countryName: '일본',
+          rawLabel: '도쿄',
+        ),
+      ];
+      final choices = saved.map((item) => item.toPickerSelection()).toList();
+      expect(choices[4].key, 'old-id');
+      expect(choices.toSet(), hasLength(saved.length));
+      expect(choices.map((item) => item.key).toSet(), hasLength(saved.length));
+      final restored =
+          choices.map(PersonalHistoryDestinationSelection.fromPicker).toList();
+      expect(
+        restored.map((item) => item.identity).toSet(),
+        hasLength(saved.length),
+      );
+      expect(restored.map((item) => item.toInput().toRpcJson()), [
+        {'country_iso2': 'JP'},
+        {'country_iso2': 'JP', 'raw_label': '#country'},
+        {'country_iso2': 'KR', 'raw_label': '#country'},
+        {'country_iso2': 'JP', 'raw_label': 'old-id'},
+        {'country_iso2': 'JP', 'city_id': 'old-id'},
+        {'country_iso2': 'JP', 'raw_label': '도쿄'},
+      ]);
+    },
+  );
+
+  testWidgets(
+    'literal #country survives removal of only the country and manual save',
+    (tester) async {
+      final writes = <List<PersonalVisitDestinationInput>>[];
+      await _pump(
+        tester,
+        catalog: PickerCatalog(),
+        gateway: _gateway(
+          lookup: (_) async => Result.success(_journey(period: _dayPeriod)),
+          destinations:
+              (_) async => Result.success([
+                for (final (id, name) in [
+                  (null, null),
+                  ('old-id', '도쿄'),
+                  (null, 'old-id'),
+                ])
+                  PersonalVisitDestination.fromJson({
+                    'id': 'row-$name',
+                    'journey_id': 'journey',
+                    'country_iso2': 'JP',
+                    'city_id_snapshot': id,
+                    'city_name': name,
+                    'timezone': 'Asia/Tokyo',
+                    'visit_kind': 'visited',
+                  }),
+              ]),
+          update: ({
+            required journeyId,
+            required title,
+            required period,
+            required destinations,
+            required idempotencyKey,
+          }) async {
+            expect(journeyId, 'journey');
+            expect(title, isNull);
+            writes.add(destinations);
+            return Result.success(journeyId);
+          },
+        ),
+        child: ManualVisitScreen(
+          journeyId: 'journey',
+          onPickDestinations:
+              (context, current) => Navigator.of(
+                context,
+              ).push<List<GlobalDestinationSelection>>(
+                MaterialPageRoute(
+                  builder:
+                      (_) => GlobalCityPickerScreen(initialSelections: current),
+                ),
+              ),
+        ),
+      );
+      await tester.tap(find.text('목적지 수정 · 3개'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('다른 방식으로 목적지 추가'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('도시 직접 입력'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('manual-city-label')),
+        '#country',
+      );
+      await tester.pump();
+      await tester.tap(find.text('추가'));
+      await tester.pumpAndSettle();
+      expect(find.text('선택한 도시 4곳 추가'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('city-picker-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text('일본 · #country'), findsOneWidget);
+      expect(find.text('일본'), findsOneWidget);
+      await tester.ensureVisible(find.text('목적지 수정 · 4개'));
+      await tester.tap(find.text('목적지 수정 · 4개'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('일본 · JP ×'));
+      await tester.pump();
+      expect(find.text('일본 · JP ×'), findsNothing);
+      expect(find.text('#country · JP ×'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('city-picker-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('방문 기록 저장'));
+      await tester.pumpAndSettle();
+      expect(writes.single.map((row) => row.toRpcJson()), [
+        {'country_iso2': 'JP', 'city_id': 'old-id', 'timezone': 'Asia/Tokyo'},
+        {'country_iso2': 'JP', 'raw_label': 'old-id', 'timezone': 'Asia/Tokyo'},
+        {'country_iso2': 'JP', 'raw_label': '#country'},
+      ]);
+    },
+  );
+
+  testWidgets('literal city ID does not trigger a catalog duplicate warning', (
+    tester,
+  ) async {
+    var creates = 0;
+    await _pump(
+      tester,
+      gateway: _gateway(
+        journeys: () async => Result.success([_journey(period: _dayPeriod)]),
+        destinations: (_) async => const Result.success([_destination]),
+        create: ({
+          required title,
+          required period,
+          required destinations,
+          required idempotencyKey,
+        }) async {
+          creates++;
+          expect(destinations.single.toRpcJson(), {
+            'country_iso2': 'IT',
+            'raw_label': 'milan',
+          });
+          return const Result.success('created');
+        },
+      ),
+      child: ManualVisitScreen(
+        onPickDestinations:
+            (_, _) async => const [
+              GlobalDestinationSelection.unresolved(
+                countryIso2: 'IT',
+                countryName: '이탈리아',
+                rawLabel: 'milan',
+              ),
+            ],
+      ),
+    );
+    await tester.tap(find.text('목적지 선택'));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ManualVisitScreen)),
+    );
+    container.read(manualVisitControllerProvider.notifier)
+      ..setStartInput('2026-06-01')
+      ..setEndInput('2026-06-07');
+    await tester.pump();
+    await tester.tap(find.text('방문 기록 저장'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(manualVisitControllerProvider).status,
+      ManualVisitSaveStatus.success,
+    );
+    expect(creates, 1);
+  });
+
+  test(
+    'country-only history preserves a saved zone without assigning new ones',
+    () {
+      const saved = PersonalHistoryDestinationSelection(
+        countryIso2: 'JP',
+        countryName: '일본',
+        timezone: 'Asia/Tokyo',
+      );
+      const fresh = GlobalDestinationSelection.countryOnly(
+        countryIso2: 'JP',
+        countryName: '일본',
+      );
+      final restored = saved.toPickerSelection();
+      expect(restored.key, fresh.key);
+      expect(
+        PersonalHistoryDestinationSelection.fromPicker(
+          fresh,
+        ).toInput().toRpcJson(),
+        {'country_iso2': 'JP'},
+      );
+      expect(
+        PersonalHistoryDestinationSelection.fromPicker(
+          restored,
+        ).toInput().toRpcJson(),
+        {'country_iso2': 'JP', 'timezone': 'Asia/Tokyo'},
+      );
+    },
+  );
+
+  for (final originalTitle in <String?>['初夏の旅 · 도쿄와 유후인', null]) {
+    testWidgets(
+      'unchanged history edit retains saved IDs, order and raw names: $originalTitle',
+      (tester) async {
+        PersonalVisitDestination saved(String? id, String? name) =>
+            PersonalVisitDestination(
+              id: 'row-$name',
+              journeyId: 'journey',
+              sourceStopId: null,
+              destinationId: null,
+              countryIso2: 'JP',
+              admin1Code: null,
+              cityId: id,
+              cityName: name,
+              latitude: null,
+              longitude: null,
+              timezone: 'Asia/Tokyo',
+              visitKind: PersonalVisitKind.visited,
+              localStartDate: null,
+              localEndDate: null,
+            );
+        final existing = [
+          saved('old-tokyo', '도쿄'),
+          saved('retired', '유후인'),
+          saved(null, '옛 마을'),
+          saved(null, null),
+        ];
+        List<PersonalVisitDestinationInput>? written;
+        final lookups = <String>[];
+        final updates = <(String, String?)>[];
+        final catalog = PickerCatalog();
+        await _pump(
+          tester,
+          catalog: catalog,
+          gateway: _gateway(
+            journeys:
+                () async => fail('editing a single ID must not scan history'),
+            lookup: (id) async {
+              lookups.add(id);
+              return Result.success(
+                _journey(period: _dayPeriod, title: originalTitle),
+              );
+            },
+            destinations: (id) async {
+              expect(id, 'journey');
+              return Result.success(existing);
+            },
+            update: ({
+              required journeyId,
+              required title,
+              required period,
+              required destinations,
+              required idempotencyKey,
+            }) async {
+              updates.add((journeyId, title));
+              written = destinations;
+              return Result.success(journeyId);
+            },
+          ),
+          child: ManualVisitScreen(
+            journeyId: 'journey',
+            onPickDestinations:
+                (context, current) => Navigator.of(
+                  context,
+                ).push<List<GlobalDestinationSelection>>(
+                  MaterialPageRoute(
+                    builder:
+                        (_) =>
+                            GlobalCityPickerScreen(initialSelections: current),
+                  ),
+                ),
+          ),
+        );
+        await tester.ensureVisible(find.text('목적지 수정 · 4개'));
+        await tester.tap(find.text('목적지 수정 · 4개'));
+        await tester.pumpAndSettle();
+        expect(lookups, ['journey']);
+        expect(find.text('도쿄'), findsOneWidget);
+        expect(
+          tester.widget<Checkbox>(find.byType(Checkbox).first).value,
+          isFalse,
+          reason: 'The saved ID is not the live Tokyo ID.',
+        );
+        expect(find.text('유후인 · JP ×'), findsOneWidget);
+        expect(
+          tester
+              .widgetList<Text>(find.byType(Text))
+              .map((text) => text.data)
+              .whereType<String>()
+              .where((text) => text.endsWith(' · JP ×')),
+          ['도쿄 · JP ×', '유후인 · JP ×', '옛 마을 · JP ×', '일본 · JP ×'],
+        );
+        await tester.tap(find.byKey(const Key('city-picker-submit')));
+        await tester.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ManualVisitScreen)),
+        );
+        await tester.tap(find.text('방문 기록 저장'));
+        await tester.pumpAndSettle();
+        expect(
+          container.read(manualVisitControllerProvider).status,
+          ManualVisitSaveStatus.success,
+        );
+        expect(written!.map((row) => row.cityId), [
+          'old-tokyo',
+          'retired',
+          null,
+          null,
+        ]);
+        expect(written!.map((row) => row.rawLabel), [null, null, '옛 마을', null]);
+        expect(updates, [('journey', originalTitle)]);
+        expect(written!.last.toRpcJson(), {
+          'country_iso2': 'JP',
+          'timezone': 'Asia/Tokyo',
+        });
+        expect(written!.map((row) => row.timezone), everyElement('Asia/Tokyo'));
+      },
+    );
+  }
   testWidgets(
     'manual entry selects multiple destinations and rejects reversed period',
     (tester) async {
@@ -174,9 +524,9 @@ void main() {
     await _pump(
       tester,
       gateway: _gateway(
-        journeys:
-            () async =>
-                Result.success([_journey(period: _dayPeriod, imported: true)]),
+        lookup:
+            (_) async =>
+                Result.success(_journey(period: _dayPeriod, imported: true)),
         destinations: (_) async => Result.success([_destination]),
         delete: (_) async {
           deleted = true;
@@ -516,7 +866,7 @@ void main() {
       await _pump(
         tester,
         gateway: _gateway(
-          journeys: () async => Result.success([unknownJourney]),
+          lookup: (_) async => Result.success(unknownJourney),
           destinations: (_) async => const Result.success([_destination]),
           update: ({
             required journeyId,
@@ -638,13 +988,13 @@ void main() {
     () async {
       final lookupStarted = Completer<void>();
       final lookupResult =
-          Completer<Result<List<PersonalVisitJourney>, Exception>>();
+          Completer<Result<PersonalVisitJourney?, Exception>>();
       final accountGeneration = StateProvider<int>((ref) => 1);
       final container = ProviderContainer(
         overrides: [
           personalHistoryGatewayProvider.overrideWithValue(
             _gateway(
-              journeys: () {
+              lookup: (_) {
                 lookupStarted.complete();
                 return lookupResult.future;
               },
@@ -671,7 +1021,7 @@ void main() {
       expect(container.read(manualVisitControllerProvider).journey, isNull);
 
       lookupResult.complete(
-        Result.success([_journey(period: _dayPeriod, imported: true)]),
+        Result.success(_journey(period: _dayPeriod, imported: true)),
       );
       await pending;
 
@@ -686,12 +1036,17 @@ void main() {
 
 Future<void> _pump(
   WidgetTester tester, {
+  PickerCatalog? catalog,
   required PersonalHistoryGateway gateway,
   required Widget child,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (catalog != null) ...[
+          currentWorkspaceViewerProvider.overrideWithValue(null),
+          globalTripGatewayProvider.overrideWithValue(catalog),
+        ],
         personalHistoryGatewayProvider.overrideWithValue(gateway),
         personalHistoryAccountKeyProvider.overrideWithValue('test-account'),
         personalHistoryViewerIdProvider.overrideWithValue('me'),
@@ -703,6 +1058,7 @@ Future<void> _pump(
 }
 
 PersonalHistoryGateway _gateway({
+  Future<Result<PersonalVisitJourney?, Exception>> Function(String)? lookup,
   Future<Result<List<PersonalVisitJourney>, Exception>> Function()? journeys,
   Future<Result<List<PersonalQuickCityVisit>, Exception>> Function()?
   quickVisits,
@@ -721,6 +1077,7 @@ PersonalHistoryGateway _gateway({
   Future<Result<List<TripStop>, Exception>> Function(String)? stops,
   Future<Result<List<StopAttendance>, Exception>> Function(String)? attendance,
 }) => PersonalHistoryGateway(
+  getJourney: lookup,
   listJourneys: journeys ?? () async => const Result.success([]),
   listQuickCityVisits: quickVisits ?? () async => const Result.success([]),
   listDestinations: destinations ?? (_) async => const Result.success([]),
@@ -786,10 +1143,11 @@ final _dayPeriod = PersonalVisitPeriod.day(
 PersonalVisitJourney _journey({
   required PersonalVisitPeriod period,
   bool imported = false,
+  String? title,
 }) => PersonalVisitJourney(
   id: 'journey',
   sourceTripId: imported ? 'deleted-source' : null,
-  title: null,
+  title: title,
   period: period,
   isImported: imported,
   createdAt: DateTime(2026),

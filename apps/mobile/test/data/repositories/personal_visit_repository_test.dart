@@ -7,11 +7,170 @@ import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
 import 'package:moyeo/data/providers/personal_visit_provider.dart';
+import 'package:moyeo/data/providers/destination_provider.dart';
+import 'package:moyeo/data/repositories/destination_repository.dart';
 import 'package:moyeo/data/repositories/personal_visit_repository.dart';
+import 'package:moyeo/presentation/visit_map/visit_map_controller.dart';
+import 'package:moyeo/presentation/visit_share/visit_share_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  test('share consumer: quick Tokyo count cannot authorize a future snapshot', () async {
+    final row = {
+      ..._destinationRow(1),
+      'country_iso2': 'JP', 'city_id_snapshot': 'tokyo',
+      'city_name': 'Tokyo', 'latitude': 35.7, 'longitude': 139.7,
+    };
+    final quickOnly = {
+        'journeyCount': 0,
+        'countries': [{'countryIso2': 'JP', 'visitCount': 1}],
+        'cities': [{'countryIso2': 'JP', 'cityId': 'tokyo', 'visitCount': 7}],
+    };
+    final fixture = _fixture(responses: {
+      'get_my_visit_summary': _HttpPages([quickOnly, quickOnly, {
+        ...quickOnly,
+        'journeyCount': 2,
+        'cities': [
+          {'countryIso2': 'JP', 'cityId': 'tokyo', 'visitCount': 8},
+          {'countryIso2': 'JP', 'cityId': 'other', 'visitCount': 1},
+        ],
+      }]),
+      // Source-deleted future stop retains snapshot, but no local dates.
+      'list_my_visit_destinations': [row],
+      'list_my_visit_share_destinations': _HttpPages([
+        [],
+        _HttpStub({'message': 'missing RPC', 'code': 'PGRST202'}, statusCode: 404),
+        List.generate(1000, (i) => {
+          ...row, 'id': '00000000-0000-0000-0000-${i.toString().padLeft(12, '0')}',
+          'city_id_snapshot': 'other', 'city_name': 'Osaka',
+        }),
+        [{...row, 'id': '00000000-0000-0000-0000-000000001000'}],
+      ]),
+    });
+    addTearDown(fixture.dispose);
+    final container = ProviderContainer(overrides: [
+      personalVisitRepositoryProvider.overrideWithValue(fixture.repository),
+      destinationProvider.overrideWithValue(DestinationRepository(client: fixture.client)),
+      visitMapAccountKeyProvider.overrideWithValue('synthetic'),
+    ]);
+    addTearDown(container.dispose);
+    container.listen(visitShareControllerProvider, (_, _) {});
+    final controller = container.read(visitShareControllerProvider.notifier);
+    await controller.initialize();
+    controller.selectScope(VisitShareScope.countriesAndCities);
+    VisitShareState state() => container.read(visitShareControllerProvider);
+    expect(state().countryVisitCounts, {'JP': 1});
+    expect(state().cityMarkers, isEmpty);
+    await controller.load();
+    expect(state().loadStatus, VisitShareLoadStatus.error);
+    expect(state().canShare, isFalse);
+    await controller.load();
+    expect(state().cityMarkers.map((m) => m.label), ['Tokyo', 'Osaka']);
+    expect(state().cityMarkers.first.latitude, 35.7);
+    final calls = fixture.transport.requests.where((r) => r.endpoint != 'get_my_visit_summary');
+    expect(calls.map((r) => r.endpoint).toSet(), {'list_my_visit_share_destinations'});
+    expect(calls.map((r) => jsonDecode(r.body)), [
+      for (final cursor in [null, null, null, '00000000-0000-0000-0000-000000000999'])
+        {'p_after_id': cursor, 'p_limit': 1000},
+    ]);
+  });
+  test('share pagination rejects repeated IDs without returning a partial page', () async {
+    final page = List.generate(1000, _destinationRow);
+    final fixture = _fixture(responses: {
+      'list_my_visit_share_destinations': _HttpPages([page, [page.last]]),
+    });
+    addTearDown(fixture.dispose);
+    _expectFailure(await fixture.repository.listShareDestinations());
+    expect(fixture.transport.requests, hasLength(2));
+  });
   group('PersonalVisitRepository read boundary', () {
+    test('visited-only: single edit lookup preserves imported origin and RLS absence', () async {
+      final fixture = _fixture(responses: {
+        'personal_visit_journeys': const _HttpPages([
+          [
+            {
+              'id': 'tail',
+              'date_precision': 'unknown',
+              'created_at': '2026-09-11T12:00:00Z',
+              'updated_at': '2026-09-11T12:00:00Z',
+              'personal_visit_destinations': [{'source_stop_id': 'old'}],
+            },
+          ],
+          [],
+        ]),
+      });
+      addTearDown(fixture.dispose);
+      final tail = _success(await fixture.repository.getJourney('tail'));
+      expect(tail?.isImported, isTrue);
+      expect(fixture.transport.requests.single.url.queryParameters['id'], 'eq.tail');
+      expect(_success(await fixture.repository.getJourney('foreign')), isNull);
+    });
+
+    test('visited-only: grouped country page preserves raw and country-only stops', () async {
+      final fixture = _fixture(responses: {
+        'my_visit_country_page': {
+          'rows': [
+            {
+              'journey_id': 'journey-1',
+              'destinations': [
+                _destinationRow(2),
+                {..._destinationRow(3), 'city_name': '직접 입력'},
+              ],
+            },
+          ],
+          'next': null,
+        },
+      });
+      addTearDown(fixture.dispose);
+      final page = _success(await fixture.repository.getCountryPage(
+        'KR', afterJourneyId: 'journey-0',
+      ));
+      expect(page.journeys.values.single.map((stop) => stop.cityName), [null, '직접 입력']);
+      expect(page.journeys.values.single.last.cityId, isNull);
+      expect(jsonDecode(fixture.transport.requests.single.body), {
+        'p_iso2': 'KR', 'p_after_journey_id': 'journey-0', 'p_limit': 30,
+      });
+    });
+
+    test('no-phantom: invalid scope, transit, repeated journey and cursor fail closed', () async {
+      final row = {
+        'journey_id': 'journey-1',
+        'destinations': [_destinationRow(2)],
+      };
+      final cases = [
+        {'rows': [row, row], 'next': null},
+        {'rows': [row], 'next': 'journey-0'},
+        {'rows': [row]},
+        for (final patch in [
+          {'country_iso2': 'JP'}, {'journey_id': 'other'}, {'visit_kind': 'transit'},
+        ])
+          {'rows': [{...row, 'destinations': [{..._destinationRow(2), ...patch}]}], 'next': null},
+      ];
+      final fixture = _fixture(responses: {'my_visit_country_page': _HttpPages(cases)});
+      addTearDown(fixture.dispose);
+      for (final _ in cases) {
+        _expectFailure(await fixture.repository.getCountryPage('KR'));
+      }
+    });
+
+    test('visited-only: continues tied created_at past journey 1000', () async {
+      final rows = List.generate(1001, (index) => {
+        'id': '00000000-0000-0000-0000-${index.toString().padLeft(12, '0')}',
+        'date_precision': 'unknown',
+        'created_at': '2026-09-11T12:00:00.123456+00:00',
+        'updated_at': '2026-09-11T12:00:00Z',
+        'personal_visit_destinations': <Object>[],
+      });
+      final fixture = _fixture(responses: {
+        'personal_visit_journeys': _HttpPages([rows.take(1000).toList(), [rows.last]]),
+      });
+      addTearDown(fixture.dispose);
+      final journeys = _success(await fixture.repository.listJourneys());
+      expect(journeys.map((j) => j.id), rows.map((row) => row['id']));
+      expect(fixture.transport.requests.last.url.queryParameters['or'],
+          '(created_at.lt.2026-09-11T12:00:00.123456Z,and(created_at.eq.2026-09-11T12:00:00.123456Z,id.gt.${rows[999]['id']}))');
+    });
+
     test('lists owner-scoped journeys and preserves imported origin', () async {
       final fixture = _fixture(
         responses: {
@@ -80,7 +239,7 @@ void main() {
           responses: {
             'list_my_visit_destinations': [
               {
-                'id': 'destination-country',
+                'id': _destinationId(1),
                 'journey_id': 'journey-1',
                 'source_stop_id': null,
                 'destination_id': null,
@@ -120,6 +279,116 @@ void main() {
       },
     );
 
+    group('destination cursors', () {
+      const journey = '00000000-0000-4000-8000-000000000099';
+      const raw = 'list_my_visit_destinations';
+      const share = 'list_my_visit_share_destinations';
+      Map<String, Object?> stop(int n) => {
+        ..._destinationRow(n),
+        'journey_id': journey,
+      };
+
+      test('edit reload preserves title and selection across decreasing UUIDs', () async {
+        final fixture = _fixture(responses: {
+          'personal_visit_journeys': [
+            {
+              'id': journey,
+              'title': '初夏の旅',
+              'date_precision': 'unknown',
+              'created_at': '2026-09-11T12:00:00Z',
+              'updated_at': '2026-09-11T12:00:00Z',
+              'personal_visit_destinations': <Object>[],
+            },
+          ],
+          raw: [
+            for (final n in [2, 1])
+              {
+                ...stop(n),
+                'country_iso2': 'JP',
+                'city_name': n == 2 ? '도쿄' : '유후인',
+                'timezone': 'Asia/Tokyo',
+              },
+          ],
+        });
+        addTearDown(fixture.dispose);
+        final loaded = _success(await fixture.repository.getJourney(journey));
+        expect(loaded?.title, '初夏の旅');
+        final rows = _success(await fixture.repository.listDestinations(loaded!.id));
+        expect(rows.map((d) => (d.cityName, d.timezone)), [
+          ('도쿄', 'Asia/Tokyo'), ('유후인', 'Asia/Tokyo'),
+        ]);
+      });
+
+      test('journey 1001 continues from the last selection, not the largest UUID', () async {
+        final rows = List.generate(1001, (i) => stop(1001 - i));
+        final fixture = _fixture(responses: {
+          raw: _HttpPages([rows.take(1000).toList(), [rows.last]]),
+        });
+        addTearDown(fixture.dispose);
+        final result = _success(await fixture.repository.listDestinations(journey));
+        expect(result.map((d) => d.id), rows.map((row) => row['id']));
+        expect(jsonDecode(fixture.transport.requests.last.body), {
+          'p_journey_id': journey, 'p_after_id': _destinationId(2), 'p_limit': 1000,
+        });
+      });
+
+      test('journey rejects foreign, duplicate, invalid and oversized rows', () async {
+        final cases = [
+          [stop(1), _destinationRow(2)],
+          [stop(1), stop(2), stop(1)],
+          for (final id in [null, '', ' ', 'not-a-uuid', 1])
+            [{...stop(1), 'id': id}],
+          List.generate(1001, stop),
+        ];
+        final fixture = _fixture(responses: {raw: _HttpPages(cases)});
+        addTearDown(fixture.dispose);
+        for (final _ in cases) {
+          _expectFailure(await fixture.repository.listDestinations(journey));
+        }
+      });
+
+      test('journey rejects page loops and stale anchors; retry starts fresh', () async {
+        final page = List.generate(1000, stop);
+        final fixture = _fixture(responses: {
+          raw: _HttpPages([
+            page, [stop(1000), page.first],
+            page, List.generate(1000, (i) => stop(i + 1000)), page,
+            page, _HttpStub({'message': 'cursor_invalid', 'code': 'P0001'}, statusCode: 400),
+            [page.first],
+          ]),
+        });
+        addTearDown(fixture.dispose);
+        final repo = fixture.repository;
+        _expectFailure(await repo.listDestinations(journey));
+        _expectFailure(await repo.listDestinations(journey));
+        final stale = await repo.listDestinations(journey);
+        stale.when(
+          success: (_) => fail('returned a partial journey'),
+          failure: (error) => expect(error.toString(), contains('cursor_invalid')),
+        );
+        expect(_success(await repo.listDestinations(journey)).single.id, _destinationId(0));
+        expect(jsonDecode(fixture.transport.requests.last.body)['p_after_id'], isNull);
+      });
+
+      for (final rpc in [raw, share]) {
+        test('$rpc without journey rejects UUID regression within and across pages', () async {
+          final fixture = _fixture(responses: {
+            rpc: _HttpPages([
+              [stop(2), stop(1)],
+              List.generate(1000, (i) => stop(i + 1)), [stop(0)],
+            ]),
+          });
+          addTearDown(fixture.dispose);
+          final load = rpc == raw
+              ? fixture.repository.listAllDestinations
+              : fixture.repository.listShareDestinations;
+          _expectFailure(await load());
+          _expectFailure(await load());
+          expect(fixture.transport.requests, hasLength(3));
+        });
+      }
+    });
+
     test(
       'lists all destinations across deterministic ID keyset pages',
       () async {
@@ -140,8 +409,8 @@ void main() {
         );
 
         expect(destinations, hasLength(1001));
-        expect(destinations.first.id, 'destination-0000');
-        expect(destinations.last.id, 'destination-1000');
+        expect(destinations.first.id, '00000000-0000-4000-8000-000000000000');
+        expect(destinations.last.id, '00000000-0000-4000-8000-000000001000');
         expect(fixture.transport.requests, hasLength(2));
         final firstRequest = fixture.transport.requests.first;
         final secondRequest = fixture.transport.requests.last;
@@ -153,7 +422,7 @@ void main() {
         });
         expect(jsonDecode(secondRequest.body), {
           'p_journey_id': null,
-          'p_after_id': 'destination-0999',
+          'p_after_id': '00000000-0000-4000-8000-000000000999',
           'p_limit': 1000,
         });
       },
@@ -203,7 +472,7 @@ void main() {
         responses: {
           'list_my_visit_destinations': [
             {
-              'id': 'destination-1',
+              'id': _destinationId(1),
               'journey_id': 'journey-1',
               'source_stop_id': null,
               'destination_id': null,
@@ -713,8 +982,11 @@ class _HttpPages {
   final List<Object> pages;
 }
 
+String _destinationId(int index) =>
+    '00000000-0000-4000-8000-${index.toString().padLeft(12, '0')}';
+
 Map<String, Object?> _destinationRow(int index) => {
-  'id': 'destination-${index.toString().padLeft(4, '0')}',
+  'id': _destinationId(index),
   'journey_id': 'journey-${index ~/ 2}',
   'source_stop_id': null,
   'destination_id': null,

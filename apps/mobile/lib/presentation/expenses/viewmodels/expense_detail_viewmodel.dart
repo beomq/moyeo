@@ -1,8 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:moyeo/core/util/result.dart';
-import 'package:moyeo/core/util/settlement_helper.dart';
-import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/presentation/expenses/viewmodels/expense_memo.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 
 class ExpenseDetailKey {
@@ -41,49 +40,58 @@ class ExpenseDetailState {
 
 class ExpenseDetailViewModel
     extends AutoDisposeFamilyNotifier<ExpenseDetailState, ExpenseDetailKey> {
+  ExpenseCommand? _intent;
   @override
-  ExpenseDetailState build(ExpenseDetailKey arg) => const ExpenseDetailState();
+  ExpenseDetailState build(ExpenseDetailKey arg) {
+    ref.watch(currentWorkspaceViewerProvider);
+    _intent = null;
+    return const ExpenseDetailState();
+  }
 
   void setEditingSplit(bool isEditing) {
     state = state.copyWith(isEditingSplit: isEditing);
   }
 
-  Future<Result<void, Exception>> toggleSettlement({
-    required Expense expense,
-    required List<TripMember> members,
-    required String memberId,
-    required bool settled,
-  }) async {
-    final updatedSettled = Map<String, bool>.from(expense.settledSplits)
-      ..[memberId] = settled;
-    final updatedExpense = expense.copyWith(settledSplits: updatedSettled);
-    final status =
-        isExpenseFullySettled(updatedExpense, members) ? 'settled' : 'unsplit';
+  Future<ExpenseSave> toggleSettlement(
+    ExpenseAccess access,
+    String memberId,
+    bool received,
+  ) => _run(
+    access,
+    ExpenseCommand(ExpenseOperation.receipt, arg.tripId, {
+      'p_expense_id': arg.expenseId,
+      'p_user_id': memberId,
+      'p_received': received,
+      'p_expected_revision': access.read.snapshot.revision.toString(),
+    }),
+  );
 
-    state = state.copyWith(isSaving: true);
-    final result = await ref
-        .read(expensesViewModelProvider(arg.tripId).notifier)
-        .toggleSettlement(
-          expenseId: expense.id,
-          memberId: memberId,
-          settled: settled,
-          memo: buildSettlementMemo(
-            expense: expense,
-            settledSplits: updatedSettled,
-          ),
-          settlementStatus: status,
-        );
-    state = state.copyWith(isSaving: false);
-    return result;
-  }
+  Future<ExpenseSave> deleteExpense(ExpenseAccess access) =>
+      _run(access, access.change(arg.expenseId, 'delete', {}));
 
-  Future<Result<void, Exception>> deleteExpense() async {
+  Future<ExpenseSave> reviewClosure(
+    ExpenseAccess access, {
+    required bool reopen,
+  }) => _run(
+    access,
+    access.review(arg.expenseId, reopen ? 'reopen' : 'keep_closed', {}),
+  );
+
+  Future<ExpenseSave> _run(ExpenseAccess access, ExpenseCommand next) async {
+    if (state.isSaving || !access.read.current) throw ExpenseWriteError.denied;
+    if (_intent?.sameIntent(next) != true) _intent = next;
+    var active = true;
+    ref.onDispose(() => active = false);
     state = state.copyWith(isSaving: true);
-    final result = await ref
-        .read(expensesViewModelProvider(arg.tripId).notifier)
-        .deleteExpense(arg.expenseId);
-    state = state.copyWith(isSaving: false);
-    return result;
+    try {
+      return await ref
+          .read(expensesViewModelProvider(arg.tripId).notifier)
+          .submit(access, _intent!);
+    } finally {
+      if (active) {
+        state = state.copyWith(isSaving: false, isEditingSplit: false);
+      }
+    }
   }
 }
 

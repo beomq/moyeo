@@ -9,6 +9,7 @@ import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/visit_map/country_visit_map.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_controller.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_models.dart';
+import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
 
 class PersonalVisitMapScreen extends ConsumerWidget {
   const PersonalVisitMapScreen({
@@ -61,6 +62,7 @@ class PersonalVisitMapScreen extends ConsumerWidget {
                   onAction: onAddVisit,
                 )
                 : _VisitMapContent(
+                  key: ValueKey(ref.watch(visitMapAccountKeyProvider)),
                   state: state,
                   onOpenCountry: onOpenCountry,
                   onOpenHistory: onOpenHistory,
@@ -73,8 +75,9 @@ class PersonalVisitMapScreen extends ConsumerWidget {
   }
 }
 
-class _VisitMapContent extends StatelessWidget {
+class _VisitMapContent extends ConsumerStatefulWidget {
   const _VisitMapContent({
+    super.key,
     required this.state,
     this.onOpenCountry,
     this.onOpenHistory,
@@ -89,102 +92,193 @@ class _VisitMapContent extends StatelessWidget {
   final VoidCallback? onShare;
 
   @override
+  ConsumerState<_VisitMapContent> createState() => _VisitMapContentState();
+}
+
+class _VisitMapContentState extends ConsumerState<_VisitMapContent> {
+  final search = TextEditingController();
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final onOpenHistory = widget.onOpenHistory;
+    final onOpenCountry = widget.onOpenCountry;
+    final onShare = widget.onShare;
+    final onAddVisit = widget.onAddVisit;
+    final geometry = ref.watch(worldGeometryControllerProvider);
+    final supported = {for (final country in geometry.countries) country.iso2};
+    final query = search.text.trim().toLowerCase();
+    final matches = {
+      if (query.isNotEmpty)
+        for (final city in state.cities)
+          if (city.cityName?.toLowerCase().contains(query) == true)
+            city.countryIso2.toUpperCase(),
+      for (final country in state.countries)
+        if (country.nameEn.toLowerCase().contains(query))
+          country.iso2.toUpperCase(),
+    };
     final colors = AppColors.of(context);
     final countryRows =
-        state.countryVisitCounts.keys.toList()..sort((a, b) {
-          final aCount = state.countrySummary(a)?.detailedJourneyCount ?? 0;
-          final bCount = state.countrySummary(b)?.detailedJourneyCount ?? 0;
-          final byCount = bCount.compareTo(aCount);
-          return byCount != 0
-              ? byCount
-              : state.countryName(a).compareTo(state.countryName(b));
-        });
+        state.countryVisitCounts.keys
+            .where(
+              (iso) =>
+                  matches.contains(iso) ||
+                  iso.toLowerCase().contains(query) ||
+                  state.countryName(iso).toLowerCase().contains(query),
+            )
+            .toList()
+          ..sort((a, b) {
+            final aCount = state.countrySummary(a)?.detailedJourneyCount ?? 0;
+            final bCount = state.countrySummary(b)?.detailedJourneyCount ?? 0;
+            final byCount = bCount.compareTo(aCount);
+            return byCount != 0
+                ? byCount
+                : state.countryName(a).compareTo(state.countryName(b));
+          });
     return RefreshIndicator(
       onRefresh:
           () =>
               ProviderScope.containerOf(
                 context,
               ).read(visitMapControllerProvider.notifier).load(),
-      child: ListView(
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-        children: [
-          Text(
-            '내가 걸어온 세계',
-            style: AppTextStyles.titleLarge.copyWith(color: colors.textPrimary),
-          ),
-          Gaps.h4,
-          Text(
-            '${state.countryVisitCounts.length}개국 · ${state.cityCount}개 도시 · ${state.journeyCount}번의 여행',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: colors.textSecondary,
-            ),
-          ),
-          Gaps.h16,
-          Container(
-            height: 230,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: AppDecorations.borderMedium,
-              border: Border.all(color: colors.border),
-            ),
-            child: CountryVisitMap(
-              countryVisitCounts: state.countryVisitCounts,
-              cityMarkers: state.cityMarkers,
-              onCountryTap: onOpenCountry,
-            ),
-          ),
-          Gaps.h8,
-          const _FrequencyLegend(),
-          Gaps.h4,
-          Text(
-            '경계 데이터: Natural Earth (Public Domain)',
-            style: AppTextStyles.caption.copyWith(color: colors.textSecondary),
-          ),
-          Gaps.h24,
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '방문 국가',
-                  style: AppTextStyles.titleMedium.copyWith(
+        itemCount: countryRows.length + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '내가 걸어온 세계',
+                  style: AppTextStyles.titleLarge.copyWith(
                     color: colors.textPrimary,
                   ),
                 ),
-              ),
-              if (onOpenHistory != null)
-                TextButton(
-                  onPressed: onOpenHistory,
-                  child: const Text('기록 관리'),
+                Gaps.h4,
+                Text(
+                  '${state.countryVisitCounts.length}개국 · ${state.cityCount}개 도시 · ${state.journeyCount}번의 여행',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
-            ],
-          ),
-          Gaps.h8,
-          for (final iso2 in countryRows)
-            _CountryRow(
+                Gaps.h16,
+                Container(
+                  height: 230,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: AppDecorations.borderMedium,
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: CountryVisitMap(
+                    countryVisitCounts: state.countryVisitCounts,
+                    cityMarkers: state.cityMarkers,
+                    onCountryTap: onOpenCountry,
+                  ),
+                ),
+                Gaps.h8,
+                const _FrequencyLegend(),
+                Gaps.h4,
+                Text(
+                  '경계 데이터: Natural Earth (Public Domain)',
+                  style: AppTextStyles.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                Gaps.h12,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '방문 국가·지역',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (onOpenHistory != null)
+                      TextButton(
+                        onPressed: onOpenHistory,
+                        child: const Text('기록 관리'),
+                      ),
+                  ],
+                ),
+                Gaps.h8,
+                TextField(
+                  controller: search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: '국가·도시 검색',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon:
+                        search.text.isEmpty
+                            ? null
+                            : IconButton(
+                              tooltip: '검색어 지우기',
+                              onPressed: () => setState(search.clear),
+                              icon: const Icon(Icons.clear),
+                            ),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                    ),
+                  ),
+                ),
+                Gaps.h8,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    countryRows.isEmpty
+                        ? '검색 결과가 없어요 (0곳)'
+                        : '검색 결과 ${countryRows.length}곳',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+          if (index <= countryRows.length) {
+            final iso2 = countryRows[index - 1];
+            return _CountryRow(
               iso2: iso2,
               name: state.countryName(iso2),
+              unsupported:
+                  geometry.status == WorldGeometryLoadStatus.data &&
+                  !supported.contains(iso2),
               visitLabel: countryVisitLabel(state.countrySummary(iso2)),
-              onTap: onOpenCountry == null ? null : () => onOpenCountry!(iso2),
-            ),
-          if (onAddVisit != null) ...[
-            Gaps.h16,
-            CustomButton.outlined(
-              text: '과거 방문 추가',
-              icon: Icons.add_location_alt_outlined,
-              onPressed: onAddVisit!,
-            ),
-          ],
-          if (onShare != null) ...[
-            Gaps.h12,
-            CustomButton(
-              text: '내 세계지도 공유하기',
-              icon: Icons.ios_share_rounded,
-              onPressed: onShare!,
-            ),
-          ],
-        ],
+              onTap: onOpenCountry == null ? null : () => onOpenCountry(iso2),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (onAddVisit != null) ...[
+                Gaps.h16,
+                CustomButton.outlined(
+                  text: '과거 방문 추가',
+                  icon: Icons.add_location_alt_outlined,
+                  onPressed: onAddVisit,
+                ),
+              ],
+              if (onShare != null) ...[
+                Gaps.h12,
+                CustomButton(
+                  text: '내 세계지도 공유하기',
+                  icon: Icons.ios_share_rounded,
+                  onPressed: onShare,
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -195,17 +289,22 @@ class _CountryRow extends StatelessWidget {
     required this.iso2,
     required this.name,
     required this.visitLabel,
+    required this.unsupported,
     this.onTap,
   });
 
   final String iso2;
   final String name;
   final String visitLabel;
+  final bool unsupported;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    // Light keeps the original tinted badge. Dark primaryLight is a bright
+    // tint (primary on it is 2.05:1), so dark uses the dark fill instead.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
       child: ListTile(
@@ -213,11 +312,28 @@ class _CountryRow extends StatelessWidget {
         contentPadding: EdgeInsets.zero,
         minTileHeight: 52,
         leading: CircleAvatar(
-          backgroundColor: colors.primaryLight,
-          child: Text(iso2, style: TextStyle(color: colors.primary)),
+          backgroundColor: isDark ? colors.border : colors.primaryLight,
+          child: Text(
+            iso2,
+            style: TextStyle(
+              color: isDark ? colors.primaryLight : colors.primary,
+            ),
+          ),
         ),
         title: Text(name),
-        subtitle: Text(visitLabel),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(visitLabel),
+            if (unsupported)
+              Text(
+                '경계 미지원',
+                style: AppTextStyles.caption.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+          ],
+        ),
         trailing:
             onTap == null ? null : const Icon(Icons.chevron_right_rounded),
         onTap: onTap,

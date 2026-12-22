@@ -21,11 +21,14 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+part 'workspace_refresh_cases.dart';
+
 void _boundedTest(String description, FutureOr<void> Function() body) {
   test(description, body, timeout: const Timeout(Duration(seconds: 5)));
 }
 
 void main() {
+  _workspaceRefreshCases();
   group('currentUserTripWorkspaceProvider identity boundary', () {
     _boundedTest(
       'Given an in-flight A cache read, when B becomes current, then A never publishes or starts a network load',
@@ -857,6 +860,7 @@ void main() {
             currentUserTripWorkspaceProvider.overrideWith(
               _SurfaceWorkspaceViewModel.new,
             ),
+            tripRepositoryProvider.overrideWithValue(_ControlledTripRepository()),
             tripDashboardViewModelProvider.overrideWith(
               _NoopDashboardViewModel.new,
             ),
@@ -997,6 +1001,10 @@ final _surfaceWorkspaceStateProvider =
     );
 
 class _SurfaceWorkspaceViewModel extends CurrentUserTripWorkspaceViewModel {
+  @override
+  Future<Result<TripWorkspace, Exception>> ensureHome() =>
+      loadWorkspace(tripId, includePhotos: false);
+
   @override
   TripWorkspaceState build(String tripId) =>
       ref.watch(_surfaceWorkspaceStateProvider(tripId));
@@ -1304,6 +1312,23 @@ class _ControlledTripRepository implements TripRepository {
   final List<Completer<void>> _requestSignals = [];
 
   List<_WorkspaceRequest> get requests => List.unmodifiable(_requests);
+
+  @override
+  Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
+    String tripId,
+    Set<WorkspaceSection> sections, {
+    TripWorkspace? base,
+    Future<List<Expense>> Function()? completeExpenses,
+    bool Function()? current,
+  }) {
+    expect(sections, contains(WorkspaceSection.expenses));
+    expect(completeExpenses, isNotNull);
+    expect(current?.call(), isTrue);
+    return getTripWorkspace(
+      tripId,
+      includePhotos: sections.contains(WorkspaceSection.photos),
+    );
+  }
 
   @override
   Future<Result<TripWorkspace, Exception>> getTripWorkspace(

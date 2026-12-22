@@ -1,108 +1,197 @@
-import 'package:firebase_messaging/firebase_messaging.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'push_installation.dart';
+
+enum PushStatus { idle, active, unavailable, releaseUnconfirmed }
 
 class PushNotificationHelper {
-  static final _messaging = FirebaseMessaging.instance;
-  static final _supabase = Supabase.instance.client;
+  PushNotificationHelper(this._store, this._device);
 
-  // 알림 초기화 및 권한 허용 요청
-  static Future<void> initialize() async {
-    try {
-      // 1. Firebase messaging 권한 요청
-      final settings = await _messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-      );
+  final PushSubscriptions _store;
+  final PushDevice? _device;
+  final status = ValueNotifier(PushStatus.idle);
+  static const _limit = Duration(seconds: 5);
+  final _installed = <String, Set<String>>{};
+  final _retired = <String>{};
+  final _inFlight = <String>{};
+  StreamSubscription<String>? _refresh;
+  Future<void> _tail = Future.value();
+  String? _viewer;
+  String? _leaving;
+  int _epoch = 0;
+  bool _disposed = false;
+  bool _mustDiscard = false;
 
-      if (kDebugMode) {
-        print(
-          'User granted notification permission: ${settings.authorizationStatus}',
-        );
+  Future<void> _enqueue(Future<void> Function() action) {
+    return _tail = _tail.then((_) async {
+      if (_disposed) return;
+      try {
+        await action();
+      } catch (_) {
+        _warn();
       }
+    });
+  }
 
-      // 2. iOS 포그라운드 알림 프리젠테이션 옵션 세팅
-      await _messaging.setForegroundNotificationPresentationOptions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-
-      // 3. 토큰 갱신 시 자동 리스너 등록
-      _messaging.onTokenRefresh.listen((token) {
-        _registerTokenToSupabase(token);
-      });
-
-      // 4. 앱 구동 시 초기 토큰 등록 시도 (iOS는 APNS 토큰이 유효할 때만 실행)
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
-        final apnsToken = await _messaging.getAPNSToken();
-        if (apnsToken == null) {
-          if (kDebugMode) {
-            print('APNS token not available. Skipping FCM token retrieval.');
-          }
-          return;
-        }
-      }
-
-      final token = await _messaging.getToken();
-      if (token != null) {
-        await _registerTokenToSupabase(token);
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error initializing push notification helper: $e');
-      }
+  void _warn() {
+    if (!_disposed && status.value != PushStatus.releaseUnconfirmed) {
+      status.value = PushStatus.unavailable;
     }
   }
 
-  // Supabase push_subscriptions 테이블에 토큰 upsert 등록
-  static Future<void> _registerTokenToSupabase(String token) async {
-    try {
-      final userId = _supabase.auth.currentUser?.id;
-      if (userId == null) {
+  Future<void> viewerChanged(String? user) {
+    if (_disposed || (_leaving != null && _leaving == user)) return _tail;
+    if (_viewer != user) {
+      final old = _viewer;
+      _viewer = user;
+      _epoch++;
+      if (old != null && _leaving != old) {
+        // Auth already changed: the previous owner's RLS is no longer ours.
+        _retired.addAll(_installed[old] ?? const <String>{});
+        _mustDiscard = true;
+        status.value = PushStatus.releaseUnconfirmed;
+      }
+    }
+    if (user == null) {
+      if (_mustDiscard) return _enqueue(_discard);
+      return _tail;
+    }
+    return registerOnLogin();
+  }
+
+  Future<void> registerOnLogin() {
+    final user = _viewer;
+    final epoch = _epoch;
+    final sdk = _device;
+    if (_disposed || user == null || _leaving == user) return _tail;
+    bool valid() => !_disposed && epoch == _epoch && _store.current == user;
+    return _enqueue(() async {
+      if (!valid()) return;
+      if (sdk == null) {
+        _warn();
         return;
       }
-
-      await _supabase.from('push_subscriptions').upsert({
-        'user_id': userId,
-        'endpoint': token,
-        'p256dh': 'fcm',
-        'auth': 'fcm',
-      }, onConflict: 'endpoint');
-
-      if (kDebugMode) {
-        print('FCM token successfully registered to Supabase.');
+      // A refresh event is only a hint. Re-read the current installation
+      // instead of trusting a queued token from another login.
+      _refresh ??= sdk.changes.listen(
+        (_) => unawaited(registerOnLogin()),
+        onError: (Object _) => _warn(),
+        onDone: () => _refresh = null,
+      );
+      if (_mustDiscard) await _discard();
+      if (!valid()) return;
+      if (!await sdk.ready().timeout(_limit)) {
+        _warn();
+        return;
       }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Failed to register FCM token to Supabase: $e');
+      for (var attempt = 0; attempt < 2 && valid(); attempt++) {
+        final token = await sdk.token().timeout(_limit);
+        if (!valid()) return;
+        if (token == null || token.trim().isEmpty) {
+          _warn();
+          return;
+        }
+        final known = _installed.putIfAbsent(user, () => {});
+        if (!_retired.contains(token)) {
+          // Track before dispatch: the response can be lost after commit.
+          known.add(token);
+          if (await _claim(user, token)) {
+            if (!valid()) return;
+            for (final prior in known.difference({token})) {
+              await _release(user, prior);
+              if (!valid()) return;
+            }
+            if (known.length == 1 && _installed.values.every(
+              (tokens) => identical(tokens, known) || tokens.isEmpty,
+            )) {
+              status.value = PushStatus.active;
+            }
+            return;
+          }
+          known.remove(token);
+          _retired.add(token);
+        }
+        if (!valid()) return;
+        if (attempt == 0) await _discard();
       }
+      if (valid()) _warn();
+    });
+  }
+
+  Future<bool> _claim(String user, String token) async {
+    _inFlight.add(token);
+    try {
+      // Only completion of the original request ends the race with DELETE.
+      final claim = Future.sync(() => _store.claim(user, token))
+          .whenComplete(() => _inFlight.remove(token));
+      return await claim.timeout(_limit);
+    } catch (_) {
+      // A lost response is not proof that the endpoint was never installed.
+      _retired.add(token);
+      _mustDiscard = true;
+      if (!_disposed) status.value = PushStatus.releaseUnconfirmed;
+      rethrow;
     }
   }
 
-  // 로그인 성공 시 호출하여 토큰을 강제로 등록
-  static Future<void> registerOnLogin() async {
+  Future<void> _release(String user, String token) async {
+    final racedClaim = _inFlight.contains(token);
     try {
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
-        final apnsToken = await _messaging.getAPNSToken();
-        if (apnsToken == null) {
-          if (kDebugMode) {
-            print('APNS token not available. Skipping FCM token retrieval.');
-          }
-          return;
-        }
-      }
-
-      final token = await _messaging.getToken();
-      if (token != null) {
-        await _registerTokenToSupabase(token);
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Failed to obtain token on login: $e');
-      }
+      await _store.release(user, token).timeout(_limit);
+      // Keep the owner's target for a later, authenticated retry even if
+      // the claim settled during this delete. Commit order is unknown.
+      if (!racedClaim) _installed[user]?.remove(token);
+    } catch (_) {
+      if (!_disposed) status.value = PushStatus.releaseUnconfirmed;
     }
+  }
+
+  Future<void> _discard() async {
+    final sdk = _device;
+    _mustDiscard = true;
+    if (sdk == null) throw StateError('기기 알림을 사용할 수 없습니다.');
+    await sdk.discard().timeout(_limit);
+    _mustDiscard = false;
+  }
+
+  Future<void> beforeSignOut(String user) {
+    _epoch++;
+    _leaving = user;
+    _viewer = null;
+    return _enqueue(() async {
+      final targets = _installed.putIfAbsent(user, () => {});
+      if (status.value != PushStatus.releaseUnconfirmed) {
+        status.value = PushStatus.idle;
+      }
+      try {
+        final live = await _device?.token().timeout(_limit);
+        if (live != null && live.isNotEmpty) targets.add(live);
+        if (targets.isEmpty) status.value = PushStatus.releaseUnconfirmed;
+      } catch (_) {
+        status.value = PushStatus.releaseUnconfirmed;
+      }
+      _retired.addAll(targets);
+      await Future.wait(targets.toList().map((token) => _release(user, token)));
+      try {
+        await _discard();
+      } catch (_) {
+        status.value = PushStatus.releaseUnconfirmed;
+      }
+    });
+  }
+
+  void signOutFinished() {
+    _leaving = null;
+    unawaited(viewerChanged(_store.current));
+  }
+
+  Future<void> dispose() async {
+    _disposed = true;
+    _epoch++;
+    await _refresh?.cancel();
+    await _tail;
+    status.dispose();
   }
 }

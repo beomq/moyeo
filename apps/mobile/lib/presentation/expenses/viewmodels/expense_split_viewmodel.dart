@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/money_minor.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/presentation/expenses/viewmodels/expense_memo.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 
 enum ExpenseSplitMode { equal, custom }
@@ -25,86 +26,111 @@ class ExpenseSplitKey {
 
 class ExpenseSplitState {
   const ExpenseSplitState({
-    this.mode = ExpenseSplitMode.equal,
+    this.mode = ExpenseSplitMode.custom,
     this.excludedMemberIds = const [],
     this.splits = const {},
-    this.isInitialized = false,
+    this.totalMinor,
+    this.exponent = 0,
     this.isSaving = false,
   });
-
   final ExpenseSplitMode mode;
   final List<String> excludedMemberIds;
-  final Map<String, double> splits;
-  final bool isInitialized;
+  final Map<String, String> splits;
+  final BigInt? totalMinor;
+  final int exponent;
   final bool isSaving;
+  bool get isInitialized => totalMinor != null;
+  String format(BigInt value) => MoneyMinor.format(value, exponent: exponent);
 
-  double remainderFor(Expense expense) =>
-      expense.totalAmount -
-      splits.values.fold(0.0, (sum, value) => sum + value);
+  Map<String, BigInt>? get included {
+    final result = <String, BigInt>{};
+    for (final entry in splits.entries) {
+      if (excludedMemberIds.contains(entry.key)) continue;
+      try {
+        final amount = MoneyMinor.parse(entry.value.trim(), exponent: exponent);
+        if (amount.isNegative) return null;
+        result[entry.key] = amount;
+      } on FormatException {
+        return null;
+      }
+    }
+    return result.isEmpty ? null : result;
+  }
 
+  BigInt? get remainder {
+    final values = included;
+    return values == null
+        ? null
+        : totalMinor! - values.values.fold(BigInt.zero, (a, b) => a + b);
+  }
+
+  bool get valid => remainder == BigInt.zero;
   ExpenseSplitState copyWith({
     ExpenseSplitMode? mode,
     List<String>? excludedMemberIds,
-    Map<String, double>? splits,
-    bool? isInitialized,
+    Map<String, String>? splits,
     bool? isSaving,
-  }) {
-    return ExpenseSplitState(
-      mode: mode ?? this.mode,
-      excludedMemberIds: excludedMemberIds ?? this.excludedMemberIds,
-      splits: splits ?? this.splits,
-      isInitialized: isInitialized ?? this.isInitialized,
-      isSaving: isSaving ?? this.isSaving,
-    );
-  }
+  }) => ExpenseSplitState(
+    mode: mode ?? this.mode,
+    excludedMemberIds: excludedMemberIds ?? this.excludedMemberIds,
+    splits: splits ?? this.splits,
+    isSaving: isSaving ?? this.isSaving,
+    totalMinor: totalMinor,
+    exponent: exponent,
+  );
 }
 
 class ExpenseSplitViewModel
     extends AutoDisposeFamilyNotifier<ExpenseSplitState, ExpenseSplitKey> {
+  ExpenseCommand? _intent;
   @override
   ExpenseSplitState build(ExpenseSplitKey arg) => const ExpenseSplitState();
 
   void initialize({
-    required Expense expense,
     required List<TripMember> members,
+    required BigInt totalMinor,
+    required int exponent,
+    required Map<String, BigInt> shares,
   }) {
     if (state.isInitialized) return;
-    final mode =
-        expense.splitType == 'custom'
-            ? ExpenseSplitMode.custom
-            : ExpenseSplitMode.equal;
-    final fx = expense.fxRate;
-    final converted = {
-      for (final entry in expense.splits.entries)
-        entry.key: fx > 0 && fx != 1 ? entry.value / fx : entry.value,
-    };
-    final excluded = List<String>.unmodifiable(expense.excludedMembers);
-    final initialSplits =
-        mode == ExpenseSplitMode.equal && converted.isEmpty
-            ? _equalSplits(expense, members, excluded)
-            : converted;
     state = ExpenseSplitState(
-      mode: mode,
-      excludedMemberIds: excluded,
-      splits: initialSplits,
-      isInitialized: true,
+      totalMinor: totalMinor,
+      exponent: exponent,
+      excludedMemberIds: [
+        for (final m in members)
+          if (!shares.containsKey(m.id)) m.id,
+      ],
+      splits: {
+        for (final m in members)
+          m.id: MoneyMinor.format(
+            shares[m.id] ?? BigInt.zero,
+            exponent: exponent,
+          ),
+      },
     );
   }
 
-  void selectMode({
-    required ExpenseSplitMode mode,
-    required Expense expense,
-    required List<TripMember> members,
-  }) {
-    final splits =
-        mode == ExpenseSplitMode.equal
-            ? _equalSplits(expense, members, state.excludedMemberIds)
-            : {
-              for (final member in members)
-                if (!state.excludedMemberIds.contains(member.id))
-                  member.id: 0.0,
-            };
-    state = state.copyWith(mode: mode, splits: splits);
+  Map<String, String> _equal(List<String> excluded) {
+    final ids = state.splits.keys.where((id) => !excluded.contains(id));
+    final amounts =
+        ids.isEmpty
+            ? <String, BigInt>{}
+            : MoneyMinor.equalSplit(state.totalMinor!, ids);
+    return {
+      for (final id in state.splits.keys)
+        id: state.format(amounts[id] ?? BigInt.zero),
+    };
+  }
+
+  void selectMode({required ExpenseSplitMode mode}) {
+    if (state.isSaving) return;
+    state = state.copyWith(
+      mode: mode,
+      splits:
+          mode == ExpenseSplitMode.equal
+              ? _equal(state.excludedMemberIds)
+              : state.splits,
+    );
   }
 
   void toggleMember({
@@ -112,112 +138,87 @@ class ExpenseSplitViewModel
     required Expense expense,
     required List<TripMember> members,
   }) {
+    if (state.isSaving || !state.splits.containsKey(memberId)) return;
     final excluded = [...state.excludedMemberIds];
-    if (excluded.contains(memberId)) {
-      excluded.remove(memberId);
-    } else {
-      excluded.add(memberId);
-    }
-    final splits =
-        state.mode == ExpenseSplitMode.equal
-            ? _equalSplits(expense, members, excluded)
-            : Map<String, double>.from(state.splits);
+    if (!excluded.remove(memberId)) excluded.add(memberId);
     state = state.copyWith(
-      excludedMemberIds: List.unmodifiable(excluded),
-      splits: splits,
+      excludedMemberIds: excluded,
+      splits:
+          state.mode == ExpenseSplitMode.equal
+              ? _equal(excluded)
+              : state.splits,
     );
   }
 
   void updateCustomAmount(String memberId, String input) {
-    final splits = Map<String, double>.from(state.splits)
-      ..[memberId] = double.tryParse(input.replaceAll(',', '')) ?? 0.0;
-    state = state.copyWith(splits: splits);
+    if (state.isSaving ||
+        state.mode != ExpenseSplitMode.custom ||
+        !state.splits.containsKey(memberId) ||
+        state.excludedMemberIds.contains(memberId)) {
+      return;
+    }
+    state = state.copyWith(splits: {...state.splits, memberId: input});
   }
 
   void pushRemainderToPayer(Expense expense) {
-    final remainder = state.remainderFor(expense);
-    if (remainder.abs() < 0.01) return;
-    final splits = Map<String, double>.from(state.splits)
-      ..[expense.paidBy] = (state.splits[expense.paidBy] ?? 0.0) + remainder;
-    state = state.copyWith(splits: splits);
+    final current = state.included?[expense.paidBy];
+    if (state.isSaving || current == null) return;
+    final next = current + state.remainder!;
+    if (!next.isNegative) {
+      updateCustomAmount(expense.paidBy, state.format(next));
+    }
   }
 
   void distributeRemainder(Expense expense) {
-    final remainder = state.remainderFor(expense);
-    final targets = state.splits.keys
-        .where((id) => !state.excludedMemberIds.contains(id))
-        .toList(growable: false);
-    if (remainder.abs() < 0.01 || targets.isEmpty) return;
-    final splits = Map<String, double>.from(state.splits);
-    final share = remainder / targets.length;
-    for (final target in targets) {
-      splits[target] = (splits[target] ?? 0.0) + share;
+    final targets = state.included;
+    if (state.isSaving || targets == null) return;
+    final delta = state.remainder!;
+    final parts = MoneyMinor.equalSplit(delta.abs(), targets.keys);
+    final splits = {...state.splits};
+    for (final id in targets.keys) {
+      final value =
+          targets[id]! + (delta.isNegative ? -parts[id]! : parts[id]!);
+      if (value.isNegative) return;
+      splits[id] = state.format(value);
     }
     state = state.copyWith(splits: splits);
   }
 
-  Future<Result<void, Exception>> save({
-    required Expense expense,
-    required List<TripMember> members,
-  }) async {
-    final targets = members
-        .map((member) => member.id)
-        .where((id) => !state.excludedMemberIds.contains(id));
-    final expenseSplits = {
-      for (final target in targets) target: state.splits[target] ?? 0.0,
-    };
-    if (!expenseSplits.containsKey(expense.paidBy) &&
-        !state.excludedMemberIds.contains(expense.paidBy)) {
-      expenseSplits[expense.paidBy] = 0.0;
+  Future<ExpenseSave> save(Expense expense, ExpenseAccess access) async {
+    final row = access.read.byExpenseId[arg.expenseId];
+    final shares = state.included;
+    if (state.isSaving ||
+        row == null ||
+        !identical(row.expense, expense) ||
+        !row.isShared ||
+        !access.canEdit(row) ||
+        row.reasons.isNotEmpty ||
+        row.ledger == null ||
+        row.ledger!.baseAmountMinor != state.totalMinor ||
+        state.exponent != access.read.snapshot.exponent ||
+        shares == null ||
+        !shares.keys.every(access.members.containsKey) ||
+        !state.valid) {
+      throw ExpenseWriteError.denied;
     }
-    final fx = expense.fxRate > 0 ? expense.fxRate : 1.0;
-    final finalSplits = {
-      for (final entry in expenseSplits.entries) entry.key: entry.value * fx,
-    };
-
+    if (shares.length == row.shares.length &&
+        row.shares.every((s) => shares[s.userId] == s.amountMinor)) {
+      throw const FormatException('분담 변경 사항이 없습니다.');
+    }
+    final next = access.change(expense.id, 'split', {
+      'shares': shares.map((key, value) => MapEntry(key, value.toString())),
+    });
+    if (_intent?.sameIntent(next) != true) _intent = next;
     state = state.copyWith(isSaving: true);
-    final result = await ref
-        .read(expensesViewModelProvider(arg.tripId).notifier)
-        .saveExpenseSplits(
-          expenseId: expense.id,
-          splitMode: state.mode.name,
-          memo: buildSplitMemo(
-            expense: expense,
-            splitType: state.mode.name,
-            excludedMembers: state.excludedMemberIds,
-            splits: finalSplits,
-          ),
-          finalSplits: finalSplits,
-          excludedMembers: state.excludedMemberIds,
-          settledSplits: expense.settledSplits,
-        );
-    state = state.copyWith(isSaving: false);
-    return result;
-  }
-
-  Map<String, double> _equalSplits(
-    Expense expense,
-    List<TripMember> members,
-    List<String> excludedMemberIds,
-  ) {
-    final targets = members
-        .map((member) => member.id)
-        .where((id) => !excludedMemberIds.contains(id))
-        .toList(growable: false);
-    if (targets.isEmpty) return const {};
-    final factor =
-        expense.currency == 'KRW' || expense.currency == 'JPY' ? 1.0 : 100.0;
-    final share =
-        ((expense.totalAmount / targets.length) * factor).floorToDouble() /
-        factor;
-    final splits = <String, double>{};
-    var assigned = 0.0;
-    for (var index = 0; index < targets.length - 1; index++) {
-      splits[targets[index]] = share;
-      assigned += share;
+    var active = true;
+    ref.onDispose(() => active = false);
+    try {
+      return await ref
+          .read(expensesViewModelProvider(arg.tripId).notifier)
+          .submit(access, _intent!);
+    } finally {
+      if (active) state = state.copyWith(isSaving: false);
     }
-    splits[targets.last] = expense.totalAmount - assigned;
-    return splits;
   }
 }
 

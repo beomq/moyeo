@@ -7,6 +7,7 @@ import '../../../../data/providers/auth_provider.dart';
 import '../../../../core/theme/app_borders.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
@@ -110,6 +111,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                   text: TextSpan(
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
                     ),
                     children: [
                       const TextSpan(text: '여행 멤버 '),
@@ -613,10 +615,7 @@ Future<void> changeTreasurer(
 ) async {
   final result = await ref
       .read(currentUserTripWorkspaceProvider(workspace.trip.id).notifier)
-      .updateTreasurer(
-        newTreasurerId: newTreasurerId,
-        currentDescription: workspace.trip.description,
-      );
+      .patchTripMetadata(TripTreasurerPatch(newTreasurerId));
 
   result.when(
     success: (_) {

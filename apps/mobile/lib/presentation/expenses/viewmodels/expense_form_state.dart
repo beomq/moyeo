@@ -1,4 +1,5 @@
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
 
 /// 정산 용도는 행의 가시성과 독립된 축이다.
 enum ExpenseUsage { shared, common, private }
@@ -80,10 +81,15 @@ class ExpenseFormState {
     this.expenseDate,
     this.splitMemberIds = const [],
     this.paidBy,
+    this.reselectPayer = false,
+    this.reselectBeneficiaries = false,
+    this.unknownResult = false,
     this.editingExpense,
     this.isInitialized = false,
     this.currencySelectionTouched = false,
     this.isSaving = false,
+    this.intent,
+    this.saved = false,
     this.validationMessage,
   });
 
@@ -93,11 +99,46 @@ class ExpenseFormState {
   final String? expenseDate;
   final List<String> splitMemberIds;
   final String? paidBy;
+  final bool reselectPayer;
+  final bool reselectBeneficiaries;
+  final bool unknownResult;
   final Expense? editingExpense;
   final bool isInitialized;
   final bool currencySelectionTouched;
   final bool isSaving;
+  final ExpenseCommand? intent;
+  final bool saved;
   final String? validationMessage;
+
+  String? get memberNotice {
+    if (visibility != ExpenseVisibility.trip) return null;
+    if (reselectPayer && reselectBeneficiaries) {
+      return '멤버가 여행을 떠나 결제자와 정산 수혜자를 다시 선택해야 합니다.';
+    }
+    if (reselectPayer) return '결제자가 여행을 떠나 새 결제자를 선택해야 합니다.';
+    if (reselectBeneficiaries) {
+      return '수혜자가 여행을 떠나 정산 수혜자를 다시 선택해야 합니다.';
+    }
+    return null;
+  }
+
+  String? get saveNotice {
+    if (validationMessage != null &&
+        validationMessage != ExpenseWriteError.unknown.message) {
+      return validationMessage;
+    }
+    if (unknownResult && intent?.scalar == true) {
+      final original = intent!.params;
+      final ids = original['p_participant_ids'] as List;
+      if (visibility != ExpenseVisibility.trip ||
+          paidBy != original['p_paid_by'] ||
+          ids.length != splitMemberIds.length ||
+          !splitMemberIds.toSet().containsAll(ids)) {
+        return '이전 저장 결과를 확인하지 못했습니다. 변경한 내용은 새 경비로 등록되므로 중복 여부를 확인해 주세요.';
+      }
+    }
+    return validationMessage;
+  }
 
   bool get isSharedSettlement =>
       usage == ExpenseUsage.shared && visibility == ExpenseVisibility.trip;
@@ -109,10 +150,15 @@ class ExpenseFormState {
     String? expenseDate,
     List<String>? splitMemberIds,
     Object? paidBy = _unset,
+    bool? reselectPayer,
+    bool? reselectBeneficiaries,
+    bool? unknownResult,
     Object? editingExpense = _unset,
     bool? isInitialized,
     bool? currencySelectionTouched,
     bool? isSaving,
+    ExpenseCommand? intent,
+    bool? saved,
     Object? validationMessage = _unset,
   }) {
     return ExpenseFormState(
@@ -122,6 +168,10 @@ class ExpenseFormState {
       expenseDate: expenseDate ?? this.expenseDate,
       splitMemberIds: List.unmodifiable(splitMemberIds ?? this.splitMemberIds),
       paidBy: identical(paidBy, _unset) ? this.paidBy : paidBy as String?,
+      reselectPayer: reselectPayer ?? this.reselectPayer,
+      reselectBeneficiaries:
+          reselectBeneficiaries ?? this.reselectBeneficiaries,
+      unknownResult: unknownResult ?? this.unknownResult,
       editingExpense:
           identical(editingExpense, _unset)
               ? this.editingExpense
@@ -130,6 +180,8 @@ class ExpenseFormState {
       currencySelectionTouched:
           currencySelectionTouched ?? this.currencySelectionTouched,
       isSaving: isSaving ?? this.isSaving,
+      intent: intent ?? this.intent,
+      saved: saved ?? this.saved,
       validationMessage:
           identical(validationMessage, _unset)
               ? this.validationMessage

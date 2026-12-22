@@ -1,9 +1,12 @@
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
+import 'package:moyeo/data/models/trip_models.dart' show ScheduleItem;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 export 'package:moyeo/data/models/global_schedule.dart';
+
+part 'schedule_move.dart';
 
 final class ItineraryRepository {
   ItineraryRepository({required SupabaseClient client}) : _client = client;

@@ -75,6 +75,18 @@ class ExpenseV2Update {
   final List<String> participantIds;
   final List<BigInt> participantAmountsMinor;
 
+  Map<String, Object?> toAmountChange() => {
+    'original_amount_minor': '$originalAmountMinor',
+    'original_currency': originalCurrency,
+    'base_amount_minor': '$baseAmountMinor',
+    for (final entry in _fxParams(fx).entries)
+      if (entry.value != null) entry.key.substring(2): entry.value,
+    'shares': {
+      for (var i = 0; i < participantIds.length; i++)
+        participantIds[i]: '${participantAmountsMinor[i]}',
+    },
+  };
+
   Map<String, Object?> toRpcParams() => {
         'p_expense_id': expenseId,
         'p_original_amount_minor': originalAmountMinor.toString(),

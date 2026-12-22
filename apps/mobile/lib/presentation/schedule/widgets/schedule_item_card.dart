@@ -23,6 +23,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
   final List<ScheduleItem> allDaySchedules;
   final String? currentUserId;
   final VoidCallback onDelete;
+  final String? expenseSummary;
 
   ScheduleTimelineItemCard({
     super.key,
@@ -35,24 +36,9 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     required this.isViewer,
     required this.allDaySchedules,
     this.currentUserId,
+    this.expenseSummary,
     required this.onDelete,
   });
-
-  String _formatExpenseTotals(Map<String, double> totals, String baseCurrency) {
-    if (totals.isEmpty) {
-      return switch (baseCurrency) {
-        'JPY' => '0엔',
-        'USD' => r'$0',
-        _ => '0원',
-      };
-    }
-    return totals.entries
-        .map(
-          (entry) =>
-              '${currencySymbol(entry.key)} ${entry.value.toStringAsFixed(0)}',
-        )
-        .join(' + ');
-  }
 
   String? _formatTravelText(double? distanceKm) {
     if (distanceKm == null) return null;
@@ -149,12 +135,6 @@ class ScheduleTimelineItemCard extends StatelessWidget {
         place == null
             ? placeCategoryLabel(meta.category)
             : placeCategoryLabel(place.category);
-    final expenseTotals = memo.expenseTotals(item.id);
-    final expenseText = _formatExpenseTotals(
-      expenseTotals,
-      memo.workspace.trip.baseCurrency,
-    );
-
     // 업로드된 사진 중 이 일정에 연결된 첫 번째 사진 사용
     final firstPhoto = memo.firstPhotoForSchedule(item.id);
 
@@ -393,10 +373,10 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                     ),
                                   ),
                                 ],
-                                if (!compact && expenseTotals.isNotEmpty) ...[
+                                if (!compact && expenseSummary != null) ...[
                                   Gaps.h6,
                                   Text(
-                                    expenseText,
+                                    expenseSummary!,
                                     style: AppTextStyles.caption.copyWith(
                                       fontWeight: FontWeight.w700,
                                     ),

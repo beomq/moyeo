@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/public_expense_totals.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
-class ScheduleListView extends StatelessWidget {
+class ScheduleListView extends ConsumerWidget {
   final WorkspaceMemo memo;
   final List<ScheduleItem> selectedSchedules;
   final bool isWishlistSelected;
@@ -30,7 +32,7 @@ class ScheduleListView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (selectedSchedules.isEmpty) {
       return _EmptyScheduleState(
         canAdd: false, // 모든 추가는 FAB로 처리하므로 인라인 버튼 제거
@@ -60,6 +62,7 @@ class ScheduleListView extends StatelessWidget {
       );
     }
 
+    final totals = ref.watch(publicExpenseTotalsProvider(memo.workspace.trip.id));
     return ListView.builder(
       key: PageStorageKey(
         'schedule_list_${memo.workspace.trip.id}_$selectedDate',
@@ -75,6 +78,9 @@ class ScheduleListView extends StatelessWidget {
           (context, index) => ScheduleTimelineItemCard(
             memo: memo,
             item: selectedSchedules[index],
+            expenseSummary: totals == null
+                ? '경비는 상세에서 확인'
+                : totals.principal(selectedSchedules[index].id),
             index: index,
             total: selectedSchedules.length,
             day: selectedDate,

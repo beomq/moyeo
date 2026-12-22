@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/di/injection_container.dart';
+import '../../../data/providers/expense_mutation_provider.dart';
+import '../../../data/providers/trip_provider.dart';
+import '../../../data/repositories/expense_mutation_repository.dart';
 import '../../../core/util/result.dart';
 import '../../../data/models/global_currency_models.dart';
 import '../../../data/models/global_currency_requests.dart';
@@ -9,17 +11,30 @@ import '../../../data/providers/currency_provider.dart';
 import '../../../data/repositories/trip_repository.dart';
 import 'expense_form_state.dart';
 import 'expense_memo.dart';
+import '../../profile/viewmodels/my_page_stats_viewmodel.dart';
 import '../../workspace/viewmodels/trip_workspace_viewmodel.dart';
 import '../../global_currency/viewmodels/global_currency_expense_plan.dart';
 import 'package:uuid/uuid.dart';
 
+enum ExpenseSave { confirmed, draft, savedButRefreshFailed }
+
+/// Issued only after an actual private create returned an unknown outcome.
+final class UnconfirmedPrivateCreate {
+  UnconfirmedPrivateCreate._(this.viewer, this.command);
+  final WorkspaceViewerIdentity viewer;
+  final ExpenseCommand command;
+}
+
 class ExpensesViewModel
     extends FamilyNotifier<AsyncValue<List<Expense>>, String> {
-  late final TripRepository _tripRepository;
+  TripRepository get _tripRepository => ref.read(tripRepositoryProvider);
+  final _pending = <WorkspaceViewerIdentity>{};
+  bool _disposed = false;
 
   @override
   AsyncValue<List<Expense>> build(String arg) {
-    _tripRepository = sl<TripRepository>();
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
 
     final workspaceState = ref.watch(currentUserTripWorkspaceProvider(tripId));
     return workspaceState.when(
@@ -31,6 +46,85 @@ class ExpensesViewModel
   }
 
   String get tripId => arg;
+
+  bool _current(WorkspaceViewerIdentity? writer) =>
+      !_disposed &&
+      writer != null &&
+      ref.read(currentWorkspaceViewerProvider) == writer;
+
+  Future<ExpenseSave> submit(
+    ExpenseAccess access,
+    ExpenseCommand command, {
+    UnconfirmedPrivateCreate? retry,
+    void Function(UnconfirmedPrivateCreate)? onUnknown,
+  }) async {
+    final writer = access.viewer;
+    if (!_current(writer) ||
+        ref.read(currentUserProvider)?.id != writer.userId ||
+        !identical(access, ref.read(expenseAccessProvider(tripId)))) {
+      throw ExpenseWriteError.denied;
+    }
+    if (retry != null &&
+        (retry.viewer != writer ||
+            !retry.command.samePrivateCreateInput(command))) {
+      throw ExpenseWriteError.denied;
+    }
+    final row = access.read.byExpenseId[command.params['p_expense_id']];
+    final kept =
+        row != null &&
+        command.params['p_decision'] == 'reopen' &&
+        ref.read(keptClosureProvider(row)).asData?.value == true;
+    if (!access.allows(command, kept: kept) || !_pending.add(writer)) {
+      throw ExpenseWriteError.denied;
+    }
+    // Authorize today's input above, but ask the server about the exact
+    // original request. It checks prior results before testing both versions.
+    final wire = retry?.command ?? command;
+    try {
+      try {
+        await ref.read(expenseMutationRepositoryProvider).execute(wire);
+      } on ExpenseWriteError catch (error) {
+        if (error == ExpenseWriteError.unknown && wire.isPrivateCreate) {
+          onUnknown?.call(UnconfirmedPrivateCreate._(writer, wire));
+        }
+        if (error == ExpenseWriteError.stale && _current(writer)) {
+          await ref
+              .read(currentUserTripWorkspaceProvider(tripId).notifier)
+              .refreshSections(expenseSection);
+        }
+        rethrow;
+      }
+      if (!_current(writer)) throw ExpenseWriteError.denied;
+      if (command.affectsSpending) _invalidateSpending(writer);
+      try {
+        final result = await ref
+            .read(currentUserTripWorkspaceProvider(tripId).notifier)
+            .refreshSections(expenseSection, afterWrite: true);
+        if (!_current(writer) ||
+            result is Failure ||
+            ref
+                .read(workspaceReadStatusProvider(tripId))
+                .savedButRefreshFailed) {
+          return ExpenseSave.savedButRefreshFailed;
+        }
+      } on Exception {
+        return ExpenseSave.savedButRefreshFailed;
+      }
+      return command.operation == ExpenseOperation.draft
+          ? ExpenseSave.draft
+          : ExpenseSave.confirmed;
+    } finally {
+      _pending.remove(writer);
+    }
+  }
+
+  // Invalidate on the write result, not the workspace reload: that reload can
+  // fail, and receipt-only reloads do not change the viewer's gross burden.
+  void _invalidateSpending(WorkspaceViewerIdentity? writer) {
+    if (_current(writer)) {
+      ref.invalidate(myPageStatsProvider);
+    }
+  }
 
   // 1. 경비 등록
   Future<Result<void, Exception>> createExpense({
@@ -47,6 +141,7 @@ class ExpensesViewModel
     if (currentUserId == null) {
       return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
     }
+    final writer = ref.read(currentWorkspaceViewerProvider);
     final result = await _tripRepository.createTripExpense(
       tripId: tripId,
       scheduleId: scheduleId,
@@ -63,7 +158,8 @@ class ExpensesViewModel
 
     return result.when(
       success: (_) async {
-        await _refreshWorkspace();
+        _invalidateSpending(writer);
+        if (_current(writer)) await _refreshWorkspace();
         return const Result.success(null);
       },
       failure: (e) => Result.failure(e),
@@ -82,6 +178,7 @@ class ExpensesViewModel
       return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
     }
     const uuid = Uuid();
+    final writer = ref.read(currentWorkspaceViewerProvider);
     final repository = ref.read(currencyRepositoryProvider);
     final Result<String, Exception> result =
         plan.isDraft
@@ -119,8 +216,14 @@ class ExpensesViewModel
               ),
             );
     return result.when(
-      success: (_) async {
-        await _refreshAllCurrencyState();
+      success: (id) async {
+        if (!validExpenseId(id)) {
+          return const Result<void, Exception>.failure(
+            ExpenseWriteError.unknown,
+          );
+        }
+        if (!plan.isDraft) _invalidateSpending(writer);
+        if (_current(writer)) await _refreshAllCurrencyState();
         return const Result.success(null);
       },
       failure: Result.failure,
@@ -143,6 +246,7 @@ class ExpensesViewModel
     if (ledger.expenseId != expenseId) {
       return Result.failure(Exception('통화 원장을 확인할 수 없습니다.'));
     }
+    final writer = ref.read(currentWorkspaceViewerProvider);
     final result = await ref
         .read(currencyRepositoryProvider)
         .updateExpenseV2Amounts(
@@ -157,8 +261,14 @@ class ExpensesViewModel
           ),
         );
     return result.when(
-      success: (_) async {
-        await _refreshAllCurrencyState();
+      success: (id) async {
+        if (!validExpenseId(id) || id != expenseId) {
+          return const Result<void, Exception>.failure(
+            ExpenseWriteError.unknown,
+          );
+        }
+        _invalidateSpending(writer);
+        if (_current(writer)) await _refreshAllCurrencyState();
         return const Result.success(null);
       },
       failure: Result.failure,
@@ -194,6 +304,7 @@ class ExpensesViewModel
       );
     }
 
+    final writer = ref.read(currentWorkspaceViewerProvider);
     late Result<void, Exception> result;
     if (currentExpense.visibility == ExpenseVisibility.private &&
         visibility == ExpenseVisibility.trip) {
@@ -201,6 +312,7 @@ class ExpensesViewModel
         expenseId: expenseId,
         visibility: visibility,
       );
+      if (!_current(writer)) return Result.failure(ExpenseWriteError.denied);
       result = await transition.when(
         success: (_) => update(),
         failure: (error) async => Result.failure(error),
@@ -208,6 +320,7 @@ class ExpensesViewModel
     } else {
       result = await update();
       if (currentExpense.visibility != visibility) {
+        if (!_current(writer)) return Result.failure(ExpenseWriteError.denied);
         result = await result.when(
           success:
               (_) => _tripRepository.setExpenseVisibility(
@@ -221,7 +334,8 @@ class ExpensesViewModel
 
     return result.when(
       success: (_) async {
-        await _refreshWorkspace();
+        _invalidateSpending(writer);
+        if (_current(writer)) await _refreshWorkspace();
         return const Result.success(null);
       },
       failure: (e) => Result.failure(e),
@@ -239,6 +353,7 @@ class ExpensesViewModel
       return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
     }
 
+    final writer = ref.read(currentWorkspaceViewerProvider);
     final usesAtomicPublicBatch =
         submission.usage == ExpenseUsage.shared &&
         submission.visibility == ExpenseVisibility.trip;
@@ -275,7 +390,8 @@ class ExpensesViewModel
 
     return result.when(
       success: (_) async {
-        await _refreshWorkspace();
+        _invalidateSpending(writer);
+        if (_current(writer)) await _refreshWorkspace();
         return const Result.success(null);
       },
       failure: Result.failure,
@@ -284,11 +400,13 @@ class ExpensesViewModel
 
   // 3. 경비 삭제
   Future<Result<void, Exception>> deleteExpense(String expenseId) async {
+    final writer = ref.read(currentWorkspaceViewerProvider);
     final result = await _tripRepository.deleteExpense(expenseId);
 
     return result.when(
       success: (_) async {
-        await _refreshWorkspace();
+        _invalidateSpending(writer);
+        if (_current(writer)) await _refreshWorkspace();
         return const Result.success(null);
       },
       failure: (e) => Result.failure(e),
@@ -304,6 +422,7 @@ class ExpensesViewModel
     required List<String> excludedMembers,
     required Map<String, bool> settledSplits,
   }) async {
+    final writer = ref.read(currentWorkspaceViewerProvider);
     final result = await _tripRepository.updateExpenseSplits(
       expenseId: expenseId,
       splitMode: splitMode,
@@ -315,7 +434,8 @@ class ExpensesViewModel
 
     return result.when(
       success: (_) async {
-        await _refreshWorkspace();
+        _invalidateSpending(writer);
+        if (_current(writer)) await _refreshWorkspace();
         return const Result.success(null);
       },
       failure: (e) => Result.failure(e),
@@ -330,6 +450,7 @@ class ExpensesViewModel
     required String memo,
     required String settlementStatus,
   }) async {
+    final writer = ref.read(currentWorkspaceViewerProvider);
     final result = await _tripRepository.updateParticipantSettlement(
       expenseId: expenseId,
       memberId: memberId,
@@ -340,27 +461,17 @@ class ExpensesViewModel
 
     return result.when(
       success: (_) async {
-        await _refreshWorkspace();
+        if (_current(writer)) await _refreshWorkspace();
         return const Result.success(null);
       },
       failure: (e) => Result.failure(e),
     );
   }
 
-  // 6. 다수 경비 일괄 정산 완료 처리
+  // Retired entry point. An expense ID list is not a versioned batch command.
   Future<Result<void, Exception>> settleAllExpenses({
     required List<String> expenseIds,
-  }) async {
-    final result = await _tripRepository.settleExpenses(expenseIds: expenseIds);
-
-    return result.when(
-      success: (_) async {
-        await _refreshWorkspace();
-        return const Result.success(null);
-      },
-      failure: (e) => Result.failure(e),
-    );
-  }
+  }) async => Result.failure(ExpenseWriteError.denied);
 
   Future<void> _refreshWorkspace() async {
     await ref

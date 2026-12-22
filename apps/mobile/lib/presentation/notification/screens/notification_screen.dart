@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/push_notification_helper.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_borders.dart';
@@ -13,16 +16,53 @@ class NotificationScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifications = ref.watch(notificationViewModelProvider);
     final viewModel = ref.read(notificationViewModelProvider.notifier);
+    final viewer = ref.watch(currentWorkspaceViewerProvider);
+    final count = ref.watch(notificationUnreadCountProvider);
     final colors = AppColors.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('알림 센터')),
+      appBar: AppBar(
+        title: const Text('알림 센터'),
+        actions: [
+          if (count > 0) Center(child: Text('미확인 $count')),
+          IconButton(
+            tooltip: '새로고침',
+            onPressed: viewModel.loadNotifications,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        bottom: viewModel.failed
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(48),
+                child: TextButton(
+                  onPressed: viewModel.loadNotifications,
+                  child: const Text('알림을 동기화하지 못했어요. 다시 시도'),
+                ),
+              )
+            : null,
+      ),
       backgroundColor: colors.background,
+      bottomNavigationBar: ValueListenableBuilder(
+        valueListenable: sl<PushNotificationHelper>().status,
+        builder: (context, status, _) => switch (status) {
+          PushStatus.active || PushStatus.idle => const SizedBox.shrink(),
+          PushStatus.unavailable || PushStatus.releaseUnconfirmed => SafeArea(
+            child: TextButton(
+              onPressed: sl<PushNotificationHelper>().registerOnLogin,
+              child: Text(status == PushStatus.releaseUnconfirmed
+                  ? '이 기기의 이전 푸시 해제를 확인할 수 없어요. 다시 확인'
+                  : '기기 알림을 사용할 수 없어요. 다시 확인'),
+            ),
+          ),
+        },
+      ),
       body: RefreshIndicator(
         onRefresh: () => viewModel.loadNotifications(),
         child:
             notifications.isEmpty
-                ? Center(
+                ? viewModel.loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -33,7 +73,7 @@ class NotificationScreen extends ConsumerWidget {
                       ),
                       Gaps.h12,
                       Text(
-                        '새로운 알림이 없습니다.',
+                        viewModel.failed ? '알림을 확인할 수 없습니다.' : '새로운 알림이 없습니다.',
                         style: TextStyle(
                           color: colors.textSecondary,
                           fontSize: 14,
@@ -48,8 +88,10 @@ class NotificationScreen extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final item = notifications[index];
                     return Dismissible(
-                      key: Key(item.id),
-                      direction: DismissDirection.endToStart,
+                      key: ValueKey((viewer, item.id)),
+                      direction: viewModel.busy(item.id)
+                          ? DismissDirection.none
+                          : DismissDirection.endToStart,
                       background: Container(
                         alignment: Alignment.centerRight,
                         padding: EdgeInsets.symmetric(
@@ -64,23 +106,25 @@ class NotificationScreen extends ConsumerWidget {
                           color: Colors.white,
                         ),
                       ),
-                      onDismissed: (_) {
-                        viewModel.deleteNotification(item.id);
+                      confirmDismiss: (_) async {
+                        if (viewer == ref.read(currentWorkspaceViewerProvider)) {
+                          await viewModel.deleteNotification(item.id);
+                        }
+                        // The model owns removal and can restore the row immediately.
+                        return false;
                       },
                       child: GestureDetector(
                         onTap: () {
+                          if (viewer != ref.read(currentWorkspaceViewerProvider)) return;
                           // 1) 읽음 처리
                           if (!item.isRead) {
                             viewModel.markAsRead(item.id);
                           }
 
                           // 2) 딥링크 URL이 있을 경우 이동
-                          if (item.url != null && item.url!.isNotEmpty) {
-                            try {
-                              context.push(item.url!);
-                            } catch (_) {
-                              // 딥링크 이동 실패 시 무시
-                            }
+                          final path = item.url;
+                          if (path != null && path.startsWith('/') && !path.startsWith('//')) {
+                            context.push(path);
                           }
                         },
                         child: Card(
@@ -134,7 +178,7 @@ class NotificationScreen extends ConsumerWidget {
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text(
+                                          Expanded(child: Text(
                                             item.title,
                                             style: AppTextStyles.bodySmall
                                                 .copyWith(
@@ -144,7 +188,7 @@ class NotificationScreen extends ConsumerWidget {
                                                           ? colors.textSecondary
                                                           : colors.textPrimary,
                                                 ),
-                                          ),
+                                          )),
                                           if (!item.isRead)
                                             Container(
                                               width: 6,
@@ -189,37 +233,20 @@ class NotificationScreen extends ConsumerWidget {
     );
   }
 
-  IconData _getNotificationIcon(String type) {
-    switch (type) {
-      case 'schedule':
-        return Icons.calendar_month_outlined;
-      case 'expense':
-        return Icons.account_balance_wallet_outlined;
-      case 'chat':
-        return Icons.chat_bubble_outline;
-      case 'invite':
-        return Icons.person_add_alt_outlined;
-      case 'general':
-      default:
-        return Icons.notifications_none_outlined;
-    }
-  }
+  IconData _getNotificationIcon(String type) => switch (type) {
+    'schedule' => Icons.calendar_month_outlined,
+    'expense' => Icons.account_balance_wallet_outlined,
+    'chat' => Icons.chat_bubble_outline,
+    'invite' => Icons.person_add_alt_outlined,
+    _ => Icons.notifications_none_outlined,
+  };
 
   String _formatDate(String isoString) {
-    try {
-      final date = DateTime.parse(isoString);
-      final now = DateTime.now();
-      final difference = now.difference(date);
-
-      if (difference.inMinutes < 60) {
-        return '${difference.inMinutes}분 전';
-      } else if (difference.inHours < 24) {
-        return '${difference.inHours}시간 전';
-      } else {
-        return '${date.month}월 ${date.day}일';
-      }
-    } catch (_) {
-      return '';
-    }
+    final date = DateTime.tryParse(isoString);
+    if (date == null) return '';
+    final difference = DateTime.now().difference(date);
+    if (difference.inMinutes < 60) return '${difference.inMinutes}분 전';
+    if (difference.inHours < 24) return '${difference.inHours}시간 전';
+    return '${date.month}월 ${date.day}일';
   }
 }

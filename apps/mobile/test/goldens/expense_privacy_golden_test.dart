@@ -1,12 +1,15 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/presentation/expenses/widgets/add_expense_bottom_sheet.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_type_selector.dart';
@@ -15,6 +18,7 @@ import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
 
+import '../presentation/expenses/expense_mutation_fixture.dart';
 import '../support/flutter_sdk.dart';
 
 void main() {
@@ -72,46 +76,90 @@ void main() {
   testWidgets(
     '430x844 schedule sheet shows separate private visibility choice',
     (tester) async {
+      final fixture = await _openSchedule(tester);
       await _pumpGolden(
         tester,
         width: 430,
         height: 844,
-        child: const AddExpenseBottomSheet(
-          schedule: _schedule,
-          workspace: _workspace,
+        child: UncontrolledProviderScope(
+          container: fixture.box,
+          child: AddExpenseBottomSheet(
+            schedule: _schedule,
+            workspace: fixture.access.workspace,
+          ),
         ),
       );
 
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(AddExpenseBottomSheet)),
+      await _selectPrivateSchedule(tester);
+      expect(find.text('A'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        isEmpty,
       );
-      const key = ExpenseFormKey(
-        tripId: 'trip-a',
-        scheduleId: 'schedule-a',
-        surface: 'schedule',
-      );
-      await tester.ensureVisible(find.text('나만 보기'));
-      await tester.tap(find.text('나만 보기'));
-      await tester.pumpAndSettle();
-      var state = container.read(expenseFormViewModelProvider(key));
-      expect(state.visibility, ExpenseVisibility.private);
-      expect(state.usage, ExpenseUsage.shared);
-
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-      state = container.read(expenseFormViewModelProvider(key));
-      expect(state.visibility, ExpenseVisibility.private);
-      expect(state.usage, ExpenseUsage.private);
-
-      expect(find.text('개인 지출 (정산 제외)'), findsOneWidget);
-      await tester.ensureVisible(find.text('나만 보기'));
-      await tester.pumpAndSettle();
+      expect(fixture.writes, isEmpty);
       await expectLater(
         find.byKey(const ValueKey('expense-privacy-review')),
         matchesGoldenFile('expense_privacy/schedule_private_430x844.png'),
       );
     },
   );
+
+  testWidgets('schedule editor submits a private KRW expense', (tester) async {
+    final fixture = await _openSchedule(tester);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: fixture.box,
+        child: MaterialApp(theme: lightTheme, home: const Scaffold()),
+      ),
+    );
+    final closed = AddExpenseBottomSheet.show(
+      context: tester.element(find.byType(Scaffold)),
+      schedule: _schedule,
+      workspace: fixture.access.workspace,
+    );
+    await tester.pumpAndSettle();
+    await _selectPrivateSchedule(tester);
+    await tester.enterText(find.byType(TextField).at(1), '12000');
+    await tester.ensureVisible(find.text('경비 등록'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('경비 등록'));
+    await tester.pumpAndSettle();
+    final (operation, args) = fixture.writes.single;
+    expect(operation, 'save_private_expense');
+    expect(args['p_trip_id'], journey);
+    expect(args['p_schedule_id'], _schedule.id);
+    expect(args['p_original_currency'], 'KRW');
+    expect(args['p_original_amount_minor'], '12000');
+    expect(args['p_fx_to_base'], '1');
+    expect(find.byType(AddExpenseBottomSheet), findsNothing);
+    expect(find.text('경비를 확정했습니다.'), findsOneWidget);
+    await closed;
+  });
+
+  testWidgets('schedule preview remains read-only', (tester) async {
+    await _pumpGolden(
+      tester,
+      width: 430,
+      height: 844,
+      child: AddExpenseBottomSheet(
+        schedule: _schedule.copyWith(
+          tripId: _workspace.trip.id,
+          createdBy: 'viewer-a',
+          localStartDate: _workspace.trip.startDate,
+        ),
+        workspace: _workspace,
+      ),
+    );
+    expect(find.text('읽기 전용'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
+      isFalse,
+    );
+  });
 
   testWidgets('390x844 shopping conversion states creator-owned privacy', (
     tester,
@@ -259,17 +307,86 @@ const _workspace = TripWorkspace(
   shoppingItems: [],
 );
 
-const _schedule = ScheduleItem(
-  id: 'schedule-a',
-  tripId: 'trip-a',
-  title: 'redacted schedule',
-  description: '',
-  startAt: '2026-07-01T10:00:00+09:00',
-  endAt: '2026-07-01T11:00:00+09:00',
-  sortOrder: 0,
-  createdBy: 'viewer-a',
-  status: 'confirmed',
-);
+final _schedule = schedule.copyWith(title: 'redacted schedule');
+
+// Keep the original display names without replacing the access or catalog providers.
+class _ScheduleFixture extends ExpenseFixture {
+  @override
+  Future<http.Response> reply(http.Request req) async {
+    if (req.url.pathSegments.last != 'list_trip_member_displays') {
+      return super.reply(req);
+    }
+    return http.Response(
+      jsonEncode([
+        {'id': writer, 'name': 'A'},
+        {'id': debtor, 'name': 'B'},
+      ]),
+      200,
+      request: req,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  }
+}
+
+Future<ExpenseFixture> _openSchedule(WidgetTester tester) async {
+  final fixture =
+      (await tester.runAsync(() async => _ScheduleFixture()))!
+        ..writerRole = 'editor'
+        ..payerDeparted = true
+        ..deleted = true;
+  await fixture.open();
+  expect(fixture.box.read(expenseBackendProvider), isTrue);
+  expect(fixture.access.editor, isTrue);
+  expect(fixture.access.viewer.userId, writer);
+  expect(fixture.access.read.catalog['KRW']?.active, isTrue);
+  expect(fixture.access.read.catalog['KRW']?.exponent, 0);
+  return fixture;
+}
+
+Future<void> _selectPrivateSchedule(WidgetTester tester) async {
+  final sheet = tester.element(find.byType(AddExpenseBottomSheet));
+  final container = ProviderScope.containerOf(sheet);
+  final key = ExpenseFormKey(
+    tripId: _schedule.tripId,
+    scheduleId: _schedule.id,
+    surface: 'schedule',
+  );
+  final provider = expenseFormViewModelProvider(key);
+  var state = container.read(provider);
+  expect(state.isInitialized, isTrue);
+  expect(state.visibility, ExpenseVisibility.trip);
+  expect(state.usage, ExpenseUsage.shared);
+  expect(state.splitMemberIds, unorderedEquals([writer, debtor]));
+
+  // The shared fixture suggests USD. Select the original KRW through the menu.
+  await tester.tap(find.text('USD'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('KRW').hitTestable());
+  await tester.pumpAndSettle();
+  expect(container.read(provider).currency, 'KRW');
+
+  await tester.ensureVisible(find.text('나만 보기'));
+  await tester.tap(find.text('나만 보기'));
+  await tester.pumpAndSettle();
+  state = container.read(provider);
+  expect(state.visibility, ExpenseVisibility.private);
+  expect(state.usage, ExpenseUsage.shared);
+
+  await tester.tap(find.byType(Switch));
+  await tester.pumpAndSettle();
+  state = container.read(provider);
+  expect(state.visibility, ExpenseVisibility.private);
+  expect(state.usage, ExpenseUsage.private);
+  expect(state.splitMemberIds, isEmpty);
+  expect(state.paidBy, writer);
+  expect(find.text('개인 지출 (정산 제외)'), findsOneWidget);
+  await tester.ensureVisible(find.text('나만 보기'));
+  await tester.pumpAndSettle();
+  final button = tester.widget<FilledButton>(find.byType(FilledButton));
+  expect(button.enabled, isTrue);
+  expect(find.text('경비 등록').hitTestable(), findsOneWidget);
+  expect(find.text('읽기 전용'), findsNothing);
+}
 
 const _shoppingItem = ShoppingItem(
   id: 'shopping-a',

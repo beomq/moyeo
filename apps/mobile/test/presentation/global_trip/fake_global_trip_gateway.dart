@@ -4,7 +4,13 @@ import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 
-class FakeGlobalTripGateway implements GlobalTripGateway {
+class FakeGlobalTripGateway implements DestinationDiscoveryGateway {
+  FakeGlobalTripGateway() {
+    for (final entry in citiesByCountry.entries) {
+      featuredByCountry[entry.key] = List.of(entry.value);
+    }
+  }
+
   final countries = const [
     CountryOption(iso2: 'CH', nameEn: 'Switzerland', defaultCurrency: 'CHF'),
     CountryOption(iso2: 'IT', nameEn: 'Italy', defaultCurrency: 'EUR'),
@@ -15,6 +21,90 @@ class FakeGlobalTripGateway implements GlobalTripGateway {
   };
   final pageTwoByCountry = <String, List<CatalogCity>>{};
   final browseCalls = <BrowseCitiesCall>[];
+  final featuredByCountry = <String, List<CatalogCity>>{};
+  final discoveryCalls =
+      <({String? countryIso2, String? query, List<Object?>? cursor})>[];
+
+  Iterable<CatalogCity> get _catalog =>
+      {
+        for (final source in [
+          citiesByCountry,
+          pageTwoByCountry,
+          featuredByCountry,
+        ])
+          for (final cities in source.values)
+            for (final city in cities) city.cityId: city,
+      }.values;
+
+  @override
+  Future<Result<List<CatalogCity>, Exception>> resolveDestinationIds(
+    Iterable<String> cityIds,
+  ) async {
+    final byId = {for (final city in _catalog) city.cityId: city};
+    return Result.success(
+      cityIds.toSet().map((id) => byId[id]).whereType<CatalogCity>().toList(),
+    );
+  }
+
+  @override
+  Future<Result<DestinationPage, Exception>> discoverDestinations({
+    required String? countryIso2,
+    String? query,
+    List<Object?>? cursor,
+    int limit = 30,
+  }) async {
+    discoveryCalls.add((
+      countryIso2: countryIso2,
+      query: query,
+      cursor: cursor,
+    ));
+    String term(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final key = term(query ?? '');
+    if (limit < 1 || limit > 30 || key.length > 100) {
+      return Result.failure(Exception('invalid_discovery'));
+    }
+    if (key.isEmpty) {
+      if (countryIso2 == null || cursor != null) {
+        return Result.failure(Exception('invalid_featured_scope'));
+      }
+      final rows = featuredByCountry[countryIso2] ?? const <CatalogCity>[];
+      return Result.success(
+        DestinationPage(rows: rows.take(8).take(limit).toList(), next: null),
+      );
+    }
+    final matches =
+        _catalog
+            .where(
+              (city) =>
+                  (countryIso2 == null || city.countryIso2 == countryIso2) &&
+                  [
+                    city.name,
+                    city.nameAscii,
+                  ].any((name) => term(name).contains(key)),
+            )
+            .toList();
+    var start = 0;
+    if (cursor != null) {
+      if (cursor case [
+        final iso,
+        final q,
+        final id,
+      ] when iso == countryIso2 && q == key) {
+        start = matches.indexWhere((city) => city.cityId == id) + 1;
+      }
+      if (start == 0) return Result.failure(Exception('cursor_invalid'));
+    }
+    final rows = matches.skip(start).take(limit).toList();
+    return Result.success(
+      DestinationPage(
+        rows: rows,
+        next:
+            start + rows.length < matches.length
+                ? [countryIso2, key, rows.last.cityId]
+                : null,
+      ),
+    );
+  }
 
   int createCalls = 0;
   String? createdCurrency;

@@ -5,6 +5,41 @@ import 'package:moyeo/presentation/profile/viewmodels/account_deletion_controlle
 import 'package:moyeo/presentation/profile/widgets/account_deletion_section.dart';
 
 void main() {
+  for (final dispose in [false, true]) {
+    testWidgets('confirmation ignores ${dispose ? 'disposed section' : 'cancel'}', (tester) async {
+      final visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+      var calls = 0;
+      await tester.pumpWidget(MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(body: ValueListenableBuilder<bool>(
+          valueListenable: visible,
+          builder: (_, show, _) => show
+              ? AccountDeletionSection(
+                  state: const AccountDeletionState(),
+                  onRequestDeletion: () async => calls++,
+                  onRetry: _Harness._noop,
+                  onReauthenticate: _Harness._noop,
+                )
+              : const SizedBox.shrink(),
+        )),
+      ));
+      await tester.tap(find.text('개인정보 및 계정'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('회원 탈퇴'));
+      await tester.pumpAndSettle();
+      expect(find.text('계정을 삭제할까요?'), findsOneWidget);
+      if (dispose) {
+        visible.value = false;
+        await tester.pump();
+        expect(find.byType(AccountDeletionSection), findsNothing);
+      }
+      await tester.tap(find.text(dispose ? '계정 삭제' : '취소'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(calls, 0);
+    });
+  }
   testWidgets(
     'account deletion stays collapsed until the user opens the section',
     (tester) async {

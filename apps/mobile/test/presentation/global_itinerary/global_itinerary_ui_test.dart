@@ -18,7 +18,11 @@ import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_sea
 import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/golden_fonts.dart';
+
 void main() {
+  setUpAll(loadGoldenFonts);
+
   testWidgets('renders undated, all-day, and one cross-stop movement once', (
     tester,
   ) async {
@@ -64,10 +68,8 @@ void main() {
     expect(find.text('모든 종류'), findsOneWidget);
   });
 
-  testWidgets('renders global itinerary at 320, 390 dark, and 430 widths', (
-    tester,
-  ) async {
-    final gateway = _gateway(
+  GlobalItineraryGateway goldenGateway() {
+    return _gateway(
       stops: [_stop('zurich', 0, '취리히'), _stop('milan', 1, '밀라노')],
       schedules: [
         _schedule(
@@ -87,15 +89,18 @@ void main() {
         _schedule(id: 'undated', title: '날짜 미정 후보', status: 'wishlist'),
       ],
     );
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    tester.view.devicePixelRatio = 1;
+  }
 
-    for (final variant in const [
-      (320.0, Brightness.light, '320_light'),
-      (390.0, Brightness.dark, '390_dark'),
-      (430.0, Brightness.light, '430_light'),
-    ]) {
+  for (final variant in const [
+    (320.0, Brightness.light, '320_light'),
+    (390.0, Brightness.dark, '390_dark'),
+    (430.0, Brightness.light, '430_light'),
+  ]) {
+    testWidgets('renders global itinerary at ${variant.$3}', (tester) async {
+      final gateway = goldenGateway();
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(variant.$1, 844);
       await tester.pumpWidget(
         ProviderScope(
@@ -115,13 +120,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('두오모와 오래 걷는 일정 이름'), findsOneWidget);
+      expect(find.text('날짜 미정 후보'), findsOneWidget);
+      expect(find.byIcon(Icons.search), findsOneWidget);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(GlobalItineraryScreen),
         matchesGoldenFile('goldens/global_itinerary_${variant.$3}.png'),
       );
-    }
-  });
+    });
+  }
 
   testWidgets(
     'context editor preserves an undated schedule without an instant',

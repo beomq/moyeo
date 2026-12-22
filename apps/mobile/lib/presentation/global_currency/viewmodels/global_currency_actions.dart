@@ -4,7 +4,12 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/global_currency_requests.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/providers/settlement_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
 import 'package:moyeo/data/providers/currency_provider.dart';
+import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class GlobalCurrencyActionState {
@@ -70,6 +75,12 @@ class GlobalCurrencyActions
   }
 
   void beginFinalizeDraft(ExpenseCurrencyDraft draft, String baseCurrency) {
+    if (_disposed || state.isSaving) return;
+    // The panel reads the notifier before pushing the route. Bridge that
+    // gap only until the dialog starts watching (or the host unsubscribes).
+    final selection = ref.keepAlive();
+    ref.onAddListener(selection.close);
+    ref.onCancel(selection.close);
     state = state.copyWith(
       draftToFinalize: draft,
       finalizeRateText: draft.originalCurrency == baseCurrency ? '1' : '',
@@ -78,6 +89,7 @@ class GlobalCurrencyActions
   }
 
   void setFinalizeRate(String value) {
+    if (_disposed || state.isSaving || state.draftToFinalize == null) return;
     state = state.copyWith(finalizeRateText: value, message: null);
   }
 
@@ -123,12 +135,64 @@ class GlobalCurrencyActions
     required List<CurrencyCatalogEntry> catalog,
     required String baseCurrency,
   }) async {
+    if (_disposed) return _accountChanged();
+    if (state.isSaving) return Result.failure(Exception('이미 확정 중입니다.'));
     final draft = state.draftToFinalize;
     if (draft == null) {
       return Result.failure(Exception('확정할 환율 초안을 다시 선택해 주세요.'));
     }
     final viewer = ref.read(currentWorkspaceViewerProvider);
-    if (viewer == null) return _accountChanged();
+    if (viewer == null ||
+        viewer.userId != draft.createdBy ||
+        draft.tripId != arg) {
+      return _accountChanged();
+    }
+    // A dialog may outlive the subscription that supplied its draft.
+    final status = ref.read(workspaceReadStatusProvider(arg));
+    if (ref.read(expenseBackendProvider) ||
+        status.loaded.isNotEmpty ||
+        status.failed.isNotEmpty) {
+      final read = ref.read(settlementProvider(arg)).asData?.value;
+      final member = ref
+          .read(currentUserTripWorkspaceProvider(arg))
+          .whenOrNull(
+            success:
+                (w) =>
+                    w.members.where((m) => m.id == viewer.userId).firstOrNull,
+          );
+      final current = read?.drafts.where((d) => d.id == draft.id).firstOrNull;
+      if (read == null ||
+          !read.current ||
+          !status.canWrite(WorkspaceSection.members) ||
+          member?.status != 'accepted' ||
+          !const {'owner', 'editor'}.contains(member?.role) ||
+          current == null ||
+          current.createdBy != viewer.userId ||
+          current.updatedAt != draft.updatedAt ||
+          current.idempotencyKey != draft.idempotencyKey ||
+          current.originalAmountMinor != draft.originalAmountMinor ||
+          current.originalCurrency != draft.originalCurrency ||
+          read.snapshot.baseCurrency != baseCurrency ||
+          ![baseCurrency, draft.originalCurrency].every(
+            (code) => catalog.any(
+              (c) =>
+                  c.active &&
+                  c.code == code &&
+                  c.exponent == read.catalog[code]?.exponent,
+            ),
+          )) {
+        return Result.failure(ExpenseWriteError.stale);
+      }
+    }
+    if (draft.participantIds.isEmpty ||
+        draft.participantIds.toSet().length != draft.participantIds.length ||
+        (draft.originalCurrency != baseCurrency &&
+            !RegExp(
+              r'^\d{1,18}(\.\d{1,12})?$',
+            ).hasMatch(state.finalizeRateText.trim()))) {
+      return Result.failure(Exception('수혜자와 환율을 확인해 주세요.'));
+    }
+    final lease = ref.keepAlive();
     state = state.copyWith(isSaving: true, message: null);
     try {
       final originalExponent = _exponent(catalog, draft.originalCurrency);
@@ -158,10 +222,33 @@ class GlobalCurrencyActions
             ),
           );
       if (!_viewerMatches(viewer)) return _accountChanged();
-      return result.when(
+      return await result.when(
         success: (value) async {
-          await refresh();
+          if (!validExpenseId(value) || value == draft.id) {
+            return Result<String, Exception>.failure(ExpenseWriteError.unknown);
+          }
+          ref.invalidate(myPageStatsProvider);
           state = state.copyWith(draftToFinalize: null, finalizeRateText: '');
+          if (ref.read(workspaceReadStatusProvider(arg)).loaded.isEmpty) {
+            ref.invalidate(tripCurrencyRevisionProvider(arg));
+            return Result<String, Exception>.success(value);
+          }
+          var failed = false;
+          try {
+            final result = await ref
+                .read(currentUserTripWorkspaceProvider(arg).notifier)
+                .refreshSections(expenseSection, afterWrite: true);
+            failed = result is Failure;
+          } on Exception {
+            failed = true;
+          }
+          if (!_viewerMatches(viewer)) return _accountChanged<String>();
+          if (failed ||
+              ref
+                  .read(workspaceReadStatusProvider(arg))
+                  .savedButRefreshFailed) {
+            state = state.copyWith(message: '초안 확정 후 동기화 실패');
+          }
           return Result.success(value);
         },
         failure: (error) => Result.failure(error),
@@ -170,6 +257,7 @@ class GlobalCurrencyActions
       return Result.failure(error);
     } finally {
       if (_viewerMatches(viewer)) state = state.copyWith(isSaving: false);
+      lease.close();
     }
   }
 
@@ -258,6 +346,17 @@ class GlobalCurrencyActions
       // A true apply response is the commit boundary. Viewer/input changes or
       // refresh failures after this point must never be reported as though the
       // database mutation was cancelled.
+      // T8 metadata commits invalidate spending, not the caller a second time.
+      if (_viewerMatches(viewer) &&
+          (ref.read(workspaceReadStatusProvider(arg)).loaded.isEmpty ||
+              !_operationMatches(
+                viewer,
+                revision,
+                newBaseCurrency,
+                rateTexts,
+              ))) {
+        ref.invalidate(myPageStatsProvider);
+      }
       var refreshSucceeded = true;
       if (_operationMatches(viewer, revision, newBaseCurrency, rateTexts)) {
         try {
@@ -293,6 +392,16 @@ class GlobalCurrencyActions
   }
 
   Future<void> refresh() async {
+    if (ref.read(workspaceReadStatusProvider(arg)).loaded.isNotEmpty) {
+      final result = await ref
+          .read(currentUserTripWorkspaceProvider(arg).notifier)
+          .refreshSections({
+            WorkspaceSection.metadata,
+            WorkspaceSection.expenses,
+          }, afterWrite: true);
+      if (result is Failure) throw Exception('변경된 통화 정보를 다시 불러와 주세요.');
+      return;
+    }
     retryCurrencyData();
     await ref
         .read(currentUserTripWorkspaceProvider(arg).notifier)
@@ -300,6 +409,7 @@ class GlobalCurrencyActions
   }
 
   bool _viewerMatches(WorkspaceViewerIdentity expected) {
+    if (_disposed) return false;
     final current = ref.read(currentWorkspaceViewerProvider);
     return current?.userId == expected.userId &&
         current?.generation == expected.generation;

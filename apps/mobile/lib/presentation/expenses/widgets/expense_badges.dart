@@ -2,13 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/models/settlement_snapshot.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 
+bool isLocalExpenseExcluded(Expense expense) =>
+    expense.isDeposit ||
+    expense.visibility == ExpenseVisibility.private ||
+    ExpenseUsageX.fromPaymentType(expense.paymentType) != ExpenseUsage.shared;
+
+String expenseSettlementLabel(SettlementExpenseRow row) {
+  if (!row.isShared) return '정산 제외';
+  if (row.reasons.length == 1 && row.reasons.single == 'ambiguous_status') {
+    return '기존 마감 확인 필요';
+  }
+  if (row.reasons.isNotEmpty) return '정산 확인 필요';
+  return switch (row.settlementKind) {
+    SettlementKind.open => row.waiting ? '새 지출 대기' : '정산 전',
+    SettlementKind.direct => '직접 수납 완료',
+    SettlementKind.batch when row.legacyClosed => '기존 마감 유지 · 직접 수납 아님',
+    SettlementKind.batch when row.batchId != null =>
+      row.expense.settlementStatus == 'settled' ? '묶음 마감' : '묶음 정산',
+    SettlementKind.batch => '마감 근거 확인 필요',
+    SettlementKind.notRequired => '이체 불필요',
+    SettlementKind.review => '정산 확인 필요',
+  };
+}
+
 class ExpenseBadges extends StatelessWidget {
-  const ExpenseBadges({super.key, required this.expense, this.compact = true});
+  const ExpenseBadges({
+    super.key,
+    required this.expense,
+    this.compact = true,
+    this.row,
+  });
 
   final Expense expense;
   final bool compact;
+  final SettlementExpenseRow? row;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +46,7 @@ class ExpenseBadges extends StatelessWidget {
       spacing: AppSpacing.s6,
       runSpacing: AppSpacing.s4,
       children: [
-        ExpenseUsageBadge(expense: expense, compact: compact),
+        ExpenseUsageBadge(expense: expense, compact: compact, row: row),
         ExpenseVisibilityBadge(expense: expense, compact: compact),
       ],
     );
@@ -28,19 +58,28 @@ class ExpenseUsageBadge extends StatelessWidget {
     super.key,
     required this.expense,
     this.compact = true,
+    this.row,
   });
 
   final Expense expense;
   final bool compact;
+  final SettlementExpenseRow? row;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final usage = ExpenseUsageX.fromPaymentType(expense.paymentType);
-    final isExcluded = usage != ExpenseUsage.shared;
+    final isExcluded =
+        row != null ? !row!.isShared : isLocalExpenseExcluded(expense);
+    final label =
+        expense.isDeposit
+            ? '공금 입금 (정산 제외)'
+            : isExcluded && usage == ExpenseUsage.shared
+            ? '개인 지출 (정산 제외)'
+            : usage.label;
     return _ExpenseBadge(
       icon: isExcluded ? Icons.remove_circle_outline : Icons.group_outlined,
-      label: usage.label,
+      label: label,
       foreground: isExcluded ? colors.warning : colors.primary,
       background: isExcluded ? colors.warningLight : colors.primaryLight,
       compact: compact,

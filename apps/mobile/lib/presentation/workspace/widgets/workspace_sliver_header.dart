@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,16 +8,27 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
-import 'package:moyeo/core/util/storage_url.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_cover_cache.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_text_extent.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
-import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 
 /// 헤더 블러를 제거하는 스크롤 비율 임계값.
 /// 이 값 이상 접히면 BackdropFilter 블러를 끄고 정적 그라데이션만 유지한다.
 const double kHeaderBlurCollapseThreshold = 0.6;
+
+/// 상단 버튼 줄의 위 여백, 버튼 하나의 최소 높이(뒤로가기는 한 변), 탭바 칸의
+/// 최소 높이. 글자가 커지면 실제 높이는 내용에 맞춰 이 값에서 늘어난다.
+const double _headerActionTop = AppSpacing.s8;
+const double _headerActionHeight = 48.0;
+const double _headerTabBarHeight = 48.0;
+
+const String _memberActionLabel = '멤버 권한 관리';
+const String _manageActionLabel = '여행 관리';
+const String _leaveActionLabel = '여행 나가기';
 
 class WorkspaceSliverHeader extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -77,6 +89,18 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
   @override
   Widget build(BuildContext context) {
     final viewer = ref.watch(currentWorkspaceViewerProvider);
+    final tripId = widget.workspace.trip.id;
+    ref.listen(workspaceReadStatusProvider(tripId), (previous, next) {
+      if (!next.savedButRefreshFailed || viewer == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('저장은 완료되었지만 새 정보를 불러오지 못했습니다.'),
+        action: SnackBarAction(label: '다시 조회', onPressed: () {
+          if (mounted && ref.read(currentWorkspaceViewerProvider) == viewer) {
+            ref.read(currentUserTripWorkspaceProvider(tripId).notifier).retryFailedReads();
+          }
+        }),
+      ));
+    });
     final currentUserId = ref.watch(currentUserProvider)?.id;
     final isIdentityResolved = viewer != null && viewer.userId == currentUserId;
     final canManageTrip =
@@ -90,10 +114,72 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         final metrics = AdaptiveLayout.fromWidth(constraints.crossAxisExtent);
+        final trip = widget.workspace.trip;
+        final String tripDates = '${trip.startDate} — ${trip.endDate}';
+        final double horizontalInset =
+            metrics.isCompact ? AppSpacing.s20 : metrics.horizontalPadding;
+
+        // 헤더의 높이는 고정값이 아니라 지금 글자 배율로 잰 내용에서 나온다.
+        // 글자가 커지면 탭바·버튼 줄·정보 블록이 차지하는 만큼 헤더가 자라고,
+        // 기본 배율에서는 디자인 높이(220/240)가 그대로 남는다.
+        final double tabBarHeight = math.max(
+          _headerTabBarHeight,
+          WorkspaceTabBar.heightFor(context, metrics.width),
+        );
+        final List<Size> labelledActions = [
+          if (isIdentityResolved)
+            for (final label in [
+              _memberActionLabel,
+              canManageTrip ? _manageActionLabel : _leaveActionLabel,
+            ])
+              _HeaderActionButton.labelledSize(context, label),
+        ];
+        final double actionHeight = labelledActions.fold(
+          _headerActionHeight,
+          (height, action) => math.max(height, action.height),
+        );
+        // 라벨 버튼이 뒤로가기 옆 한 줄에 다 들어가지 않으면 줄이거나 자르지
+        // 않고 세로로 쌓는다.
+        final bool stackActions =
+            labelledActions.fold(
+              _headerActionHeight,
+              (width, action) => width + AppSpacing.s4 + action.width,
+            ) >
+            metrics.width - 2 * horizontalInset;
+        final int actionRows = stackActions ? labelledActions.length : 1;
+        final double toolbarHeight =
+            _headerActionTop +
+            actionRows * actionHeight +
+            (actionRows - 1) * AppSpacing.s4;
+
+        final double contentBottom =
+            tabBarHeight +
+            (metrics.isCompact
+                ? AppSpacing.s4
+                : AppSpacing.s32 + AppSpacing.s8);
+        // 좁은 화면은 상단 버튼 줄과 D-Day 배지가 같은 폭을 다투므로, 정보
+        // 블록을 버튼 줄 아래 칸에 걸어 배지가 버튼과 겹치지 않게 한다.
+        final double infoTop =
+            metrics.isCompact
+                ? toolbarHeight + AppSpacing.s8
+                : _headerActionTop;
+        final double expandedHeight = math.max(
+          metrics.isCompact ? 220.0 : 240.0,
+          infoTop +
+              _TripInfoBlock.heightOf(
+                context,
+                status: widget.dDayText,
+                title: trip.title,
+                dates: tripDates,
+              ) +
+              contentBottom,
+        );
+        final double? compactInfoHeight =
+            metrics.isCompact ? expandedHeight - contentBottom - infoTop : null;
+
         return ValueListenableBuilder<double>(
           valueListenable: _scrollNotifier,
           builder: (context, scrollOffset, child) {
-            final trip = widget.workspace.trip;
             final colors = AppColors.of(context);
             String coverUrl = "";
             String coverRef = "";
@@ -106,10 +192,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                   if (path.startsWith('/api/places/photo')) {
                     // 서명이 필요한 Google Places 사진: PlacePhotoImage가 교환한다.
                     coverRef = path;
-                  } else if (path.startsWith('/api')) {
-                    coverUrl = path;
                   } else {
-                    coverUrl = toPublicStorageUrl(path);
+                    coverUrl = path;
                   }
                 }
               }
@@ -117,18 +201,17 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
 
             final String country = descMap['country'] ?? '';
             final String city = descMap['city'] ?? '';
+            // 상태를 알 수 없으면 배지와 구분점을 함께 뺀다.
+            final String statusSuffix =
+                widget.dDayText.isEmpty ? '' : ' • ${widget.dDayText}';
 
             final double statusBarHeight = MediaQuery.of(context).padding.top;
-            final double expandedHeight = metrics.isCompact ? 220.0 : 240.0;
-            final double horizontalInset =
-                metrics.isCompact ? AppSpacing.s20 : metrics.horizontalPadding;
-            final double contentBottom = metrics.isCompact ? 80.0 : 88.0;
             final double collapsedTitleInset = metrics.isCompact ? 64.0 : 96.0;
             final double collapsedTitleRightInset =
                 isIdentityResolved ? 272.0 : collapsedTitleInset;
 
             // 스크롤 오프셋을 기반으로 비율을 직접 도출합니다.
-            final double collapseDistance = expandedHeight - kToolbarHeight;
+            final double collapseDistance = expandedHeight - toolbarHeight;
             final double scrollRatio = (scrollOffset / collapseDistance).clamp(
               0.0,
               1.0,
@@ -148,6 +231,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
             return SliverAppBar(
               pinned: true,
               expandedHeight: expandedHeight,
+              toolbarHeight: toolbarHeight,
               elevation: 0.0,
               backgroundColor: Colors.transparent,
               automaticallyImplyLeading: false,
@@ -193,7 +277,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                   else if (coverUrl.isNotEmpty)
                     Opacity(
                       opacity: imageOpacity,
-                      child: AppNetworkImage(
+                      child: TripCoverImage(
+                        tripId: trip.id,
                         imageUrl: coverUrl,
                         width: metrics.width,
                         height: expandedHeight,
@@ -263,86 +348,24 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                     bottom: contentBottom,
                     left: horizontalInset,
                     right: horizontalInset,
+                    height: compactInfoHeight,
                     child: Opacity(
                       opacity: (1.0 - (scrollRatio / 0.35)).clamp(0.0, 1.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // D-Day 배지
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: AppSpacing.s24 * 2,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s10,
-                                vertical: AppSpacing.s4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                widget.dDayText,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Gaps.h10,
-                          Text(
-                            trip.title,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: -0.5,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black38,
-                                  offset: Offset(0, 1),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Gaps.h6,
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.calendar_today_outlined,
-                                size: 12,
-                                color: Colors.white70,
-                              ),
-                              Gaps.w6,
-                              Expanded(
-                                child: Text(
-                                  '${trip.startDate} — ${trip.endDate}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                      child: _TripInfoBlock(
+                        status: widget.dDayText,
+                        title: trip.title,
+                        dates: tripDates,
                       ),
                     ),
                   ),
                   // 상단 컨트롤 바 영역: 뒤로가기 및 우측 설정/권한/수정 버튼들 배치 (Y축 상태바 아래에 정밀 정렬)
                   Positioned(
-                    top: actualStatusBarHeight + 8,
+                    top: actualStatusBarHeight + _headerActionTop,
                     left: horizontalInset,
                     right: horizontalInset,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _HeaderActionButton(
                           label: '뒤로가기',
@@ -353,12 +376,21 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerRight,
-                            child: Row(
+                            child: Flex(
+                              direction:
+                                  stackActions
+                                      ? Axis.vertical
+                                      : Axis.horizontal,
                               mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment:
+                                  stackActions
+                                      ? CrossAxisAlignment.end
+                                      : CrossAxisAlignment.center,
+                              spacing: AppSpacing.s4,
                               children: [
                                 if (isIdentityResolved) ...[
                                   _HeaderActionButton(
-                                    label: '멤버 권한 관리',
+                                    label: _memberActionLabel,
                                     icon: Icons.manage_accounts_outlined,
                                     onPressed:
                                         () => Navigator.push(
@@ -376,10 +408,9 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                                           ),
                                         ),
                                   ),
-                                  Gaps.w4,
                                   if (canManageTrip)
                                     _HeaderActionButton(
-                                      label: '여행 관리',
+                                      label: _manageActionLabel,
                                       icon: Icons.edit_outlined,
                                       onPressed:
                                           () => showWorkspaceSettingsDialog(
@@ -391,7 +422,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                                     )
                                   else
                                     _HeaderActionButton(
-                                      label: '여행 나가기',
+                                      label: _leaveActionLabel,
                                       icon: Icons.exit_to_app,
                                       isDestructive: true,
                                       onPressed:
@@ -424,7 +455,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                             // 1층: 소형 메타 텍스트 (위치 정보 또는 일정 정보 + D-day)
                             if (city.isNotEmpty || country.isNotEmpty)
                               Text(
-                                '${city.isNotEmpty ? city : country} • ${widget.dDayText}',
+                                '${city.isNotEmpty ? city : country}$statusSuffix',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -435,7 +466,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                               )
                             else
                               Text(
-                                '${trip.startDate} — ${trip.endDate} • ${widget.dDayText}',
+                                '${trip.startDate} — ${trip.endDate}$statusSuffix',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -494,7 +525,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 ],
               ),
               bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(48.0),
+                preferredSize: Size.fromHeight(tabBarHeight),
                 child: Container(
                   color: colors.background, // 탭바 배경을 단색으로 채워줌
                   child: WorkspaceTabBar(
@@ -507,6 +538,104 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           },
         );
       },
+    );
+  }
+}
+
+/// 헤더 정보 블록(D-Day 배지·제목·날짜). 화면 글자 배율 그대로 제 높이로
+/// 그리며, 헤더가 그만큼 자리를 잡도록 [heightOf]가 같은 높이를 알려 준다.
+class _TripInfoBlock extends StatelessWidget {
+  const _TripInfoBlock({
+    required this.status,
+    required this.title,
+    required this.dates,
+  });
+
+  /// 비어 있으면 배지를 그리지 않는다.
+  final String status;
+  final String title;
+  final String dates;
+
+  static const TextStyle _statusStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle _titleStyle = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    color: Colors.white,
+    letterSpacing: -0.5,
+    shadows: [
+      Shadow(color: Colors.black38, offset: Offset(0, 1), blurRadius: 4),
+    ],
+  );
+  static const TextStyle _datesStyle = TextStyle(
+    fontSize: 12,
+    color: Colors.white,
+  );
+  static const double _calendarSize = 12;
+
+  static double heightOf(
+    BuildContext context, {
+    required String status,
+    required String title,
+    required String dates,
+  }) {
+    double line(String text, TextStyle style) =>
+        textExtent(context, text, style).height;
+    return (status.isEmpty
+            ? 0.0
+            : 2 * AppSpacing.s4 + line(status, _statusStyle) + AppSpacing.s10) +
+        line(title, _titleStyle) +
+        AppSpacing.s6 +
+        math.max(_calendarSize, line(dates, _datesStyle));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // D-Day 배지
+        if (status.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.s24 * 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s10,
+                vertical: AppSpacing.s4,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(status, style: _statusStyle),
+            ),
+          ),
+          Gaps.h10,
+        ],
+        Text(title, style: _titleStyle, overflow: TextOverflow.ellipsis),
+        Gaps.h6,
+        Row(
+          children: [
+            const Icon(
+              Icons.calendar_today_outlined,
+              size: _calendarSize,
+              color: Colors.white70,
+            ),
+            Gaps.w6,
+            Expanded(
+              child: Text(
+                dates,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _datesStyle,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -525,6 +654,27 @@ class _HeaderActionButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool isDestructive;
   final bool showLabel;
+
+  static const TextStyle _labelStyle = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+  );
+  static const double _iconSize = 16;
+
+  /// 라벨 버튼이 차지하는 크기. 버튼 글자는 테마의 labelLarge를 물려받는다.
+  /// 아이콘과 글자 사이는 글자가 커지면 좁아지므로(8→4) 폭은 가장 넓은 경우로
+  /// 센다.
+  static Size labelledSize(BuildContext context, String label) {
+    final text = textExtent(
+      context,
+      label,
+      Theme.of(context).textTheme.labelLarge!.merge(_labelStyle),
+    );
+    return Size(
+      2 * AppSpacing.s10 + _iconSize + AppSpacing.s8 + text.width,
+      math.max(_headerActionHeight, text.height),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -553,19 +703,12 @@ class _HeaderActionButton extends StatelessWidget {
                     ),
                     shape: const StadiumBorder(),
                   ),
-                  icon: Icon(icon, size: 16),
-                  label: Text(
-                    label,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  icon: Icon(icon, size: _iconSize),
+                  label: Text(label, maxLines: 1, style: _labelStyle),
                 )
                 : SizedBox(
-                  width: 48,
-                  height: 48,
+                  width: _headerActionHeight,
+                  height: _headerActionHeight,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: backgroundColor,

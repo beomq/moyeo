@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +7,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_screen.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
@@ -25,7 +24,7 @@ void main() {
     (tester) async {
       _SettingsWorkspaceController.savedStartDate = null;
       _SettingsWorkspaceController.savedEndDate = null;
-      _SettingsWorkspaceController.savedBaseCurrency = null;
+      _SettingsWorkspaceController.savedCover = null;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -100,7 +99,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_SettingsWorkspaceController.savedStartDate, '2026-09-02');
       expect(_SettingsWorkspaceController.savedEndDate, '2026-09-10');
-      expect(_SettingsWorkspaceController.savedBaseCurrency, 'CHF');
+      expect(_SettingsWorkspaceController.savedCover, isA<KeepTripCover>());
     },
   );
 
@@ -315,27 +314,20 @@ class _DeleteWorkspaceController extends CurrentUserTripWorkspaceViewModel {
 class _SettingsWorkspaceController extends CurrentUserTripWorkspaceViewModel {
   static String? savedStartDate;
   static String? savedEndDate;
-  static String? savedBaseCurrency;
+  static TripCoverEdit? savedCover;
 
   @override
   TripWorkspaceState build(String tripId) =>
       const TripWorkspaceState.success(_workspace);
 
   @override
-  Future<Result<void, Exception>> updateTrip({
-    required String title,
-    required String startDate,
-    required String endDate,
-    required String baseCurrency,
-    required String country,
-    required String city,
-    required String? existingCoverPath,
-    required File? pickedImageFile,
-    required bool isImageDeleted,
-  }) async {
-    savedStartDate = startDate;
-    savedEndDate = endDate;
-    savedBaseCurrency = baseCurrency;
+  Future<Result<void, Exception>> patchTripMetadata(
+    TripMetadataPatch patch,
+  ) async {
+    final details = patch as TripDetailsPatch;
+    savedStartDate = details.startDate;
+    savedEndDate = details.endDate;
+    savedCover = details.cover;
     return const Result.success(null);
   }
 }

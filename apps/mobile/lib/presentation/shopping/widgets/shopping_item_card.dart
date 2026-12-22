@@ -5,16 +5,18 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
-import '../../../../core/util/currency_util.dart';
+import '../../../../data/repositories/shopping_purchase_repository.dart';
 
 class ShoppingItemCard extends StatelessWidget {
   final ShoppingItem item;
+  final ShoppingPrices? prices;
   final VoidCallback onTap;
   final VoidCallback onPurchasedToggle;
 
   ShoppingItemCard({
     super.key,
     required this.item,
+    this.prices,
     required this.onTap,
     required this.onPurchasedToggle,
   });
@@ -164,16 +166,16 @@ class ShoppingItemCard extends StatelessWidget {
                               ),
                             ],
                             Gaps.h6,
-                            if (item.targetPrice != null)
+                          if (item.hasTarget)
                               Text(
-                                '예상가 약 ${CurrencyUtil.formatAmount(item.targetPrice!, item.currency)}대',
+                              '예상가: ${prices?.target ?? '—'} ${item.currency}',
                                 style: AppTextStyles.caption.copyWith(
                                   color: colors.textSecondary,
                                 ),
                               ),
-                            if (item.isPurchased && item.actualPrice != null)
+                          if (item.isPurchased && item.hasActual)
                               Text(
-                                '구매가: ${CurrencyUtil.formatAmount(item.actualPrice!, item.currency)}',
+                              '구매가: ${prices?.actual ?? '—'} ${item.currency}',
                                 style: AppTextStyles.caption.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colors.primary,

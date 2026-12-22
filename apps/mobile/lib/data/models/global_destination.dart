@@ -2,6 +2,45 @@ import 'package:flutter/foundation.dart';
 import 'package:moyeo/core/util/country_name.dart';
 
 @immutable
+final class DestinationPage {
+  const DestinationPage({required this.rows, required this.next});
+
+  final List<CatalogCity> rows;
+  final List<Object?>? next;
+}
+
+extension DestinationCountries on List<CountryOption> {
+  String? initialCountryIso2(String? lastSelected) {
+    final available =
+        map(
+          (c) => c.iso2.toUpperCase(),
+        ).where((iso) => RegExp(r'^[A-Z]{2}$').hasMatch(iso)).toSet();
+    final last = lastSelected?.toUpperCase();
+    if (available.contains(last)) return last;
+    return available.contains('KR') ? 'KR' : available.firstOrNull;
+  }
+
+  ({String? countryIso2, String? query}) destinationSearch(String input) {
+    final words = input.trim().split(RegExp(r'\s+'));
+    for (var end = words.length; end > 0; end--) {
+      final prefix = words.take(end).join(' ').toLowerCase();
+      for (final country in this) {
+        if (country.iso2.toLowerCase() == prefix ||
+            country.nameEn.toLowerCase() == prefix ||
+            country.displayName.toLowerCase() == prefix ||
+            (country.iso2 == 'KR' && prefix == '한국')) {
+          return (
+            countryIso2: country.iso2,
+            query: end == words.length ? null : words.skip(end).join(' '),
+          );
+        }
+      }
+    }
+    return (countryIso2: null, query: input.trim());
+  }
+}
+
+@immutable
 final class CountryOption {
   const CountryOption({
     required this.iso2,

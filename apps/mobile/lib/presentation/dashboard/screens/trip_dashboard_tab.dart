@@ -4,6 +4,9 @@ import '../../../../core/layout/adaptive_layout.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
+import '../../../../data/providers/auth_provider.dart';
+import '../../../../data/repositories/trip_repository.dart';
+import '../../profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -28,6 +31,7 @@ class TripDashboardTab extends ConsumerStatefulWidget {
 }
 
 class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
+  Future<void>? _refreshing;
   @override
   void initState() {
     super.initState();
@@ -37,13 +41,18 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
   @override
   void didUpdateWidget(covariant TripDashboardTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.workspace != widget.workspace) {
+    final old = oldWidget.workspace.trip;
+    final trip = widget.workspace.trip;
+    if (_refreshing == null && (old.id != trip.id ||
+        old.startDate != trip.startDate || old.endDate != trip.endDate)) {
       _triggerInit();
     }
   }
 
   void _triggerInit() {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
     Future.microtask(() {
+      if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
       ref
           .read(
             tripDashboardViewModelProvider(widget.workspace.trip.id).notifier,
@@ -52,8 +61,30 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     });
   }
 
+  Future<void> _reload() async {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    final id = widget.workspace.trip.id;
+    final vm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
+    final result = await vm.refreshSections({
+      WorkspaceSection.metadata, WorkspaceSection.members, WorkspaceSection.places,
+      WorkspaceSection.schedules, WorkspaceSection.votes,
+    });
+    if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
+    final workspace = result.when(success: (w) => w, failure: (_) => widget.workspace);
+    await ref.read(tripDashboardViewModelProvider(id).notifier).refresh(workspace);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final id = widget.workspace.trip.id;
+    final viewer = ref.watch(currentWorkspaceViewerProvider);
+    ref.listen(profileViewModelProvider.select((state) =>
+        state.whenOrNull(success: (p) => p.id == viewer?.userId ? p.baseCurrency : null)),
+        (_, base) {
+      if (base != null) {
+        ref.read(tripDashboardViewModelProvider(id).notifier).profileCurrencyChanged(base);
+      }
+    });
     final dashboardState = ref.watch(
       tripDashboardViewModelProvider(widget.workspace.trip.id),
     );
@@ -62,19 +93,16 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     return Scaffold(
       backgroundColor: colors.background,
       body: RefreshIndicator(
-        onRefresh: () async {
-          await ref
-              .read(
-                currentUserTripWorkspaceProvider(
-                  widget.workspace.trip.id,
-                ).notifier,
-              )
-              .loadWorkspace(widget.workspace.trip.id);
-          _triggerInit();
-        },
+        onRefresh: () => _refreshing ??=
+            _reload().whenComplete(() => _refreshing = null),
         child: AdaptiveLayoutBuilder(
           builder: (context, metrics) {
             final stackSummaryCards = metrics.paddedContentWidth < 340;
+            // Use tighter gutters on 16:9 and shorter phones: the pinned
+            // header now occupies part of the viewport even when collapsed.
+            final dense = metrics.isCompact &&
+                MediaQuery.sizeOf(context).aspectRatio >= 9 / 16;
+            final gap = dense ? Gaps.h8 : Gaps.h16;
 
             return SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -84,7 +112,10 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                     maxWidth: metrics.contentMaxWidth,
                   ),
                   child: Padding(
-                    padding: EdgeInsets.all(metrics.horizontalPadding),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: metrics.horizontalPadding,
+                      vertical: dense ? AppSpacing.s8 : metrics.horizontalPadding,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -93,11 +124,11 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                           trip: widget.workspace.trip,
                           stacked: stackSummaryCards,
                         ),
-                        Gaps.h16,
+                        gap,
                         DashboardDdayHeader(workspace: widget.workspace),
-                        Gaps.h16,
+                        gap,
                         DashboardBudgetCard(workspace: widget.workspace),
-                        Gaps.h16,
+                        gap,
                         DashboardTodaySchedulesCard(
                           workspace: widget.workspace,
                           onViewAllSchedules: widget.onViewAllSchedules,

@@ -1,3 +1,5 @@
+import 'package:moyeo/core/util/fx_quote.dart';
+
 /// 통화 환산·환율 표시 공통 유틸.
 ///
 /// rates: 기준 통화(base) 1단위당 각 통화 금액. open.er-api `latest/{base}` 형식.
@@ -25,8 +27,9 @@ class CurrencyUtil {
   }) {
     if (target == base) return 1;
     final r = rates?[target];
-    if (r == null || r == 0) return null;
-    return 1 / r;
+    if (r == null || !r.isFinite || r <= 0) return null;
+    final inverse = 1 / r;
+    return inverse.isFinite ? inverse : null;
   }
 
   /// A rate table uses [ratesBaseCurrency] as its common base and stores
@@ -38,6 +41,7 @@ class CurrencyUtil {
     required String ratesBaseCurrency,
     required Map<String, double>? rates,
   }) {
+    if (!amount.isFinite) return null;
     if (fromCurrency == toCurrency) return amount;
     final fromRate =
         fromCurrency == ratesBaseCurrency ? 1.0 : rates?[fromCurrency];
@@ -51,7 +55,20 @@ class CurrencyUtil {
       return null;
     }
     final converted = amount * toRate / fromRate;
-    return converted.isFinite ? converted : null;
+    if (!converted.isFinite) return null;
+    if (toCurrency == 'KRW') {
+      // Legacy callers format this double directly. A binary product can
+      // overshoot an exact integer (0.1 * 0.2 / 0.02); keep fractions raw.
+      final upper = FxQuote.krwCeiling(
+        amount: amount.toString(),
+        sourceRate: fromRate,
+        krwRate: toRate,
+      );
+      if (upper != null && converted > upper.toDouble()) {
+        return upper.toDouble();
+      }
+    }
+    return converted;
   }
 
   /// target 통화 금액을 base 통화로 환산. 환율이 없거나 유효하지 않으면 null.
@@ -86,31 +103,57 @@ class CurrencyUtil {
       ) ??
       amount;
 
-  /// "1 JPY = 9.8 ₩" 또는 소액 통화는 "100 JPY = 980 ₩" 형식의 환율 표시 문자열.
-  /// 1 target 의 base 환산값이 10 미만이면 100단위(엔·동 등 관례)로 표기한다.
+  /// [target] is the left-hand currency; the rate table is based on [base].
   static String formatRate({
     required String base,
     required String target,
     required Map<String, double>? rates,
   }) {
+    final unit = FxQuote.unit(target, base);
+    if (base == 'KRW') {
+      final rate = target == base ? 1.0 : rates?[target];
+      if (rate == null) return '';
+      final won = FxQuote.krwCeiling(
+        amount: '$unit',
+        sourceRate: rate,
+        krwRate: 1,
+      );
+      return won == null ? '' : '$unit $target = ${formatWon(won)}';
+    }
     final perUnit = baseValuePerTarget(
       base: base,
       target: target,
       rates: rates,
     );
-    if (perUnit == null) return '';
-    final use100 = perUnit < 10;
-    final unitLabel = use100 ? '100' : '1';
-    final converted = perUnit * (use100 ? 100 : 1);
-    return '$unitLabel $target = ${formatAmount(converted, base)}';
+    if (perUnit == null || !(perUnit * unit).isFinite) return '';
+    return '$unit $target = ${formatAmount(perUnit * unit, base)}';
   }
 
   static String formatAmountWithCode(double amount, String currency) =>
       '$currency ${formatAmount(amount, currency)}';
 
-  /// 천 단위 콤마 + 통화 기호. base가 KRW/JPY면 정수, 그 외엔 소수 2자리.
+  static String formatWon(BigInt won) {
+    final digits = won.abs().toString();
+    final result = StringBuffer(won.isNegative ? '-₩' : '₩');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) result.write(',');
+      result.write(digits[i]);
+    }
+    return result.toString();
+  }
+
+  /// Ceiling is a KRW display rule, not a change to stored minor units.
   static String formatAmount(double amount, String currency) {
-    final noDecimal = currency == 'KRW' || currency == 'JPY';
+    if (!amount.isFinite) return '$currency 환산 정보 없음';
+    if (currency == 'KRW') {
+      final won = FxQuote.krwCeiling(
+        amount: amount.toString(),
+        sourceRate: 1,
+        krwRate: 1,
+      );
+      return won == null ? 'KRW 환산 정보 없음' : formatWon(won);
+    }
+    final noDecimal = currency == 'JPY';
     final rounded =
         noDecimal
             ? amount.roundToDouble()

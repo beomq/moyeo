@@ -45,6 +45,7 @@ import 'package:moyeo/presentation/personal_history/personal_history_gateway.dar
 import 'package:moyeo/presentation/personal_history/personal_history_screen.dart';
 import 'package:moyeo/presentation/visit_map/country_visit_detail_screen.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_controller.dart';
+import 'package:moyeo/presentation/visit_map/visit_map_gateway.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_models.dart';
 import 'package:moyeo/presentation/visit_map/personal_visit_map_screen.dart';
 import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
@@ -54,6 +55,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dar
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../presentation/global_trip/picker_catalog.dart';
 import '../support/flutter_sdk.dart';
 
 const _captureKey = ValueKey('visual-capture-boundary');
@@ -125,9 +127,28 @@ void main() {
     );
   }
 
+  testWidgets('visual picker searches beyond majors without losing history', (
+    tester,
+  ) async {
+    await tester.pumpWidget(MaterialApp(theme: lightTheme, home: _picker()));
+    await _verifyPicker(tester);
+    expect(find.text('요크'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'GB York');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('요크'));
+    await tester.pump();
+    expect(find.text('선택한 도시 4곳 추가'), findsOneWidget);
+    await tester.tap(find.byTooltip('검색어 지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('London'), findsOneWidget);
+    expect(find.text('요크'), findsNothing);
+    expect(find.text('요크 · GB ×'), findsOneWidget);
+  });
+
   final standard = <_Surface>[
     _Surface('creation_populated', _creation, prepare: _prepareCreation),
-    _Surface('picker_three_selected_history', _picker),
+    _Surface('picker_three_selected_history', _picker, prepare: _verifyPicker),
     _Surface('stop_editor_overlap_undated', _route),
     _Surface('overlap_itinerary', _itinerary),
     _Surface('scoped_search', _search, prepare: _prepareSearch),
@@ -143,13 +164,13 @@ void main() {
       overrides: _baseCurrencyOverrides,
       prepare: _openBaseCurrencyReview,
     ),
-    _Surface('personal_world_map', _map),
+    _Surface('personal_world_map', _map, prepare: _verifyMap),
     _Surface('manual_history', _history),
     _Surface('trip_history_confirmation', _confirmHistory),
     _Surface('manual_history_entry', _manual),
     _Surface('manual_history_unknown', _manualUnknown),
     _Surface('manual_history_imported_readonly', _manualReadonly),
-    _Surface('country_detail', _countryDetail),
+    _Surface('country_detail', _countryDetail, prepare: _verifyCountryDetail),
     _Surface('share_country_only_privacy', _share, overrides: _shareOverrides),
     _Surface(
       'share_country_city',
@@ -168,7 +189,10 @@ void main() {
 
   for (final item in <(_Surface, Size)>[
     (_Surface('creation_dense', _creation), const Size(320, 844)),
-    (_Surface('picker_dense', _picker), const Size(320, 844)),
+    (
+      _Surface('picker_dense', _picker, prepare: _verifyPicker),
+      const Size(320, 844),
+    ),
     (
       _Surface('stop_editor_dense', _route, prepare: _openStopEditor),
       const Size(320, 844),
@@ -618,17 +642,64 @@ Widget _baseCurrencyReview() => Builder(
       ),
 );
 
-Widget _map() => _mapScope(_MapLoaded.new);
-Widget _countryDetail() => _mapScope(_MapLoaded.new, detail: true);
-Widget _mapLoading() => _mapScope(_MapLoading.new);
-Widget _mapEmpty() => _mapScope(_MapEmpty.new);
-Widget _mapError() => _mapScope(_MapError.new);
-Widget _mapScope(
-  VisitMapController Function() controller, {
+Future<void> _verifyMap(WidgetTester tester) async {
+  expect(
+    find.byKey(const ValueKey('country-visit-map-canvas')),
+    findsOneWidget,
+  );
+  expect(find.text('3개국 · 3개 도시 · 4번의 여행'), findsOneWidget);
+  for (final (iso, name, count) in const [
+    ('IT', '이탈리아', 2),
+    ('CH', '스위스', 1),
+    ('GB', '영국', 1),
+  ]) {
+    final row = find.byKey(ValueKey('visit-country-$iso'));
+    expect(find.descendant(of: row, matching: find.text(name)), findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('$count번의 여행')),
+      findsOneWidget,
+    );
+  }
+  expect(find.text('방문 기록 없음'), findsNothing);
+}
+
+Future<void> _verifyCountryDetail(WidgetTester tester) async {
+  expect(
+    find.byKey(const ValueKey('country-visit-map-canvas')),
+    findsOneWidget,
+  );
+  expect(find.text('이탈리아'), findsOneWidget);
+  expect(find.text('2번의 여행 · 1개 도시'), findsOneWidget);
+  final city = find.byKey(const ValueKey('visit-city-milan'));
+  expect(find.descendant(of: city, matching: find.text('밀라노')), findsOneWidget);
+  expect(find.descendant(of: city, matching: find.text('2회')), findsOneWidget);
+  for (final id in ['known', 'known-return']) {
+    final row = find.byKey(ValueKey('visit-journey-$id'));
+    expect(
+      find.descendant(of: row, matching: find.text('밀라노')),
+      findsOneWidget,
+    );
+  }
+  expect(find.text('개인 방문 기록'), findsNWidgets(2));
+  expect(find.text('도시 이름 없음'), findsNothing);
+  expect(find.text('표시할 방문 기록이 없어요.'), findsNothing);
+}
+
+Widget _map() => _mapScope();
+Widget _countryDetail() => _mapScope(detail: true);
+Widget _mapLoading() => _mapScope(controller: _MapLoading.new);
+Widget _mapEmpty() => _mapScope(controller: _MapEmpty.new);
+Widget _mapError() => _mapScope(controller: _MapError.new);
+Widget _mapScope({
+  VisitMapController Function()? controller,
   bool detail = false,
 }) => _scope(
   [
-    visitMapControllerProvider.overrideWith(controller),
+    visitMapAccountKeyProvider.overrideWithValue(('owner', 1)),
+    if (controller == null)
+      visitMapGatewayProvider.overrideWithValue(_MapLoaded())
+    else
+      visitMapControllerProvider.overrideWith(controller),
     worldGeometryControllerProvider.overrideWith(_StaticGeometry.new),
   ],
   detail
@@ -689,6 +760,25 @@ Widget _shareEmpty() => const VisitShareScreen(
 );
 
 Widget _shareError() => const VisitShareScreen(summary: _summary);
+
+Future<void> _verifyPicker(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  expect(find.text('London'), findsOneWidget);
+  expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+  expect(
+    tester.widget<ElevatedButton>(find.byType(ElevatedButton)).enabled,
+    isTrue,
+  );
+  expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+  expect(find.text('다녀옴 1회'), findsOneWidget);
+  expect(find.text('다시 시도'), findsNothing);
+  final chips = tester
+      .widgetList<Text>(find.byType(Text))
+      .map((text) => text.data)
+      .whereType<String>()
+      .where((text) => text.endsWith(' ×'));
+  expect(chips, ['Zürich · CH ×', 'Milan · IT ×', 'London · GB ×']);
+}
 
 Future<void> _prepareCreation(WidgetTester tester) async {
   _setTextWithoutFocus(
@@ -1063,45 +1153,68 @@ class _ShareError extends VisitShareController {
   VisitShareState build() => const VisitShareState();
 }
 
-class _MapLoaded extends VisitMapController {
-  @override
-  VisitMapState build() => VisitMapState(
-    status: VisitMapLoadStatus.data,
+class _MapLoaded extends VisitMapGateway {
+  _MapLoaded()
+    : super(
+        getSummary: () async => Result.success(_mapSummary),
+        listCountries: () async => const Result.success(_countries),
+        listAllDestinations: () => fail('Unexpected full visit ledger read'),
+        getCountryPage: (iso, {afterJourneyId}) async {
+          expect(iso, 'IT');
+          expect(afterJourneyId, isNull);
+          final milan = _visitDestinations.singleWhere(
+            (d) => d.cityId == 'milan',
+          );
+          final returnVisit = PersonalVisitDestination(
+            id: 'vd-milan-return',
+            journeyId: 'known-return',
+            sourceStopId: null,
+            destinationId: milan.destinationId,
+            countryIso2: milan.countryIso2,
+            admin1Code: milan.admin1Code,
+            cityId: milan.cityId,
+            cityName: milan.cityName,
+            latitude: milan.latitude,
+            longitude: milan.longitude,
+            timezone: milan.timezone,
+            visitKind: PersonalVisitKind.visited,
+            localStartDate: null,
+            localEndDate: null,
+          );
+          return Result.success((
+            journeys: {
+              milan.journeyId: [milan],
+              returnVisit.journeyId: [returnVisit],
+            },
+            next: null,
+          ));
+        },
+      );
+
+  static final _mapSummary = PersonalVisitSummary(
     journeyCount: _summary.journeyCount,
-    countryVisitCounts: {
+    countries: [
       for (final country in _summary.countries)
-        country.countryIso2: country.visitCount,
-    },
-    cityMarkers: const [
-      VisitMapMarker(
-        countryIso2: 'IT',
-        cityId: 'milan',
-        label: '밀라노',
-        latitude: 45.4642,
-        longitude: 9.19,
-        visitCount: 2,
-      ),
-      VisitMapMarker(
-        countryIso2: 'CH',
-        cityId: 'zurich',
-        label: '취리히',
-        latitude: 47.3769,
-        longitude: 8.5417,
-        visitCount: 1,
-      ),
-      VisitMapMarker(
-        countryIso2: 'GB',
-        cityId: 'london',
-        label: '런던',
-        latitude: 51.5074,
-        longitude: -0.1278,
-        visitCount: 1,
-      ),
+        PersonalVisitCountrySummary(
+          countryIso2: country.countryIso2,
+          visitCount: country.visitCount,
+          detailedJourneyCount: country.visitCount,
+        ),
     ],
-    cities: _summary.cities,
-    countries: _countries,
-    destinations: _visitDestinations,
+    cities: _summary.cities.map(_locatedCity).toList(),
   );
+
+  static PersonalVisitCitySummary _locatedCity(PersonalVisitCitySummary city) {
+    final stop = _visitDestinations.singleWhere((d) => d.cityId == city.cityId);
+    return PersonalVisitCitySummary(
+      cityId: city.cityId,
+      countryIso2: city.countryIso2,
+      visitCount: city.visitCount,
+      cityName: stop.cityName,
+      latitude: stop.latitude,
+      longitude: stop.longitude,
+    );
+  }
 }
 
 class _MapLoading extends VisitMapController {
@@ -1154,7 +1267,7 @@ class _AttendanceWorkspace extends CurrentUserTripWorkspaceViewModel {
   );
 }
 
-class _TripGateway implements GlobalTripGateway {
+class _TripGateway implements DestinationDiscoveryGateway {
   _TripGateway({
     List<TripStop> stops = const [],
     this.role = 'editor',
@@ -1163,6 +1276,47 @@ class _TripGateway implements GlobalTripGateway {
   final List<TripStop> stops;
   final String? role;
   final bool failStops;
+
+  // Keep the visual fixture's existing IDs, visit badges and selection order.
+  // York is searchable but should not appear on the initial London screen.
+  late final PickerCatalog _catalog = _visualCatalog();
+
+  PickerCatalog _visualCatalog() {
+    final catalog = PickerCatalog();
+    final york = catalog.byName('GB', '요크');
+    final vancouver = catalog.byName('CA', '밴쿠버');
+    catalog.featuredByCountry
+      ..remove('JP')
+      ..addAll({
+        'CH': const [_zurich, _lucerne],
+        'IT': const [_milan],
+        'GB': const [_london],
+        'CA': [vancouver],
+      });
+    catalog.citiesByCountry
+      ..clear()
+      ..addAll(catalog.featuredByCountry)
+      ..['GB'] = [_london, york];
+    return catalog;
+  }
+
+  @override
+  Future<Result<DestinationPage, Exception>> discoverDestinations({
+    required String? countryIso2,
+    String? query,
+    List<Object?>? cursor,
+    int limit = 30,
+  }) => _catalog.discoverDestinations(
+    countryIso2: countryIso2,
+    query: query,
+    cursor: cursor,
+    limit: limit,
+  );
+
+  @override
+  Future<Result<List<CatalogCity>, Exception>> resolveDestinationIds(
+    Iterable<String> cityIds,
+  ) => _catalog.resolveDestinationIds(cityIds);
 
   @override
   Future<Result<List<CountryOption>, Exception>> listCountries() async =>
@@ -1174,24 +1328,13 @@ class _TripGateway implements GlobalTripGateway {
     int? afterPopulation,
     String? afterCityId,
     int limit = 30,
-  }) async {
-    final values = switch (countryIso2) {
-      null => const [_zurich, _lucerne, _milan, _london],
-      'CH' => const [_zurich, _lucerne],
-      'IT' => const [_milan],
-      'GB' => const [_london],
-      _ => const <CatalogCity>[],
-    };
-    return Result.success(
-      values
-          .where(
-            (c) =>
-                query == null ||
-                c.name.toLowerCase().contains(query.toLowerCase()),
-          )
-          .toList(),
-    );
-  }
+  }) => _catalog.browseCities(
+    countryIso2: countryIso2,
+    query: query,
+    afterPopulation: afterPopulation,
+    afterCityId: afterCityId,
+    limit: limit,
+  );
 
   @override
   Future<Result<String, Exception>> createTrip({

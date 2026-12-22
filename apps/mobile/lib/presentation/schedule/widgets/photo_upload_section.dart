@@ -4,6 +4,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -41,10 +42,13 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
   String _photoUploadProgress = '';
 
   Future<void> _uploadPhotos(ScheduleItem item) async {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    bool current() => mounted && viewer != null &&
+        viewer == ref.read(currentWorkspaceViewerProvider) && item.tripId == widget.tripId;
     final images = await sl<ImagePickerService>().pickMultiImage(
       imageQuality: 85,
     );
-    if (images.isEmpty) return;
+    if (!current() || images.isEmpty) return;
 
     setState(() {
       _uploadingPhoto = true;
@@ -65,6 +69,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
           file: file,
           scheduleId: item.id,
         );
+        if (!current()) return;
 
         result.when(
           success: (_) {},
@@ -76,24 +81,27 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
 
       await ref
           .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
-          .loadWorkspace(widget.tripId);
+          .refreshSections({WorkspaceSection.photos}, afterWrite: true);
 
-      if (mounted) {
+      if (mounted && current() && !ref.read(workspaceReadStatusProvider(widget.tripId))
+          .savedButRefreshFailed) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')));
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && current()) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('사진 업로드 실패: $e')));
       }
     } finally {
-      setState(() {
-        _uploadingPhoto = false;
-        _photoUploadProgress = '';
-      });
+      if (mounted) {
+        setState(() {
+          _uploadingPhoto = false;
+          _photoUploadProgress = '';
+        });
+      }
     }
   }
 

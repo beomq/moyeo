@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_component_themes.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/currency_util.dart';
+import 'package:moyeo/core/util/fx_quote.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
@@ -38,11 +40,49 @@ class CurrencyAmountCard extends StatelessWidget {
   final String? ratesBaseCurrency;
   final Map<String, double>? displayRates;
 
+  bool get _foreignWon =>
+      displayCurrency == 'KRW' &&
+      baseCurrency == 'KRW' &&
+      originalCurrency != 'KRW';
+
+  bool get _hasRate =>
+      fx.kind == FxKind.manualActual || fx.kind == FxKind.reference;
+
+  String? get _wonReference {
+    if (!_foreignWon) return null;
+    final display = ApproximateCurrencyDisplay.fromWonSnapshot(
+      originalAmountMinor: originalAmountMinor,
+      originalExponent: originalExponent,
+      fx: fx,
+    );
+    return display.isAvailable ? display.label : null;
+  }
+
+  String get _rateLabel {
+    if (fx.kind == FxKind.legacyUnknown || (_foreignWon && !_hasRate)) {
+      return '환율 정보 없음';
+    }
+    final unit = FxQuote.unit(originalCurrency, baseCurrency);
+    final quote = FxQuote.toQuote(fx.rate, originalCurrency, baseCurrency);
+    final source = '$unit $originalCurrency';
+    if (baseCurrency != 'KRW') return '$source = $quote $baseCurrency';
+
+    final won = FxQuote.krwCeiling(amount: quote, sourceRate: 1, krwRate: 1);
+    if (won == null) return '환율 정보 없음';
+    final rounded = RegExp(r'\.\d*[1-9]').hasMatch(quote);
+    // Keep the raw, unscaled rate on an exact ledger-only card.
+    if (displayCurrency == null && unit == 1 && !rounded) {
+      return '$originalCurrency 1 = KRW $won';
+    }
+    final amount = CurrencyUtil.formatWon(won).replaceFirst('₩', '');
+    return '$source ${rounded ? '≈' : '='} $amount KRW';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final approximate =
-        displayCurrency == null
+        displayCurrency == null || _foreignWon
             ? null
             : baseCurrency == displayCurrency
             ? ApproximateCurrencyDisplay.fromKnownMinor(
@@ -82,11 +122,20 @@ class CurrencyAmountCard extends StatelessWidget {
           ),
           Gaps.h4,
           Text(
-            '$originalCurrency 1 = $baseCurrency ${fx.rate}',
+            _rateLabel,
             style: AppTextStyles.bodySmall.copyWith(
               color: colors.textSecondary,
             ),
           ),
+          if (_wonReference case final won?) ...[
+            Gaps.h4,
+            Text(
+              won,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+          ],
           Gaps.h4,
           Text(
             approximate?.label ??

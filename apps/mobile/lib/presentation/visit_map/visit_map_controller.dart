@@ -29,7 +29,10 @@ class VisitMapController extends AutoDisposeNotifier<VisitMapState> {
       _disposed = true;
       _request++;
     });
-    Future.microtask(load);
+    final generation = _request;
+    Future.microtask(() {
+      if (generation == _request) return load();
+    });
     return const VisitMapState();
   }
 
@@ -39,33 +42,13 @@ class VisitMapController extends AutoDisposeNotifier<VisitMapState> {
     state = const VisitMapState();
     final gateway = ref.read(visitMapGatewayProvider);
     final summaryFuture = gateway.getSummary();
-    final destinationsFuture = gateway.listAllDestinations();
     final countriesFuture = gateway.listCountries();
     final summaryResult = await summaryFuture;
-    final destinationsResult = await destinationsFuture;
     final countriesResult = await countriesFuture;
     if (_disposed || request != _request) return;
 
-    PersonalVisitSummary? summary;
-    List<PersonalVisitDestination>? destinations;
-    List<CountryOption>? countries;
-    Exception? failure;
-    summaryResult.when(
-      success: (value) => summary = value,
-      failure: (e) => failure = e,
-    );
-    destinationsResult.when(
-      success: (value) => destinations = value,
-      failure: (e) => failure ??= e,
-    );
-    countriesResult.when(
-      success: (value) => countries = value,
-      failure: (e) => failure ??= e,
-    );
-    if (failure != null ||
-        summary == null ||
-        destinations == null ||
-        countries == null) {
+    final summary = summaryResult.when(success: (value) => value, failure: (_) => null);
+    if (summary == null) {
       state = const VisitMapState(
         status: VisitMapLoadStatus.error,
         errorMessage: '방문 지도를 불러오지 못했어요.',
@@ -73,36 +56,93 @@ class VisitMapController extends AutoDisposeNotifier<VisitMapState> {
       return;
     }
 
+    final countries = countriesResult.when(
+      success: (value) => value,
+      failure: (_) => const <CountryOption>[],
+    );
+    final visited = summary.countries.where((item) => item.visitCount > 0);
     final counts = <String, int>{
-      for (final item in summary!.countries)
-        if (item.visitCount > 0 ||
-            item.detailedJourneyCount > 0 ||
-            item.hasLegacyQuickVisits)
-          item.countryIso2.toUpperCase():
-              item.detailedJourneyCount > 0 ? item.detailedJourneyCount : 1,
+      for (final item in visited)
+        item.countryIso2.toUpperCase():
+            item.detailedJourneyCount > 0 ? item.detailedJourneyCount : 1,
     };
-    final confirmedDestinations = destinations!
-        .where(
-          (destination) =>
-              destination.visitKind == PersonalVisitKind.visited &&
-              counts.containsKey(destination.countryIso2.toUpperCase()),
-        )
-        .toList(growable: false);
+    final cities = summary.cities.where((city) =>
+        city.visitCount > 0 && counts.containsKey(city.countryIso2.toUpperCase()));
     state = VisitMapState(
       status: VisitMapLoadStatus.data,
-      journeyCount: summary!.journeyCount,
+      journeyCount: summary.journeyCount,
       countryVisitCounts: Map.unmodifiable(counts),
-      countrySummaries: List.unmodifiable(summary!.countries),
-      cityMarkers: _buildMarkers(summary!),
-      cities: List.unmodifiable(summary!.cities),
-      countries: List.unmodifiable(countries!),
-      destinations: List.unmodifiable(confirmedDestinations),
+      countrySummaries: List.unmodifiable(visited),
+      cityMarkers: _buildMarkers(cities),
+      cities: List.unmodifiable(cities),
+      countries: List.unmodifiable(countries),
+    );
+  }
+}
+
+final visitCountryControllerProvider = AutoDisposeNotifierProviderFamily<
+  VisitCountryController,
+  VisitCountryState,
+  String
+>(VisitCountryController.new);
+
+class VisitCountryController
+    extends AutoDisposeFamilyNotifier<VisitCountryState, String> {
+  var _request = 0;
+  var _active = false;
+
+  @override
+  VisitCountryState build(String iso2) {
+    final summary = ref.watch(visitMapControllerProvider).countrySummary(iso2);
+    final generation = ++_request;
+    ref.onDispose(() {
+      _active = false;
+      _request++;
+    });
+    _active = summary != null && summary.visitCount > 0 &&
+        (!summary.hasLegacyQuickVisits || summary.detailedJourneyCount > 0);
+    if (!_active) return const VisitCountryState(status: VisitMapLoadStatus.data);
+    Future.microtask(() {
+      if (generation == _request) return _fetch();
+    });
+    return const VisitCountryState();
+  }
+
+  Future<void> loadMore() async {
+    if (!_active || state.status == VisitMapLoadStatus.loading ||
+        (state.status == VisitMapLoadStatus.data && state.next == null)) {
+      return;
+    }
+    await _fetch();
+  }
+
+  Future<void> _fetch() async {
+    if (!_active) return;
+    final request = ++_request;
+    final previous = state;
+    state = VisitCountryState(journeys: previous.journeys, next: previous.next);
+    final fetch = ref.read(visitMapGatewayProvider).getCountryPage;
+    final page = await fetch?.call(arg, afterJourneyId: previous.next);
+    if (!_active || request != _request) return;
+    final result = page?.when(success: (value) => value, failure: (_) => null);
+    if (result == null) {
+      state = VisitCountryState(
+        status: VisitMapLoadStatus.error,
+        journeys: previous.journeys,
+        next: previous.next,
+      );
+      return;
+    }
+    state = VisitCountryState(
+      status: VisitMapLoadStatus.data,
+      journeys: Map.unmodifiable({...previous.journeys, ...result.journeys}),
+      next: result.next,
     );
   }
 }
 
 String countryVisitLabel(PersonalVisitCountrySummary? country) {
-  if (country == null) return '방문함';
+  if (country == null || country.visitCount <= 0) return '방문 기록 없음';
   final count = country.detailedJourneyCount;
   if (count <= 0) {
     return country.hasLegacyQuickVisits ? '방문함 · 이전 기록 정리 필요' : '방문함';
@@ -113,13 +153,12 @@ String countryVisitLabel(PersonalVisitCountrySummary? country) {
       : countLabel;
 }
 
-List<VisitMapMarker> _buildMarkers(PersonalVisitSummary summary) {
+List<VisitMapMarker> _buildMarkers(Iterable<PersonalVisitCitySummary> cities) {
   final markers = <VisitMapMarker>[];
-  for (final city in summary.cities) {
+  for (final city in cities) {
     final latitude = city.latitude;
     final longitude = city.longitude;
-    if (city.visitCount <= 0 ||
-        latitude == null ||
+    if (latitude == null ||
         longitude == null ||
         !latitude.isFinite ||
         !longitude.isFinite ||

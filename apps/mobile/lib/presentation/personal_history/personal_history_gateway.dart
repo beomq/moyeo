@@ -14,6 +14,7 @@ final personalHistoryGatewayProvider = Provider<PersonalHistoryGateway>((ref) {
   final destinations = ref.watch(destinationProvider);
   final itinerary = ref.watch(itineraryProvider);
   return PersonalHistoryGateway(
+    getJourney: visits.getJourney,
     listJourneys: visits.listJourneys,
     listQuickCityVisits: visits.listQuickCityVisits,
     listDestinations: visits.listDestinations,
@@ -91,6 +92,7 @@ typedef TripVisitImporter =
 
 class PersonalHistoryGateway {
   const PersonalHistoryGateway({
+    this.getJourney,
     required this.listJourneys,
     required this.listQuickCityVisits,
     required this.listDestinations,
@@ -108,6 +110,8 @@ class PersonalHistoryGateway {
     required this.listStopAttendance,
   });
 
+  final Future<Result<PersonalVisitJourney?, Exception>> Function(String)?
+  getJourney;
   final Future<Result<List<PersonalVisitJourney>, Exception>> Function()
   listJourneys;
   final Future<Result<List<PersonalQuickCityVisit>, Exception>> Function()

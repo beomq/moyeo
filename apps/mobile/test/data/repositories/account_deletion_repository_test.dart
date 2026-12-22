@@ -2,6 +2,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/data/repositories/account_deletion_repository.dart';
 
 void main() {
+  test('unrecognized or malformed replies never authorize local cleanup', () async {
+    for (final response in [null, [], {'status': 'unknown'}, {'status': 'completed', 'extra': true}]) {
+      final result = await AccountDeletionRepository(
+        client: _FakeAccountDeletionClient(lifecycleResponse: response),
+      ).eraseAccount();
+      expect(result.when(success: (value) => value, failure: (_) => null), AccountErasureOutcome.failed);
+    }
+  });
+  test('a different viewer cannot inherit an ownership or erasure reply', () async {
+    final client = _FakeAccountDeletionClient();
+    final repository = AccountDeletionRepository(client: client);
+    final ownership = repository.ownsTrips();
+    client.currentUserId = 'viewer-2';
+    final checked = await ownership;
+    expect(checked.when(success: (_) => true, failure: (_) => false), isFalse);
+
+    final erasure = repository.eraseAccount();
+    client.currentUserId = 'viewer-3';
+    final result = await erasure;
+    expect(result.when(success: (_) => true, failure: (_) => false), isFalse);
+  });
+
   test(
     'invokes the canonical erase_account operation with no invented fields',
     () async {
@@ -63,7 +85,7 @@ class _FakeAccountDeletionClient implements AccountDeletionClient {
   String? ownerSubjectId;
 
   @override
-  String? get currentUserId => 'viewer-1';
+  String? currentUserId = 'viewer-1';
 
   @override
   bool get isRecentlyAuthenticated => true;

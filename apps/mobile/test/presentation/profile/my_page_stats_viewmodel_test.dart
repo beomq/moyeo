@@ -8,8 +8,32 @@ import 'package:http/testing.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
+import 'workspace_stats_fixture.dart';
 
 void main() {
+  test('same-names: counts distinct companions and trips by ID', () async {
+    final repository = _FakeStatsRepository(
+      listTripsHandler: () async => Result.success([_trip(id: 'a'), _trip(id: 'b')]),
+      getProfileHandler: (_) async => Result.success(_profile()),
+      getWorkspaceHandler: (id, {required includePhotos}) async {
+        final workspace = _workspace(personalBurden: 100);
+        return Result.success(workspace.copyWith(
+          trip: workspace.trip.copyWith(id: id, title: '동명 여행'),
+          members: [
+            ...workspace.members,
+            if (id == 'a') workspace.members.last.copyWith(id: 'other'),
+          ],
+        ));
+      },
+    );
+    final container = _container(repository: repository);
+    addTearDown(container.dispose);
+    await _waitForSettled(container);
+    final companions = container.read(myPageStatsProvider).companions;
+    expect(companions.map((c) => c.count), [2, 1]);
+    expect(companions.first.trips, ['동명 여행', '동명 여행']);
+  });
+
   test('initial load and explicit refresh both use personal burden', () async {
     final repository = _FakeStatsRepository(
       listTripsHandler: () async => Result.success([_trip(id: 'trip')]),
@@ -423,7 +447,7 @@ void main() {
 }
 
 ProviderContainer _container({
-  required MyPageStatsRepository repository,
+  required WorkspaceStatsFixture repository,
   http.Client? client,
   String? Function()? currentUserId,
   ProviderListenable<String?>? userIdListenable,
@@ -467,7 +491,7 @@ typedef _WorkspaceHandler =
       required bool includePhotos,
     });
 
-class _FakeStatsRepository implements MyPageStatsRepository {
+class _FakeStatsRepository extends WorkspaceStatsFixture {
   final Future<Result<List<Trip>, Exception>> Function() listTripsHandler;
   final Future<Result<UserProfile, Exception>> Function(String userId)
   getProfileHandler;

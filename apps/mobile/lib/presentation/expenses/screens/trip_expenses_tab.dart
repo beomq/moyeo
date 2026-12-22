@@ -4,84 +4,110 @@ import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../data/providers/currency_provider.dart';
+import '../../../../data/providers/expense_mutation_provider.dart';
+import '../../../../data/providers/settlement_provider.dart';
+import '../../../../data/repositories/settlement_repository.dart';
+import '../../../../data/repositories/trip_repository.dart';
+import '../../workspace/viewmodels/trip_workspace_viewmodel.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/settlement_helper.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
-import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_list_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
+import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
 
-class TripExpensesTab extends ConsumerStatefulWidget {
+// Revoke the subscription synchronously with the old shell's identity. A
+// widget is unmounted only after providers scheduled this frame have flushed.
+final _visitedExpenses = Provider.autoDispose.family<
+    AsyncValue<SettlementRead>, (String, WorkspaceViewerIdentity?)>((ref, key) {
+  final (tripId, viewer) = key;
+  if (viewer == null || ref.watch(currentWorkspaceViewerProvider) != viewer ||
+      ref.watch(currentUserProvider)?.id != viewer.userId) {
+    return const AsyncLoading();
+  }
+  return ref.watch(settlementProvider(tripId));
+});
+
+/// Keep the reader subscribed while another tab is visible. The first page
+/// is sufficient for browsing, but not for filtering the whole trip.
+class WorkspaceExpenses extends ConsumerWidget {
+  const WorkspaceExpenses({super.key, required this.workspace});
   final TripWorkspace workspace;
 
-  const TripExpensesTab({super.key, required this.workspace});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = workspace.trip.id;
+    final status = ref.watch(workspaceReadStatusProvider(id));
+    final viewer = ref.watch(currentWorkspaceViewerProvider);
+    final result = ref.watch(_visitedExpenses((id, viewer)));
+    final read = result.asData?.value;
+    final filter = ref.watch(expensesListViewModelProvider(id)).filter;
+    final workspaceVm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
+    if (status.failed.contains(WorkspaceSection.expenses) ||
+        result.hasError || (read != null && !read.current)) {
+      return Center(
+        child: TextButton(
+          onPressed: () {
+            if (status.failed.contains(WorkspaceSection.expenses)) {
+              workspaceVm.retryFailedReads();
+            } else {
+              ref.read(settlementProvider(id).notifier).retry();
+            }
+          },
+          child: Text(status.savedButRefreshFailed
+              ? '저장 완료 · 경비 다시 조회'
+              : '경비를 불러오지 못했어요. 다시 시도'),
+        ),
+      );
+    }
+    if (read == null) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: () => workspaceVm.refreshSections({WorkspaceSection.expenses}),
+      child: TripExpensesTab(
+        key: PageStorageKey((id, filter)),
+        workspace: workspace,
+        read: read,
+      ),
+    );
+  }
+}
+
+class TripExpensesTab extends ConsumerStatefulWidget {
+  final TripWorkspace workspace;
+  final SettlementRead? read;
+
+  const TripExpensesTab({super.key, required this.workspace, this.read});
 
   @override
   ConsumerState<TripExpensesTab> createState() => _TripExpensesTabState();
 }
 
 class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
-  String? get _currentUserId => ref.read(currentUserProvider)?.id;
-  TripMemberAccess get _memberAccess =>
-      resolveTripMemberAccess(widget.workspace, _currentUserId);
-  bool get _isViewer => _memberAccess.isViewer;
+  TripWorkspace? _memberScope;
+  Set<String> _editors = const {};
+  bool _openingSheet = false;
+  bool _openingExpense = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(
-            tripDashboardViewModelProvider(widget.workspace.trip.id).notifier,
-          )
-          .initialize(widget.workspace);
-    });
+  Future<void> _showBatch() async {
+    if (_openingSheet || widget.read?.current != true) return;
+    _openingSheet = true;
+    try {
+      await showSettlementBatchSheet(context, tripId: widget.workspace.trip.id);
+    } finally {
+      _openingSheet = false;
+    }
   }
 
-  Future<void> _settleAllExpenses(ExpensesListViewModel controller) async {
-    final unsplitExpenses = controller.outstandingExpenses(
-      widget.workspace.expenses,
-    );
-    if (unsplitExpenses.isEmpty) return;
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text('정산 완료 처리'),
-            content: Text(
-              '아직 정산되지 않은 경비 ${unsplitExpenses.length}건을 정산 완료로 처리하시겠습니까?\n실제 송금은 완료된 후 눌러주세요.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text('취소'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text('확인'),
-              ),
-            ],
-          ),
-    );
-    if (confirm != true) return;
-
-    final result = await controller.settleAll(widget.workspace.expenses);
-
-    if (!mounted) return;
-    result.when(
-      success:
-          (_) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('정산 완료 처리되었습니다.'))),
-      failure:
-          (error) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('정산 처리 실패: $error'))),
-    );
+  void _selectFilter(ExpensesListFilter filter) {
+    final id = widget.workspace.trip.id;
+    ref.read(expensesListViewModelProvider(id).notifier).selectFilter(filter);
+    if (filter != ExpensesListFilter.all && widget.read?.complete == false) {
+      ref.read(currentUserTripWorkspaceProvider(id).notifier)
+          .ensureSections({WorkspaceSection.expenses});
+    }
   }
 
   Widget _buildTabChip({
@@ -123,31 +149,15 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     final list = ref.read(
       expensesListViewModelProvider(widget.workspace.trip.id).notifier,
     );
-    final filteredExpenses = list.visibleExpenses(expenses);
-    final outstandingCount = list.outstandingExpenses(expenses).length;
-    final summaryAsync = ref.watch(
-      tripCurrencySummaryProvider(widget.workspace.trip.id),
-    );
-    final ledgersAsync = ref.watch(
-      tripCurrencyLedgersProvider(widget.workspace.trip.id),
-    );
-    final summary = currencyDataOrNull(summaryAsync);
-    final ledgers = currencyDataOrNull(ledgersAsync);
-    final currencyCatalog = currencyDataOrNull(
-      ref.watch(currencyCatalogProvider),
-    );
-    final ledgerIds = ledgers?.map((ledger) => ledger.expenseId).toSet();
-    final hasLegacyOrMissingShare =
-        ledgers != null &&
-        expenses.any(
-          (expense) =>
-              expense.visibility == ExpenseVisibility.trip &&
-              (!ledgerIds!.contains(expense.id) ||
-                  (isExpenseSettleable(expense) &&
-                      expense.splitMembers.isEmpty)),
-        );
+    final read = widget.read;
+    final groups = read == null ? null : groupsFor(read);
+    final filteredExpenses = groups?.visible(listState.filter) ?? list.visibleExpenses(expenses);
+    final outstandingCount = groups?.outstanding.length ?? list.outstandingExpenses(expenses).length;
+    final complete = read?.complete ?? true;
+    final currencyCatalog = read?.catalog.values.toList(growable: false) ??
+        currencyDataOrNull(ref.watch(currencyCatalogProvider));
     final settledCount =
-        expenses
+        groups?.settled.length ?? expenses
             .where(
               (expense) =>
                   isExpenseSettleable(expense) &&
@@ -155,21 +165,40 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
             )
             .length;
     final displayedExpenses = filteredExpenses;
-    final currencyComplete =
-        summary?.isComplete == true &&
-        ledgers != null &&
-        !hasLegacyOrMissingShare;
+    final currencyComplete = read != null && read.current;
     final dashboardState = ref.watch(
       tripDashboardViewModelProvider(widget.workspace.trip.id),
     );
     final userBaseCurrency = dashboardState.userBaseCurrency;
     final colors = AppColors.of(context);
-
+    if (!identical(_memberScope, widget.workspace)) {
+      _memberScope = widget.workspace;
+      _editors = {
+        for (final m in widget.workspace.members)
+          if (m.status == 'accepted' && (m.role == 'owner' || m.role == 'editor')) m.id,
+      };
+    }
+    final id = widget.workspace.trip.id;
+    final actor = ref.watch(currentUserProvider)?.id;
+    final status = read == null ? null : ref.watch(workspaceReadStatusProvider(id));
+    final viewer = read == null ? null : ref.watch(currentWorkspaceViewerProvider);
+    if (read != null && (!read.current || viewer == null || viewer.userId != actor)) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    // Membership/status and the leased read already rebuild this tab. Do
+    // not subscribe rows to an unkeyed reader that outlives this viewer.
+    final grant = read != null && status!.canWrite(WorkspaceSection.expenses)
+        ? ref.read(expenseAccessProvider(id)) : null;
+    final rowAccess = grant != null && grant.viewer == viewer && identical(grant.read, read)
+        ? grant : null;
+    final addVisible = read != null && read.current && _editors.contains(actor) &&
+        status!.canWrite(WorkspaceSection.members);
     return Material(
       color: colors.background,
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CustomScrollView(
+          Expanded(child: ClipRect(child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               // 1. 상단 제어 바
@@ -195,7 +224,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                 ),
               ),
 
-              SliverToBoxAdapter(
+              if (read == null || read.drafts.isNotEmpty) SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.s24,
@@ -217,10 +246,8 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                   child: ExpensesSettlementCard(
                     workspace: widget.workspace,
                     currencyComplete: currencyComplete,
-                    onSettleAll:
-                        listState.isSettling
-                            ? () {}
-                            : () => _settleAllExpenses(list),
+                    read: read,
+                    onOpen: _showBatch,
                   ),
                 ),
               ),
@@ -228,7 +255,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
               // 2. 정산 탭 필터 칩 바
               SliverToBoxAdapter(
                 child: Container(
-                  height: 48,
+                  height: 32 + MediaQuery.textScalerOf(context).scale(16),
                   margin: const EdgeInsets.only(bottom: AppSpacing.s8),
                   child: ListView(
                     scrollDirection: Axis.horizontal,
@@ -238,25 +265,25 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                     ),
                     children: [
                       _buildTabChip(
-                        label: '전체 (${expenses.length})',
+                        label: '전체 (${read?.snapshot.visibleCount ?? expenses.length})',
                         isSelected: listState.filter == ExpensesListFilter.all,
                         onTap: () => list.selectFilter(ExpensesListFilter.all),
                       ),
                       _buildTabChip(
-                        label: '정산 전 ($outstandingCount)',
+                        label: complete ? '정산 전 ($outstandingCount)' : '정산 전',
                         isSelected:
                             listState.filter == ExpensesListFilter.outstanding,
                         onTap:
-                            () => list.selectFilter(
+                            () => _selectFilter(
                               ExpensesListFilter.outstanding,
                             ),
                       ),
                       _buildTabChip(
-                        label: '정산 완료 ($settledCount)',
+                        label: complete ? '정산 완료 ($settledCount)' : '정산 완료',
                         isSelected:
                             listState.filter == ExpensesListFilter.settled,
                         onTap:
-                            () => list.selectFilter(ExpensesListFilter.settled),
+                            () => _selectFilter(ExpensesListFilter.settled),
                       ),
                     ],
                   ),
@@ -264,7 +291,13 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
               ),
 
               // 4. 경비 지출 리스트 영역
-              displayedExpenses.isEmpty
+              !complete && listState.filter != ExpensesListFilter.all
+                  ? SliverToBoxAdapter(child: TextButton(
+                      onPressed: () => ref.read(currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier)
+                          .refreshSections({WorkspaceSection.expenses}),
+                      child: const Text('전체 경비 다시 조회'),
+                    ))
+                  : displayedExpenses.isEmpty
                   ? SliverFillRemaining(
                     child: Center(
                       child: Column(
@@ -304,40 +337,67 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                         return ExpenseItemCard(
                           expense: expense,
                           workspace: widget.workspace,
+                          read: read,
+                          access: rowAccess,
                           userBaseCurrency: userBaseCurrency,
                           rates: dashboardState.rates,
-                          currencyLedger:
-                              ledgers
-                                  ?.where(
-                                    (ledger) => ledger.expenseId == expense.id,
-                                  )
-                                  .firstOrNull,
-                          currencyLedgerLookupComplete: ledgers != null,
+                          currencyLedger: read?.byExpenseId[expense.id]?.ledger,
+                          currencyLedgerLookupComplete:
+                              read?.byExpenseId.containsKey(expense.id) == true,
                           currencyCatalog: currencyCatalog,
                         );
                       }, childCount: displayedExpenses.length),
                     ),
                   ),
+              if (!complete)
+                SliverToBoxAdapter(
+                  child: TextButton(
+                    onPressed: () => ref.read(
+                      settlementProvider(widget.workspace.trip.id).notifier,
+                    ).nextPage(),
+                    child: const Text('경비 더 보기'),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: SizedBox(
-                  height: MediaQuery.paddingOf(context).bottom + AppSpacing.s12,
+                  height: (addVisible ? 0 : MediaQuery.paddingOf(context).bottom)
+                      + AppSpacing.s12,
                 ),
               ),
             ],
-          ),
-          if (!_isViewer)
-            Positioned(
-              right: AppSpacing.s16,
-              bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom,
-              child: FloatingActionButton(
-                heroTag: 'expenses_fab_${widget.workspace.trip.id}',
-                onPressed: () {
-                  GoRouter.of(
-                    context,
-                  ).push('/trips/${widget.workspace.trip.id}/expense/add');
-                },
-                backgroundColor: colors.primary,
-                child: const Icon(Icons.add, color: Colors.white),
+          ))),
+          if (addVisible)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s16, AppSpacing.s8, AppSpacing.s16, AppSpacing.s16,
+                ),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FloatingActionButton(
+                    tooltip: '경비 추가',
+                    heroTag: 'expenses_fab_$id',
+                    onPressed: () async {
+                      if (_openingExpense || !read.current) return;
+                      final viewer = ref.read(currentWorkspaceViewerProvider);
+                      if (viewer == null || viewer.userId != actor) return;
+                      _openingExpense = true;
+                      try {
+                        // The form obtains its write grant after navigation.
+                        if (ref.read(currentUserProvider)?.id != actor ||
+                            !ref.read(workspaceReadStatusProvider(id)).canWrite(WorkspaceSection.members)) {
+                          return;
+                        }
+                        await GoRouter.of(context).push<void>('/trips/$id/expense/add');
+                      } finally {
+                        _openingExpense = false;
+                      }
+                    },
+                    backgroundColor: colors.primary,
+                    child: const Icon(Icons.add, color: Colors.white),
+                  ),
+                ),
               ),
             ),
         ],

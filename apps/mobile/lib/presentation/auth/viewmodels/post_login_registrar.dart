@@ -5,8 +5,9 @@ abstract interface class PostLoginRegistrar {
 }
 
 class PushNotificationPostLoginRegistrar implements PostLoginRegistrar {
-  const PushNotificationPostLoginRegistrar();
+  const PushNotificationPostLoginRegistrar(this._push);
+  final PushNotificationHelper _push;
 
   @override
-  Future<void> register() => PushNotificationHelper.registerOnLogin();
+  Future<void> register() => _push.registerOnLogin();
 }

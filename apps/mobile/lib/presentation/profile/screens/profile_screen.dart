@@ -20,12 +20,14 @@ import '../widgets/profile_settings_card.dart';
 import '../widgets/account_deletion_section.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
+  final bool active;
   final VoidCallback? onGoToTrips;
   final VoidCallback? onOpenVisitMap;
   final VoidCallback? onOpenVisitHistory;
 
   const ProfileScreen({
     super.key,
+    this.active = true,
     this.onGoToTrips,
     this.onOpenVisitMap,
     this.onOpenVisitHistory,
@@ -36,74 +38,42 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() {
-      _loadInitialProfile();
-    });
-  }
+  Future<void> _refresh() => ref.read(myPageStatsProvider.notifier).loadStats();
 
-  void _loadInitialProfile() {
-    final userId = ref.read(currentUserProvider)?.id;
-    if (userId != null) {
-      ref.read(profileViewModelProvider.notifier).loadProfile(userId);
-    }
+  // Keep the rendered session binding, but check tab visibility at invocation.
+  Future<void> Function() _whileActive(Future<void> Function() action) {
+    return () async {
+      if (mounted && widget.active) await action();
+    };
   }
 
   @override
   Widget build(BuildContext context) {
-    final profileState = ref.watch(profileViewModelProvider);
-    final stats = ref.watch(myPageStatsProvider);
-    final tripListState = ref.watch(tripListViewModelProvider);
-    final userId = ref.watch(currentUserProvider)?.id;
-    final accountDeletionState = ref.watch(accountDeletionControllerProvider);
-    ref.listen(accountDeletionControllerProvider, (previous, next) {
-      if (previous?.status != AccountDeletionStatus.completed &&
-          next.status == AccountDeletionStatus.completed &&
-          context.mounted) {
-        context.go('/login');
-      }
-    });
-
-    if (userId == null) {
+    final viewer = ref.watch(currentWorkspaceViewerProvider);
+    if (viewer == null || ref.watch(currentUserProvider)?.id != viewer.userId) {
       return const Scaffold(body: Center(child: Text('로그인이 필요한 화면입니다.')));
     }
+    final profileState = ref.watch(profileViewModelProvider);
+    final stats = widget.active
+        ? ref.watch(myPageStatsProvider)
+        : const MyPageStats(isLoading: true);
+    final mainTrip = ref.watch(tripListViewModelProvider.select(
+      (state) => state.whenOrNull(success: (_, main, __, ___, ____, _____) => main),
+    ));
+    final accountDeletionState = ref.watch(accountDeletionControllerProvider);
+    final deletion = ref.read(accountDeletionControllerProvider.notifier);
 
     String activeTripBadge = '활성 여행 없음';
-    if (tripListState.runtimeType.toString().contains('Success') ||
-        tripListState.toString().startsWith('TripListState.success')) {
-      try {
-        final trips = (tripListState as dynamic).trips as List<dynamic>;
-        final today = DateTime.now();
-        final todayMidnight = DateTime(today.year, today.month, today.day);
-        final upcoming =
-            trips.where((t) {
-              final s =
-                  DateTime.tryParse((t as dynamic).startDate as String) ??
-                  todayMidnight;
-              return s.isAfter(todayMidnight) ||
-                  s.isAtSameMomentAs(todayMidnight);
-            }).toList();
-        if (upcoming.isNotEmpty) {
-          upcoming.sort(
-            (a, b) => ((a as dynamic).startDate as String).compareTo(
-              (b as dynamic).startDate as String,
-            ),
-          );
-          final nearestStart =
-              DateTime.tryParse(
-                (upcoming.first as dynamic).startDate as String,
-              ) ??
-              todayMidnight;
-          final diff = nearestStart.difference(todayMidnight).inDays;
-          if (diff == 0) {
-            activeTripBadge = 'D-Day 활성 여행 보유';
-          } else {
-            activeTripBadge = 'D-$diff 활성 여행 보유';
-          }
-        }
-      } catch (_) {}
+    if (mainTrip != null && mainTrip.id.isNotEmpty) {
+      final now = ref.watch(tripListClockProvider)();
+      final start = DateTime.tryParse(mainTrip.startDate) ?? now;
+      final days = DateTime.utc(start.year, start.month, start.day)
+          .difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+      activeTripBadge = switch (days) {
+        < 0 => '진행 중인 여행 보유',
+        0 => 'D-Day 활성 여행 보유',
+        _ => 'D-$days 활성 여행 보유',
+      };
     }
 
     return MediaQuery.withClampedTextScaling(
@@ -120,14 +90,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             error:
                 (message) => AppErrorState(
                   message: message,
-                  onRetry: _loadInitialProfile,
+                  onRetry: _refresh,
                 ),
             success: (profile) {
+              if (profile.id != viewer.userId) {
+                return const Center(child: LoadingIndicator());
+              }
               return RefreshIndicator(
-                onRefresh: () async {
-                  _loadInitialProfile();
-                  await ref.read(myPageStatsProvider.notifier).loadStats();
-                },
+                key: ValueKey(viewer),
+                onRefresh: _refresh,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.symmetric(
@@ -169,11 +140,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           liveRegion: true,
                           child: AppErrorState(
                             message: message,
-                            onRetry: () {
-                              ref
-                                  .read(myPageStatsProvider.notifier)
-                                  .loadStats();
-                            },
+                            onRetry: _refresh,
                           ),
                         ),
                         Gaps.h16,
@@ -233,24 +200,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       Gaps.h16,
                       AccountDeletionSection(
                         state: accountDeletionState,
-                        onRequestDeletion:
-                            ref
-                                .read(
-                                  accountDeletionControllerProvider.notifier,
-                                )
-                                .requestDeletion,
-                        onRetry:
-                            ref
-                                .read(
-                                  accountDeletionControllerProvider.notifier,
-                                )
-                                .retry,
-                        onReauthenticate:
-                            ref
-                                .read(
-                                  accountDeletionControllerProvider.notifier,
-                                )
-                                .reauthenticateAndRetry,
+                        onRequestDeletion: _whileActive(deletion.requestDeletion),
+                        onRetry: _whileActive(deletion.retry),
+                        onReauthenticate: _whileActive(
+                          deletion.reauthenticateAndRetry,
+                        ),
                       ),
                       Gaps.h24,
                     ],

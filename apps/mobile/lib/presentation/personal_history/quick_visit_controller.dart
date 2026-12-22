@@ -13,6 +13,7 @@ final quickVisitControllerProvider =
     );
 
 class QuickVisitController extends AutoDisposeNotifier<QuickVisitState> {
+  static const maxCities = 100;
   static const _uuid = Uuid();
   String _idempotencyKey = _uuid.v4();
   var _active = true;
@@ -48,11 +49,19 @@ class QuickVisitController extends AutoDisposeNotifier<QuickVisitState> {
     final existing = {
       for (final row in state.rows) row.destination.cityId: row,
     };
-    final canonical = selections.where((item) => item.cityId != null).toList();
+    final canonical = selections.where(
+      (item) => item.cityId?.trim().isNotEmpty == true,
+    );
     final unique = <String>{};
     final rows = <QuickVisitDraftRow>[];
     for (final destination in canonical) {
       if (!unique.add(destination.cityId!)) continue;
+      if (unique.length > maxCities) {
+        state = state.copyWith(
+          validationMessage: '최대 $maxCities곳까지 선택할 수 있어요.',
+        );
+        return;
+      }
       rows.add(
         existing[destination.cityId] ??
             QuickVisitDraftRow(destination: destination),

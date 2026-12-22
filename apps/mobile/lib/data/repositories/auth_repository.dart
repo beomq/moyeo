@@ -6,6 +6,7 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/push_notification_helper.dart';
 import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
 import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -101,6 +102,7 @@ class AppleAuthenticationFailed extends AppleAuthenticationResult {
 class AuthRepository {
   AuthRepository({
     SupabaseClient? client,
+    PushNotificationHelper? push,
     AppleSignInDataSource? appleSignInDataSource,
     AppleProfileNameWriter? appleProfileNameWriter,
     Future<void> Function()? onSignedOut,
@@ -109,6 +111,7 @@ class AuthRepository {
     IOSPlatformCheck? isIOSPlatform,
   }) : this._(
          client ?? Supabase.instance.client,
+         push,
          appleSignInDataSource,
          appleProfileNameWriter,
          onSignedOut,
@@ -119,6 +122,7 @@ class AuthRepository {
 
   AuthRepository._(
     SupabaseClient client,
+    this._push,
     AppleSignInDataSource? appleSignInDataSource,
     AppleProfileNameWriter? appleProfileNameWriter,
     Future<void> Function()? onSignedOut,
@@ -144,6 +148,7 @@ class AuthRepository {
   final AppleProfileNameWriter _appleProfileNameWriter;
   final AppleSignInDataSource _appleSignInDataSource;
   final SupabaseClient _client;
+  final PushNotificationHelper? _push;
   final Future<void> Function()? _onSignedOut;
   final GoogleWebAuthSession _googleWebAuthSession;
   final IOSPlatformCheck _isIOSPlatform;
@@ -157,8 +162,41 @@ class AuthRepository {
   // 현재 로그인한 사용자 정보
   User? get currentUser => _client.auth.currentUser;
 
-  // 로그인 상태 스트림 감지
-  Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
+  final _localLogout = StreamController<void>.broadcast(sync: true);
+
+  // GoTrue can clear its session and then fail before publishing signedOut.
+  // Normalize replayed events too: a newly attached router or viewer must not
+  // resurrect that session, nor lose a newer login to an old request error.
+  Stream<AuthState> get authStateChanges => Stream.multi((sink) {
+    void reconcile([AuthState? event]) {
+      final session = currentSession;
+      if (event != null && identical(event.session, session)) {
+        sink.add(event);
+      } else {
+        sink.add(AuthState(
+          session == null ? AuthChangeEvent.signedOut : AuthChangeEvent.initialSession,
+          session,
+        ));
+      }
+    }
+
+    final local = _localLogout.stream.listen((_) => reconcile());
+    final sdk = _client.auth.onAuthStateChange.listen(
+      reconcile,
+      onError: (Object error) {
+        debugPrint('Auth stream failed: ${error.runtimeType}');
+        reconcile();
+      },
+      onDone: () {
+        unawaited(local.cancel());
+        sink.close();
+      },
+    );
+    sink.onCancel = () async {
+      await local.cancel();
+      await sdk.cancel();
+    };
+  }, isBroadcast: true);
 
   // 1. Google OAuth Login
   Future<Result<bool, Exception>> signInWithGoogle() async {
@@ -348,18 +386,30 @@ class AuthRepository {
 
   // 로그아웃
   Future<Result<bool, Exception>> signOut() async {
+    final session = currentSession;
+    final user = session?.user.id;
     try {
-      await _client.auth.signOut();
-      try {
-        await _onSignedOut?.call();
-      } catch (_) {
-        debugPrint('Post-logout cleanup failed');
+      if (user != null) {
+        await _push?.beforeSignOut(user);
+        if (!identical(currentSession, session)) {
+          return Result.failure(Exception('계정이 변경되었습니다.'));
+        }
       }
+      await _client.auth.signOut();
       return const Result.success(true);
-    } on AuthException catch (e) {
-      return Result.failure(Exception('로그아웃 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('로그아웃 중 오류 발생: $e'));
+    } catch (_) {
+      if (currentSession == null) _localLogout.add(null);
+      return Result.failure(Exception('로그아웃에 실패했습니다.'));
+    } finally {
+      // The SDK clears the local session before the remote call can fail.
+      if (currentUser == null) {
+        try {
+          await _onSignedOut?.call();
+        } catch (_) {
+          debugPrint('Post-logout cleanup failed');
+        }
+      }
+      if (user != null) _push?.signOutFinished();
     }
   }
 }
