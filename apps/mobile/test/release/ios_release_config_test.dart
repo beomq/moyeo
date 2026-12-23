@@ -1,8 +1,37 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  if (Platform.isMacOS) {
+    test('iOS connects a single Flutter scene to Main at launch', () async {
+      final result = await Process.run('/usr/bin/plutil', [
+        '-extract',
+        'UIApplicationSceneManifest',
+        'json',
+        '-o',
+        '-',
+        'ios/Runner/Info.plist',
+      ]);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(jsonDecode(result.stdout as String), {
+        'UIApplicationSupportsMultipleScenes': false,
+        'UISceneConfigurations': {
+          'UIWindowSceneSessionRoleApplication': [
+            {
+              'UISceneClassName': 'UIWindowScene',
+              'UISceneConfigurationName': 'flutter',
+              'UISceneDelegateClassName':
+                  r'$(PRODUCT_MODULE_NAME).SceneDelegate',
+              'UISceneStoryboardFile': 'Main',
+            },
+          ],
+        },
+      });
+    });
+  }
+
   test('iOS allows querying the KakaoTalk authentication scheme', () {
     // Given the schemes iOS permits UIApplication.canOpenURL to query.
     final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();

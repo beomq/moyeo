@@ -6,7 +6,7 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/daily_weather.dart';
-import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
+import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart';
 
 final class WeatherStopOption {
   const WeatherStopOption({
@@ -81,8 +81,7 @@ typedef StopWeatherForecastLoader =
     Future<StopWeatherForecast> Function(WeatherStopOption stop, DateTime now);
 
 final tripWeatherStopsLoaderProvider = Provider<TripWeatherStopsLoader>((ref) {
-  final gateway = ref.watch(globalTripGatewayProvider);
-  return gateway.listStops;
+  return (id) => ref.read(tripStopsProvider(id));
 });
 
 final weatherNowProvider = Provider<DateTime>((_) => DateTime.now().toUtc());
@@ -100,14 +99,6 @@ final stopWeatherForecastLoaderProvider = Provider<StopWeatherForecastLoader>((
   final client = ref.watch(weatherHttpClientProvider);
   return (stop, now) => fetchOpenMeteoStopForecast(stop, now, client: client);
 });
-
-final stopWeatherForecastProvider = FutureProvider.autoDispose
-    .family<StopWeatherForecast, WeatherStopOption>((ref, stop) {
-      return ref.watch(stopWeatherForecastLoaderProvider)(
-        stop,
-        ref.watch(weatherNowProvider),
-      );
-    });
 
 List<WeatherStopOption> deriveWeatherStopOptions(List<TripStop> stops) {
   final ordered = [...stops]..sort((a, b) {

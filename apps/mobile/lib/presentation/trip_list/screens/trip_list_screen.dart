@@ -14,6 +14,7 @@ import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
+import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 
 import '../widgets/trip_invite_dialog.dart';
@@ -31,6 +32,7 @@ class TripListScreen extends ConsumerStatefulWidget {
 
 class _TripListScreenState extends ConsumerState<TripListScreen> {
   int _currentTabIndex = 0;
+  bool _visitedProfile = false;
   Set<String> _lastPrecachedUrls = const {};
 
   void _showInviteJoinDialog() {
@@ -50,8 +52,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final notifications = ref.watch(notificationViewModelProvider);
-    final unreadCount = notifications.where((n) => !n.isRead).length;
+    final unreadCount = ref.watch(notificationUnreadCountProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
 
@@ -62,13 +63,16 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
           index: _currentTabIndex,
           children: [
             _buildTripListBody(context, ref, unreadCount),
-            ProfileScreen(
-              onGoToTrips: () {
-                setState(() {
-                  _currentTabIndex = 0;
-                });
-              },
-            ),
+            if (_visitedProfile)
+              TickerMode(
+                enabled: _currentTabIndex == 1,
+                child: ProfileScreen(
+                  active: _currentTabIndex == 1,
+                  onGoToTrips: () => setState(() => _currentTabIndex = 0),
+                ),
+              )
+            else
+              const SizedBox.shrink(),
           ],
         ),
       ),
@@ -86,7 +90,10 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         child: BottomNavigationBar(
           currentIndex: _currentTabIndex,
           onTap: (index) {
+            if (index == _currentTabIndex) return;
+            if (index == 1) ref.invalidate(myPageStatsProvider);
             setState(() {
+              if (index == 1) _visitedProfile = true;
               _currentTabIndex = index;
             });
           },
@@ -156,6 +163,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                     upcomingList,
                     pastList,
                     precacheImageUrls,
+                    ongoingList,
                   ) {
                     if (trips.isEmpty) {
                       return SingleChildScrollView(
@@ -212,6 +220,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                       metrics,
                       mainTrip,
                       todayMidnight,
+                      ongoingList,
                       upcomingList,
                       pastList,
                     );
@@ -230,6 +239,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     AdaptiveLayoutMetrics metrics,
     Trip mainTrip,
     DateTime todayMidnight,
+    List<Trip> ongoingList,
     List<Trip> upcomingList,
     List<Trip> pastList,
   ) {
@@ -239,6 +249,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
       itemCount:
           2 +
           (hasMainTrip ? 2 : 0) +
+          (ongoingList.isNotEmpty ? ongoingList.length + 1 : 0) +
           (upcomingList.isNotEmpty ? upcomingList.length + 1 : 0) +
           (pastList.isNotEmpty ? pastList.length + 1 : 0),
       itemBuilder:
@@ -248,6 +259,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
             index,
             mainTrip,
             todayMidnight,
+            ongoingList,
             upcomingList,
             pastList,
           ),
@@ -260,6 +272,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     int index,
     Trip mainTrip,
     DateTime todayMidnight,
+    List<Trip> ongoingList,
     List<Trip> upcomingList,
     List<Trip> pastList,
   ) {
@@ -284,6 +297,28 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         );
       }
       offset++;
+    }
+    if (ongoingList.isNotEmpty) {
+      if (index == offset) {
+        return _constrainListItem(
+          metrics,
+          AppSectionHeader(
+            title: '진행 중 (${ongoingList.length})',
+            style: AppSectionHeaderStyle.tab,
+            isActive: false,
+            padding: _sectionPadding(metrics),
+          ),
+        );
+      }
+      offset++;
+      if (index < offset + ongoingList.length) {
+        final trip = ongoingList[index - offset];
+        return _constrainListItem(
+          metrics,
+          SubTripCard(trip: trip, todayMidnight: todayMidnight, isPast: false),
+        );
+      }
+      offset += ongoingList.length;
     }
     if (index == offset) {
       return _constrainListItem(

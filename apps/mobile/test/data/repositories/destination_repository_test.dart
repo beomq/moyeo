@@ -9,6 +9,81 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   group('DestinationRepository HTTP contract', () {
+    test('selects a valid default and scopes only explicit countries', () {
+      const countries = [
+        CountryOption(iso2: 'JP', nameEn: 'Japan', defaultCurrency: 'JPY'),
+        CountryOption(
+          iso2: 'KR',
+          nameEn: 'South Korea',
+          defaultCurrency: 'KRW',
+        ),
+      ];
+      expect(countries.initialCountryIso2('JP'), 'JP');
+      expect(countries.initialCountryIso2('ZZ'), 'KR');
+      expect(countries.take(1).toList().initialCountryIso2(null), 'JP');
+      expect(countries.destinationSearch('일본 도쿄'), (
+        countryIso2: 'JP',
+        query: '도쿄',
+      ));
+      expect(countries.destinationSearch('South Korea 서울'), (
+        countryIso2: 'KR',
+        query: '서울',
+      ));
+      expect(countries.destinationSearch('Tokyo'), (
+        countryIso2: null,
+        query: 'Tokyo',
+      ));
+      expect(countries.destinationSearch('jp'), (
+        countryIso2: 'JP',
+        query: null,
+      ));
+    });
+
+    test(
+      'discovery forwards the opaque cursor and rejects a malformed page',
+      () async {
+        final row = _catalogCityJson();
+        final token = [null, 'seo', 1, 1, '서울', 'city-1'];
+        final fixture = _fixture([
+          _jsonResponse({
+            'rows': [row],
+            'next': token,
+          }),
+          _jsonResponse({'rows': [], 'next': null}),
+          _jsonResponse({'rows': []}),
+        ]);
+        addTearDown(fixture.dispose);
+        final first = _success(
+          await fixture.repository.discoverDestinations(
+            countryIso2: null,
+            query: 'seo',
+            limit: 1,
+          ),
+        );
+        expect(first.rows.single.defaultCurrency, 'KRW');
+        final last = _success(
+          await fixture.repository.discoverDestinations(
+            countryIso2: null,
+            query: 'seo',
+            cursor: first.next,
+            limit: 1,
+          ),
+        );
+        expect(last.next, isNull);
+        final request = fixture.transport.requests.last;
+        expect(request.url.path, '/rest/v1/rpc/discover_destinations');
+        expect(jsonDecode(request.body), {
+          'p_country_iso2': null,
+          'p_query': 'seo',
+          'p_cursor': token,
+          'p_limit': 1,
+        });
+        _expectFailure(
+          await fixture.repository.discoverDestinations(countryIso2: 'KR'),
+        );
+      },
+    );
+
     test('lists countries with exact catalog fields and ordering', () async {
       final fixture = _fixture([
         _jsonResponse([
@@ -264,14 +339,45 @@ void main() {
           '*,destination:destination_identities(*)',
         );
         final lookup = fixture.transport.requests.last;
-        expect(lookup.url.path, '/rest/v1/rpc/browse_curated_destinations');
+        expect(lookup.url.path, '/rest/v1/rpc/resolve_destination_ids');
         expect(jsonDecode(lookup.body), {
-          'p_country_iso2': 'KR',
-          'p_query': null,
-          'p_after_population': null,
-          'p_after_city_id': null,
-          'p_limit': 50,
+          'p_city_ids': ['city-1'],
         });
+      },
+    );
+
+    test(
+      'resolves distinct stop IDs in batches despite a failed batch',
+      () async {
+        final ids = List.generate(101, (index) => 'city-$index');
+        final fixture = _fixture([
+          _jsonResponse([
+            for (final id in [...ids, ids.last])
+              _stopJson(
+                destination: _destinationJson(cityId: id, cityName: id),
+              ),
+          ]),
+          _jsonResponse({'message': 'forbidden'}, statusCode: 403),
+          _jsonResponse([_catalogCityJson(cityId: ids.last, name: '고성군')]),
+        ]);
+        addTearDown(fixture.dispose);
+
+        final stops = _success(await fixture.repository.listStops('trip-1'));
+
+        expect(stops.map((stop) => stop.destination?.cityName), [
+          ...ids.take(100),
+          '고성군',
+          '고성군',
+        ]);
+        expect(
+          fixture.transport.requests.skip(1).map((r) => jsonDecode(r.body)),
+          [
+            {'p_city_ids': ids.take(100).toList()},
+            {
+              'p_city_ids': [ids.last],
+            },
+          ],
+        );
       },
     );
 

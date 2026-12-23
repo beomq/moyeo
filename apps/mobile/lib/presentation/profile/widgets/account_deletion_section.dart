@@ -176,7 +176,7 @@ class AccountDeletionSection extends StatelessWidget {
         );
       },
     );
-    if (confirmed == true) await onRequestDeletion();
+    if (confirmed == true && context.mounted) await onRequestDeletion();
   }
 }
 

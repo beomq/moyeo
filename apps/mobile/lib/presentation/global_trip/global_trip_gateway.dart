@@ -60,7 +60,21 @@ final globalTripGatewayProvider = Provider<GlobalTripGateway>((ref) {
   );
 });
 
-final class RepositoryGlobalTripGateway implements GlobalTripGateway {
+abstract interface class DestinationDiscoveryGateway
+    implements GlobalTripGateway {
+  Future<Result<DestinationPage, Exception>> discoverDestinations({
+    required String? countryIso2,
+    String? query,
+    List<Object?>? cursor,
+    int limit = 30,
+  });
+
+  Future<Result<List<CatalogCity>, Exception>> resolveDestinationIds(
+    Iterable<String> cityIds,
+  );
+}
+
+final class RepositoryGlobalTripGateway implements DestinationDiscoveryGateway {
   RepositoryGlobalTripGateway({
     required this.destinations,
     required this.trips,
@@ -68,6 +82,24 @@ final class RepositoryGlobalTripGateway implements GlobalTripGateway {
 
   final DestinationRepository destinations;
   final TripRepository trips;
+
+  @override
+  Future<Result<DestinationPage, Exception>> discoverDestinations({
+    required String? countryIso2,
+    String? query,
+    List<Object?>? cursor,
+    int limit = 30,
+  }) => destinations.discoverDestinations(
+    countryIso2: countryIso2,
+    query: query,
+    cursor: cursor,
+    limit: limit,
+  );
+
+  @override
+  Future<Result<List<CatalogCity>, Exception>> resolveDestinationIds(
+    Iterable<String> cityIds,
+  ) => destinations.resolveDestinationIds(cityIds);
 
   @override
   Future<Result<List<CountryOption>, Exception>> listCountries() =>

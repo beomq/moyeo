@@ -63,7 +63,7 @@ abstract class ScheduleItem with _$ScheduleItem {
     required String description,
     required String? startAt,
     required String? endAt,
-    required int sortOrder,
+    required num sortOrder,
     required String createdBy,
     required String status,
     String? stopId,
@@ -174,6 +174,9 @@ abstract class ShoppingItem with _$ShoppingItem {
     @Default('etc') String category,
     double? targetPrice,
     double? actualPrice,
+    // Exact database decimals. Legacy numbers cannot supply missing text.
+    String? targetPriceText,
+    String? actualPriceText,
     @Default('JPY') String currency,
     String? memo,
     String? imageUrl,

@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
+import 'package:moyeo/data/models/trip_models.dart' show ScheduleItem;
+import 'package:moyeo/data/repositories/itinerary_repository.dart'
+    show SavedScheduleMove;
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
@@ -51,9 +54,11 @@ class GlobalItineraryController
     extends FamilyNotifier<GlobalItineraryState, String> {
   late GlobalItineraryGateway _gateway;
   int _generation = 0;
+  final _movesDuringLoad = <String, ScheduleItem>{};
 
   @override
   GlobalItineraryState build(String arg) {
+    _movesDuringLoad.clear();
     _gateway = ref.watch(globalItineraryGatewayProvider);
     ref.watch(currentUserProvider.select((user) => user?.id));
     final generation = ++_generation;
@@ -74,7 +79,18 @@ class GlobalItineraryController
     state = state.copyWith(category: category);
   }
 
+  void applyScheduleMove(Map<String, ScheduleItem> saved) {
+    if (state.isLoading) _movesDuringLoad.addAll(saved);
+    state = state.copyWith(
+      schedules: [
+        for (final item in state.schedules)
+          saved[item.id]?.applyToCity(item) ?? item,
+      ],
+    );
+  }
+
   Future<void> load() async {
+    _movesDuringLoad.clear();
     final generation = ++_generation;
     state = state.copyWith(isLoading: true, clearError: true);
     final results = await Future.wait<Object>([
@@ -94,9 +110,15 @@ class GlobalItineraryController
       failure: (exception) => error = exception.toString(),
     );
     schedulesResult.when(
-      success: (value) => schedules = List.unmodifiable(value),
+      success:
+          (value) =>
+              schedules = List.unmodifiable([
+                for (final item in value)
+                  _movesDuringLoad[item.id]?.applyToCity(item) ?? item,
+              ]),
       failure: (exception) => error ??= exception.toString(),
     );
+    _movesDuringLoad.clear();
     state = state.copyWith(
       isLoading: false,
       stops: stops,

@@ -52,7 +52,7 @@ class WorkspaceMemoRetention {
     required WorkspaceMemoRetentionKey? key,
     required TripWorkspaceState state,
   }) {
-    if (key == null) {
+    if (key == null || state.whenOrNull(initial: () => true) == true) {
       _key = null;
       _memo = null;
       return null;
@@ -76,13 +76,6 @@ class WorkspaceMemo {
 
     _membersById = {for (final member in workspace.members) member.id: member};
 
-    _expensesBySchedule = <String, List<Expense>>{};
-    for (final expense in workspace.expenses) {
-      final scheduleId = expense.scheduleId;
-      if (scheduleId == null) continue;
-      (_expensesBySchedule[scheduleId] ??= []).add(expense);
-    }
-
     _votesBySchedule = <String, List<ScheduleVote>>{};
     for (final vote in workspace.scheduleVotes) {
       (_votesBySchedule[vote.scheduleId] ??= []).add(vote);
@@ -100,7 +93,6 @@ class WorkspaceMemo {
 
   late final Map<String, Place> _placesById;
   late final Map<String, TripMember> _membersById;
-  late final Map<String, List<Expense>> _expensesBySchedule;
   late final Map<String, List<ScheduleVote>> _votesBySchedule;
   late final Map<String, Photo?> _firstPhotoBySchedule;
 
@@ -108,20 +100,6 @@ class WorkspaceMemo {
   Place? placeFor(String? placeId) {
     if (placeId == null) return null;
     return _placesById[placeId];
-  }
-
-  /// Returns raw currency -> amount totals for a schedule, excluding deposits.
-  Map<String, double> expenseTotals(String scheduleId) {
-    final expenses = (_expensesBySchedule[scheduleId] ?? []).where(
-      (expense) => !expense.isDeposit,
-    );
-
-    final totals = <String, double>{};
-    for (final expense in expenses) {
-      totals[expense.currency] =
-          (totals[expense.currency] ?? 0) + expense.totalAmount;
-    }
-    return totals;
   }
 
   /// Returns the distance in kilometres between [p1] and [p2], or null when the

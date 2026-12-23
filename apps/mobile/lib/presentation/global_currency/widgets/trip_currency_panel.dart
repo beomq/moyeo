@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_component_themes.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/fx_quote.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/currency_provider.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 import 'package:moyeo/presentation/global_currency/viewmodels/global_currency_actions.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class TripCurrencyPanel extends ConsumerWidget {
   const TripCurrencyPanel({super.key, required this.workspace});
@@ -19,8 +22,7 @@ class TripCurrencyPanel extends ConsumerWidget {
     final tripId = workspace.trip.id;
     final catalogAsync = ref.watch(currencyCatalogProvider);
     final draftsAsync = ref.watch(tripCurrencyDraftsProvider(tripId));
-    if (currencyLoadFailed(catalogAsync) ||
-        currencyLoadFailed(draftsAsync)) {
+    if (currencyLoadFailed(catalogAsync) || currencyLoadFailed(draftsAsync)) {
       return Container(
         padding: AppSpacing.all16,
         decoration: BoxDecoration(
@@ -90,42 +92,71 @@ class TripCurrencyPanel extends ConsumerWidget {
     ExpenseCurrencyDraft draft,
     List<CurrencyCatalogEntry> catalog,
   ) async {
-    final actions = ref.read(
-      globalCurrencyActionsProvider(workspace.trip.id).notifier,
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    if (viewer == null || viewer.userId != draft.createdBy) return;
+    final provider = globalCurrencyActionsProvider(workspace.trip.id);
+    if (ref.read(provider).isSaving) return;
+    final actions = ref.read(provider.notifier);
+    final source = draft.originalCurrency;
+    final target = workspace.trip.baseCurrency;
+    actions.beginFinalizeDraft(draft, target);
+    final initialQuote = FxQuote.toQuote(
+      ref.read(provider).finalizeRateText,
+      source,
+      target,
     );
-    actions.beginFinalizeDraft(draft, workspace.trip.baseCurrency);
     final confirmed = await showDialog<bool>(
       context: context,
       builder:
           (dialogContext) => Consumer(
-            builder: (context, dialogRef, _) {
-              final actionState = dialogRef.watch(
-                globalCurrencyActionsProvider(workspace.trip.id),
-              );
-              final selectedDraft = actionState.draftToFinalize;
-              final sameCurrency =
-                  selectedDraft?.originalCurrency ==
-                  workspace.trip.baseCurrency;
+            builder: (_, dialogRef, _) {
+              final actionState = dialogRef.watch(provider);
+              if (!context.mounted ||
+                  dialogRef.watch(currentWorkspaceViewerProvider) != viewer ||
+                  actionState.draftToFinalize != draft) {
+                // Hide the text immediately, then remove only this route.
+                final route = ModalRoute.of(dialogContext);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (route != null && route.isActive) {
+                    route.navigator?.removeRoute(route);
+                  }
+                });
+                return const SizedBox.shrink();
+              }
               return AlertDialog(
                 title: const Text('환율 초안 확정'),
                 content: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${draft.originalCurrency} 원금액은 그대로 유지됩니다.'),
+                    Text('$source 원금은 그대로 유지됩니다.'),
                     Gaps.h12,
-                    if (!sameCurrency)
+                    if (source != target)
                       TextFormField(
                         key: ValueKey('draft-fx-rate-${draft.id}'),
-                        initialValue: actionState.finalizeRateText,
-                        onChanged: actions.setFinalizeRate,
+                        initialValue: initialQuote,
+                        onChanged: (text) {
+                          if (dialogRef.read(currentWorkspaceViewerProvider) !=
+                              viewer) {
+                            return;
+                          }
+                          try {
+                            actions.setFinalizeRate(
+                              FxQuote.toPerUnit(text.trim(), source, target),
+                            );
+                          } on FormatException {
+                            // Keep partial edits in the field, not as a rate.
+                            actions.setFinalizeRate('');
+                          }
+                        },
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
                         decoration: InputDecoration(
                           labelText:
-                              '1 ${draft.originalCurrency} = ${workspace.trip.baseCurrency}',
-                          helperText: '직접 입력 환율은 수동 검토 대상으로 표시됩니다.',
+                              '${FxQuote.unit(source, target)} $source = $target',
+                          helperText: '입력한 환율은 검토 대상입니다.',
+                          helperMaxLines: 2,
                         ),
                       )
                     else
@@ -152,21 +183,59 @@ class TripCurrencyPanel extends ConsumerWidget {
             },
           ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!context.mounted ||
+        ref.read(currentWorkspaceViewerProvider) != viewer ||
+        ref.read(provider).draftToFinalize != draft) {
+      return;
+    }
+    if (confirmed != true) {
+      actions.setFinalizeRate('');
+      return;
+    }
     final result = await actions.finalizeDraft(
       catalog: catalog,
-      baseCurrency: workspace.trip.baseCurrency,
+      baseCurrency: target,
     );
-    if (!context.mounted) return;
-    result.when(
-      success:
-          (_) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('환율 초안을 확정했습니다.'))),
-      failure:
-          (error) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('초안 확정 실패: $error'))),
+    if (!context.mounted ||
+        ref.read(currentWorkspaceViewerProvider) != viewer) {
+      return;
+    }
+    final container = ProviderScope.containerOf(context, listen: false);
+    void retryRead() {
+      if (container.read(currentWorkspaceViewerProvider) != viewer) return;
+      container
+          .read(currentUserTripWorkspaceProvider(draft.tripId).notifier)
+          .retryFailedReads();
+    }
+
+    final message = ref.read(provider).message;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        // A queued notice may first appear after the viewer has changed.
+        content: Consumer(
+          builder: (context, noticeRef, _) {
+            if (noticeRef.watch(currentWorkspaceViewerProvider) != viewer) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted && messenger.mounted) {
+                  messenger.removeCurrentSnackBar();
+                }
+              });
+              return const SizedBox.shrink();
+            }
+            return Text(
+              result.when(
+                success: (_) => message ?? '환율 초안을 확정했습니다.',
+                failure: (error) => '초안 확정 실패: $error',
+              ),
+            );
+          },
+        ),
+        action:
+            message == null
+                ? null
+                : SnackBarAction(label: '다시 불러오기', onPressed: retryRead),
+      ),
     );
   }
 }

@@ -60,7 +60,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
         imageQuality: 85,
       );
 
-      if (pickedFile == null) return;
+      if (!mounted || pickedFile == null) return;
 
       setState(() {
         _selectedImage = pickedFile;
@@ -144,6 +144,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
             .read(profileViewModelProvider.notifier)
             .uploadAvatar(userId: userId, file: _selectedImage!);
 
+        if (!mounted) return;
         uploadResult.when(
           success: (path) {
             avatarUrl = path;
@@ -158,6 +159,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
           .read(profileViewModelProvider.notifier)
           .updateProfile(userId: userId, name: name, avatarUrl: avatarUrl);
 
+      if (!mounted) return;
       updateResult.when(
         success: (_) {
           setState(() {

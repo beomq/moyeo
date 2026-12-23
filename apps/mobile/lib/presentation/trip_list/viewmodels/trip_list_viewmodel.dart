@@ -11,27 +11,44 @@ import '../../../../data/providers/trip_provider.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
 
+/// 여행 분류의 기준이 되는 현재 시각. 테스트는 고정 시각으로 대체한다.
+final tripListClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
 class TripListViewModel extends Notifier<TripListState> {
   late TripRepository _tripRepository;
+  late DateTime Function() _now;
+  var _requestSequence = 0;
 
   @override
   TripListState build() {
     _tripRepository = ref.watch(tripRepositoryProvider);
+    _now = ref.watch(tripListClockProvider);
 
     // 세션 복원보다 화면이 먼저 마운트되면 첫 조회가 빈 결과를 돌려준다.
     // 뷰어 정체성을 구독해 세션이 들어오면 자동으로 다시 조회한다.
     ref.watch(currentWorkspaceViewerProvider);
+    // 뷰어가 바뀌면 진행 중이던 이전 요청은 모두 무효다.
+    _requestSequence++;
 
     Future.microtask(() => loadTrips());
 
     return const TripListState.initial();
   }
 
-  // 여행 목록 로드 비즈니스 로직
+  // 여행 목록 로드 비즈니스 로직. 가장 마지막 요청이면서 같은 뷰어 세대의 응답만
+  // 상태에 반영한다. 늦게 도착한 이전 계정·이전 요청의 응답은 버린다.
   Future<void> loadTrips() async {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    final request = ++_requestSequence;
     state = const TripListState.loading();
 
     final result = await _tripRepository.listTrips();
+    if (request != _requestSequence ||
+        ref.read(currentWorkspaceViewerProvider) != viewer) {
+      return;
+    }
 
     state = result.when(
       success: (trips) => _buildSuccessState(trips),
@@ -47,64 +64,61 @@ class TripListViewModel extends Notifier<TripListState> {
       return const TripListState.success([], _emptyTrip, [], [], []);
     }
 
-    final today = DateTime.now();
+    final today = _now();
     final todayMidnight = DateTime(today.year, today.month, today.day);
 
-    Trip? mainTrip;
-    final liveTrips =
-        trips.where((t) {
-          final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-          final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
-          return (todayMidnight.isAfter(s) ||
-                  todayMidnight.isAtSameMomentAs(s)) &&
-              (todayMidnight.isBefore(e) || todayMidnight.isAtSameMomentAs(e));
-        }).toList();
-
-    if (liveTrips.isNotEmpty) {
-      mainTrip = liveTrips.first;
-    } else {
-      final upcomingTrips =
-          trips.where((t) {
-            final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-            return s.isAfter(todayMidnight);
-          }).toList();
-
-      if (upcomingTrips.isNotEmpty) {
-        upcomingTrips.sort((a, b) => a.startDate.compareTo(b.startDate));
-        mainTrip = upcomingTrips.first;
+    // 모든 여행은 정확히 한 구간에만 속한다. 날짜를 읽지 못하면 오늘로 본다.
+    final live = <Trip>[];
+    final upcoming = <Trip>[];
+    final past = <Trip>[];
+    for (final trip in trips) {
+      final start = DateTime.tryParse(trip.startDate) ?? todayMidnight;
+      final end = DateTime.tryParse(trip.endDate) ?? todayMidnight;
+      if (start.isAfter(todayMidnight)) {
+        upcoming.add(trip);
+      } else if (end.isBefore(todayMidnight)) {
+        past.add(trip);
+      } else {
+        live.add(trip);
       }
     }
 
-    mainTrip ??= _emptyTrip;
+    int byStartThenId(Trip a, Trip b) {
+      final byStart = a.startDate.compareTo(b.startDate);
+      return byStart != 0 ? byStart : a.id.compareTo(b.id);
+    }
 
-    final upcomingList =
-        trips.where((t) {
-          if (t.id == mainTrip?.id) return false;
-          final s = DateTime.tryParse(t.startDate) ?? todayMidnight;
-          return s.isAfter(todayMidnight);
-        }).toList();
-    upcomingList.sort((a, b) => a.startDate.compareTo(b.startDate));
+    live.sort(byStartThenId);
+    upcoming.sort(byStartThenId);
+    past.sort((a, b) {
+      final byEnd = b.endDate.compareTo(a.endDate);
+      return byEnd != 0 ? byEnd : a.id.compareTo(b.id);
+    });
 
-    final pastList =
-        trips.where((t) {
-          if (t.id == mainTrip?.id) return false;
-          final e = DateTime.tryParse(t.endDate) ?? todayMidnight;
-          return e.isBefore(todayMidnight);
-        }).toList();
-    pastList.sort((a, b) => b.endDate.compareTo(a.endDate));
+    // 진행 중 첫 건, 없으면 예정 첫 건만 대표로 올린다.
+    final Trip mainTrip;
+    if (live.isNotEmpty) {
+      mainTrip = live.removeAt(0);
+    } else if (upcoming.isNotEmpty) {
+      mainTrip = upcoming.removeAt(0);
+    } else {
+      mainTrip = _emptyTrip;
+    }
 
     final precacheImageUrls = _computePrecacheUrls([
       mainTrip,
-      ...upcomingList.take(2),
-      ...pastList.take(2),
+      ...live.take(2),
+      ...upcoming.take(2),
+      ...past.take(2),
     ]);
 
     return TripListState.success(
       trips,
       mainTrip,
-      upcomingList,
-      pastList,
+      upcoming,
+      past,
       precacheImageUrls,
+      ongoingList: live,
     );
   }
 
@@ -122,6 +136,9 @@ class TripListViewModel extends Notifier<TripListState> {
       if (trip.description.startsWith('{')) {
         final parsed = jsonDecode(trip.description);
         if (parsed is Map && parsed.containsKey('coverImageUrl')) {
+          if (tripObjectPath(parsed['coverImageUrl'] as String? ?? '') != null) {
+            return null;
+          }
           final resolved = toPublicStorageUrl(
             parsed['coverImageUrl'] as String?,
           );

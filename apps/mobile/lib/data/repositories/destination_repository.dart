@@ -38,6 +38,59 @@ final class DestinationRepository {
     return _mapList(response, CatalogCity.fromJson);
   });
 
+  Future<Result<DestinationPage, Exception>> discoverDestinations({
+    required String? countryIso2,
+    String? query,
+    List<Object?>? cursor,
+    int limit = 30,
+  }) => _capture(() async {
+    final response = _map(
+      await _client.rpc(
+        'discover_destinations',
+        params: {
+          'p_country_iso2': countryIso2,
+          'p_query': query,
+          'p_cursor': cursor,
+          'p_limit': limit,
+        },
+      ),
+    );
+    final rows = _mapList(response['rows'], CatalogCity.fromJson);
+    final Object? next = response['next'];
+    if (!response.containsKey('next') ||
+        rows.length > limit ||
+        (next != null &&
+            (next is! List<Object?> || next.isEmpty || rows.length != limit))) {
+      throw const FormatException('Invalid destination page');
+    }
+    return DestinationPage(
+      rows: rows,
+      next: next is List<Object?> ? List.unmodifiable(next) : null,
+    );
+  });
+
+  Future<Result<List<CatalogCity>, Exception>> resolveDestinationIds(
+    Iterable<String> cityIds,
+  ) => _capture(() async {
+    final cities = <CatalogCity>[];
+    for (final batch in _cityBatches(cityIds)) {
+      cities.addAll(await _resolveBatch(batch));
+    }
+    return cities;
+  });
+
+  Future<List<CatalogCity>> _resolveBatch(List<String> ids) async {
+    final response = await _client.rpc(
+      'resolve_destination_ids',
+      params: {'p_city_ids': ids},
+    );
+    final cities = _mapList(
+      response,
+      (row) => CatalogCity.fromJson({...row, 'personal_visit_count': 0}),
+    );
+    return cities.where((city) => ids.contains(city.cityId)).toList();
+  }
+
   Future<Result<String, Exception>> confirmCatalogDestination({
     required String tripId,
     required String cityId,
@@ -131,55 +184,23 @@ final class DestinationRepository {
   /// the snapshot city ID. Missing and failed lookups retain the saved snapshot
   /// label; this method never rewrites destination identities.
   Future<List<TripStop>> _projectCuratedCityNames(List<TripStop> stops) async {
-    final cityIdsByCountry = <String, Set<String>>{};
-    for (final stop in stops) {
-      final destination = stop.destination;
-      final cityId = destination?.cityId;
-      if (destination != null && cityId != null) {
-        cityIdsByCountry
-            .putIfAbsent(destination.countryIso2, () => <String>{})
-            .add(cityId);
-      }
-    }
-
+    final ids = stops.map((s) => s.destination?.cityId).whereType<String>();
     final namesByCityId = <String, String>{};
-    for (final entry in cityIdsByCountry.entries) {
-      final remaining = {...entry.value};
-      int? afterPopulation;
-      String? afterCityId;
-      while (remaining.isNotEmpty) {
-        final result = await browseCities(
-          countryIso2: entry.key,
-          afterPopulation: afterPopulation,
-          afterCityId: afterCityId,
-          limit: 50,
-        );
-        List<CatalogCity>? page;
-        result.when(
-          success: (cities) => page = cities,
-          failure: (error) {
-            developer.log(
+    for (final batch in _cityBatches(ids)) {
+      final result = await _capture(() => _resolveBatch(batch));
+      result.when(
+        success: (cities) {
+          for (final city in cities) {
+            namesByCityId[city.cityId] = city.name;
+          }
+        },
+        failure:
+            (error) => developer.log(
               'Keeping destination snapshot labels after a curated city lookup failed.',
               name: 'DestinationRepository',
               error: error,
-            );
-          },
-        );
-        if (page == null || page!.isEmpty) break;
-        for (final city in page!) {
-          if (remaining.remove(city.cityId)) {
-            namesByCityId[city.cityId] = city.name;
-          }
-        }
-        if (page!.length < 50) break;
-        final last = page!.last;
-        if (afterPopulation == last.nextAfterPopulation &&
-            afterCityId == last.nextAfterCityId) {
-          break;
-        }
-        afterPopulation = last.nextAfterPopulation;
-        afterCityId = last.nextAfterCityId;
-      }
+            ),
+      );
     }
     if (namesByCityId.isEmpty) return stops;
     return stops
@@ -233,6 +254,13 @@ final class DestinationRepository {
             .select('id')
             .single();
       });
+}
+
+Iterable<List<String>> _cityBatches(Iterable<String> ids) sync* {
+  final unique = ids.toSet().toList();
+  for (var offset = 0; offset < unique.length; offset += 100) {
+    yield unique.skip(offset).take(100).toList();
+  }
 }
 
 TripStop _withProjectedCityName(

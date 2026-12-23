@@ -6,7 +6,6 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
-import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 
 class ProfileSettingsCard extends ConsumerWidget {
@@ -70,11 +69,16 @@ class ProfileSettingsCard extends ConsumerWidget {
                           : null,
                   onTap: () async {
                     Navigator.pop(sheetContext);
-                    if (c == currentCurrency) return;
-                    await ref
+                    if (c == currentCurrency || !context.mounted) return;
+                    final result = await ref
                         .read(profileViewModelProvider.notifier)
                         .updateProfile(userId: userId, baseCurrency: c);
-                    await ref.read(myPageStatsProvider.notifier).loadStats();
+                    if (!context.mounted) return;
+                    result.whenOrNull(failure: (error) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(error.toString())),
+                      );
+                    });
                   },
                 ),
               ),

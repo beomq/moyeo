@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/fx_quote.dart';
 import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
 import 'package:moyeo/presentation/common_widgets/currency_selection_bottom_sheet.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
@@ -23,7 +24,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
     final hasDestinations = state.destinationCurrencies.isNotEmpty;
     final tripCurrency = _selectedTripCurrency(state);
     final profileCurrency = state.userBaseCurrency.trim().toUpperCase();
-    final rate = _crossRate(
+    final quote = _quote(
       rates: state.rates,
       source: tripCurrency,
       target: profileCurrency,
@@ -33,9 +34,9 @@ class DashboardFxCalculatorCard extends StatelessWidget {
             ? '목적지 통화를 불러올 수 없습니다'
             : !hasDestinations
             ? '목적지를 추가해 주세요'
-            : rate == null
+            : quote == null
             ? '환율 정보 없음'
-            : '1 $tripCurrency = ${_formatRate(rate)} $profileCurrency';
+            : '${quote.unit} $tripCurrency = ${quote.value} $profileCurrency';
     final subtitle =
         hasDestinationError
             ? '잠시 후 다시 시도해 주세요'
@@ -195,12 +196,10 @@ class _FxCalculatorBottomSheet extends StatefulWidget {
 }
 
 class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
-  final TextEditingController _amountController = TextEditingController(
-    text: '1000',
-  );
+  late final TextEditingController _amountController;
   late String _tripCurrency;
   bool _tripIsSource = true;
-  double? _convertedAmount;
+  String? _converted;
 
   String get _profileCurrency =>
       widget.state.userBaseCurrency.trim().toUpperCase();
@@ -218,7 +217,12 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
       targetCurrency: widget.state.targetCurrency,
     );
     _tripCurrency = normalized.source;
-    _convertedAmount = _conversion();
+    // A fresh sample is the standard quotation quantity; later swaps and
+    // currency changes keep whatever principal the person typed.
+    _amountController = TextEditingController(
+      text: '${FxQuote.unit(_sourceCurrency, _targetCurrency)}',
+    );
+    _converted = _conversion();
   }
 
   @override
@@ -227,19 +231,31 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
     super.dispose();
   }
 
-  double? _conversion() {
-    final input = double.tryParse(_amountController.text.replaceAll(',', ''));
-    if (input == null) return null;
+  String? _conversion() {
+    final rates = widget.state.rates;
     final rate = _crossRate(
-      rates: widget.state.rates,
+      rates: rates,
       source: _sourceCurrency,
       target: _targetCurrency,
     );
-    return rate == null ? null : input * rate;
+    if (rate == null) return null;
+    final raw = _amountController.text.trim();
+    if (raw.contains(',') && !_groupedAmount.hasMatch(raw)) return null;
+    final text = raw.replaceAll(',', '');
+    final input = double.tryParse(text);
+    if (input == null || !input.isFinite) return null;
+    final converted = input * rate;
+    if (!converted.isFinite) return null;
+    if (_targetCurrency == 'KRW') {
+      // The double product checks range only; keep the exact decimal for won.
+      final won = _krwCeiling(rates!, _sourceCurrency, _exactAmount(text));
+      return won == null ? null : '$won KRW';
+    }
+    return _formatAmount(converted, _targetCurrency);
   }
 
   void _recalculate() => setState(() {
-    _convertedAmount = _conversion();
+    _converted = _conversion();
   });
 
   Future<void> _selectTripCurrency() async {
@@ -252,14 +268,14 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
     if (!mounted || selected == null) return;
     setState(() {
       _tripCurrency = selected;
-      _convertedAmount = _conversion();
+      _converted = _conversion();
     });
   }
 
   void _swapCurrencies() {
     setState(() {
       _tripIsSource = !_tripIsSource;
-      _convertedAmount = _conversion();
+      _converted = _conversion();
     });
   }
 
@@ -365,15 +381,13 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                     child: Padding(
                       padding: AppSpacing.v12,
                       child: Text(
-                        _convertedAmount == null
-                            ? '환율 정보 없음'
-                            : _formatAmount(_convertedAmount!, _targetCurrency),
+                        _converted ?? '환율 정보 없음',
                         textAlign: TextAlign.end,
                         style: AppTextStyles.titleMedium.copyWith(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           color:
-                              _convertedAmount == null
+                              _converted == null
                                   ? colors.textSecondary
                                   : colors.primary,
                         ),
@@ -383,15 +397,15 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                   Gaps.h20,
                   Builder(
                     builder: (context) {
-                      final rate = _crossRate(
+                      final quote = _quote(
                         rates: widget.state.rates,
                         source: _sourceCurrency,
                         target: _targetCurrency,
                       );
                       return Text(
-                        rate == null
+                        quote == null
                             ? '환율 정보 없음'
-                            : '1 $_sourceCurrency ≈ ${_formatRate(rate)} $_targetCurrency',
+                            : '${quote.unit} $_sourceCurrency ≈ ${quote.value} $_targetCurrency',
                         textAlign: TextAlign.center,
                         style: AppTextStyles.caption.copyWith(
                           color: colors.textSecondary,
@@ -495,7 +509,6 @@ double? _crossRate({
   required String target,
 }) {
   if (source.isEmpty || target.isEmpty) return null;
-  if (source == target) return 1;
   final sourceRate = rates?[source];
   final targetRate = rates?[target];
   if (sourceRate == null ||
@@ -506,7 +519,52 @@ double? _crossRate({
       targetRate <= 0) {
     return null;
   }
-  return targetRate / sourceRate;
+  final result = targetRate / sourceRate;
+  return result.isFinite && result > 0 ? result : null;
+}
+
+/// [source]'s Korean standard quotation unit and its value in [target].
+/// KRW is rounded up to whole won from the unrounded rate; other targets
+/// keep the existing rate precision.
+({int unit, String value})? _quote({
+  required Map<String, double>? rates,
+  required String source,
+  required String target,
+}) {
+  final rate = _crossRate(rates: rates, source: source, target: target);
+  if (rate == null) return null;
+  final unit = FxQuote.unit(source, target);
+  final quoted = rate * unit;
+  if (!quoted.isFinite) return null;
+  final value =
+      target == 'KRW'
+          ? _krwCeiling(rates!, source, '$unit')?.toString()
+          : _formatRate(quoted);
+  return value == null ? null : (unit: unit, value: value);
+}
+
+/// Whole won for an actual [amount] of [source], rounded up once from the
+/// unrounded table rates and never from a rounded quote. [rates] must have
+/// passed [_crossRate] already.
+BigInt? _krwCeiling(Map<String, double> rates, String source, String amount) =>
+    FxQuote.krwCeiling(
+      amount: amount,
+      sourceRate: rates[source]!,
+      krwRate: rates['KRW']!,
+    );
+
+final _groupedAmount = RegExp(r'^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$');
+
+/// The typed [text] as an exact decimal, keeping the forms the double parse
+/// accepted (".5", "5.", "+5", surrounding spaces) without rounding them.
+String _exactAmount(String text) {
+  final match = RegExp(r'^\s*([+-]?)(\d*)(?:\.(\d*))?\s*$').firstMatch(text);
+  if (match == null) return text;
+  final whole = match[2]!;
+  final fraction = match[3] ?? '';
+  if (whole.isEmpty && fraction.isEmpty) return text;
+  return '${match[1] == '-' ? '-' : ''}${whole.isEmpty ? '0' : whole}'
+      '${fraction.isEmpty ? '' : '.$fraction'}';
 }
 
 String _formatRate(double rate) {
@@ -516,7 +574,6 @@ String _formatRate(double rate) {
 }
 
 String _formatAmount(double amount, String currency) {
-  final decimals =
-      currency == 'JPY' || currency == 'KRW' || currency == 'VND' ? 0 : 2;
+  final decimals = currency == 'JPY' || currency == 'VND' ? 0 : 2;
   return '${amount.toStringAsFixed(decimals)} $currency';
 }

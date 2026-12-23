@@ -49,14 +49,7 @@ class ScheduleReorderScreen extends ConsumerWidget {
   List<_ReorderListItem> _flatList(List<ScheduleItem> schedules) {
     final confirmed =
         schedules.where((item) => item.status == 'confirmed').toList()
-          ..sort((a, b) {
-            final keyCompare = scheduleDateKey(
-              a,
-              tripStartDate,
-            ).compareTo(scheduleDateKey(b, tripStartDate));
-            if (keyCompare != 0) return keyCompare;
-            return a.sortOrder.compareTo(b.sortOrder);
-          });
+          ..sort(compareSchedules);
 
     final schedulesByDay = <String, List<ScheduleItem>>{};
     for (final item in confirmed) {
@@ -132,103 +125,117 @@ class ScheduleReorderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     final schedules = ref.watch(tripScheduleViewModelProvider(tripId));
+    final controller = ref.read(tripScheduleViewModelProvider(tripId).notifier);
+    final saving = controller.saving;
     final flatList = _flatList(schedules);
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        foregroundColor: colors.textPrimary,
-        elevation: 0,
-        title: Text(
-          '일정 순서 변경',
-          style: AppTextStyles.titleMedium.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(
-              '완료',
-              style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colors.primary,
-              ),
+    void close() {
+      if (!controller.saving) Navigator.of(context).pop();
+    }
+
+    return PopScope(
+      canPop: !saving,
+      child: Scaffold(
+        backgroundColor: colors.background,
+        appBar: AppBar(
+          backgroundColor: colors.surface,
+          foregroundColor: colors.textPrimary,
+          elevation: 0,
+          title: Text(
+            '일정 순서 변경',
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.bold,
             ),
           ),
-        ],
-      ),
-      body:
-          flatList.isEmpty
-              ? Center(
-                child: Text(
-                  '확정된 일정이 없습니다.',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: colors.textLight,
-                  ),
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: saving ? null : close,
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : close,
+              child: Text(
+                saving ? '저장 중' : '완료',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colors.primary,
                 ),
-              )
-              : ReorderableListView.builder(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s16,
-                  AppSpacing.s8,
-                  AppSpacing.s16,
-                  AppSpacing.s24,
-                ),
-                buildDefaultDragHandles: false,
-                itemCount: flatList.length,
-                onReorder: (oldIndex, newIndex) {
-                  if (oldIndex == newIndex) return;
-                  final movedItem = flatList[oldIndex];
-                  if (movedItem.isHeader || movedItem.schedule == null) return;
-
-                  final target = _dropTarget(flatList, oldIndex, newIndex);
-                  ref
-                      .read(tripScheduleViewModelProvider(tripId).notifier)
-                      .reorderToDay(
-                        scheduleId: movedItem.schedule!.id,
-                        targetDayKey: target.targetDayKey,
-                        targetPosition: target.targetPosition,
-                        tripStartDate: tripStartDate,
-                      );
-                },
-                proxyDecorator: (child, index, animation) {
-                  return AnimatedBuilder(
-                    animation: animation,
-                    builder: (context, child) {
-                      return Material(
-                        elevation: 0,
-                        color: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        clipBehavior: Clip.antiAlias,
-                        child: child,
-                      );
-                    },
-                    child: child,
-                  );
-                },
-                itemBuilder: (context, index) {
-                  final item = flatList[index];
-                  if (item.isHeader) {
-                    return _DayHeaderRow(
-                      key: ValueKey('header_${item.dayKey}'),
-                      dayKey: item.dayKey,
-                    );
-                  }
-                  final schedule = item.schedule!;
-                  return _ReorderRow(
-                    key: ValueKey(schedule.id),
-                    index: index,
-                    item: schedule,
-                  );
-                },
               ),
+            ),
+          ],
+        ),
+        body:
+            flatList.isEmpty
+                ? Center(
+                  child: Text(
+                    '확정된 일정이 없습니다.',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: colors.textLight,
+                    ),
+                  ),
+                )
+                : ReorderableListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16,
+                    AppSpacing.s8,
+                    AppSpacing.s16,
+                    AppSpacing.s24,
+                  ),
+                  buildDefaultDragHandles: false,
+                  itemCount: flatList.length,
+                  onReorder: (oldIndex, newIndex) async {
+                    if (controller.saving || oldIndex == newIndex) return;
+                    final movedItem = flatList[oldIndex];
+                    final schedule = movedItem.schedule;
+                    if (schedule == null) return;
+
+                    final target = _dropTarget(flatList, oldIndex, newIndex);
+                    final message = await controller.reorderToDay(
+                      scheduleId: schedule.id,
+                      targetDayKey: target.targetDayKey,
+                      targetPosition: target.targetPosition,
+                      tripStartDate: tripStartDate,
+                    );
+                    if (context.mounted && message != null) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(message)));
+                    }
+                  },
+                  proxyDecorator: (child, index, animation) {
+                    return AnimatedBuilder(
+                      animation: animation,
+                      builder: (context, child) {
+                        return Material(
+                          elevation: 0,
+                          color: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                          clipBehavior: Clip.antiAlias,
+                          child: child,
+                        );
+                      },
+                      child: child,
+                    );
+                  },
+                  itemBuilder: (context, index) {
+                    final item = flatList[index];
+                    if (item.isHeader) {
+                      return _DayHeaderRow(
+                        key: ValueKey('header_${item.dayKey}'),
+                        dayKey: item.dayKey,
+                      );
+                    }
+                    final schedule = item.schedule!;
+                    return _ReorderRow(
+                      key: ValueKey(schedule.id),
+                      index: index,
+                      item: schedule,
+                      enabled: !saving,
+                    );
+                  },
+                ),
+      ),
     );
   }
 }
@@ -273,8 +280,14 @@ class _DayHeaderRow extends StatelessWidget {
 class _ReorderRow extends StatelessWidget {
   final int index;
   final ScheduleItem item;
+  final bool enabled;
 
-  const _ReorderRow({super.key, required this.index, required this.item});
+  const _ReorderRow({
+    super.key,
+    required this.index,
+    required this.item,
+    required this.enabled,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -323,6 +336,7 @@ class _ReorderRow extends StatelessWidget {
           // 핸들만 드래그 시작 — 본문 터치는 스크롤로 동작한다.
           ReorderableDragStartListener(
             index: index,
+            enabled: enabled,
             child: Padding(
               padding: const EdgeInsets.only(left: AppSpacing.s8),
               child: Icon(Icons.drag_handle, color: colors.textSecondary),

@@ -4,6 +4,8 @@ import {
 } from "npm:@supabase/supabase-js@2.57.4";
 import type { LifecycleStorage } from "./lifecycle_storage.ts";
 
+export type { SupabaseClient };
+
 export type LifecycleSupabaseConfig = {
   readonly url: string;
   readonly anonKey: string;
@@ -40,11 +42,18 @@ export function createSessionClient(
   });
 }
 
+// One deadline for all I/O of a worker, not a fresh timeout per page.
+// 08 grants a three-minute lease, longer than this entire execution window.
 export function createServiceClient(
   config: LifecycleSupabaseConfig,
 ): SupabaseClient {
+  const signal = AbortSignal.timeout(120_000);
   return createClient(config.url, config.serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: {
+      fetch: (...[url, options]: Parameters<typeof fetch>) =>
+        fetch(url, { ...options, signal }),
+    },
   });
 }
 

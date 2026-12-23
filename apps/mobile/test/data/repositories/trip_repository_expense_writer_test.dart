@@ -442,6 +442,29 @@ void main() {
       },
     );
 
+    test('leave requires exactly the current membership, never a debt delete', () async {
+      for (final ids in [<String>[], ['user-b'], ['user-a', 'user-a'], ['user-a']]) {
+        final fixture = _fixture(
+          responder: (_) async => _json([for (final id in ids) {'user_id': id}]),
+        );
+        addTearDown(fixture.client.dispose);
+        final result = await fixture.repository.leaveTrip(
+          tripId: 'trip-1', userId: 'user-a',
+        );
+        if (ids.length == 1 && ids.single == 'user-a') {
+          _expectSuccess(result);
+        } else {
+          _expectFailure(result);
+        }
+        final request = fixture.transport.requests.single;
+        expect(request.table, 'trip_members');
+        expect(request.method, 'DELETE');
+        expect(request.url.queryParameters, {
+          'select': 'user_id', 'user_id': 'eq.user-a', 'trip_id': 'eq.trip-1',
+        });
+      }
+    });
+
     test('trip deletion rejects a nonterminal lifecycle response', () async {
       final fixture = _fixture(
         responder:

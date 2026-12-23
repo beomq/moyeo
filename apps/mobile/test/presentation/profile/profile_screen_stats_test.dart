@@ -8,8 +8,11 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/repositories/account_deletion_repository.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/profile/screens/profile_screen.dart';
+import 'package:moyeo/presentation/profile/viewmodels/account_deletion_controller.dart';
+import 'package:moyeo/presentation/profile/widgets/account_deletion_section.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_trip_map_locations.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_state.dart';
@@ -17,8 +20,92 @@ import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_state.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'workspace_stats_fixture.dart';
 
 void main() {
+  testWidgets('inactive profile rejects retained deletion actions', (tester) async {
+    final repo = _DeletionProbe();
+    final active = ValueNotifier(true);
+    addTearDown(active.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(_user),
+          currentWorkspaceViewerProvider.overrideWithValue(
+            const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
+          ),
+          accountDeletionRepositoryProvider.overrideWithValue(repo),
+          profileViewModelProvider.overrideWith(_TestProfileViewModel.new),
+          tripListViewModelProvider.overrideWith(_TestTripListViewModel.new),
+          myPageStatsProvider.overrideWith(
+            () => _FixedStatsNotifier(const MyPageStats(errorMessage: '통계 조회 실패')),
+          ),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: ValueListenableBuilder<bool>(
+            valueListenable: active,
+            builder: (_, visible, _) => IndexedStack(
+              index: visible ? 1 : 0,
+              children: [
+                const SizedBox.shrink(),
+                TickerMode(enabled: visible, child: ProfileScreen(active: visible)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final profile = find.byType(ProfileScreen, skipOffstage: false);
+    final original = tester.state(profile);
+    final section = find.byType(AccountDeletionSection);
+    AccountDeletionSection current() => tester.widget(section);
+    final request = current().onRequestDeletion;
+    expect(find.text('통계 조회 실패'), findsOneWidget);
+    await tester.ensureVisible(find.text('개인정보 및 계정'));
+    await tester.tap(find.text('개인정보 및 계정'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.ensureVisible(find.text('회원 탈퇴'));
+      await tester.tap(find.text('회원 탈퇴'));
+      await tester.pumpAndSettle();
+      expect(find.text('계정을 삭제할까요?'), findsOneWidget);
+      expect(find.textContaining('되돌릴 수 없'), findsOneWidget);
+      expect(find.text('계정 삭제'), findsOneWidget);
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(repo.calls, isEmpty);
+    }
+
+    Future<void> checkHidden(Future<void> Function() action) async {
+      final prior = [...repo.calls];
+      active.value = false;
+      await tester.pump();
+      expect(section, findsNothing);
+      expect(tester.state(profile), same(original));
+      expect(tester.widget<ProfileScreen>(profile).active, isFalse);
+      await action();
+      expect(repo.calls, prior);
+      active.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('통계 조회 실패'), findsOneWidget);
+    }
+
+    await checkHidden(request);
+    await current().onRequestDeletion();
+    await tester.pumpAndSettle();
+    expect(repo.calls, ['check']);
+    expect(current().state.canRetry, isTrue);
+    await checkHidden(current().onRetry);
+    await current().onRetry();
+    await tester.pumpAndSettle();
+    expect(repo.calls, ['check', 'check']);
+    expect(current().state.canReauthenticate, isTrue);
+    await checkHidden(current().onReauthenticate);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('personal history entries remain usable when statistics fail', (
     tester,
   ) async {
@@ -193,7 +280,42 @@ void main() {
   });
 }
 
-class _FakeStatsRepository implements MyPageStatsRepository {
+class _DeletionProbe implements AccountDeletionRepositoryContract {
+  final calls = <String>[];
+
+  @override
+  String get currentUserId => _user.id;
+  @override
+  bool get isRecentlyAuthenticated => false;
+  @override
+  bool get canReauthenticate => true;
+
+  @override
+  Future<Result<bool, Exception>> ownsTrips() async {
+    calls.add('check');
+    return calls.length == 1
+        ? Result.failure(Exception('synthetic'))
+        : const Result.success(false);
+  }
+
+  @override
+  Future<Result<void, Exception>> reauthenticate() async {
+    calls.add('reauth');
+    return Result.failure(Exception('synthetic'));
+  }
+
+  @override
+  Future<Result<AccountErasureOutcome, Exception>> eraseAccount() =>
+      fail('unexpected erasure');
+  @override
+  Future<void> unregisterPushToken() => fail('unexpected push');
+  @override
+  Future<void> clearViewerCaches(String userId) => fail('unexpected cache');
+  @override
+  Future<void> signOutLocally() => fail('unexpected sign-out');
+}
+
+class _FakeStatsRepository extends WorkspaceStatsFixture {
   final Future<Result<List<Trip>, Exception>> Function() listTripsHandler;
 
   var listTripsCalls = 0;

@@ -21,22 +21,29 @@ class _ViewerTripCurrencyKey {
     required this.userId,
     required this.generation,
     required this.tripId,
+    required this.revision,
   });
 
   final String userId;
   final int generation;
   final String tripId;
+  final Object revision;
 
   @override
   bool operator ==(Object other) =>
       other is _ViewerTripCurrencyKey &&
       other.userId == userId &&
       other.generation == generation &&
-      other.tripId == tripId;
+      other.tripId == tripId &&
+      other.revision == revision;
 
   @override
-  int get hashCode => Object.hash(userId, generation, tripId);
+  int get hashCode => Object.hash(userId, generation, tripId, revision);
 }
+
+final tripCurrencyRevisionProvider = Provider.family<Object, String>(
+  (ref, tripId) => Object(),
+);
 
 _ViewerTripCurrencyKey? _currentKey(Ref ref, String tripId) {
   final viewer = ref.watch(currentWorkspaceViewerProvider);
@@ -45,6 +52,9 @@ _ViewerTripCurrencyKey? _currentKey(Ref ref, String tripId) {
     userId: viewer.userId,
     generation: viewer.generation,
     tripId: tripId,
+    // Each explicit refresh of the public provider is a new read, including
+    // when the old auto-dispose family still has a listener this frame.
+    revision: (ref.watch(tripCurrencyRevisionProvider(tripId)), Object()),
   );
 }
 
@@ -127,7 +137,7 @@ final tripCurrencySummaryProvider = FutureProvider.autoDispose
 /// Loading and either failure layer intentionally expose no prior data.
 T? currencyDataOrNull<T>(AsyncValue<Result<T, Exception>> async) =>
     switch (async) {
-      AsyncData(:final value) => value.when(
+      AsyncData(:final value, isLoading: false) => value.when(
         success: (data) => data,
         failure: (_) => null,
       ),

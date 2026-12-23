@@ -1,7 +1,9 @@
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_save_feedback.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_memo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
@@ -9,23 +11,21 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 
 import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/util/fx_quote.dart';
 import 'package:moyeo/core/util/money_minor.dart';
-import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
-import 'package:moyeo/data/providers/currency_provider.dart';
-import 'package:moyeo/data/repositories/currency_repository.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_type_selector.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_visibility_selector.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart';
-import 'package:moyeo/presentation/global_currency/viewmodels/global_currency_expense_plan.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_payer_dropdown.dart';
+import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
 
 class AddExpenseScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -48,14 +48,18 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
-  final _fxRateController = TextEditingController(text: '1.0');
+  final _fxRateController = TextEditingController(text: '1');
 
   late final ExpenseFormKey _formKey;
-  bool _hydratedLedgerAmount = false;
+  final _noteController = TextEditingController();
+  late final bool _connected;
+  late final WorkspaceViewerIdentity? _viewer;
 
   @override
   void initState() {
     super.initState();
+    _connected = ref.read(expenseBackendProvider);
+    _viewer = ref.read(currentWorkspaceViewerProvider);
     _formKey = ExpenseFormKey(
       tripId: widget.tripId,
       surface: 'standard',
@@ -63,12 +67,21 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       scheduleId: widget.scheduleId,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref.listenManual(
-        currentUserTripWorkspaceProvider(widget.tripId),
-        (_, next) => next.whenOrNull(success: _initializeForm),
-        fireImmediately: true,
-      );
+      if (!mounted || _viewer != ref.read(currentWorkspaceViewerProvider)) {
+        return;
+      }
+      if (_connected) ensureExpenseData(ref, widget.tripId);
+      if (_connected) {
+        ref.listenManual(expenseAccessProvider(widget.tripId), (_, access) {
+          if (access != null) _initializeForm(access.workspace);
+        }, fireImmediately: true);
+      } else {
+        ref.listenManual(
+          currentUserTripWorkspaceProvider(widget.tripId),
+          (_, next) => next.whenOrNull(success: _initializeForm),
+          fireImmediately: true,
+        );
+      }
       ref.listenManual(
         expenseCurrencyDefaultsProvider(widget.tripId),
         (_, next) => next.whenData(
@@ -82,6 +95,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
   @override
   void dispose() {
+    _noteController.dispose();
     _titleController.dispose();
     _amountController.dispose();
     _fxRateController.dispose();
@@ -92,27 +106,24 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
     final formState = ref.read(expenseFormViewModelProvider(_formKey));
     if (formState.isInitialized) return;
-    if (widget.isEditMode) {
-      final expense =
-          workspace.expenses.where((e) => e.id == widget.expenseId).firstOrNull;
-      if (expense == null) return;
-      _titleController.text = expense.title;
-      _amountController.text = expense.totalAmount.toStringAsFixed(0);
-      _fxRateController.text = expense.fxRate.toString();
-      form.initializeForEdit(expense);
+    if (widget.isEditMode ||
+        _viewer != ref.read(currentWorkspaceViewerProvider)) {
       return;
     }
-
     final tripDays = _getTripDays(
       workspace.trip.startDate,
       workspace.trip.endDate,
     );
-    final memberIds = workspace.members.map((member) => member.id).toList();
+    final memberIds =
+        workspace.members
+            .where((m) => m.status == 'accepted')
+            .map((member) => member.id)
+            .toList();
     form.initializeForCreate(
       currency: workspace.trip.baseCurrency,
       expenseDate: _dateKey(tripDays.first),
       paidBy:
-          ref.read(currentUserProvider)?.id ??
+          _viewer?.userId ??
           (workspace.members.isEmpty ? null : workspace.members.first.id),
       splitMemberIds: memberIds,
     );
@@ -125,7 +136,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   void _applyCurrencyDefaults(ExpenseCurrencyDefaults defaults) {
-    if (widget.isEditMode) return;
+    if (widget.isEditMode ||
+        _viewer != ref.read(currentWorkspaceViewerProvider)) {
+      return;
+    }
     final workspace = ref
         .read(currentUserTripWorkspaceProvider(widget.tripId))
         .maybeWhen(success: (value) => value, orElse: () => null);
@@ -146,181 +160,6 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       _fxRateController.text =
           currency == workspace.trip.baseCurrency ? '1' : '';
     }
-  }
-
-  Future<void> _saveExpense() async {
-    final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
-    final formState = ref.read(expenseFormViewModelProvider(_formKey));
-    final catalog = currencyDataOrNull(ref.read(currencyCatalogProvider));
-    final workspace = ref
-        .read(currentUserTripWorkspaceProvider(widget.tripId))
-        .maybeWhen(success: (value) => value, orElse: () => null);
-    if (workspace == null || catalog == null) {
-      _showSnackBar('통화 정보를 불러온 뒤 다시 시도해 주세요.');
-      return;
-    }
-
-    form.beginSaving();
-    try {
-      final viewModel = ref.read(
-        expensesViewModelProvider(widget.tripId).notifier,
-      );
-      late Result<void, Exception> result;
-      if (formState.visibility == ExpenseVisibility.private) {
-        final submission = form.validate(
-          title: _titleController.text,
-          amountText: _amountController.text,
-          fxRateText: _fxRateController.text,
-        );
-        if (submission == null) {
-          _showSnackBar(
-            ref
-                    .read(expenseFormViewModelProvider(_formKey))
-                    .validationMessage ??
-                '입력값을 확인해 주세요.',
-          );
-          return;
-        }
-        final currentExpense = formState.editingExpense;
-        result =
-            widget.isEditMode
-                ? await viewModel.updateExpense(
-                  expenseId: widget.expenseId!,
-                  currentExpense: currentExpense!,
-                  title: submission.title,
-                  totalAmount: submission.totalAmount,
-                  currency: submission.currency,
-                  fxRate: submission.fxRate,
-                  expenseDate: submission.expenseDate,
-                  usage: submission.usage,
-                  visibility: submission.visibility,
-                )
-                : await viewModel.createExpense(
-                  scheduleId: widget.scheduleId,
-                  title: submission.title,
-                  totalAmount: submission.totalAmount,
-                  currency: submission.currency,
-                  fxRate: submission.fxRate,
-                  expenseDate: submission.expenseDate,
-                  usage: submission.usage,
-                  visibility: submission.visibility,
-                );
-      } else {
-        late GlobalCurrencyExpensePlan plan;
-        try {
-          plan = GlobalCurrencyExpensePlan.build(
-            catalog: catalog,
-            title: _titleController.text,
-            amountText: _amountController.text,
-            originalCurrency: formState.currency,
-            baseCurrency: workspace.trip.baseCurrency,
-            rateText: _fxRateController.text,
-            paidBy: formState.paidBy ?? '',
-            participantIds: formState.splitMemberIds,
-          );
-        } on Exception catch (error) {
-          _showSnackBar(error.toString().replaceFirst('FormatException: ', ''));
-          return;
-        }
-        final expenseDate = formState.expenseDate;
-        if (expenseDate == null) {
-          _showSnackBar('결제 일자를 선택해 주세요.');
-          return;
-        }
-        final currentExpense = formState.editingExpense;
-        final ledgers = currencyDataOrNull(
-          ref.read(tripCurrencyLedgersProvider(widget.tripId)),
-        );
-        if (widget.isEditMode && ledgers == null) {
-          _showSnackBar('통화 원장 확인이 끝난 뒤 다시 시도해 주세요.');
-          return;
-        }
-        final ledger =
-            ledgers
-                ?.where((item) => item.expenseId == widget.expenseId)
-                .firstOrNull;
-        if (widget.isEditMode && ledger != null && currentExpense != null) {
-          final changedUnsupportedField =
-              plan.title != currentExpense.title ||
-              expenseDate != currentExpense.expenseDate.substring(0, 10) ||
-              formState.paidBy != currentExpense.paidBy ||
-              formState.usage !=
-                  ExpenseUsageX.fromPaymentType(currentExpense.paymentType) ||
-              formState.visibility != currentExpense.visibility;
-          if (changedUnsupportedField) {
-            _showSnackBar('통화 원장 경비는 금액, 통화, 환율, 수혜자만 수정할 수 있습니다.');
-            return;
-          }
-          result = await viewModel.updatePublicExpenseV2(
-            expenseId: widget.expenseId!,
-            currentExpense: currentExpense,
-            ledger: ledger,
-            plan: plan,
-          );
-        } else if (widget.isEditMode && currentExpense != null) {
-          final submission = form.validate(
-            title: _titleController.text,
-            amountText: _amountController.text,
-            fxRateText: _fxRateController.text,
-          );
-          if (submission == null) {
-            _showSnackBar(
-              ref
-                      .read(expenseFormViewModelProvider(_formKey))
-                      .validationMessage ??
-                  '입력값을 확인해 주세요.',
-            );
-            return;
-          }
-          result = await viewModel.updateExpense(
-            expenseId: widget.expenseId!,
-            currentExpense: currentExpense,
-            title: submission.title,
-            totalAmount: submission.totalAmount,
-            currency: submission.currency,
-            fxRate: submission.fxRate,
-            expenseDate: submission.expenseDate,
-            usage: submission.usage,
-            visibility: submission.visibility,
-          );
-        } else {
-          result = await viewModel.createPublicExpenseV2(
-            plan: plan,
-            scheduleId: widget.scheduleId,
-            expenseDate: expenseDate,
-            usage: formState.usage,
-          );
-        }
-      }
-
-      result.when(
-        success: (_) {
-          if (mounted) {
-            _showSnackBar(
-              widget.isEditMode ? '경비가 수정되었습니다.' : '경비가 등록되거나 환율 초안으로 저장되었습니다.',
-            );
-            context.pop();
-          }
-        },
-        failure: (e) {
-          if (mounted) {
-            _showSnackBar(widget.isEditMode ? '경비 수정 실패: $e' : '경비 등록 실패: $e');
-          }
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        _showSnackBar(widget.isEditMode ? '경비 수정 실패: $e' : '경비 등록 실패: $e');
-      }
-    } finally {
-      if (mounted) form.endSaving();
-    }
-  }
-
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _weekdayKo(DateTime date) {
@@ -388,45 +227,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       currentUserTripWorkspaceProvider(widget.tripId),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final currentUserId = ref.watch(currentUserProvider)?.id;
-    final metrics = AdaptiveLayout.of(context);
-    final hasCurrencyRepository = sl.isRegistered<CurrencyRepository>();
-    final catalogAsync =
-        hasCurrencyRepository ? ref.watch(currencyCatalogProvider) : null;
-    final ledgersAsync =
-        hasCurrencyRepository
-            ? ref.watch(tripCurrencyLedgersProvider(widget.tripId))
-            : null;
-    final catalog =
-        catalogAsync == null
-            ? _fallbackCurrencyCatalog
-            : currencyDataOrNull(catalogAsync) ?? _fallbackCurrencyCatalog;
-    final ledgers =
-        ledgersAsync == null
-            ? const <ExpenseCurrencyLedger>[]
-            : currencyDataOrNull(ledgersAsync) ??
-                const <ExpenseCurrencyLedger>[];
-    if (widget.isEditMode && !_hydratedLedgerAmount && catalog.isNotEmpty) {
-      final ledger =
-          ledgers
-              .where((item) => item.expenseId == widget.expenseId)
-              .firstOrNull;
-      if (ledger != null) {
-        final exponent =
-            catalog
-                .where((item) => item.code == ledger.originalCurrency)
-                .firstOrNull
-                ?.exponent;
-        if (exponent != null) {
-          _amountController.text = MoneyMinor.format(
-            ledger.originalAmountMinor,
-            exponent: exponent,
-          );
-          _fxRateController.text = ledger.fx.rate;
-          _hydratedLedgerAmount = true;
-        }
-      }
+    if (_viewer != ref.watch(currentWorkspaceViewerProvider)) {
+      return const Scaffold(body: ExpenseNotFoundState());
     }
+    final currentUserId = _viewer?.userId;
+    final metrics = AdaptiveLayout.of(context);
+    final access =
+        _connected ? ref.watch(expenseAccessProvider(widget.tripId)) : null;
+    final row = access?.read.byExpenseId[widget.expenseId];
+    final ledger = row?.ledger;
+    final legacy =
+        row != null &&
+        row.expense.visibility == ExpenseVisibility.trip &&
+        (ledger == null || ledger.fx.kind == FxKind.legacyUnknown);
+    final decimalRead =
+        row != null && (ledger == null || legacy)
+            ? ref.watch(expenseDecimalsProvider(row))
+            : null;
+    final decimals = decimalRead?.asData?.value;
+    final catalog = access?.read.catalog.values ?? _fallbackCurrencyCatalog;
     final formState = ref.watch(expenseFormViewModelProvider(_formKey));
     final form = ref.read(expenseFormViewModelProvider(_formKey).notifier);
 
@@ -468,27 +287,69 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             (msg) => AppErrorState(
               message: msg,
               onRetry:
-                  () => ref
-                      .read(
-                        currentUserTripWorkspaceProvider(
-                          widget.tripId,
-                        ).notifier,
-                      )
-                      .loadWorkspace(widget.tripId),
+                  () =>
+                      ref
+                          .read(
+                            currentUserTripWorkspaceProvider(
+                              widget.tripId,
+                            ).notifier,
+                          )
+                          .retryFailedReads(),
             ),
         success: (workspace) {
           final tripDays = _getTripDays(
             workspace.trip.startDate,
             workspace.trip.endDate,
           );
-          final visibleExpense =
-              workspace.expenses
-                  .where((expense) => expense.id == widget.expenseId)
-                  .firstOrNull;
-          if (widget.isEditMode &&
-              (visibleExpense == null ||
-                  visibleExpense.createdBy != currentUserId)) {
-            return const ExpenseNotFoundState();
+          if (formState.saved) {
+            return ExpenseReadRecovery(widget.tripId, saved: true, close: true);
+          }
+          if (_connected && access == null || decimalRead?.hasError == true) {
+            return ExpenseFormBody(
+              recovery: ExpenseReadRecovery(widget.tripId),
+            );
+          }
+          if (widget.isEditMode) {
+            if (row == null || row.expense.createdBy != currentUserId) {
+              return const ExpenseNotFoundState();
+            }
+            if (decimalRead != null && decimals == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final expense = row.expense;
+            final exponent = access!.read.catalog[expense.currency]?.exponent;
+            if (exponent == null ||
+                expense.expenseDate.length < 10 ||
+                ledger != null && ledger.originalCurrency != expense.currency) {
+              return ExpenseReadRecovery(widget.tripId);
+            }
+            if (formState.isInitialized &&
+                !identical(expense, formState.editingExpense)) {
+              return const Center(child: Text('내역이 변경되었습니다. 닫고 다시 열어 주세요.'));
+            }
+            if (!formState.isInitialized) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted ||
+                    !access.read.current ||
+                    _viewer != ref.read(currentWorkspaceViewerProvider)) {
+                  return;
+                }
+                _titleController.text = expense.title;
+                _noteController.text = expenseNote(expense);
+                _amountController.text =
+                    decimals?.amount ??
+                    MoneyMinor.format(
+                      ledger!.originalAmountMinor,
+                      exponent: exponent,
+                    );
+                _fxRateController.text = FxQuote.toQuote(
+                  decimals?.rate ?? ledger!.fx.rate,
+                  expense.currency,
+                  workspace.trip.baseCurrency,
+                );
+                form.initializeForEdit(expense);
+              });
+            }
           }
           if (!formState.isInitialized) {
             return Center(
@@ -498,8 +359,24 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             );
           }
 
-          final currentMember = workspace.members.firstWhere(
-            (m) => m.id == currentUserId,
+          final base = workspace.trip.baseCurrency;
+          final unit = FxQuote.unit(formState.currency, base);
+          final writable =
+              access != null &&
+              (row == null ? access.editor : access.canEdit(row));
+          final members = access?.members.values ?? workspace.members;
+          final labels = SettlementMemberLabels.of(
+            access?.workspace ?? workspace,
+          );
+          final missingPayer =
+              formState.reselectPayer &&
+              formState.visibility == ExpenseVisibility.trip;
+          final currentMember = members.firstWhere(
+            (m) =>
+                m.id ==
+                (formState.visibility == ExpenseVisibility.private
+                    ? currentUserId
+                    : formState.paidBy),
             orElse:
                 () =>
                     workspace.members.isNotEmpty
@@ -512,7 +389,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         ),
           );
 
-          return SafeArea(
+          final content = SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: metrics.contentMaxWidth),
@@ -524,6 +401,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (!writable)
+                        const Text('읽기 전용 · 수정 권한 또는 정산 상태를 확인해 주세요.'),
                       // 안내 배너
                       Container(
                         padding: AppSpacing.all16,
@@ -567,7 +446,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                       Gaps.h20,
 
-                      // 결제자 (본인 고정)
+                      // 결제자와 수혜자는 별도로 선택한다.
                       Container(
                         padding: AppSpacing.all16,
                         decoration: BoxDecoration(
@@ -582,20 +461,23 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         ),
                         child: Row(
                           children: [
-                            AppAvatar(
-                              avatarUrl: currentMember.avatarUrl,
-                              name:
-                                  currentMember.name.isNotEmpty
-                                      ? currentMember.name
-                                      : '나',
-                              radius: 20,
-                              backgroundColor: AppColors.of(
-                                context,
-                              ).primary.withAlpha(20),
-                              textStyle: AppTextStyles.caption.copyWith(
-                                fontWeight: FontWeight.bold,
+                            if (missingPayer)
+                              const Icon(Icons.person_outline, size: 40)
+                            else
+                              AppAvatar(
+                                avatarUrl: currentMember.avatarUrl,
+                                name: labels.label(
+                                  currentMember.id,
+                                  fallback: '나',
+                                ),
+                                radius: 20,
+                                backgroundColor: AppColors.of(
+                                  context,
+                                ).primary.withAlpha(20),
+                                textStyle: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
                             Gaps.w12,
                             Expanded(
                               child: Column(
@@ -610,7 +492,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                   ),
                                   Gaps.h2,
                                   Text(
-                                    currentMember.name,
+                                    missingPayer
+                                        ? '미선택'
+                                        : labels.label(currentMember.id),
                                     style: AppTextStyles.bodyMedium.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.of(context).textPrimary,
@@ -619,23 +503,20 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                 ],
                               ),
                             ),
-                            if (formState.visibility == ExpenseVisibility.trip)
-                              DropdownButton<String>(
-                                value: formState.paidBy ?? currentMember.id,
-                                underline: const SizedBox.shrink(),
-                                items:
-                                    workspace.members
-                                        .map(
-                                          (member) => DropdownMenuItem(
-                                            value: member.id,
-                                            child: Text(member.name),
-                                          ),
-                                        )
-                                        .toList(),
-                                onChanged: (value) {
-                                  if (value != null) form.selectPayer(value);
-                                },
+                            if (!widget.isEditMode &&
+                                formState.visibility ==
+                                    ExpenseVisibility.trip) ...[
+                              Gaps.w12,
+                              Flexible(
+                                child: ExpensePayerDropdown(
+                                  access: access,
+                                  members: members,
+                                  labels: labels,
+                                  value: formState.paidBy,
+                                  onChanged: form.selectPayer,
+                                ),
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -672,7 +553,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           spacing: AppSpacing.s8,
                           runSpacing: AppSpacing.s4,
                           children:
-                              workspace.members.map((member) {
+                              members.map((member) {
                                 final selected = formState.splitMemberIds
                                     .contains(member.id);
                                 return FilterChip(
@@ -680,12 +561,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                     'expense-beneficiary-${member.id}',
                                   ),
                                   selected: selected,
-                                  label: Text(member.name),
+                                  label: ExpenseMemberLabel(
+                                    labels.label(member.id),
+                                  ),
                                   onSelected:
-                                      (value) => form.toggleSplitMember(
-                                        member.id,
-                                        value,
-                                      ),
+                                      access?.editor == false
+                                          ? null
+                                          : (value) => form.toggleSplitMember(
+                                            member.id,
+                                            value,
+                                          ),
                                 );
                               }).toList(),
                         ),
@@ -760,6 +645,18 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                       Gaps.h20,
 
+                      Text(
+                        '메모',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Gaps.h10,
+                      TextField(
+                        controller: _noteController,
+                        decoration: _inputDeco('선택 입력'),
+                      ),
+                      Gaps.h16,
                       // 금액 및 통화
                       LayoutBuilder(
                         builder: (context, constraints) {
@@ -832,10 +729,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                       val,
                                       baseCurrency: workspace.trip.baseCurrency,
                                     );
-                                    _fxRateController.text =
-                                        val == workspace.trip.baseCurrency
-                                            ? '1'
-                                            : '';
+                                    if (val != formState.currency) {
+                                      _fxRateController.text =
+                                          val == base ? '1' : '';
+                                    }
                                   }
                                 },
                               ),
@@ -865,7 +762,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       if (formState.currency !=
                           workspace.trip.baseCurrency) ...[
                         Text(
-                          '${workspace.trip.baseCurrency} 직접 환산율',
+                          '직접 환산율 · $unit ${formState.currency}당 $base',
                           style: AppTextStyles.bodySmall.copyWith(
                             fontWeight: FontWeight.bold,
                             color: AppColors.of(context).textPrimary,
@@ -878,13 +775,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             decimal: true,
                           ),
                           decoration: _inputDeco(
-                            '1 ${formState.currency} = ? ${workspace.trip.baseCurrency}',
+                            '$unit ${formState.currency} = ? $base',
                           ),
                           style: AppTextStyles.bodyMedium,
                         ),
                         Gaps.h8,
                         Text(
-                          '환율을 모르면 비워 두세요. 합계에서 제외되는 초안으로 저장한 뒤 확정할 수 있습니다.',
+                          formState.visibility == ExpenseVisibility.private ||
+                                  widget.isEditMode
+                              ? '기준 통화로 환산할 양수 환율이 필요합니다.'
+                              : '환율을 모르면 비워 두세요. 합계에서 제외되는 초안으로 저장한 뒤 확정할 수 있습니다.',
                           style: AppTextStyles.caption.copyWith(
                             color: AppColors.of(context).warning,
                           ),
@@ -968,41 +868,95 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                       Gaps.h24,
 
-                      // 저장 버튼
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 56),
-                          backgroundColor: AppColors.of(context).primary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: AppDecorations.borderLarge,
+                      if (legacy &&
+                          access != null &&
+                          access.canReviewLedger(row)) ...[
+                        const Text('이전 기록의 원금과 환율, 기존 분담을 확인한 뒤 원장을 확정하세요.'),
+                        OutlinedButton(
+                          onPressed:
+                              formState.isSaving
+                                  ? null
+                                  : () => submitExpenseForm(
+                                    ref,
+                                    _formKey,
+                                    access,
+                                    title: _titleController.text,
+                                    amount: _amountController.text,
+                                    rate: _fxRateController.text,
+                                    note: _noteController.text,
+                                    decimals: decimals,
+                                    review: true,
+                                  ),
+                          child: const Text('기존 분담으로 원장 확정'),
+                        ),
+                      ],
+                      if (formState.memberNotice case final notice?) ...[
+                        Text(
+                          notice,
+                          style: TextStyle(color: context.colors.danger),
+                        ),
+                        Gaps.h12,
+                      ],
+                      if (formState.saveNotice case final message?) ...[
+                        Text(
+                          message,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: context.colors.danger,
                           ),
                         ),
-                        onPressed: formState.isSaving ? null : _saveExpense,
-                        child:
-                            formState.isSaving
-                                ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
+                        Gaps.h12,
+                      ],
+                      if (writable)
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 56),
+                            backgroundColor: AppColors.of(context).primary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: AppDecorations.borderLarge,
+                            ),
+                          ),
+                          onPressed:
+                              formState.isSaving ||
+                                      formState.memberNotice != null
+                                  ? null
+                                  : () => submitExpenseForm(
+                                    ref,
+                                    _formKey,
+                                    access,
+                                    title: _titleController.text,
+                                    amount: _amountController.text,
+                                    rate: _fxRateController.text,
+                                    note: _noteController.text,
+                                    decimals: decimals,
                                   ),
-                                )
-                                : Text(
-                                  widget.isEditMode ? '수정 완료' : '등록 완료',
-                                  style: AppTextStyles.bodyMedium.copyWith(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                          child:
+                              formState.isSaving
+                                  ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : Text(
+                                    widget.isEditMode ? '수정 완료' : '등록 완료',
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                ),
-                      ),
+                        ),
                       Gaps.h24,
                     ],
                   ),
                 ),
               ),
             ),
+          );
+          return ExpenseFormBody(
+            form: AbsorbPointer(absorbing: formState.isSaving, child: content),
           );
         },
       ),

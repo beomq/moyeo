@@ -84,6 +84,61 @@ describe("curated catalog production runtime", () => {
 		})).toThrow("arguments_invalid");
 	});
 
+	it("enables native local import only for the experimental flag and a strict loopback URL", () => {
+		const url = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+		const native = { SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1" };
+		expect(parseImportOptions(["--local-only"], { CURATED_CATALOG_DB_URL: url })).not.toHaveProperty("nativeLocal");
+		expect(parseImportOptions(["--local-only"], { CURATED_CATALOG_DB_URL: url, SUPABASE_EXPERIMENTAL_STACK_ENABLED: "true" })).not.toHaveProperty("nativeLocal");
+		expect(parseImportOptions(["--local-only"], { CURATED_CATALOG_DB_URL: url, ...native })).toMatchObject({ mode: "local", nativeLocal: true });
+		for (const rejected of [
+			url.replace("127.0.0.1", "db.example.com"),
+			url.replace("127.0.0.1", "127.0.0.1.attacker.example"),
+			`${url}?host=db.example.com`,
+			`${url}?sslmode=require`,
+			url.replace(":54322", ""),
+			url.replace(":54322/postgres", ":54322/other"),
+			url.replace("postgresql:", "mysql:"),
+		]) expect(() => parseImportOptions(["--local-only"], { CURATED_CATALOG_DB_URL: rejected, ...native })).toThrow();
+	});
+
+	it("runs native local backup with direct PostgreSQL clients and never invokes docker", async () => {
+		const directory = await temporaryDirectory();
+		const backupPath = join(directory, "native.dump");
+		const calls: string[] = [], environments: Record<string, string | undefined>[] = [];
+		const execute: CommandExecutor = (command, _stdin, environment = {}) => {
+			calls.push(command.join(" "));
+			environments.push({ ...environment });
+			if (command[0] === "pg_dump") return { stdout: "archive-bytes", stderr: "" };
+			if (command[0] === "pg_restore") return { stdout: validArchiveListing, stderr: "" };
+			return { stdout: "", stderr: "" };
+		};
+		await runDatabasePhases({
+			dbUrl: "postgresql://postgres:postgres@127.0.0.1:54322/postgres", mode: "local", nativeLocal: true, dryRun: false,
+			backupPath, execute, preflightSql: "preflight", importSql: "import", verificationSql: "verify",
+		});
+		expect(calls.map((call) => call.split(" ", 1)[0])).toEqual(["psql", "pg_dump", "pg_restore", "psql", "psql"]);
+		expect(calls.join(" ")).not.toContain("docker");
+		expect(calls[1]).toContain(expectedBackupTables.map((table) => `--table=public.${table}`).join(" "));
+		expect(calls[2]).toBe(`pg_restore --list ${backupPath}`);
+		expect(environments[1]).toMatchObject({ PGHOST: "127.0.0.1", PGPORT: "54322", PGDATABASE: "postgres", PGUSER: "postgres", PGSSLMODE: "disable" });
+		expect(await Bun.file(backupPath).text()).toBe("archive-bytes");
+		expect((await stat(backupPath)).mode & 0o777).toBe(0o600);
+	});
+
+	it("rejects an invalid native local archive before import", async () => {
+		const directory = await temporaryDirectory();
+		const calls: string[] = [];
+		const execute: CommandExecutor = (command) => {
+			calls.push(command[0] ?? "");
+			return { stdout: command[0] === "pg_restore" ? "not an archive" : "", stderr: "" };
+		};
+		await expect(runDatabasePhases({
+			dbUrl: "postgresql://postgres:postgres@127.0.0.1:54322/postgres", mode: "local", nativeLocal: true, dryRun: false,
+			backupPath: join(directory, "bad.dump"), execute, preflightSql: "preflight", importSql: "import",
+		})).rejects.toThrow("backup_archive_invalid");
+		expect(calls).toEqual(["psql", "pg_dump", "pg_restore"]);
+	});
+
 	it("runs local dry-run as read-only preflight without backup or import", async () => {
 		const directory = await temporaryDirectory();
 		const calls: string[] = [];

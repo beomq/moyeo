@@ -5,13 +5,45 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/lifecycle_response.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/core/util/photo_pipeline.dart';
 import 'package:moyeo/data/mappers/expense_mapper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/repositories/ordered_pages.dart';
 
 part 'trip_invite_repository.dart';
 
 typedef CurrentUserIdReader = String? Function();
+
+enum WorkspaceSection {
+  metadata, members, places, schedules, expenses, votes, photos, shopping,
+}
+
+/// Capture interested readers *before* a legacy mutation. A later subscriber
+/// (including a new session of the same account) must not inherit its commit.
+typedef WorkspaceCommit = void Function(
+  WorkspaceSection section, String? tripId, String? expenseId,
+);
+
+extension WorkspaceCommits on TripRepository {
+  static final _listeners = Expando<Set<WorkspaceCommit>>();
+
+  VoidCallback observeCommits(WorkspaceCommit listener) {
+    final listeners = _listeners[this] ??= {};
+    listeners.add(listener);
+    return () => listeners.remove(listener);
+  }
+
+  VoidCallback _commit(WorkspaceSection section, {String? tripId, String? expenseId}) {
+    final listeners = _listeners[this];
+    final recipients = listeners?.toList() ?? const <WorkspaceCommit>[];
+    return () {
+      for (final recipient in recipients) {
+        if (listeners!.contains(recipient)) recipient(section, tripId, expenseId);
+      }
+    };
+  }
+}
 
 /// Short-lived signed Google Places photo URLs plus the headers required to
 /// fetch them. Signed URLs expire quickly, so callers must not persist them.
@@ -52,11 +84,12 @@ class TripRepository {
       }
 
       // 현재 사용자가 accepted 상태인 멤버십 리스트 조회
-      final List<dynamic> memberships = await _client
+      final memberships = await orderedPages(() => _client
           .from('trip_members')
           .select('trip_id')
           .eq('user_id', userId)
-          .eq('status', 'accepted');
+          .eq('status', 'accepted')
+          .order('trip_id'), key: 'trip_id', current: () => _isCurrentUser(userId));
 
       final List<String> tripIds =
           memberships.map((m) => m['trip_id'] as String).toList();
@@ -65,32 +98,23 @@ class TripRepository {
         return const Result.success([]);
       }
 
-      // 여행 데이터 조회
-      final List<dynamic> rows = await _client
-          .from('trips')
-          .select('*')
-          .inFilter('id', tripIds)
-          .order('start_date');
-
-      // 커버 이미지 서명 URL 일괄 처리
-      final List<String> coverPaths = [];
-      for (final row in rows) {
-        final String desc = row['description'] ?? '';
-        if (desc.startsWith('{')) {
-          try {
-            final parsed = jsonDecode(desc);
-            final coverUrl = parsed['coverImageUrl'] as String?;
-            if (coverUrl != null && !coverUrl.startsWith('http')) {
-              coverPaths.add(coverUrl);
-            }
-          } catch (_) {}
+      // Bound the IN filter as well as each response (UUIDs in a GET URL).
+      final trips = <Trip>[];
+      for (var i = 0; i < tripIds.length; i += 100) {
+        final batch = tripIds.skip(i).take(100).toSet();
+        final rows = await _client.from('trips').select()
+            .inFilter('id', batch.toList()).order('start_date').order('id');
+        if (!_isCurrentUser(userId)) throw Exception('로그인 사용자가 변경되었습니다.');
+        for (final row in rows) {
+          if (!batch.remove(row['id'])) throw const FormatException('Invalid trip');
+          trips.add(_mapTrip(row));
         }
+        if (batch.isNotEmpty) throw Exception('여행 목록이 변경되었습니다. 다시 조회해 주세요.');
       }
-
-      final Map<String, String> signedUrls = await _createSignedUrls(
-        coverPaths,
-      );
-      final trips = rows.map((row) => _mapTrip(row, signedUrls)).toList();
+      trips.sort((a, b) {
+        final order = b.startDate.compareTo(a.startDate);
+        return order != 0 ? order : a.id.compareTo(b.id);
+      });
       return Result.success(trips);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('데이터베이스 조회 실패: ${e.message}'));
@@ -196,6 +220,16 @@ class TripRepository {
   Future<Result<TripWorkspace, Exception>> getTripWorkspace(
     String tripId, {
     bool includePhotos = true,
+  }) => getWorkspaceSections(tripId, {
+    ...WorkspaceSection.values,
+  }..removeWhere((s) => !includePhotos && s == WorkspaceSection.photos));
+
+  Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
+    String tripId,
+    Set<WorkspaceSection> sections, {
+    TripWorkspace? base,
+    Future<List<Expense>> Function()? completeExpenses,
+    bool Function()? current,
   }) async {
     try {
       final userId = _currentUserIdReader();
@@ -203,46 +237,50 @@ class TripRepository {
         return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
       }
 
-      // Supabase 병렬 쿼리 실행
+      if (base != null && base.trip.id != tripId) {
+        throw const FormatException('Invalid workspace trip');
+      }
+      bool valid() => _isCurrentUser(userId) && (current?.call() ?? true);
+      if (!valid()) throw Exception('로그인 사용자가 변경되었습니다.');
+      final has = sections.contains;
+      Future<List<Map<String, dynamic>>> load(
+        WorkspaceSection section, String table, String order, {
+        String select = '*',
+        String? versionKey,
+      }) {
+        if (!has(section)) return Future.value([]);
+        return orderedPages(() {
+          final rows = _client.from(table).select(select).eq('trip_id', tripId);
+          return (order == 'id' ? rows : rows.order(order)).order('id', ascending: true);
+        }, tripId: tripId, current: valid, versionKey: versionKey);
+      }
       final results = await Future.wait<dynamic>([
-        _client.from('trips').select('*').eq('id', tripId).maybeSingle(),
-        _loadAcceptedTripMemberRows(tripId),
-        _client
-            .from('places')
-            .select('*')
-            .eq('trip_id', tripId)
-            .order('created_at'),
-        _client
-            .from('schedules')
-            .select('*')
-            .eq('trip_id', tripId)
-            .order('sort_order'),
-        _client
-            .from('expenses')
-            .select('*, expense_participants(*)')
-            .eq('trip_id', tripId)
-            .order('expense_date'),
-        _client.from('schedule_votes').select('*').eq('trip_id', tripId),
-        includePhotos
-            ? _client
-                .from('photos')
-                .select('*')
-                .eq('trip_id', tripId)
-                .order('taken_at')
-            : Future.value([]),
-        _client
-            .from('shopping_items')
-            .select('*')
-            .eq('trip_id', tripId)
-            .order('created_at'),
+        has(WorkspaceSection.metadata)
+            ? _client.from('trips').select('*').eq('id', tripId).maybeSingle()
+            : Future.value(null),
+        has(WorkspaceSection.members)
+            ? _loadAcceptedTripMemberRows(tripId) : Future.value([]),
+        load(WorkspaceSection.places, 'places', 'created_at'),
+        load(WorkspaceSection.schedules, 'schedules', 'sort_order'),
+        completeExpenses != null && has(WorkspaceSection.expenses)
+            ? completeExpenses()
+            : load(WorkspaceSection.expenses, 'expenses', 'expense_date',
+                select: '*, expense_participants(*)'),
+        load(WorkspaceSection.votes, 'schedule_votes', 'id'),
+        load(WorkspaceSection.photos, 'photos', 'taken_at'),
+        load(WorkspaceSection.shopping, 'shopping_items', 'created_at',
+            versionKey: 'updated_at',
+            select: 'id,trip_id,name,category,target_price::text,actual_price::text,'
+                'currency,memo,image_url,is_purchased,created_by,created_at,updated_at'),
       ]);
 
-      if (!_isCurrentUser(userId)) {
+      if (!valid()) {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
 
       final Map<String, dynamic>? tripRow = results[0] as Map<String, dynamic>?;
-      if (tripRow == null) {
+      if ((has(WorkspaceSection.metadata) && tripRow?['id'] != tripId) ||
+          (tripRow == null && base == null)) {
         return Result.failure(Exception('존재하지 않는 여행이거나 접근 권한이 없습니다.'));
       }
 
@@ -258,18 +296,6 @@ class TripRepository {
       final List<String> assetPaths = [];
       final List<String> avatarPaths = [];
       final List<String> photoPaths = [];
-
-      // 여행 커버 경로 수집
-      final String tripDesc = tripRow['description'] ?? '';
-      if (tripDesc.startsWith('{')) {
-        try {
-          final parsed = jsonDecode(tripDesc);
-          final coverUrl = parsed['coverImageUrl'] as String?;
-          if (coverUrl != null && !coverUrl.startsWith('http')) {
-            assetPaths.add(coverUrl);
-          }
-        } catch (_) {}
-      }
 
       // 장소 커버 경로 수집
       for (final row in placeRows) {
@@ -329,36 +355,37 @@ class TripRepository {
       }
 
       // 3) Dart 모델 맵핑
-      final Trip trip = _mapTrip(tripRow, assetSignedUrls);
+      final trip = tripRow == null ? base!.trip : _mapTrip(tripRow);
       final List<TripMember> members =
           memberRows.map((m) => _mapMember(m, avatarSignedUrls)).toList();
       final List<Place> places =
           placeRows.map((p) => _mapPlace(p, assetSignedUrls)).toList();
       final List<ScheduleItem> schedules =
           scheduleRows.map((s) => _mapSchedule(s)).toList();
-      final List<Expense> expenses =
-          expenseRows.map((e) => mapExpenseRow(e)).toList();
+      final expenses = completeExpenses == null
+          ? expenseRows.map((e) => mapExpenseRow(e)).toList()
+          : expenseRows.cast<Expense>();
       final List<ScheduleVote> scheduleVotes =
           voteRows.map((v) => _mapScheduleVote(v)).toList();
       final List<Photo> photos =
-          includePhotos
+          has(WorkspaceSection.photos)
               ? photoRows.map((p) => _mapPhoto(p, photoSignedUrls)).toList()
-              : [];
+              : base?.photos ?? [];
       final List<ShoppingItem> shoppingItems =
           shoppingRows.map((s) => _mapShoppingItem(s)).toList();
 
       final workspace = TripWorkspace(
         trip: trip,
-        members: members,
-        places: places,
-        schedules: schedules,
-        expenses: expenses,
+        members: has(WorkspaceSection.members) ? members : base?.members ?? [],
+        places: has(WorkspaceSection.places) ? places : base?.places ?? [],
+        schedules: has(WorkspaceSection.schedules) ? schedules : base?.schedules ?? [],
+        expenses: has(WorkspaceSection.expenses) ? expenses : base?.expenses ?? [],
         photos: photos,
-        scheduleVotes: scheduleVotes,
-        shoppingItems: shoppingItems,
+        scheduleVotes: has(WorkspaceSection.votes) ? scheduleVotes : base?.scheduleVotes ?? [],
+        shoppingItems: has(WorkspaceSection.shopping) ? shoppingItems : base?.shoppingItems ?? [],
       );
 
-      if (!_isCurrentUser(userId)) {
+      if (!valid()) {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
 
@@ -519,9 +546,7 @@ class TripRepository {
     }
   }
 
-  // Supabase Storage public URL 일괄 취득 헬퍼.
-  // 버킷이 public 으로 전환되어 만료 없는 public URL 을 반환한다.
-  // 반환 시그니처(Map<path, url>)는 기존 호출부 호환을 위해 유지한다.
+  // Legacy non-cover assets only. Trip covers retain an object path.
   Future<Map<String, String>> _createSignedUrls(
     List<String> paths, {
     String bucket = 'trip-assets',
@@ -536,28 +561,22 @@ class TripRepository {
 
   // ==================== [DB Row to Dart Model Mapping Helper] ====================
 
-  Trip _mapTrip(Map<String, dynamic> row, Map<String, String> signedUrls) {
-    String description = row['description'] ?? '';
-    if (description.startsWith('{')) {
-      try {
-        final parsed = jsonDecode(description);
-        final coverUrl = parsed['coverImageUrl'] as String?;
-        if (coverUrl != null && !coverUrl.startsWith('http')) {
-          final signed = signedUrls[coverUrl];
-          if (signed != null) {
-            parsed['coverImageUrl'] = signed;
-            description = jsonEncode(parsed);
-          }
-        }
-      } catch (_) {}
+  Future<Uint8List> downloadTripCover(String tripId, String path, String viewerId) async {
+    if (!validTripCover(tripId, path) || !_isCurrentUser(viewerId)) {
+      throw const FormatException('잘못된 여행 커버 요청입니다.');
     }
+    final bytes = await _client.storage.from('trip-assets').download(path);
+    if (!_isCurrentUser(viewerId)) throw Exception('로그인 사용자가 변경되었습니다.');
+    return bytes;
+  }
 
+  Trip _mapTrip(Map<String, dynamic> row) {
     return Trip(
       id: row['id'] as String,
       title: row['title'] as String,
       startDate: row['start_date'] as String,
       endDate: row['end_date'] as String,
-      description: description,
+      description: cacheableTripDescription(row['description'] ?? ''),
       baseCurrency: row['base_currency'] as String,
       gphotosAlbumUrl: row['gphotos_album_url'] as String?,
     );
@@ -567,12 +586,14 @@ class TripRepository {
     String tripId,
   ) async {
     final responses = await Future.wait<dynamic>([
-      _client
+      orderedPages(() => _client
           .from('trip_members')
           .select('user_id,role,status')
           .eq('trip_id', tripId)
-          .eq('status', 'accepted'),
-      _client.rpc('list_trip_member_displays', params: {'p_trip_id': tripId}),
+          .eq('status', 'accepted')
+          .order('user_id', ascending: true), key: 'user_id'),
+      orderedPages(() => _client.rpc('list_trip_member_displays',
+          params: {'p_trip_id': tripId}).order('id', ascending: true)),
     ]);
     final memberRows = responses[0] as List<dynamic>;
     final displayRows = responses[1] as List<dynamic>;
@@ -580,6 +601,10 @@ class TripRepository {
     for (final row in displayRows) {
       final display = row as Map<String, dynamic>;
       displaysByUserId[display['id'] as String] = display;
+    }
+    if (memberRows.length != displaysByUserId.length ||
+        memberRows.any((m) => !displaysByUserId.containsKey(m['user_id']))) {
+      throw const FormatException('멤버 목록이 변경되었습니다. 다시 조회해 주세요.');
     }
 
     return memberRows.map((row) {
@@ -650,7 +675,7 @@ class TripRepository {
       description: row['description'] ?? '',
       startAt: row['start_at'] as String?,
       endAt: row['end_at'] as String?,
-      sortOrder: (row['sort_order'] as num).toInt(),
+      sortOrder: row['sort_order'] as num,
       createdBy: row['created_by'] as String,
       status: row['status'] as String? ?? 'confirmed',
       stopId: row['stop_id'] as String?,
@@ -880,68 +905,31 @@ class TripRepository {
     }
   }
 
-  // 16. 알림 목록 가져오기 (listNotifications)
-  Future<Result<List<NotificationItem>, Exception>> listNotifications() async {
-    try {
-      final userId = _client.auth.currentUser?.id;
-      if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
-      }
-      final List<dynamic> rows = await _client
-          .from('notifications')
-          .select('*')
-          .eq('user_id', userId)
-          .order('created_at', ascending: false);
-      final list = rows.map((r) => _mapNotificationItem(r)).toList();
-      return Result.success(list);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('알림 목록 조회 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('알림 목록 조회 중 오류 발생: $e'));
-    }
-  }
+  static final _decimalPrice = RegExp(r'^-?[0-9]+(?:\.[0-9]+)?$');
 
-  // 17. 알림 읽음 처리 (markNotificationAsRead)
-  Future<Result<void, Exception>> markNotificationAsRead(String id) async {
-    try {
-      await _client
-          .from('notifications')
-          .update({'is_read': true})
-          .eq('id', id);
-      return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('알림 읽음 처리 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('알림 읽음 처리 중 오류 발생: $e'));
+  // Legacy insert/update responses contain JSON numbers, not exact decimals.
+  static ({String? text, double? legacy}) _shoppingPrice(Object? raw) {
+    if (raw == null) return (text: null, legacy: null);
+    if (raw is num && raw.isFinite) return (text: null, legacy: raw.toDouble());
+    if (raw is! String || !_decimalPrice.hasMatch(raw)) {
+      throw const FormatException('Invalid shopping price');
     }
-  }
-
-  // 18. 알림 삭제 (deleteNotification)
-  Future<Result<void, Exception>> deleteNotification(String id) async {
-    try {
-      await _client.from('notifications').delete().eq('id', id);
-      return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('알림 삭제 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('알림 삭제 중 오류 발생: $e'));
-    }
+    final legacy = double.parse(raw);
+    return (text: raw, legacy: legacy.isFinite ? legacy : null);
   }
 
   ShoppingItem _mapShoppingItem(Map<String, dynamic> row) {
+    final target = _shoppingPrice(row['target_price']);
+    final actual = _shoppingPrice(row['actual_price']);
     return ShoppingItem(
       id: row['id'] as String,
       tripId: row['trip_id'] as String,
       name: row['name'] as String,
       category: row['category'] as String? ?? 'etc',
-      targetPrice:
-          row['target_price'] != null
-              ? (row['target_price'] as num).toDouble()
-              : null,
-      actualPrice:
-          row['actual_price'] != null
-              ? (row['actual_price'] as num).toDouble()
-              : null,
+      targetPrice: target.legacy,
+      actualPrice: actual.legacy,
+      targetPriceText: target.text,
+      actualPriceText: actual.text,
       currency: row['currency'] as String? ?? 'JPY',
       memo: row['memo'] as String?,
       imageUrl: row['image_url'] as String?,
@@ -949,21 +937,6 @@ class TripRepository {
       createdBy: row['created_by'] as String,
       createdAt: row['created_at'] as String,
       updatedAt: row['updated_at'] as String,
-    );
-  }
-
-  NotificationItem _mapNotificationItem(Map<String, dynamic> row) {
-    return NotificationItem(
-      id: row['id'] as String,
-      tripId: row['trip_id'] as String?,
-      userId: row['user_id'] as String,
-      type: row['type'] as String? ?? 'general',
-      title: row['title'] as String,
-      body: row['body'] as String? ?? '',
-      url: row['url'] as String?,
-      dedupeKey: row['dedupe_key'] as String,
-      isRead: row['is_read'] as bool? ?? false,
-      createdAt: row['created_at'] as String,
     );
   }
 
@@ -1412,15 +1385,22 @@ class TripRepository {
       if (userId == null) {
         return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
       }
-      await _client.from('expenses').delete().eq('id', expenseId);
+      final deleted = await _client
+          .from('expenses')
+          .delete()
+          .eq('id', expenseId)
+          .select('id');
       if (!_isCurrentUser(userId)) {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
+      if (deleted.length != 1 || deleted.single['id'] != expenseId) {
+        return Result.failure(Exception('경비 삭제 실패: 삭제 대상과 권한을 확인해 주세요.'));
+      }
       return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('경비 삭제 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('경비 삭제 중 오류 발생: $e'));
+    } on PostgrestException {
+      return Result.failure(Exception('경비 삭제 실패: 삭제 대상과 권한을 확인해 주세요.'));
+    } catch (_) {
+      return Result.failure(Exception('경비 삭제 중 오류 발생: 다시 시도해 주세요.'));
     }
   }
 
@@ -1438,6 +1418,7 @@ class TripRepository {
     required String usageType,
     ExpenseVisibility visibility = ExpenseVisibility.trip,
   }) async {
+    final notify = _commit(WorkspaceSection.expenses, tripId: tripId);
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
@@ -1477,6 +1458,7 @@ class TripRepository {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
 
+      notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 등록 실패: ${e.message}'));
@@ -1496,6 +1478,7 @@ class TripRepository {
     required String memo,
     required String usageType,
   }) async {
+    final notify = _commit(WorkspaceSection.expenses, expenseId: expenseId);
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
@@ -1534,6 +1517,7 @@ class TripRepository {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
 
+      notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 수정 실패: ${e.message}'));
@@ -1546,6 +1530,7 @@ class TripRepository {
     required String expenseId,
     required ExpenseVisibility visibility,
   }) async {
+    final notify = _commit(WorkspaceSection.expenses, expenseId: expenseId);
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
@@ -1560,6 +1545,7 @@ class TripRepository {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
 
+      notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('경비 공개 범위 변경 실패: ${e.message}'));
@@ -1577,6 +1563,7 @@ class TripRepository {
     required List<String> excludedMembers,
     required Map<String, bool> settledSplits,
   }) async {
+    final notify = _commit(WorkspaceSection.expenses, expenseId: expenseId);
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
@@ -1649,6 +1636,7 @@ class TripRepository {
         }
       }
 
+      notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('정산 설정 저장 실패: ${e.message}'));
@@ -1665,6 +1653,7 @@ class TripRepository {
     required String memo,
     required String settlementStatus,
   }) async {
+    final notify = _commit(WorkspaceSection.expenses, expenseId: expenseId);
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
@@ -1710,6 +1699,7 @@ class TripRepository {
             .eq('id', existing['id'] as String);
       }
 
+      notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('수납 상태 업데이트 실패: ${e.message}'));
@@ -2023,6 +2013,7 @@ class TripRepository {
     required String tripId,
     required String newOwnerId,
   }) async {
+    final notify = _commit(WorkspaceSection.members, tripId: tripId);
     final actorId = _currentUserIdReader();
     if (actorId == null) {
       return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
@@ -2039,6 +2030,7 @@ class TripRepository {
       if (!_isCurrentUser(actorId)) {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
+      notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('여행장 변경 실패: ${e.message}'));
@@ -2053,6 +2045,7 @@ class TripRepository {
     required String userId,
     required String role,
   }) async {
+    final notify = _commit(WorkspaceSection.members, tripId: tripId);
     try {
       final row =
           await _client
@@ -2062,7 +2055,8 @@ class TripRepository {
               .eq('user_id', userId)
               .select('user_id,role')
               .maybeSingle();
-      if (row != null && row['role'] == role) {
+      if (row != null && row['role'] == role && row['user_id'] == userId) {
+        notify();
         return const MemberRoleCasResult.applied();
       }
       // successful-null: row not returned — recheck target
@@ -2107,17 +2101,24 @@ class TripRepository {
     required String tripId,
     required String userId,
   }) async {
+    if (!_isCurrentUser(userId)) {
+      return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+    }
     try {
-      await _client
+      final rows = await _client
           .from('trip_members')
           .delete()
           .eq('trip_id', tripId)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('user_id');
+      if (!_isCurrentUser(userId) ||
+          rows.length != 1 ||
+          rows.single['user_id'] != userId) {
+        return Result.failure(Exception('여행 나가기 결과를 확인하지 못했습니다.'));
+      }
       return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('여행 나가기 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('여행 나가기 중 오류 발생: $e'));
+    } catch (_) {
+      return Result.failure(Exception('여행 나가기 실패'));
     }
   }
 
@@ -2125,12 +2126,18 @@ class TripRepository {
     required String tripId,
     required String userId,
   }) async {
+    final notify = _commit(WorkspaceSection.members, tripId: tripId);
     try {
-      await _client
+      final rows = await _client
           .from('trip_members')
           .delete()
           .eq('trip_id', tripId)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('user_id');
+      if (rows.length != 1 || rows.single['user_id'] != userId) {
+        return Result.failure(Exception('멤버 내보내기 결과를 확인하지 못했습니다.'));
+      }
+      notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('멤버 내보내기 실패: ${e.message}'));
@@ -2165,99 +2172,6 @@ class TripRepository {
       return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
     } catch (_) {
       return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
-    }
-  }
-
-  // 여행 정보 및 커버 이미지 업데이트
-  Future<Result<void, Exception>> updateTrip({
-    required String tripId,
-    required String title,
-    required String startDate,
-    required String endDate,
-    required String baseCurrency,
-    required String country,
-    required String city,
-    required String? existingCoverPath,
-    required File? pickedImageFile,
-    required bool isImageDeleted,
-  }) async {
-    try {
-      String? newCoverPath = existingCoverPath;
-      if (isImageDeleted) {
-        newCoverPath = null;
-      }
-
-      // 커버 이미지 스토리지 업로드
-      if (pickedImageFile != null) {
-        final storagePath =
-            'trips/$tripId/cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        await _client.storage
-            .from('trip-assets')
-            .upload(storagePath, pickedImageFile);
-        newCoverPath = storagePath;
-      }
-
-      final newDesc = jsonEncode({
-        'country': country,
-        'city': city,
-        'coverImageUrl': newCoverPath,
-      });
-
-      await _client
-          .from('trips')
-          .update({
-            'title': title,
-            'start_date': startDate,
-            'end_date': endDate,
-            'base_currency': baseCurrency,
-            'description': newDesc,
-          })
-          .eq('id', tripId);
-
-      return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('여행 정보 업데이트 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('여행 정보 업데이트 중 오류 발생: $e'));
-    }
-  }
-
-  // 총무 지정 (description 내 treasurerId 업데이트)
-  Future<Result<void, Exception>> updateTreasurer({
-    required String tripId,
-    required String newTreasurerId,
-    required String currentDescription,
-  }) async {
-    try {
-      String country = "일본";
-      String city = "가고시마";
-      String coverUrl = "";
-
-      try {
-        if (currentDescription.startsWith('{')) {
-          final parsed = jsonDecode(currentDescription);
-          country = parsed['country'] ?? "일본";
-          city = parsed['city'] ?? "가고시마";
-          coverUrl = parsed['coverImageUrl'] ?? "";
-        }
-      } catch (_) {}
-
-      final newDescription = jsonEncode({
-        'country': country,
-        'city': city,
-        'coverImageUrl': coverUrl,
-        'treasurerId': newTreasurerId,
-      });
-
-      await _client
-          .from('trips')
-          .update({'description': newDescription})
-          .eq('id', tripId);
-      return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('총무 변경 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('총무 변경 중 오류 발생: $e'));
     }
   }
 

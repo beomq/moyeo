@@ -29,7 +29,7 @@ void main() {
       container.read(tripListViewModelProvider),
       isA<TripListState>().having(
         (state) => state.maybeWhen(
-          success: (trips, _, _, _, _) => trips.length,
+          success: (trips, _, _, _, _, _) => trips.length,
           orElse: () => -1,
         ),
         'loaded trips before session',
@@ -45,7 +45,7 @@ void main() {
     // Then the list is refreshed without a manual pull-to-refresh
     expect(
       container.read(tripListViewModelProvider).maybeWhen(
-        success: (trips, _, _, _, _) => trips.length,
+        success: (trips, _, _, _, _, _) => trips.length,
         orElse: () => -1,
       ),
       1,

@@ -268,7 +268,7 @@ class TripRouteEditorController
       addedStops.add(addedStop!);
     }
 
-    await _reloadAfterMutation(operation, invalidateCurrencies: true);
+    await _reloadAfterMutation(operation);
   }
 
   void _finishAddFailure(
@@ -333,7 +333,7 @@ class TripRouteEditorController
       _fail(error!);
       return false;
     }
-    await _reloadAfterMutation(operation, invalidateCurrencies: false);
+    await _reloadAfterMutation(operation);
     return _isCurrent(operation);
   }
 
@@ -346,7 +346,7 @@ class TripRouteEditorController
     if (!_isCurrent(operation)) return;
     result.when(success: (_) {}, failure: (value) => error = value);
     if (error != null) return _fail(error!);
-    await _reloadAfterMutation(operation, invalidateCurrencies: true);
+    await _reloadAfterMutation(operation);
   }
 
   Future<void> reorder(int oldIndex, int newIndex) async {
@@ -366,21 +366,22 @@ class TripRouteEditorController
     Exception? error;
     result.when(success: (_) {}, failure: (value) => error = value);
     if (error != null) return _fail(error!);
-    await _reloadAfterMutation(operation, invalidateCurrencies: true);
+    await _reloadAfterMutation(operation);
   }
 
-  Future<void> _reloadAfterMutation(
-    int operation, {
-    required bool invalidateCurrencies,
-  }) async {
-    final result = await _gateway.listStops(_tripId);
+  Future<void> _reloadAfterMutation(int operation) async {
+    // The write succeeded even if its readback fails. Revoke old currencies
+    // and forecasts, including on date-only edits, before the shared read.
+    if (_viewer != ref.read(currentWorkspaceViewerProvider)) return;
+    invalidateTripDestinationCurrencies(ref, _tripId);
+    final shared = tripStopsProvider(_tripId);
+    final result = await (ref.exists(shared)
+        ? ref.read(shared)
+        : _gateway.listStops(_tripId));
     if (!_isCurrent(operation)) return;
     result.when(
       success: (stops) {
         state = state.copyWith(stops: stops, mutating: false);
-        if (invalidateCurrencies) {
-          invalidateTripDestinationCurrencies(ref, _tripId);
-        }
         _refreshWorkspace();
       },
       failure: _fail,

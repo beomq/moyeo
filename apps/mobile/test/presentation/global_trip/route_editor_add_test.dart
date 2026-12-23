@@ -121,7 +121,14 @@ void main() {
 }
 
 class _RouteAddGateway extends FakeGlobalTripGateway {
-  _RouteAddGateway({this.failDestinationId});
+  _RouteAddGateway({this.failDestinationId}) {
+    citiesByCountry['JP'] = [
+      _city('tokyo', 'Tokyo'),
+      _city('kyoto', 'Kyoto'),
+      _city('osaka', 'Osaka'),
+    ];
+    featuredByCountry['JP'] = [citiesByCountry['JP']!.first];
+  }
 
   final String? failDestinationId;
   final confirmedDestinationIds = <String>[];
@@ -132,30 +139,6 @@ class _RouteAddGateway extends FakeGlobalTripGateway {
       const Result.success([
         CountryOption(iso2: 'JP', nameEn: 'Japan', defaultCurrency: 'JPY'),
       ]);
-
-  @override
-  Future<Result<List<CatalogCity>, Exception>> browseCities({
-    required String? countryIso2,
-    String? query,
-    int? afterPopulation,
-    String? afterCityId,
-    int limit = 30,
-  }) async {
-    final cities = [
-      _city('tokyo', 'Tokyo'),
-      _city('kyoto', 'Kyoto'),
-      _city('osaka', 'Osaka'),
-    ];
-    return Result.success(
-      cities
-          .where(
-            (city) =>
-                query == null ||
-                city.name.toLowerCase().contains(query.toLowerCase()),
-          )
-          .toList(),
-    );
-  }
 
   @override
   Future<Result<String, Exception>> confirmDestination({

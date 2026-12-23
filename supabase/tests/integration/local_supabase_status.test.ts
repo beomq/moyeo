@@ -109,6 +109,63 @@ describe("expense privacy local harness guard", () => {
 		expect(parse).toThrow("valid JSON");
 	});
 
+	it("reads loopback fields nested under env in managed-stack status", () => {
+		// Given
+		const managedStackStatus = JSON.stringify({
+			runtime: "native",
+			endpoints: { "rest.http": { url: "http://127.0.0.1:55321" } },
+			env: {
+				API_URL: "http://127.0.0.1:55321",
+				DB_URL: "postgresql://postgres:synthetic@127.0.0.1:55322/postgres",
+				ANON_KEY: "synthetic-anon",
+				SERVICE_ROLE_KEY: "synthetic-service-role",
+			},
+		});
+
+		// When
+		const parsed = parseLocalSupabaseStatus(managedStackStatus);
+
+		// Then
+		expect(parsed.apiUrl.port).toBe("55321");
+		expect(parsed.databaseUrl?.port).toBe("55322");
+		expect(parsed.anonKey).toBe("synthetic-anon");
+		expect(parsed.serviceRoleKey).toBe("synthetic-service-role");
+	});
+
+	it.each([
+		{
+			name: "API",
+			API_URL: "https://project.example.invalid",
+			DB_URL: "postgresql://postgres:synthetic@127.0.0.1:55322/postgres",
+			message: "API hostname must be an exact loopback host",
+		},
+		{
+			name: "database",
+			API_URL: "http://127.0.0.1:55321",
+			DB_URL: "postgresql://postgres:synthetic@db.example.invalid:5432/postgres",
+			message: "database hostname must be an exact loopback host",
+		},
+	])("rejects a non-loopback $name URL nested under env", (hostCase) => {
+		// Given
+		const status = JSON.stringify({
+			env: {
+				API_URL: hostCase.API_URL,
+				DB_URL: hostCase.DB_URL,
+				ANON_KEY: "synthetic-anon",
+				SERVICE_ROLE_KEY: "synthetic-service-role",
+			},
+		});
+
+		// When
+		const parse = (): void => {
+			parseLocalSupabaseStatus(status);
+		};
+
+		// Then
+		expect(parse).toThrow(LocalStatusError);
+		expect(parse).toThrow(hostCase.message);
+	});
+
 	it("rejects status JSON with missing local fields", () => {
 		// Given
 		const incompleteStatus = JSON.stringify({

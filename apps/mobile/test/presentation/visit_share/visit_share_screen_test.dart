@@ -138,6 +138,37 @@ void main() {
     expect(bytes!.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
   });
 
+  testWidgets('PNG hides confirmed cities by default and never infers quick-only pins', (
+    tester,
+  ) async {
+    final service = _FakeShareService();
+    Future<Uint8List> capture() async {
+      RenderObject? object = tester.renderObject(
+        find.byKey(const ValueKey('visit-share-export-aspect-ratio')),
+      );
+      while (object is! RenderRepaintBoundary) {
+        object = object!.parent;
+      }
+      final boundary = object;
+      return (await tester.runAsync(
+        () => const VisitShareImageRenderer().renderPng(boundary, pixelRatio: 1),
+      ))!;
+    }
+
+    await _pump(tester, service: service, destinations: const []);
+    final quickDefault = await capture();
+    await tester.tap(find.text('국가와 도시 공유'));
+    await tester.pumpAndSettle();
+    final quickOptIn = await capture();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(tester, service: service);
+    expect(await capture(), orderedEquals(quickDefault));
+    await tester.tap(find.text('국가와 도시 공유'));
+    await tester.pumpAndSettle();
+    expect(await capture(), isNot(orderedEquals(quickOptIn)));
+    expect(service.calls, 0);
+  });
+
   testWidgets(
     'renders PNG and sends bytes plus iPad origin to injected gateway',
     (tester) async {
@@ -211,6 +242,7 @@ Future<void> _pump(
   required VisitShareService service,
   ThemeData? theme,
   VisitShareImageRenderer? imageRenderer,
+  List<PersonalVisitDestination>? destinations,
   Size physicalSize = const Size(390, 844),
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -236,7 +268,7 @@ Future<void> _pump(
         theme: theme ?? lightTheme,
         home: VisitShareScreen(
           summary: _summary,
-          destinations: [_destination],
+          destinations: destinations ?? [_destination],
           nickname: 'Ada',
         ),
       ),

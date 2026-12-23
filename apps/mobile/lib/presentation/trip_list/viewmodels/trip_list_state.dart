@@ -12,7 +12,9 @@ sealed class TripListState with _$TripListState {
     Trip mainTrip,
     List<Trip> upcomingList,
     List<Trip> pastList,
-    List<String> precacheImageUrls,
-  ) = _Success;
+    List<String> precacheImageUrls, {
+    // 대표 여행 외에 오늘 진행 중인 여행들. 시작일·ID 순.
+    @Default(<Trip>[]) List<Trip> ongoingList,
+  }) = _Success;
   const factory TripListState.error(String message) = _Error;
 }

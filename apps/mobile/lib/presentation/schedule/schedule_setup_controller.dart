@@ -5,6 +5,7 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,11 +113,19 @@ class ScheduleSetupController
     _gateway = ref.watch(globalItineraryGatewayProvider);
     _userId = ref.watch(currentUserProvider.select((user) => user?.id));
     final generation = ++_generation;
+    var visible = true;
+    ref.onCancel(() => visible = false);
+    ref.onResume(() {
+      visible = true;
+      Future.microtask(() {
+        if (visible && _generation == generation) load();
+      });
+    });
     ref.onDispose(() {
       if (_generation == generation) _generation++;
     });
     Future.microtask(() {
-      if (_generation == generation) load();
+      if (visible && _generation == generation) load();
     });
     return const ScheduleSetupState(loading: true);
   }
@@ -141,9 +150,11 @@ class ScheduleSetupController
       return;
     }
 
+    if (generation != _generation) return;
     final preferenceLoader = _gateway.getMyPersonalItinerary;
+    final shared = tripStopsProvider(arg);
     final results = await Future.wait<Object>([
-      _gateway.listStops(arg),
+      ref.exists(shared) ? ref.read(shared) : _gateway.listStops(arg),
       if (userId != null && !locallyComplete && preferenceLoader != null)
         preferenceLoader(arg),
     ]);

@@ -1,80 +1,25 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 
-class GlobalCityPickerState {
-  const GlobalCityPickerState({
-    this.countries = const [],
-    this.activeCountryIso2,
-    this.cities = const [],
-    this.selections = const [],
-    this.query = '',
-    this.submittedQuery = '',
-    this.globalResults = false,
-    this.loadingCountries = true,
-    this.loadingCities = false,
-    this.loadingMore = false,
-    this.hasMore = false,
-    this.error,
-  });
+part 'global_city_picker_state.dart';
 
-  final List<CountryOption> countries;
-  final String? activeCountryIso2;
-  final List<CatalogCity> cities;
-  final List<GlobalDestinationSelection> selections;
-  final String query;
-  final String submittedQuery;
-  final bool globalResults;
-  final bool loadingCountries;
-  final bool loadingCities;
-  final bool loadingMore;
-  final bool hasMore;
-  final String? error;
-
-  GlobalCityPickerState copyWith({
-    List<CountryOption>? countries,
-    String? activeCountryIso2,
-    List<CatalogCity>? cities,
-    List<GlobalDestinationSelection>? selections,
-    String? query,
-    String? submittedQuery,
-    bool? globalResults,
-    bool? loadingCountries,
-    bool? loadingCities,
-    bool? loadingMore,
-    bool? hasMore,
-    String? error,
-    bool clearError = false,
-  }) => GlobalCityPickerState(
-    countries: countries ?? this.countries,
-    activeCountryIso2: activeCountryIso2 ?? this.activeCountryIso2,
-    cities: cities ?? this.cities,
-    selections: selections ?? this.selections,
-    query: query ?? this.query,
-    submittedQuery: submittedQuery ?? this.submittedQuery,
-    globalResults: globalResults ?? this.globalResults,
-    loadingCountries: loadingCountries ?? this.loadingCountries,
-    loadingCities: loadingCities ?? this.loadingCities,
-    loadingMore: loadingMore ?? this.loadingMore,
-    hasMore: hasMore ?? this.hasMore,
-    error: clearError ? null : error ?? this.error,
-  );
-
-  String countryDisplayName(String iso2) =>
-      countries
-          .where((country) => country.iso2.toUpperCase() == iso2.toUpperCase())
-          .map((country) => country.displayName)
-          .firstOrNull ??
-      iso2;
-}
+final globalCityPickerControllerProvider = AutoDisposeNotifierProvider<
+  GlobalCityPickerController,
+  GlobalCityPickerState
+>(GlobalCityPickerController.new);
 
 class GlobalCityPickerController
     extends AutoDisposeNotifier<GlobalCityPickerState> {
   late GlobalTripGateway _gateway;
   int _request = 0;
   var _active = true;
+  final _cursors = <List<Object?>>[];
+  String? _browseCountry;
+  String? _filter;
 
   @override
   GlobalCityPickerState build() {
@@ -82,6 +27,8 @@ class GlobalCityPickerController
     _gateway = ref.watch(globalTripGatewayProvider);
     _request++;
     _active = true;
+    _browseCountry = _filter = null;
+    _cursors.clear();
     ref.onDispose(() {
       _active = false;
       _request++;
@@ -93,160 +40,173 @@ class GlobalCityPickerController
 
   Future<void> initialize(List<GlobalDestinationSelection> initial) async {
     final request = ++_request;
-    state = GlobalCityPickerState(selections: List.of(initial));
+    _filter = null;
+    state = GlobalCityPickerState(selections: List.unmodifiable(initial));
     final result = await _gateway.listCountries();
     if (!_isCurrent(request)) return;
-    await result.when(
-      success: (countries) async {
-        if (countries.isEmpty) {
-          state = state.copyWith(
-            loadingCountries: false,
-            error: '등록된 국가가 없습니다.',
-          );
-          return;
-        }
-        final sortedCountries = List<CountryOption>.of(countries)
-          ..sort((a, b) => a.displayName.compareTo(b.displayName));
-        state = state.copyWith(
-          countries: sortedCountries,
-          activeCountryIso2: sortedCountries.first.iso2,
-          loadingCountries: false,
-          clearError: true,
-        );
-        await loadCities();
-      },
-      failure: (error) async {
-        state = state.copyWith(loadingCountries: false, error: _message(error));
-      },
+    final countries = result.when(
+      success: (rows) => orderedCountries(rows),
+      failure: (_) => const <CountryOption>[],
     );
+    final iso = countries.initialCountryIso2(initial.lastOrNull?.countryIso2);
+    if (iso == null) {
+      state = GlobalCityPickerState(
+        loadingCountries: false,
+        selections: state.selections,
+        error: '국가 목록을 불러오지 못했어요.',
+      );
+      return;
+    }
+    _browseCountry = iso;
+    state = GlobalCityPickerState(
+      countries: countries,
+      activeCountryIso2: iso,
+      loadingCountries: false,
+      selections: state.selections,
+    );
+    await loadCities();
   }
 
   Future<void> selectCountry(String iso2) async {
-    state = state.copyWith(
-      activeCountryIso2: iso2,
-      cities: const [],
-      query: '',
-      submittedQuery: '',
-      globalResults: false,
-    );
-    await loadCities();
+    if (!state.countries.any((c) => c.iso2 == iso2)) return;
+    _browseCountry = iso2;
+    _filter = null;
+    setQuery('');
+    await search(force: true);
   }
 
   void setQuery(String value) => state = state.copyWith(query: value);
 
-  Future<void> search() async {
-    if (state.activeCountryIso2 == null) return;
-    final query = state.query.trim();
-    final matchingCountry =
-        query.isEmpty
-            ? null
-            : state.countries
-                .where((country) => _matchesCountry(country, query))
-                .firstOrNull;
-    state = state.copyWith(
-      activeCountryIso2: matchingCountry?.iso2 ?? state.activeCountryIso2,
-      submittedQuery: matchingCountry == null ? query : '',
-      globalResults: query.isNotEmpty && matchingCountry == null,
+  // Invalidate the previous results as soon as editing starts, even while
+  // an IME is composing. A draft alone must never drive pagination.
+  void editing(String value) {
+    _request++;
+    _cursors.clear();
+    state = GlobalCityPickerState(
+      countries: state.countries,
+      selections: state.selections,
+      activeCountryIso2: _browseCountry,
+      loadingCountries: false,
+      loadingCities: true,
+      query: value,
+      searching: true,
+    );
+  }
+
+  Future<void> search({bool force = false, String? filter}) async {
+    if (_browseCountry == null) return;
+    final text = state.query.trim();
+    if (!force && state.committed == text && state.error == null) return;
+    if (text.isEmpty || force) _filter = filter;
+    if (text.runes.length > 100) {
+      _request++;
+      state = GlobalCityPickerState(
+        countries: state.countries,
+        selections: state.selections,
+        activeCountryIso2: _browseCountry,
+        loadingCountries: false,
+        query: text,
+        searching: true,
+        error: '검색어는 100자 이내로 입력해 주세요.',
+      );
+      return;
+    }
+    final parsed = state.countries.destinationSearch(text);
+    final scope = parsed.countryIso2 ?? _filter;
+    final term = parsed.query ?? '';
+    state = GlobalCityPickerState(
+      countries: state.countries,
+      selections: state.selections,
+      loadingCountries: false,
+      query: state.query,
+      committed: text,
+      submittedQuery: term,
+      searching: text.isNotEmpty,
+      globalResults: text.isNotEmpty && scope == null,
+      activeCountryIso2: scope ?? _browseCountry,
     );
     await loadCities();
   }
 
-  Future<void> loadCities() async {
-    final globalResults = state.globalResults;
-    final country = globalResults ? null : state.activeCountryIso2;
-    final submittedQuery = state.submittedQuery;
-    if (!globalResults && country == null) return;
-    final request = ++_request;
-    state = state.copyWith(
-      loadingCities: true,
-      cities: const [],
-      clearError: true,
-    );
-    final result = await _gateway.browseCities(
-      countryIso2: country,
-      query: globalResults ? submittedQuery : null,
-      limit: 30,
-    );
-    if (!_isCurrent(request)) return;
-    result.when(
-      success:
-          (cities) =>
-              state = state.copyWith(
-                cities: cities,
-                loadingCities: false,
-                hasMore: cities.length == 30,
-                clearError: true,
-              ),
-      failure:
-          (error) =>
-              state = state.copyWith(
-                loadingCities: false,
-                error: _message(error),
-              ),
-    );
+  Future<void> loadCities() => _load(more: false);
+  Future<void> loadMore() async {
+    if (state.hasMore && !state.loadingMore) await _load(more: true);
   }
 
-  Future<void> loadMore() async {
-    if (!state.hasMore || state.loadingMore || state.cities.isEmpty) return;
-    final globalResults = state.globalResults;
-    final country = globalResults ? null : state.activeCountryIso2;
-    final submittedQuery = state.submittedQuery;
-    if (!globalResults && country == null) return;
-    final tail = state.cities.last;
+  Future<void> _load({required bool more}) async {
+    final scope = state.globalResults ? null : state.activeCountryIso2;
+    final term = state.submittedQuery;
+    if (scope == null && term.isEmpty) return;
     final request = ++_request;
-    state = state.copyWith(loadingMore: true, clearError: true);
-    final result = await _gateway.browseCities(
-      countryIso2: country,
-      query: globalResults ? submittedQuery : null,
-      afterPopulation: tail.nextAfterPopulation,
-      afterCityId: tail.nextAfterCityId,
-      limit: 30,
+    if (!more) _cursors.clear();
+    state = state.copyWith(
+      cities: more ? state.cities : const [],
+      loadingCities: !more,
+      loadingMore: more,
+    );
+    final gateway = _gateway;
+    if (gateway is! DestinationDiscoveryGateway) {
+      state = state.copyWith(error: '여행지 검색을 사용할 수 없어요.');
+      return;
+    }
+    final result = await gateway.discoverDestinations(
+      countryIso2: scope,
+      query: term.isEmpty ? null : term,
+      cursor: more ? _cursors.last : null,
+      limit: term.isEmpty ? 8 : 30,
     );
     if (!_isCurrent(request)) return;
     result.when(
-      success:
-          (cities) =>
-              state = state.copyWith(
-                cities: [...state.cities, ...cities],
-                loadingMore: false,
-                hasMore: cities.length == 30,
-              ),
-      failure:
-          (error) =>
-              state = state.copyWith(
-                loadingMore: false,
-                error: _message(error),
-              ),
+      success: (page) {
+        final next = page.next;
+        final ids = state.cities.map((c) => c.cityId).toSet();
+        if (page.rows.any(
+              (row) =>
+                  row.cityId.trim().isEmpty ||
+                  !ids.add(row.cityId) ||
+                  (scope != null && row.countryIso2 != scope),
+            ) ||
+            (term.isEmpty && (page.rows.length > 8 || next != null)) ||
+            (next != null &&
+                (page.rows.isEmpty ||
+                    next.isEmpty ||
+                    _cursors.any((seen) => listEquals(seen, next))))) {
+          state = state.copyWith(
+            hasMore: false,
+            error: '목록이 변경됐어요. 처음부터 다시 검색해 주세요.',
+          );
+          return;
+        }
+        if (next != null) _cursors.add(List.unmodifiable(next));
+        state = state.copyWith(
+          cities: [...state.cities, ...page.rows],
+          hasMore: next != null,
+        );
+      },
+      failure: (_) {
+        state = state.copyWith(
+          error: more ? '다음 여행지를 불러오지 못했어요.' : '여행지를 불러오지 못했어요.',
+        );
+      },
     );
   }
 
   void toggleCity(CatalogCity city, {required bool allowMultiple}) {
-    final existing = state.selections.indexWhere(
-      (item) => item.key == city.cityId,
-    );
-    if (existing >= 0) {
-      final next = List<GlobalDestinationSelection>.of(state.selections)
-        ..removeAt(existing);
-      state = state.copyWith(selections: next);
+    final index = state.selections.indexWhere((s) => s.matchesCity(city));
+    if (index >= 0) {
+      removeAt(index);
       return;
     }
-    final countryName =
-        state.countries
-            .where((country) => country.iso2 == city.countryIso2)
-            .map((country) => country.displayName)
-            .firstOrNull ??
-        city.countryIso2;
-    final selection = GlobalDestinationSelection.catalog(
-      city,
-    ).withCountryName(countryName);
-    state = state.copyWith(
-      selections:
-          allowMultiple ? [...state.selections, selection] : [selection],
+    _append(
+      GlobalDestinationSelection.catalog(
+        city,
+      ).withCountryName(state.countryDisplayName(city.countryIso2)),
+      allowMultiple,
     );
   }
 
   void addCountryOnly({required bool allowMultiple}) {
-    final country = _activeCountry;
+    final country = state.target;
     if (country == null) return;
     _append(
       GlobalDestinationSelection.countryOnly(
@@ -263,14 +223,13 @@ class GlobalCityPickerController
     String? timezone, {
     required bool allowMultiple,
   }) {
-    final country = _activeCountry;
-    final value = label.trim();
-    if (country == null || value.isEmpty) return;
+    final country = state.target;
+    if (country == null || label.trim().isEmpty) return;
     _append(
       GlobalDestinationSelection.unresolved(
         countryIso2: country.iso2,
         countryName: country.displayName,
-        rawLabel: value,
+        rawLabel: label.trim(),
         timezone: timezone?.trim().isEmpty == true ? null : timezone?.trim(),
         defaultCurrency: country.defaultCurrency,
       ),
@@ -278,37 +237,21 @@ class GlobalCityPickerController
     );
   }
 
-  void remove(String key) =>
-      state = state.copyWith(
-        selections: state.selections.where((item) => item.key != key).toList(),
-      );
+  void remove(String key) {
+    final index = state.selections.indexWhere((item) => item.key == key);
+    if (index >= 0) removeAt(index);
+  }
 
-  CountryOption? get _activeCountry =>
-      state.countries
-          .where((country) => country.iso2 == state.activeCountryIso2)
-          .firstOrNull;
+  void removeAt(int index) {
+    state = state.copyWith(
+      selections: List.of(state.selections)..removeAt(index),
+    );
+  }
 
   void _append(GlobalDestinationSelection selection, bool allowMultiple) {
-    final withoutDuplicate =
-        state.selections.where((item) => item.key != selection.key).toList();
+    if (allowMultiple && state.selections.contains(selection)) return;
     state = state.copyWith(
-      selections:
-          allowMultiple ? [...withoutDuplicate, selection] : [selection],
+      selections: [if (allowMultiple) ...state.selections, selection],
     );
   }
 }
-
-bool _matchesCountry(CountryOption country, String query) {
-  final normalized = query.toLowerCase();
-  return country.iso2.toLowerCase() == normalized ||
-      country.nameEn.trim().toLowerCase() == normalized ||
-      country.displayName.trim().toLowerCase() == normalized;
-}
-
-String _message(Exception error) =>
-    error.toString().replaceFirst('Exception: ', '');
-
-final globalCityPickerControllerProvider = AutoDisposeNotifierProvider<
-  GlobalCityPickerController,
-  GlobalCityPickerState
->(GlobalCityPickerController.new);

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { resolve } from "node:path";
 import {
 	requireSeed,
 	seedPrivateExpense,
@@ -219,7 +220,7 @@ describe("Todo 9 round 2 local Edge lifecycle regressions", () => {
 				"supabase/functions/delete-trip-private/index.ts",
 			],
 			{
-				cwd: "/Users/beomseok/Desktop/프로젝트/trip",
+				cwd: resolve(import.meta.dir, "../../.."),
 				stdout: "pipe",
 				stderr: "pipe",
 				env: {
@@ -270,12 +271,27 @@ describe("Todo 9 round 2 local Edge lifecycle regressions", () => {
 				p_idempotency_key: key,
 			});
 			expect(pending.error).toBeNull();
+			const transfer = await ready.b.rpc("transfer_trip_ownership", {
+				p_trip_id: ready.tripId,
+				p_new_owner_id: ready.aId,
+			});
+			expect(transfer.error).toBeNull();
+			expect(transfer.data).toBe(ready.aId);
 			const revocation = await ready.admin
 				.from("trip_members")
 				.delete()
 				.eq("trip_id", ready.tripId)
-				.eq("user_id", ready.bId);
+				.eq("user_id", ready.bId)
+				.select("user_id");
 			expect(revocation.error).toBeNull();
+			expect(revocation.data).toEqual([{ user_id: ready.bId }]);
+			const formerAccess = await ready.b.from("trips").select("id").eq("id", ready.tripId);
+			expect(formerAccess.error).toBeNull();
+			expect(formerAccess.data).toEqual([]);
+			const owners = await ready.a.from("trip_members").select("user_id")
+				.eq("trip_id", ready.tripId).eq("role", "owner").eq("status", "accepted");
+			expect(owners.error).toBeNull();
+			expect(owners.data).toEqual([{ user_id: ready.aId }]);
 
 			// When
 			const response = await fetch(deleteTripRequest(ready.tripId, key, token));

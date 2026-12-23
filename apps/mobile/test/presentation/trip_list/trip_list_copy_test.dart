@@ -28,9 +28,7 @@ void main() {
         ProviderScope(
           overrides: [
             currentUserProvider.overrideWith((ref) => null),
-            notificationViewModelProvider.overrideWith(
-              _FixedNotificationViewModel.new,
-            ),
+            notificationUnreadCountProvider.overrideWithValue(0),
             profileViewModelProvider.overrideWith(_FixedProfileViewModel.new),
             myPageStatsProvider.overrideWith(_FixedStatsNotifier.new),
             tripListViewModelProvider.overrideWith(_FixedTripListViewModel.new),
@@ -64,11 +62,6 @@ class _FixedTripListViewModel extends TripListViewModel {
   Future<Result<List<TripMember>, Exception>> loadTripMembers(String tripId) {
     return Future.value(const Result.success([]));
   }
-}
-
-class _FixedNotificationViewModel extends NotificationViewModel {
-  @override
-  List<NotificationItem> build() => const [];
 }
 
 class _FixedProfileViewModel extends ProfileViewModel {

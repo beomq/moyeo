@@ -190,7 +190,7 @@ class VisitShareController extends AutoDisposeNotifier<VisitShareState> {
     state = VisitShareState(nickname: state.nickname);
     final gateway = ref.read(visitMapGatewayProvider);
     final summaryFuture = gateway.getSummary();
-    final destinationsFuture = gateway.listAllDestinations();
+    final destinationsFuture = ref.read(visitShareDestinationsProvider)();
     final summaryResult = await summaryFuture;
     final destinationsResult = await destinationsFuture;
     if (!_isCurrent(request, accountKey)) return;
@@ -225,11 +225,19 @@ class VisitShareController extends AutoDisposeNotifier<VisitShareState> {
           country.countryIso2.toUpperCase(): country.visitCount,
     };
     final snapshots = <(String, String), PersonalVisitDestination>{};
+    // The dedicated RPC evaluates journey periods (including undated
+    // imports). Dated preview rows must also qualify *before* deduplication.
+    final now = DateTime.now().toUtc();
+    final today = DateTime(now.year, now.month, now.day);
     for (final item in destinations) {
       final countryIso2 = item.countryIso2.toUpperCase();
       if (item.visitKind == PersonalVisitKind.visited &&
+          item.localEndDate?.isAfter(today) != true &&
+          item.localStartDate?.isAfter(today) != true &&
+          item.id.trim().isNotEmpty &&
+          item.journeyId.trim().isNotEmpty &&
           counts.containsKey(countryIso2) &&
-          item.cityId != null &&
+          item.cityId?.trim().isNotEmpty == true &&
           item.cityName?.trim().isNotEmpty == true &&
           item.latitude?.isFinite == true &&
           item.longitude?.isFinite == true &&
@@ -243,12 +251,11 @@ class VisitShareController extends AutoDisposeNotifier<VisitShareState> {
     final markers = <VisitMapMarker>[];
     for (final city in summary.cities) {
       final countryIso2 = city.countryIso2.toUpperCase();
-      final snapshot = snapshots[(countryIso2, city.cityId)];
-      if (city.visitCount <= 0 ||
-          !counts.containsKey(countryIso2) ||
-          snapshot == null) {
+      if (city.visitCount <= 0 || !counts.containsKey(countryIso2)) {
         continue;
       }
+      final snapshot = snapshots.remove((countryIso2, city.cityId));
+      if (snapshot == null) continue;
       markers.add(
         VisitMapMarker(
           countryIso2: countryIso2,

@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:moyeo/core/util/money_minor.dart';
+import 'package:moyeo/data/repositories/shopping_purchase_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
@@ -16,10 +19,12 @@ class ShoppingFormDialog extends StatefulWidget {
   final ShoppingItem? item;
   final String tripBaseCurrency;
   final List<String> categories;
-  final void Function(
+  final Map<String, int> catalog;
+  final String? target;
+  final FutureOr<void> Function(
     String name,
     String categoryKey,
-    double? targetPrice,
+    String? targetPrice,
     String currency,
     String memo,
     File? imageFile,
@@ -29,6 +34,8 @@ class ShoppingFormDialog extends StatefulWidget {
   const ShoppingFormDialog({
     super.key,
     this.item,
+    this.target,
+    this.catalog = const {},
     required this.tripBaseCurrency,
     required this.categories,
     required this.onSave,
@@ -46,6 +53,8 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
   late String _categoryName;
   late String _currency;
   File? _selectedImage;
+  bool _saving = false;
+  String? _error;
 
   String _getCategoryName(String cat) {
     switch (cat.toLowerCase().trim()) {
@@ -90,12 +99,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     super.initState();
     _nameController = TextEditingController(text: widget.item?.name ?? '');
     _memoController = TextEditingController(text: widget.item?.memo ?? '');
-    _priceController = TextEditingController(
-      text:
-          widget.item?.targetPrice != null
-              ? widget.item!.targetPrice!.toStringAsFixed(0)
-              : '',
-    );
+    _priceController = TextEditingController(text: widget.target);
     _categoryName = _getCategoryName(widget.item?.category ?? 'etc');
     _currency = widget.item?.currency ?? widget.tripBaseCurrency;
   }
@@ -217,12 +221,12 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     final metrics = AdaptiveLayout.of(context);
     final dialogInset = metrics.isCompact ? AppSpacing.s12 : AppSpacing.s24;
 
-    return Dialog(
+    return PopScope(canPop: !_saving, child: AbsorbPointer(absorbing: _saving, child: Dialog(
       insetPadding: EdgeInsets.fromLTRB(
         dialogInset,
         AppSpacing.s24,
         dialogInset,
-        media.viewInsets.bottom + AppSpacing.s24,
+        AppSpacing.s24,
       ),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderXLarge),
@@ -338,7 +342,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                               value: c,
                               child: Text(
                                 c,
-                                style: const TextStyle(fontSize: 13),
+                                style: AppTextStyles.caption.copyWith(fontSize: 13),
                               ),
                             ),
                           )
@@ -371,25 +375,11 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                     final currencyField = CustomDropdownFormField<String>(
                       value: _currency,
                       decoration: _inputDeco('통화', context, colors, isDark),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'JPY',
-                          child: Text('JPY', style: TextStyle(fontSize: 12)),
-                        ),
-                        DropdownMenuItem(
-                          value: 'KRW',
-                          child: Text('KRW', style: TextStyle(fontSize: 12)),
-                        ),
-                        DropdownMenuItem(
-                          value: 'USD',
-                          child: Text('USD', style: TextStyle(fontSize: 12)),
-                        ),
-                        DropdownMenuItem(
-                          value: 'EUR',
-                          child: Text('EUR', style: TextStyle(fontSize: 12)),
-                        ),
+                      items: [
+                        for (final code in {_currency, ...widget.catalog.keys})
+                          DropdownMenuItem(value: code, child: Text(code, style: AppTextStyles.caption)),
                       ],
-                      onChanged: (val) {
+                      onChanged: widget.item?.isPurchased == true ? null : (val) {
                         if (val != null) {
                           setState(() {
                             _currency = val;
@@ -422,6 +412,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                   style: const TextStyle(fontSize: 13),
                 ),
                 Gaps.h20,
+                if (_error case final message?) Text(message, style: TextStyle(color: colors.danger)),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
@@ -432,26 +423,40 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                     ),
                     elevation: 0,
                   ),
-                  onPressed: () {
+                  onPressed: _saving ? null : () async {
                     final name = _nameController.text.trim();
-                    if (name.isEmpty) return;
-
-                    final targetPrice = double.tryParse(_priceController.text);
+                    if (name.isEmpty || _saving) return;
+                    final digits = widget.catalog[_currency];
+                    if (digits == null) {
+                      setState(() => _error = '사용 가능한 통화를 선택해 주세요.');
+                      return;
+                    }
+                    String? targetPrice;
+                    try {
+                      final minor = shoppingMinor(_priceController.text, digits);
+                      if (minor != null) targetPrice = MoneyMinor.format(BigInt.parse(minor), exponent: digits);
+                    } on FormatException {
+                      setState(() => _error = '예상 가격을 확인해 주세요. 소수 $digits자리까지 입력할 수 있습니다.');
+                      return;
+                    }
                     final categoryKey = _getCategoryKey(_categoryName);
                     final memo = _memoController.text.trim();
 
-                    widget.onSave(
-                      name,
-                      categoryKey,
-                      targetPrice,
-                      _currency,
-                      memo.isEmpty ? '' : memo,
-                      _selectedImage,
-                    );
-                    Navigator.pop(context);
+                    setState(() => _saving = true);
+                    try {
+                      await widget.onSave(name, categoryKey, targetPrice, _currency, memo, _selectedImage);
+                      if (context.mounted) Navigator.pop(context);
+                    } on Exception {
+                      if (mounted) {
+                        setState(() {
+                          _saving = false;
+                          _error = '저장하지 못했습니다. 목록과 권한을 확인해 주세요.';
+                        });
+                      }
+                    }
                   },
                   child: Text(
-                    isEdit ? '수정하기' : '등록하기',
+                    _saving ? '저장 중…' : isEdit ? '수정하기' : '등록하기',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -463,6 +468,6 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
           ),
         ),
       ),
-    );
+    )));
   }
 }

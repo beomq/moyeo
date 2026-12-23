@@ -33,7 +33,8 @@ export async function runAccountErasure(
 ): Promise<LifecycleOutcome> {
   const job = await port.begin(command);
   if (job === null) return { kind: "failed" };
-  if (!(await port.markRunning(job.id))) return failed(port, job.id);
+  // A duplicate caller that did not acquire the lease must not fail its owner.
+  if (!(await port.markRunning(job.id))) return { kind: "failed" };
   if (!(await port.removeSubjectData(command.subjectId))) {
     return failed(port, job.id);
   }

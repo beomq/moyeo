@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { resolve } from "node:path";
 import {
 	requireSeed,
 	seedPrivateExpense,
@@ -85,7 +86,7 @@ describe("Todo 9 local delete-trip-private Edge lifecycle", () => {
 				"supabase/functions/delete-trip-private/index.ts",
 			],
 			{
-				cwd: "/Users/beomseok/Desktop/프로젝트/trip",
+				cwd: resolve(import.meta.dir, "../../.."),
 				stdout: "pipe",
 				stderr: "pipe",
 				env: {

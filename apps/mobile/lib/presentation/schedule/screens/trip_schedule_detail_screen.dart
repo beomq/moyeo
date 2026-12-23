@@ -4,14 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
-import 'package:moyeo/core/util/settlement_helper.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/providers/settlement_provider.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/public_expense_totals.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
@@ -43,16 +44,56 @@ class _TripScheduleDetailScreenState
     extends ConsumerState<TripScheduleDetailScreen> {
   String? get _currentUserId => ref.read(currentUserProvider)?.id;
 
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() {
-      if (mounted) {
+  (WorkspaceViewerIdentity?, String, String)? _requested;
+  ProviderSubscription<SettlementController>? _ledgerLease;
+
+  Future<void> _load(WorkspaceViewerIdentity? viewer) async {
+    if (viewer == null) return;
+    final id = widget.tripId;
+    final scheduleId = widget.scheduleId;
+    final vm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
+    final result = await vm.ensureHome();
+    if (!mounted || widget.tripId != id || widget.scheduleId != scheduleId ||
+        viewer != ref.read(currentWorkspaceViewerProvider)) {
+      return;
+    }
+    final schedule = result.when(
+      success: (w) => w.schedules.where((s) => s.id == scheduleId).firstOrNull,
+      failure: (_) => null,
+    );
+    if (schedule == null) return;
+    final reopenExpenses =
+        schedule.status != 'wishlist' &&
         ref
-            .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
-            .loadWorkspace(widget.tripId, includePhotos: true);
+            .read(workspaceReadStatusProvider(id))
+            .canWrite(WorkspaceSection.expenses);
+    if (schedule.status != 'wishlist') {
+      // Keep the explicit read alive while the independent photo load finishes.
+      _ledgerLease ??= ref.listenManual(
+        settlementProvider(id).notifier,
+        (_, _) {},
+      );
+      if (reopenExpenses) ref.invalidate(publicExpenseTotalsProvider(id));
+    }
+    final sections = await ref
+        .read(currentUserTripWorkspaceProvider(id).notifier)
+        .ensureSections({
+          WorkspaceSection.photos,
+          if (schedule.status != 'wishlist') WorkspaceSection.expenses,
+        });
+    // The section can still be loaded after an auto-disposed ledger lost
+    // its cursor. Only this explicit detail entry needs the complete book.
+    if (reopenExpenses &&
+        mounted &&
+        widget.tripId == id &&
+        widget.scheduleId == scheduleId &&
+        viewer == ref.read(currentWorkspaceViewerProvider) &&
+        sections.when(success: (_) => true, failure: (_) => false)) {
+      final ledger = ref.read(settlementProvider(id)).asData?.value;
+      if (ledger == null || !ledger.current || !ledger.complete) {
+        await ref.read(settlementProvider(id).notifier).loadAll();
       }
-    });
+    }
   }
 
   String _getPlaceCoverPath(Place place) {
@@ -104,6 +145,7 @@ class _TripScheduleDetailScreenState
   }
 
   Future<void> _removeLink(ScheduleItem item, int index) async {
+    final viewer = ref.read(currentWorkspaceViewerProvider);
     final meta = parseScheduleMeta(item.description);
     final newLinks = List<Map<String, dynamic>>.from(meta.links);
     if (index < 0 || index >= newLinks.length) return;
@@ -117,11 +159,12 @@ class _TripScheduleDetailScreenState
       description: newPacked,
     );
 
+    if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
     result.when(
       success: (_) async {
         await ref
             .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
-            .loadWorkspace(widget.tripId);
+            .refreshSections({WorkspaceSection.schedules}, afterWrite: true);
       },
       failure: (error) {
         if (mounted) {
@@ -135,11 +178,34 @@ class _TripScheduleDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    final identity = ref.watch(currentWorkspaceViewerProvider);
+    final viewer =
+        identity?.userId == ref.watch(currentUserProvider)?.id
+            ? identity
+            : null;
+    final key = (viewer, widget.tripId, widget.scheduleId);
+    if (_requested != key) {
+      _ledgerLease?.close();
+      _ledgerLease = null;
+      _requested = key;
+      _load(viewer);
+    }
+    if (viewer == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final status = ref.watch(workspaceReadStatusProvider(widget.tripId));
     final workspaceState = ref.watch(
       currentUserTripWorkspaceProvider(widget.tripId),
     );
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (status.failed.any((section) => section != WorkspaceSection.shopping &&
+        section != WorkspaceSection.expenses)) {
+      return Scaffold(body: Center(child: TextButton(
+        onPressed: () => _load(viewer),
+        child: const Text('일정 정보를 다시 불러오기'),
+      )));
+    }
 
     return workspaceState.when(
       initial:
@@ -162,6 +228,9 @@ class _TripScheduleDetailScreenState
             body: Center(child: Text(msg)),
           ),
       success: (workspace) {
+        if (!status.loaded.contains(WorkspaceSection.schedules)) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
         final schedule = workspace.schedules.firstWhere(
           (s) => s.id == widget.scheduleId,
           orElse:
@@ -186,17 +255,27 @@ class _TripScheduleDetailScreenState
         }
 
         final isWishlist = schedule.status == 'wishlist';
+        if (!isWishlist && status.failed.contains(WorkspaceSection.expenses)) {
+          return Scaffold(body: Center(child: TextButton(
+            onPressed: () => ref.read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
+                .retryFailedReads(),
+            child: const Text('경비 정보 다시 조회'),
+          )));
+        }
+        if (!status.photosLoaded ||
+            (!isWishlist && !status.loaded.contains(WorkspaceSection.expenses))) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
         final associatedPlace =
             schedule.placeId != null
                 ? workspace.places
                     .where((p) => p.id == schedule.placeId)
                     .firstOrNull
                 : null;
-        final associatedExpenses =
-            workspace.expenses
-                .where((e) => e.scheduleId == schedule.id)
-                .toList();
-        final totalExpenseAmount = calculateSettlementTotal(associatedExpenses);
+        final totals =
+            isWishlist
+                ? null
+                : ref.watch(publicExpenseTotalsProvider(widget.tripId));
 
         final votes =
             workspace.scheduleVotes
@@ -240,11 +319,12 @@ class _TripScheduleDetailScreenState
           }
         }
 
-        final userAccess = resolveTripMemberAccess(workspace, _currentUserId);
-        final userMember = userAccess.member;
-        final isViewer = userMember.role == 'viewer';
+        final userMember = ref
+            .watch(currentUserWorkspaceMemoProvider(widget.tripId))
+            ?.memberFor(viewer.userId);
+        final isViewer = userMember == null || userMember.role == 'viewer';
         final bool canEditOrDelete =
-            userMember.role == 'owner' || schedule.createdBy == _currentUserId;
+            userMember?.role == 'owner' || schedule.createdBy == _currentUserId;
 
         final meta = parseScheduleMeta(schedule.description);
         final dateStr = scheduleFullDateLabel(schedule);
@@ -325,9 +405,8 @@ class _TripScheduleDetailScreenState
                         if (!isWishlist) ...[
                           _buildAssociatedExpensesCard(
                             colors,
-                            associatedExpenses,
-                            workspace,
-                            totalExpenseAmount,
+                            totals,
+                            schedule.id,
                           ),
                           Gaps.h16,
                         ],
@@ -772,10 +851,10 @@ class _TripScheduleDetailScreenState
 
   Widget _buildAssociatedExpensesCard(
     AppColorsExtension colors,
-    List<Expense> associatedExpenses,
-    TripWorkspace workspace,
-    double totalExpenseAmount,
+    PublicExpenseTotals? totals,
+    String scheduleId,
   ) {
+    final associatedExpenses = totals?.rows(scheduleId) ?? const [];
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -792,7 +871,22 @@ class _TripScheduleDetailScreenState
             ],
           ),
           Gaps.h14,
-          if (associatedExpenses.isEmpty)
+          if (totals == null &&
+              ref.watch(settlementProvider(widget.tripId)).isLoading)
+            const LinearProgressIndicator(semanticsLabel: '일정 경비 조회 중')
+          else if (totals == null)
+            TextButton(
+              onPressed:
+                  () => ref
+                      .read(
+                        currentUserTripWorkspaceProvider(
+                          widget.tripId,
+                        ).notifier,
+                      )
+                      .refreshSections(expenseSection),
+              child: const Text('일정 경비 미확정 · 다시 조회'),
+            )
+          else if (associatedExpenses.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: Center(
@@ -810,71 +904,73 @@ class _TripScheduleDetailScreenState
               physics: const NeverScrollableScrollPhysics(),
               itemCount: associatedExpenses.length,
               itemBuilder: (context, idx) {
-                final exp = associatedExpenses[idx];
-                final payer = workspace.members.firstWhere(
-                  (m) => m.id == exp.paidBy,
-                  orElse:
-                      () => TripMember(
-                        id: exp.paidBy,
-                        name: '동행자',
-                        role: 'viewer',
-                        status: 'accepted',
-                      ),
-                );
+                final row = associatedExpenses[idx];
+                final exp = row.expense;
+                final payer =
+                    ref.read(expenseAccessProvider(widget.tripId))?.members[exp
+                        .paidBy];
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.s6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              exp.title,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  exp.title,
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: colors.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Gaps.h2,
+                                Text(
+                                  '결제자: ${payer?.name ?? '동행자'}',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              totals.amount(row),
                               style: AppTextStyles.bodySmall.copyWith(
-                                color: colors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Gaps.h2,
-                            Text(
-                              '결제자: ${payer.name}',
-                              style: AppTextStyles.caption.copyWith(
-                                color: colors.textSecondary,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                            Gaps.h4,
-                            ExpenseBadges(expense: exp),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        '${currencySymbol(exp.currency)} ${exp.totalAmount.toStringAsFixed(0)}',
-                        style: AppTextStyles.bodySmall.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      Gaps.h4,
+                      ExpenseBadges(expense: exp),
                     ],
                   ),
                 );
               },
             ),
             Divider(height: 20, thickness: 1, color: colors.border),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: AppSpacing.s8,
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 Text(
-                  '원화 정산 기준 총합',
+                  '기준통화 지출 합계',
                   style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colors.textSecondary,
                   ),
                 ),
                 Text(
-                  '총 ${totalExpenseAmount.toStringAsFixed(0)} ${workspace.trip.baseCurrency}',
+                  totals.scheduleBase(scheduleId),
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w700,
                     color: colors.danger,

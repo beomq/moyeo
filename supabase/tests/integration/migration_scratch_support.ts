@@ -15,11 +15,13 @@ import {
 
 const TARGET_VERSION = "202607140001";
 const COMMAND_TIMEOUT = "30s";
+const timeoutCommand = Bun.which("gtimeout") ?? Bun.which("timeout");
 const databaseNameSchema = z
 	.string()
 	.regex(/^expense_privacy_scratch_\d+_[0-9a-f]{32}$/);
 
 type ScratchStage =
+	| "timeout_unavailable"
 	| "active_baseline"
 	| "create_database"
 	| "platform_scaffold"
@@ -76,7 +78,10 @@ function runCommand(
 	stage: ScratchStage,
 	stdin?: Uint8Array,
 ): Uint8Array {
-	const result = Bun.spawnSync(["gtimeout", COMMAND_TIMEOUT, ...command], {
+	if (timeoutCommand === null) {
+		throw new MigrationScratchError("timeout_unavailable");
+	}
+	const result = Bun.spawnSync([timeoutCommand, COMMAND_TIMEOUT, ...command], {
 		...(stdin === undefined ? {} : { stdin }),
 		stdout: "pipe",
 		stderr: "pipe",

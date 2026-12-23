@@ -7,6 +7,7 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -14,6 +15,54 @@ import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dar
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  testWidgets('late-reload saved metadata offers read-only retry', (tester) async {
+    final metadata = _Metadata();
+    final trips = _OfflineOnce();
+    final container = ProviderContainer(overrides: [
+      currentUserProvider.overrideWithValue(_owner),
+      currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
+      tripRepositoryProvider.overrideWithValue(trips),
+      tripMetadataRepositoryProvider.overrideWithValue(metadata),
+      workspaceCacheStoreProvider.overrideWithValue(_EmptyWorkspaceCacheStore()),
+    ]);
+    addTearDown(container.dispose);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final provider = currentUserTripWorkspaceProvider('trip-1');
+    await container.read(provider.notifier).ensureWorkspace();
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: CustomScrollView(
+            controller: controller,
+            slivers: [
+              WorkspaceSliverHeader(
+                workspace: _workspace,
+                dDayText: 'D-8',
+                scrollController: controller,
+                selectedIndex: 0,
+                onTabSelected: (_) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await container.read(provider.notifier).patchTripMetadata(
+      const TripTreasurerPatch('editor-1'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('저장은 완료되었지만'), findsOneWidget);
+    expect((metadata.writes, trips.reads), (1, 1));
+    await tester.tap(find.text('다시 조회'));
+    await tester.pumpAndSettle();
+    expect((metadata.writes, trips.reads), (1, 2));
+    expect(find.textContaining('저장은 완료되었지만'), findsNothing);
+    expect(container.read(workspaceReadStatusProvider('trip-1')).failed, isEmpty);
+  });
+
   testWidgets(
     'baseline: tapping the visible member action invokes its navigation callback once',
     (tester) async {
@@ -320,6 +369,36 @@ class _SuccessTripRepository implements TripRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _OfflineOnce extends _SuccessTripRepository {
+  int reads = 0;
+
+  @override
+  Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
+    String tripId,
+    Set<WorkspaceSection> sections, {
+    TripWorkspace? base,
+    Future<List<Expense>> Function()? completeExpenses,
+    bool Function()? current,
+  }) async {
+    expect(sections, {WorkspaceSection.metadata});
+    if (++reads == 1) return Result.failure(Exception('offline'));
+    return const Result.success(_workspace);
+  }
+}
+
+class _Metadata implements TripMetadataRepository {
+  int writes = 0;
+
+  @override
+  Future<Result<void, Exception>> patchTripMetadata({
+    required String tripId,
+    required TripMetadataPatch patch,
+  }) async {
+    writes++;
+    return const Result.success(null);
+  }
 }
 
 class _EmptyWorkspaceCacheStore implements WorkspaceCacheStore {

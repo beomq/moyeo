@@ -17,6 +17,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       visitMapAccountKeyProvider.overrideWithValue('account-a'),
       visitMapGatewayProvider.overrideWithValue(_emptyGateway),
+      visitShareDestinationsProvider.overrideWithValue(() async => const Result.success([])),
     ]);
     addTearDown(container.dispose);
     container.listen(visitShareControllerProvider, (_, _) {});
@@ -36,6 +37,7 @@ void main() {
         overrides: [
           visitMapAccountKeyProvider.overrideWith((ref) => ref.watch(account)),
           visitMapGatewayProvider.overrideWithValue(gateway.gateway),
+          visitShareDestinationsProvider.overrideWithValue(() => gateway._current!.destinations.future),
         ],
       );
       addTearDown(container.dispose);
@@ -222,6 +224,7 @@ ProviderContainer _readyContainer({
     overrides: [
       visitMapAccountKeyProvider.overrideWith((ref) => ref.watch(account)),
       visitMapGatewayProvider.overrideWithValue(_emptyGateway),
+      visitShareDestinationsProvider.overrideWithValue(() async => const Result.success([])),
       visitShareServiceProvider.overrideWithValue(service),
     ],
   );
@@ -283,7 +286,7 @@ class _ControlledGateway {
       }
       return request.summary.future;
     },
-    listAllDestinations: () => _current!.destinations.future,
+    listAllDestinations: () => fail('Share must not read the editing ledger'),
     listCountries:
         () async => const Result<List<CountryOption>, Exception>.success([]),
   );

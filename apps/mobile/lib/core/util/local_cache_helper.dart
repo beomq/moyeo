@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:moyeo/core/util/storage_url.dart';
 import 'package:moyeo/data/mappers/expense_mapper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:path_provider/path_provider.dart';
@@ -97,6 +98,12 @@ class LocalWorkspaceCacheCleaner implements WorkspaceCacheCleaner {
 
 class LocalCacheHelper {
   static Future<Directory> Function()? _cacheDirectoryProvider;
+  static int _writeSequence = 0;
+  // Only live operations are retained. A sign-out can be waiting on the
+  // directory while the same account signs in again and publishes a new file.
+  static final _writers = <String, Object>{};
+  static final _readers = <String, Object>{};
+  static final _cleanups = <Set<String>, String>{};
 
   @visibleForTesting
   static void debugSetCacheDirectoryProvider(
@@ -122,17 +129,17 @@ class LocalCacheHelper {
     TripWorkspace workspace, {
     bool Function()? isCurrent,
   }) async {
+    if (workspace.trip.id != key.tripId || !_isCurrent(isCurrent)) return;
+    _readers.remove(key.cacheFileName);
+    final token = _writers[key.cacheFileName] = Object();
+    bool current() => _writers[key.cacheFileName] == token && _isCurrent(isCurrent);
     try {
-      if (workspace.trip.id != key.tripId || !_isCurrent(isCurrent)) {
-        return;
-      }
-
       final directory = await _getCacheDirectory();
-      if (!_isCurrent(isCurrent)) {
+      if (!current()) {
         return;
       }
       await _deleteLegacyCacheForTrip(key, directory);
-      final sanitized = sanitizeTripWorkspaceForViewer(
+      final sanitized = cacheableWorkspace(
         workspace: workspace,
         viewerId: key.userId,
       );
@@ -143,15 +150,26 @@ class LocalCacheHelper {
         'tripId': key.tripId,
         'workspace': sanitized.toJson(),
       };
-      if (!_isCurrent(isCurrent)) {
+      if (!current()) {
         return;
       }
-      await file.writeAsString(jsonEncode(payload));
-      if (!_isCurrent(isCurrent)) {
-        await _deleteFile(file);
+      final pending = File('${file.path}.$pid.${++_writeSequence}.pending');
+      try {
+        await pending.writeAsString(jsonEncode(payload));
+        // Commit without yielding between the freshness check and publication.
+        if (current()) {
+          pending.renameSync(file.path);
+          for (final published in _cleanups.keys) {
+            published.add(key.cacheFileName);
+          }
+        }
+      } finally {
+        await _deleteFile(pending);
       }
     } catch (_) {
       // Cache failures must not prevent the workspace from remaining usable.
+    } finally {
+      if (_writers[key.cacheFileName] == token) _writers.remove(key.cacheFileName);
     }
   }
 
@@ -160,6 +178,13 @@ class LocalCacheHelper {
   static Future<TripWorkspace?> readWorkspaceCache(
     ViewerWorkspaceKey key,
   ) async {
+    if (_cleanups.entries.any((e) => key.cacheFileName.startsWith(e.value) &&
+        !e.key.contains(key.cacheFileName))) {
+      return null;
+    }
+    final name = key.cacheFileName;
+    final ticket = _readers[name] = Object();
+    bool canRepair() => _readers[name] == ticket && !_writers.containsKey(name);
     File? cacheFile;
     try {
       final directory = await _getCacheDirectory();
@@ -175,7 +200,7 @@ class LocalCacheHelper {
           decoded['userId'] != key.userId ||
           decoded['tripId'] != key.tripId ||
           decoded['workspace'] is! Map<String, dynamic>) {
-        await _deleteFile(cacheFile);
+        if (canRepair() && cacheFile.existsSync()) cacheFile.deleteSync();
         return null;
       }
 
@@ -183,47 +208,86 @@ class LocalCacheHelper {
         decoded['workspace'] as Map<String, dynamic>,
       );
       if (workspace.trip.id != key.tripId) {
-        await _deleteFile(cacheFile);
+        if (canRepair() && cacheFile.existsSync()) cacheFile.deleteSync();
         return null;
       }
 
-      return sanitizeTripWorkspaceForViewer(
+      final sanitized = cacheableWorkspace(
         workspace: workspace,
         viewerId: key.userId,
       );
+      if (workspace.trip.description != sanitized.trip.description && canRepair()) {
+        // Remove a legacy capability even if the subsequent rewrite fails.
+        // No await between ticket verification and registering the new writer.
+        if (cacheFile.existsSync()) cacheFile.deleteSync();
+        await saveWorkspaceCache(key, sanitized);
+      }
+      return sanitized;
     } catch (_) {
-      if (cacheFile != null) {
-        await _deleteFile(cacheFile);
+      if (cacheFile != null && canRepair() && cacheFile.existsSync()) {
+        cacheFile.deleteSync();
       }
       return null;
+    } finally {
+      if (_readers[name] == ticket) _readers.remove(name);
     }
+  }
+
+  static TripWorkspace cacheableWorkspace({
+    required TripWorkspace workspace,
+    required String viewerId,
+  }) {
+    final trip = workspace.trip;
+    final description = cacheableTripDescription(trip.description);
+    return sanitizeTripWorkspaceForViewer(
+      workspace: description == trip.description
+          ? workspace
+          : workspace.copyWith(trip: trip.copyWith(description: description)),
+      viewerId: viewerId,
+    );
   }
 
   /// Deletes one viewer/trip cache. The obsolete trip-only file is removed
   /// without decoding it as well.
   static Future<void> deleteWorkspaceCache(ViewerWorkspaceKey key) async {
+    final newer = <String>{};
+    _cleanups[newer] = key.cacheFileName;
+    _readers.remove(key.cacheFileName);
+    _writers.remove(key.cacheFileName);
     try {
       final directory = await _getCacheDirectory();
-      await _deleteFile(await _getCacheFile(key, directory));
+      final file = await _getCacheFile(key, directory);
+      if (!newer.contains(key.cacheFileName) && file.existsSync()) file.deleteSync();
       await _deleteLegacyCacheForTrip(key, directory);
     } catch (_) {
       // Best-effort cleanup only.
+    } finally {
+      _cleanups.remove(newer);
     }
   }
 
   /// Removes all v2 files owned by one viewer, for logout/account erasure.
   static Future<void> deleteWorkspaceCachesForUser(String userId) async {
+    final prefix = ViewerWorkspaceKey.filePrefixForUser(userId);
+    final newer = <String>{};
+    _cleanups[newer] = prefix;
+    _readers.removeWhere((name, _) => name.startsWith(prefix));
+    _writers.removeWhere((name, _) => name.startsWith(prefix));
     try {
       final directory = await _getCacheDirectory();
-      final prefix = ViewerWorkspaceKey.filePrefixForUser(userId);
       await for (final entity in directory.list()) {
         if (entity is! File || !_fileName(entity).startsWith(prefix)) {
           continue;
         }
-        await _deleteFile(entity);
+        final name = _fileName(entity);
+        if (name.endsWith('.json') && !newer.contains(name) && entity.existsSync()) {
+          entity.deleteSync();
+        }
       }
     } catch (_) {
       // Best-effort cleanup only.
+    } finally {
+      _cleanups.remove(newer);
     }
   }
 

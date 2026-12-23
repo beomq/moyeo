@@ -59,6 +59,9 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
     }
     try {
       final tripIds = await _resolvedClient.findOwnedTripIds(userId);
+      if (currentUserId != userId) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
       return Result.success(tripIds.isNotEmpty);
     } catch (_) {
       return Result.failure(Exception('여행장 여부를 확인하지 못했습니다.'));
@@ -67,8 +70,15 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
 
   @override
   Future<Result<void, Exception>> reauthenticate() async {
+    final userId = currentUserId;
+    if (userId == null) {
+      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+    }
     try {
       await _resolvedClient.reauthenticate();
+      if (currentUserId != userId) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
       return const Result.success(null);
     } catch (_) {
       return Result.failure(Exception('본인 확인을 완료하지 못했습니다.'));
@@ -77,7 +87,8 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
 
   @override
   Future<Result<AccountErasureOutcome, Exception>> eraseAccount() async {
-    if (currentUserId == null) {
+    final userId = currentUserId;
+    if (userId == null) {
       return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
     }
     try {
@@ -85,6 +96,9 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
         'delete-trip-private',
         const {'action': 'erase_account'},
       );
+      if (currentUserId != userId) {
+        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      }
       if (response is Map<Object?, Object?> && response.length == 1) {
         return switch (response['status']) {
           'completed' => const Result.success(AccountErasureOutcome.completed),
@@ -116,14 +130,14 @@ class SupabaseAccountDeletionClient implements AccountDeletionClient {
     WorkspaceCacheCleaner? cacheCleaner,
     DateTime Function()? now,
   }) : _client = client ?? Supabase.instance.client,
-       _messaging = messaging ?? FirebaseMessaging.instance,
+       _messaging = messaging,
        _cacheCleaner = cacheCleaner ?? const LocalWorkspaceCacheCleaner(),
        _now = now ?? DateTime.now;
 
   static const recentAuthenticationWindow = Duration(minutes: 10);
 
   final SupabaseClient _client;
-  final FirebaseMessaging _messaging;
+  final FirebaseMessaging? _messaging;
   final WorkspaceCacheCleaner _cacheCleaner;
   final DateTime Function() _now;
 
@@ -168,7 +182,8 @@ class SupabaseAccountDeletionClient implements AccountDeletionClient {
   ) async => (await _client.functions.invoke(name, body: requestBody)).data;
 
   @override
-  Future<void> unregisterPushToken() => _messaging.deleteToken();
+  Future<void> unregisterPushToken() =>
+      (_messaging ?? FirebaseMessaging.instance).deleteToken();
 
   @override
   Future<void> clearViewerCaches(String userId) async {

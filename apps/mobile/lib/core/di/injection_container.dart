@@ -6,6 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:moyeo/core/navigation/invite_link_controller.dart';
+import 'package:moyeo/core/util/push_installation.dart';
+import 'package:moyeo/core/util/push_notification_helper.dart';
+import 'package:moyeo/data/repositories/notification_repository.dart';
 import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
 import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
@@ -64,12 +67,23 @@ Future<void> initDI() async {
     () => AppleProfileNameWriter(store: sl<AppleProfileNameStore>()),
   );
   sl.registerLazySingleton<GoogleWebAuthSession>(ASGoogleWebAuthSession.new);
+  sl.registerLazySingleton<NotificationRepository>(
+    () => NotificationRepository(sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<PushNotificationHelper>(
+    () => PushNotificationHelper(
+      PushSubscriptions(sl<SupabaseClient>()),
+      sl.isRegistered<PushDevice>() ? sl<PushDevice>() : null,
+    ),
+    dispose: (helper) => helper.dispose(),
+  );
   sl.registerLazySingleton<AuthRepository>(
     () => AuthRepository(
       client: sl<SupabaseClient>(),
       appleSignInDataSource: sl<AppleSignInDataSource>(),
       appleProfileNameWriter: sl<AppleProfileNameWriter>(),
       googleWebAuthSession: sl<GoogleWebAuthSession>(),
+      push: sl<PushNotificationHelper>(),
       onSignedOut: () async {
         final result = await sl<PendingInviteStore>().clear();
         result.when(
@@ -80,7 +94,7 @@ Future<void> initDI() async {
     ),
   );
   sl.registerLazySingleton<PostLoginRegistrar>(
-    PushNotificationPostLoginRegistrar.new,
+    () => PushNotificationPostLoginRegistrar(sl<PushNotificationHelper>()),
   );
   sl.registerLazySingleton<TripRepository>(() => TripRepository());
   sl.registerLazySingleton<DestinationRepository>(

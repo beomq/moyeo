@@ -11,12 +11,36 @@ typedef TripDestinationCurrenciesLoader =
 
 /// Override seam for tests and alternate destination data sources.
 final tripDestinationCurrenciesLoaderProvider =
-    Provider<TripDestinationCurrenciesLoader>((ref) {
-      final repository = ref.watch(destinationProvider);
-      return (tripId) => loadTripDestinationCurrencies(
-        destinationRepository: repository,
-        tripId: tripId,
-      );
+    Provider<TripDestinationCurrenciesLoader?>((_) => null);
+
+/// The same ordered snapshot feeds weather, currencies and schedule setup.
+/// The future itself is shared, not an AsyncValue retaining another viewer.
+final tripStopsProvider = Provider.autoDispose
+    .family<Future<Result<List<TripStop>, Exception>>, String>((ref, id) async {
+      final viewer = ref.watch(currentWorkspaceViewerProvider);
+      ref.watch(tripDestinationRevisionProvider(id));
+      if (viewer == null) return Result.failure(Exception('로그인이 필요합니다.'));
+      var active = true;
+      ref.onDispose(() => active = false);
+      try {
+        final result = await ref.watch(destinationProvider).listStops(id)
+            .timeout(const Duration(seconds: 15));
+        if (!active || ref.read(currentWorkspaceViewerProvider) != viewer) {
+          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        }
+        if (result case Success(:final value)) {
+          final ids = <String>{};
+          for (final stop in value) {
+            if (stop.tripId != id || stop.id.isEmpty || !ids.add(stop.id) ||
+                (stop.destination != null && stop.destination!.id != stop.destinationId)) {
+              return Result.failure(Exception('도시 정보가 올바르지 않습니다.'));
+            }
+          }
+        }
+        return result;
+      } catch (_) {
+        return Result.failure(Exception('도시를 불러오지 못했어요.'));
+      }
     });
 
 /// Resolves destination currencies from the curated country metadata.
@@ -27,10 +51,11 @@ final tripDestinationCurrenciesLoaderProvider =
 Future<Result<List<String>, Exception>> loadTripDestinationCurrencies({
   required DestinationRepository destinationRepository,
   required String tripId,
+  Future<Result<List<TripStop>, Exception>>? stopsFuture,
 }) async {
   final results = await Future.wait<Object>([
-    destinationRepository.listStops(tripId),
-    destinationRepository.listCountries(),
+    stopsFuture ?? destinationRepository.listStops(tripId),
+    destinationRepository.listCountries().timeout(const Duration(seconds: 15)),
   ]);
   final stopsResult = results[0] as Result<List<TripStop>, Exception>;
   final countriesResult = results[1] as Result<List<CountryOption>, Exception>;
@@ -75,53 +100,32 @@ List<String> deriveTripDestinationCurrencies({
   return List.unmodifiable(ordered);
 }
 
-final _tripDestinationCurrenciesRevisionProvider = StateProvider.autoDispose
+final tripDestinationRevisionProvider = StateProvider.autoDispose
     .family<int, String>((_, __) => 0);
 
 /// Call after a successful stop-set or stop-order mutation.
 void invalidateTripDestinationCurrencies(Ref ref, String tripId) {
   final revision = ref.read(
-    _tripDestinationCurrenciesRevisionProvider(tripId).notifier,
+    tripDestinationRevisionProvider(tripId).notifier,
   );
   revision.state += 1;
 }
 
-final class _ViewerTripDestinationCurrenciesKey {
-  const _ViewerTripDestinationCurrenciesKey({
-    required this.userId,
-    required this.generation,
-    required this.tripId,
-    required this.revision,
-  });
-
-  final String userId;
-  final int generation;
-  final String tripId;
-  final int revision;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _ViewerTripDestinationCurrenciesKey &&
-      other.userId == userId &&
-      other.generation == generation &&
-      other.tripId == tripId &&
-      other.revision == revision;
-
-  @override
-  int get hashCode => Object.hash(userId, generation, tripId, revision);
-}
-
-final _viewerTripDestinationCurrenciesProvider = FutureProvider.autoDispose
-    .family<
-      Result<List<String>, Exception>,
-      _ViewerTripDestinationCurrenciesKey
-    >((ref, key) async {
-      final result = await ref.watch(tripDestinationCurrenciesLoaderProvider)(
-        key.tripId,
-      );
-      final viewer = ref.read(currentWorkspaceViewerProvider);
-      if (viewer?.userId != key.userId ||
-          viewer?.generation != key.generation) {
+final tripDestinationCurrenciesProvider = FutureProvider.autoDispose
+    .family<Result<List<String>, Exception>, String>((ref, tripId) async {
+      final viewer = ref.watch(currentWorkspaceViewerProvider);
+      ref.watch(tripDestinationRevisionProvider(tripId));
+      if (viewer == null) return Result.failure(Exception('로그인이 필요합니다.'));
+      var active = true;
+      ref.onDispose(() => active = false);
+      final override = ref.watch(tripDestinationCurrenciesLoaderProvider);
+      final result = await (override?.call(tripId) ??
+          loadTripDestinationCurrencies(
+            destinationRepository: ref.watch(destinationProvider),
+            tripId: tripId,
+            stopsFuture: ref.watch(tripStopsProvider(tripId)),
+          ));
+      if (!active || ref.read(currentWorkspaceViewerProvider) != viewer) {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
       return result.when(
@@ -140,27 +144,3 @@ final _viewerTripDestinationCurrenciesProvider = FutureProvider.autoDispose
 bool _isCurrencyCode(String value) =>
     value.length == 3 &&
     value.codeUnits.every((unit) => unit >= 0x41 && unit <= 0x5A);
-
-/// Trip-only public boundary. The active account and auth generation are
-/// derived centrally so cached destination choices cannot cross accounts.
-final AutoDisposeFutureProviderFamily<Result<List<String>, Exception>, String>
-tripDestinationCurrenciesProvider = FutureProvider.autoDispose
-    .family<Result<List<String>, Exception>, String>((ref, tripId) {
-      final viewer = ref.watch(currentWorkspaceViewerProvider);
-      final revision = ref.watch(
-        _tripDestinationCurrenciesRevisionProvider(tripId),
-      );
-      if (viewer == null) {
-        return Future.value(Result.failure(Exception('로그인 세션이 만료되었습니다.')));
-      }
-      return ref.watch(
-        _viewerTripDestinationCurrenciesProvider(
-          _ViewerTripDestinationCurrenciesKey(
-            userId: viewer.userId,
-            generation: viewer.generation,
-            tripId: tripId,
-            revision: revision,
-          ),
-        ).future,
-      );
-    });

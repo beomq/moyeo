@@ -1,5 +1,10 @@
+import type { ReadableStreamDefaultReader as PipeReader } from "node:stream/web";
 import { z } from "zod";
-import { readLocalSupabaseStatus } from "./local_supabase_status";
+import {
+	type LocalSupabaseStatus,
+	readLocalSupabaseStatus,
+	resolveLocalSupabaseStatusWorkdir,
+} from "./local_supabase_status";
 
 const containerInspectSchema = z.array(z.object({
 	Id: z.string().regex(/^[a-f0-9]{64}$/),
@@ -11,6 +16,14 @@ const functionSignatureSchema = z.string().regex(
 	/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\([a-z0-9_, \[\]]+\)$/,
 );
 const roleSchema = z.string().regex(/^[a-z_][a-z0-9_]*$/);
+// `supabase stack logs --output-format stream-json` emits one event per line;
+// log entries carry the raw Postgres stderr line in `line`.
+const stackLogEventSchema = z.object({ type: z.string() });
+const stackLogEntrySchema = z.object({
+	type: z.literal("log-entry"),
+	service: z.literal("database"),
+	line: z.string(),
+});
 const backendPidSchema = z.number().int().positive();
 const postgresLogPrefix = /^\S+ \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} UTC \[(\d+)\] \S+@\S+ /;
 const functionConfigurationSchema = z.object({
@@ -46,6 +59,14 @@ type FunctionWaiter = {
 	readonly timer: ReturnType<typeof setTimeout>;
 };
 
+type LogFraming = "raw" | "stack_stream_json";
+
+type LogStreamSource = {
+	readonly command: readonly string[];
+	readonly cwd: string | undefined;
+	readonly framing: LogFraming;
+};
+
 type ObservedLogLine = {
 	readonly backendPid: number | null;
 	readonly line: string;
@@ -66,8 +87,8 @@ export type FunctionLockWaitTarget = {
 	readonly minimumDistinctPids: number;
 };
 
-function databaseUrl(): URL {
-	const url = readLocalSupabaseStatus().databaseUrl;
+function elevatedDatabaseUrl(status: LocalSupabaseStatus): URL {
+	const url = status.databaseUrl;
 	if (url === null) throw new TypeError("lock_observer_database_url_missing");
 	const elevated = new URL(url);
 	elevated.username = "supabase_admin";
@@ -90,7 +111,7 @@ function sqlLiteral(value: string): string {
 }
 
 async function readUntil(
-	reader: ReadableStreamDefaultReader<Uint8Array>,
+	reader: PipeReader<Uint8Array<ArrayBuffer>>,
 	pattern: RegExp,
 	timeoutCode: string,
 ): Promise<void> {
@@ -118,7 +139,7 @@ class InstrumentationLease {
 
 	private constructor(
 		private readonly processHandle: Bun.Subprocess<"pipe", "pipe", "pipe">,
-		private readonly reader: ReadableStreamDefaultReader<Uint8Array>,
+		private readonly reader: PipeReader<Uint8Array<ArrayBuffer>>,
 	) {}
 
 	static async acquire(url: URL): Promise<InstrumentationLease> {
@@ -254,6 +275,52 @@ function resolveDatabaseContainer(databasePort: string): string {
 }
 
 /**
+ * Legacy CLI stacks run Postgres in a container published on the status port.
+ * Managed stacks (native or container) are followed through the CLI from the
+ * same workdir that resolved the status, from just before the readiness marker.
+ */
+function resolveLogStreamSource(status: LocalSupabaseStatus, url: URL): LogStreamSource {
+	switch (status.management) {
+		case "legacy_cli":
+			return {
+				command: ["docker", "logs", "--follow", "--since", "0s", resolveDatabaseContainer(url.port)],
+				cwd: undefined,
+				framing: "raw",
+			};
+		case "managed_stack":
+			return {
+				command: [
+					"supabase", "stack", "logs", "--service", "database", "--follow",
+					"--since", new Date().toISOString(), "--output-format", "stream-json",
+				],
+				cwd: resolveLocalSupabaseStatusWorkdir(Bun.env),
+				framing: "stack_stream_json",
+			};
+		default: {
+			const unreachable: never = status.management;
+			throw new TypeError(`lock_observer_unknown_management:${String(unreachable)}`);
+		}
+	}
+}
+
+function decodeLogLine(framing: LogFraming, rawLine: string): string | null {
+	switch (framing) {
+		case "raw":
+			return rawLine;
+		case "stack_stream_json": {
+			if (rawLine.trim().length === 0) return null;
+			const decoded: unknown = JSON.parse(rawLine);
+			if (stackLogEventSchema.parse(decoded).type !== "log-entry") return null;
+			return stackLogEntrySchema.parse(decoded).line;
+		}
+		default: {
+			const unreachable: never = framing;
+			throw new TypeError(`lock_observer_unknown_framing:${String(unreachable)}`);
+		}
+	}
+}
+
+/**
  * Contract for deterministic RPC lock tests:
  * open before triggering, execute the real RPC in a controlled SQL session,
  * capture pg_backend_pid(), await its lock-wait event, then release the blocker.
@@ -272,15 +339,17 @@ export class EventDrivenLockObserver {
 		private readonly addedPrivileges: readonly AddedParameterPrivilege[],
 		private readonly lease: InstrumentationLease,
 		private readonly processHandle: Bun.Subprocess<"ignore", "pipe", "pipe">,
+		framing: LogFraming,
 	) {
-		void this.consume(processHandle.stdout);
-		void this.consume(processHandle.stderr);
+		void this.consume(processHandle.stdout, framing);
+		void this.consume(processHandle.stderr, "raw");
 	}
 
 	static async open(functionSignatures: readonly string[]): Promise<EventDrivenLockObserver> {
 		if (functionSignatures.length === 0) throw new TypeError("lock_observer_functions_missing");
 		const signatures = functionSignatures.map((value) => functionSignatureSchema.parse(value));
-		const url = databaseUrl();
+		const status = readLocalSupabaseStatus();
+		const url = elevatedDatabaseUrl(status);
 		const lease = await InstrumentationLease.acquire(url);
 		let configurations: readonly FunctionConfiguration[] = [];
 		let addedPrivileges: readonly AddedParameterPrivilege[] = [];
@@ -291,17 +360,20 @@ export class EventDrivenLockObserver {
 			for (const configuration of configurations) {
 				runPsql(url, `alter function ${configuration.signature} set log_lock_waits=on; alter function ${configuration.signature} set deadlock_timeout='50ms';`);
 			}
-			const containerId = resolveDatabaseContainer(url.port);
-			processHandle = Bun.spawn(
-				["docker", "logs", "--follow", "--since", "0s", containerId],
-				{ stdin: "ignore", stdout: "pipe", stderr: "pipe" },
-			);
+			const source = resolveLogStreamSource(status, url);
+			processHandle = Bun.spawn([...source.command], {
+				stdin: "ignore",
+				stdout: "pipe",
+				stderr: "pipe",
+				...(source.cwd === undefined ? {} : { cwd: source.cwd }),
+			});
 			const observer = new EventDrivenLockObserver(
 				url,
 				configurations,
 				addedPrivileges,
 				lease,
 				processHandle,
+				source.framing,
 			);
 			const marker = `LOCK_OBSERVER_READY_${crypto.randomUUID()}`;
 			const ready = observer.waitForLine(new RegExp(marker), 10_000, "lock_observer_ready_timeout");
@@ -375,7 +447,7 @@ export class EventDrivenLockObserver {
 		}
 	}
 
-	private async consume(stream: ReadableStream<Uint8Array>): Promise<void> {
+	private async consume(stream: ReadableStream<Uint8Array>, framing: LogFraming): Promise<void> {
 		const reader = stream.getReader();
 		const decoder = new TextDecoder();
 		let pending = "";
@@ -387,7 +459,9 @@ export class EventDrivenLockObserver {
 				pending += decoder.decode(chunk.value, { stream: true });
 				const parts = pending.split("\n");
 				pending = parts.pop() ?? "";
-				for (const line of parts) {
+				for (const rawLine of parts) {
+					const line = decodeLogLine(framing, rawLine);
+					if (line === null) continue;
 					const prefixedPid = line.match(postgresLogPrefix)?.[1];
 					if (prefixedPid !== undefined) continuationPid = Number(prefixedPid);
 					this.publish(line, continuationPid);

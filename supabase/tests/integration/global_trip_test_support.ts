@@ -2,6 +2,7 @@ import {
 	createClient,
 	type SupabaseClient,
 } from "@supabase/supabase-js";
+import type { ReadableStreamDefaultReader as NodeStreamReader } from "node:stream/web";
 import { z } from "zod";
 import {
 	createRunMarker,
@@ -299,7 +300,7 @@ export async function withTimeout<T>(
 
 /** Persistent local psql process for deterministic transaction and lock tests. */
 export class LocalSqlSession {
-	private readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+	private readonly reader: NodeStreamReader<Uint8Array<ArrayBuffer>>;
 	private readonly decoder = new TextDecoder();
 	private output = "";
 	private closed = false;

@@ -9,6 +9,8 @@ import 'package:moyeo/app/text_scale_policy.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/navigation/invite_link_controller.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/push_notification_helper.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
@@ -19,11 +21,19 @@ class MyApp extends ConsumerStatefulWidget {
 
 class _MyAppState extends ConsumerState<MyApp> {
   late final InviteLinkController _inviteLinks;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _inviteLinks = sl<InviteLinkController>();
+    final push = sl<PushNotificationHelper>();
+    ref.listenManual(currentWorkspaceViewerProvider, (_, viewer) {
+      unawaited(push.viewerChanged(viewer?.userId));
+    }, fireImmediately: true);
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(push.registerOnLogin()),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_inviteLinks.start(appRouter.go));
     });
@@ -31,6 +41,7 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     unawaited(_inviteLinks.dispose());
     super.dispose();
   }

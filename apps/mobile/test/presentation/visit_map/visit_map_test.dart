@@ -454,8 +454,10 @@ void main() {
               ],
             ),
           ),
-      listAllDestinations:
-          () async => Result.success([
+      listAllDestinations: () => fail('Detail must not read all countries'),
+      getCountryPage:
+          (iso2, {afterJourneyId}) async => Result.success((
+            journeys: {'journey-1': [
             _destination(
               id: 'tokyo-visit',
               journeyId: 'journey-1',
@@ -465,7 +467,9 @@ void main() {
               latitude: 35.68,
               longitude: 139.76,
             ),
-          ]),
+            ]},
+            next: null,
+          )),
       listCountries:
           () async => const Result.success([
             CountryOption(iso2: 'JP', nameEn: 'Japan', defaultCurrency: 'JPY'),

@@ -30,15 +30,23 @@ class TripMapRegion {
 
 List<TripMapRegion> resolveMyPageTripMapRegions(
   List<TripWorkspace> workspaces,
+) => resolveProfileRegions(workspaces.map((workspace) => (
+  id: workspace.trip.id,
+  title: workspace.trip.title,
+  city: descriptionCity(workspace.trip.description),
+)));
+
+List<TripMapRegion> resolveProfileRegions(
+  Iterable<({String id, String title, String? city})> trips,
 ) {
   final tripsByCity = <String, List<TripMapRecord>>{};
-  for (final workspace in workspaces) {
-    final city = _descriptionCity(workspace.trip.description);
+  for (final trip in trips) {
+    final city = trip.city;
     if (city == null || !cityBoundaryDefinitions.containsKey(city)) continue;
     tripsByCity
         .putIfAbsent(city, () => [])
         .add(
-          TripMapRecord(tripId: workspace.trip.id, title: workspace.trip.title),
+          TripMapRecord(tripId: trip.id, title: trip.title),
         );
   }
   return List.unmodifiable(
@@ -54,7 +62,7 @@ List<TripMapRegion> resolveMyPageTripMapRegions(
   );
 }
 
-String? _descriptionCity(String description) {
+String? descriptionCity(String description) {
   try {
     final decoded = jsonDecode(description);
     if (decoded is! Map<String, dynamic>) return null;
@@ -62,7 +70,7 @@ String? _descriptionCity(String description) {
     if (rawCity is! String) return null;
     final city = rawCity.trim();
     return city.isEmpty ? null : city;
-  } catch (_) {
+  } on FormatException {
     return null;
   }
 }

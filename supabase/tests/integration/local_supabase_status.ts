@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const statusOutputSchema = z
+const statusFieldsSchema = z
 	.object({
 		API_URL: z.string().url().optional(),
 		ANON_KEY: z.string().min(1).optional(),
@@ -13,7 +13,23 @@ const statusOutputSchema = z
 	})
 	.passthrough();
 
+// Managed stacks (`supabase status --output-format json`) nest the same
+// variables under `env`; legacy container status emits them at the top level.
+const statusOutputSchema = statusFieldsSchema.extend({
+	env: statusFieldsSchema.optional(),
+});
+
+// Legacy flag first, then the managed-stack flag that rejects `-o`.
+const STATUS_COMMANDS = [
+	["supabase", "status", "-o", "json"],
+	["supabase", "status", "--output-format", "json"],
+] as const;
+
+/** Which CLI backend owns the stack: managed stacks nest variables under `env`. */
+export type LocalStackManagement = "managed_stack" | "legacy_cli";
+
 export type LocalSupabaseStatus = {
+	readonly management: LocalStackManagement;
 	readonly apiUrl: URL;
 	readonly anonKey: string;
 	readonly serviceRoleKey: string;
@@ -69,11 +85,11 @@ export function parseLocalSupabaseStatus(
 		);
 	}
 
-	const apiUrl = parsed.data.API_URL ?? parsed.data.api_url;
-	const anonKey = parsed.data.ANON_KEY ?? parsed.data.anon_key;
-	const serviceRoleKey =
-		parsed.data.SERVICE_ROLE_KEY ?? parsed.data.service_role_key;
-	const databaseUrl = parsed.data.DB_URL ?? parsed.data.db_url;
+	const fields = parsed.data.env ?? parsed.data;
+	const apiUrl = fields.API_URL ?? fields.api_url;
+	const anonKey = fields.ANON_KEY ?? fields.anon_key;
+	const serviceRoleKey = fields.SERVICE_ROLE_KEY ?? fields.service_role_key;
+	const databaseUrl = fields.DB_URL ?? fields.db_url;
 	if (
 		apiUrl === undefined ||
 		anonKey === undefined ||
@@ -123,6 +139,7 @@ export function parseLocalSupabaseStatus(
 		);
 	}
 	return {
+		management: parsed.data.env === undefined ? "legacy_cli" : "managed_stack",
 		apiUrl: parsedApiUrl,
 		anonKey,
 		serviceRoleKey,
@@ -141,19 +158,20 @@ export function resolveLocalSupabaseStatusWorkdir(
 
 export function readLocalSupabaseStatus(): LocalSupabaseStatus {
 	const workdir = resolveLocalSupabaseStatusWorkdir(Bun.env);
-	const statusProcess = Bun.spawnSync(["supabase", "status", "-o", "json"], {
-		stdout: "pipe",
-		stderr: "pipe",
-		...(workdir === undefined ? {} : { cwd: workdir }),
-	});
-	if (statusProcess.exitCode !== 0) {
-		throw new LocalStatusError(
-			"status_command_failed",
-			"Local Supabase status command failed",
-		);
+	for (const command of STATUS_COMMANDS) {
+		const statusProcess = Bun.spawnSync([...command], {
+			stdout: "pipe",
+			stderr: "pipe",
+			...(workdir === undefined ? {} : { cwd: workdir }),
+		});
+		if (statusProcess.exitCode === 0) {
+			return parseLocalSupabaseStatus(
+				new TextDecoder().decode(statusProcess.stdout),
+			);
+		}
 	}
-
-	return parseLocalSupabaseStatus(
-		new TextDecoder().decode(statusProcess.stdout),
+	throw new LocalStatusError(
+		"status_command_failed",
+		"Local Supabase status command failed",
 	);
 }

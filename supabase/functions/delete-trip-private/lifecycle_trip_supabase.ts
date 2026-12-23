@@ -1,4 +1,4 @@
-import type { TripDeletionCommand } from "./lifecycle_contract.ts";
+import { isUuid, type TripDeletionCommand } from "./lifecycle_contract.ts";
 import {
   createLifecycleStorage,
   createServiceClient,
@@ -12,16 +12,8 @@ import {
 import {
   parseTripDeletionJobStatus,
   type TripDeletionJob,
-  type TripDeletionJobStatus,
   type TripDeletionPort,
 } from "./lifecycle_trip_operation.ts";
-
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-
-function isUuid(value: unknown): value is string {
-  return typeof value === "string" && uuidPattern.test(value);
-}
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -33,14 +25,16 @@ function claimedJob(data: unknown): TripDeletionJob | null {
   if (
     !isRecord(value) ||
     !isUuid(value.job_id) ||
-    typeof value.claimed !== "boolean"
+    typeof value.claimed !== "boolean" ||
+    typeof value.attempt !== "number" || !Number.isSafeInteger(value.attempt) ||
+    value.attempt < 0
   ) {
     return null;
   }
   const status = parseTripDeletionJobStatus(value.status);
-  return status === null
+  return status === null || (value.claimed && (status !== "running" || value.attempt < 1))
     ? null
-    : { id: value.job_id, status, claimed: value.claimed };
+    : { id: value.job_id, status, claimed: value.claimed, attempt: value.attempt };
 }
 
 export function createSupabaseTripDeletionPort(
@@ -49,13 +43,16 @@ export function createSupabaseTripDeletionPort(
   const service = createServiceClient(config);
   const storage = createLifecycleStorage(service);
 
-  async function updateStatus(
-    jobId: string,
-    status: TripDeletionJobStatus,
+  async function step(
+    tripId: string,
+    job: TripDeletionJob,
+    action: "renew" | "delete" | "completed" | "failed",
   ): Promise<boolean> {
-    const result = await service.rpc("write_trip_deletion_status", {
-      p_job_id: jobId,
-      p_status: status,
+    const result = await service.rpc("trip_deletion_step", {
+      p_job_id: job.id,
+      p_trip_id: tripId,
+      p_attempt: job.attempt,
+      p_action: action,
     });
     return result.error === null && result.data === true;
   }
@@ -81,18 +78,18 @@ export function createSupabaseTripDeletionPort(
         : null;
       return status;
     },
-    async removeStorage(tripId) {
-      return removeStoragePrefixes(storage, tripStoragePrefixes(tripId));
+    removeStorage(tripId, job) {
+      return removeStoragePrefixes(storage, tripStoragePrefixes(tripId.toLowerCase()),
+        () => step(tripId, job, "renew"));
     },
-    async deleteTripRow(tripId) {
-      const result = await service.from("trips").delete().eq("id", tripId);
-      return result.error === null;
+    deleteTripRow(tripId, job) {
+      return step(tripId, job, "delete");
     },
-    async markCompleted(jobId) {
-      return updateStatus(jobId, "completed");
+    markCompleted(tripId, job) {
+      return step(tripId, job, "completed");
     },
-    async markFailed(jobId) {
-      await updateStatus(jobId, "failed");
+    async markFailed(tripId, job) {
+      await step(tripId, job, "failed");
     },
   };
 }

@@ -8,18 +8,18 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
-import 'package:moyeo/core/util/storage_url.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_cover_cache.dart';
 import 'package:moyeo/core/util/country_name.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
-import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 
 void showWorkspaceSettingsDialog(
@@ -37,7 +37,6 @@ void showWorkspaceSettingsDialog(
 
   final titleController = TextEditingController(text: workspace.trip.title);
   final hostContext = context;
-  final baseCurrency = workspace.trip.baseCurrency;
   final stopsFuture = ref
       .read(globalTripGatewayProvider)
       .listStops(workspace.trip.id);
@@ -54,21 +53,11 @@ void showWorkspaceSettingsDialog(
     }
   } catch (_) {}
 
-  String country = descMap['country'] ?? '';
-  String city = descMap['city'] ?? '';
   String? existingCoverPath = descMap['coverImageUrl'];
 
   File? pickedImageFile;
   String? selectedImageName;
   bool isImageDeleted = false;
-
-  // Helper to get remote cover image URL
-  String getCoverImageUrl(String path) {
-    if (path.startsWith('/api')) {
-      return path;
-    }
-    return toPublicStorageUrl(path);
-  }
 
   final colors = AppColors.of(context);
 
@@ -504,12 +493,9 @@ void showWorkspaceSettingsDialog(
                                                         ),
                                                       ),
                                                     )
-                                                    : AppNetworkImage(
-                                                      imageUrl:
-                                                          getCoverImageUrl(
-                                                            existingCoverPath ??
-                                                                '',
-                                                          ),
+                                                    : TripCoverImage(
+                                                      tripId: workspace.trip.id,
+                                                      imageUrl: existingCoverPath ?? '',
                                                       width:
                                                           constraints.maxWidth,
                                                       height: 120,
@@ -591,6 +577,7 @@ void showWorkspaceSettingsDialog(
                           child: ElevatedButton(
                             onPressed: () async {
                               if (titleController.text.trim().isEmpty) return;
+                              final viewer = ref.read(currentWorkspaceViewerProvider);
                               Navigator.pop(context);
 
                               final result = await ref
@@ -599,26 +586,36 @@ void showWorkspaceSettingsDialog(
                                       workspace.trip.id,
                                     ).notifier,
                                   )
-                                  .updateTrip(
-                                    title: titleController.text.trim(),
-                                    startDate: startDate
-                                        .toIso8601String()
-                                        .substring(0, 10),
-                                    endDate: endDate
-                                        .toIso8601String()
-                                        .substring(0, 10),
-                                    baseCurrency: baseCurrency,
-                                    country: country,
-                                    city: city,
-                                    existingCoverPath: existingCoverPath,
-                                    pickedImageFile: pickedImageFile,
-                                    isImageDeleted: isImageDeleted,
+                                  .patchTripMetadata(
+                                    TripDetailsPatch(
+                                      title: titleController.text.trim(),
+                                      startDate: startDate
+                                          .toIso8601String()
+                                          .substring(0, 10),
+                                      endDate: endDate
+                                          .toIso8601String()
+                                          .substring(0, 10),
+                                      cover: switch (pickedImageFile) {
+                                        final File file => ReplaceTripCover(
+                                          file,
+                                        ),
+                                        null when isImageDeleted =>
+                                          const RemoveTripCover(),
+                                        null => const KeepTripCover(),
+                                      },
+                                    ),
                                   );
 
+                              if (!hostContext.mounted ||
+                                  viewer != ref.read(currentWorkspaceViewerProvider)) {
+                                return;
+                              }
                               result.when(
                                 success: (_) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                  if (!ref.read(workspaceReadStatusProvider(
+                                    workspace.trip.id,
+                                  )).savedButRefreshFailed) {
+                                    ScaffoldMessenger.of(hostContext).showSnackBar(
                                       const SnackBar(
                                         content: Text('여행 정보가 성공적으로 수정되었습니다.'),
                                       ),
@@ -626,8 +623,8 @@ void showWorkspaceSettingsDialog(
                                   }
                                 },
                                 failure: (e) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                  if (hostContext.mounted) {
+                                    ScaffoldMessenger.of(hostContext).showSnackBar(
                                       SnackBar(
                                         content: Text(
                                           '여행 정보 수정 실패: ${e.toString().replaceAll('Exception: ', '')}',

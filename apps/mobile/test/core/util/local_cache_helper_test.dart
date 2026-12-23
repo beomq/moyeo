@@ -22,6 +22,65 @@ void main() {
   });
 
   group('LocalCacheHelper viewer workspace cache', () {
+    for (final mode in ['sign', 'authenticated', 'public']) {
+      for (final legacy in [false, true]) {
+        test('padded cover $mode legacy=$legacy removes credentials on disk', () async {
+          const key = ViewerWorkspaceKey(userId: 'viewer-a', tripId: 'trip-1');
+          const other = ViewerWorkspaceKey(userId: 'viewer-b', tripId: 'trip-1');
+          const path = 'trips/trip-1/cover_1.jpg';
+          final file = File('${cacheDirectory.path}/${key.cacheFileName}');
+          final workspace = _workspaceWithPrivateRows();
+          final description = '\n \t${jsonEncode({
+            'coverImageUrl': 'https://fixture.invalid/storage/v1/object/$mode/trip-assets/$path?token=old#secret',
+            'key': 1,
+          })}\r\n ';
+          final padded = workspace.copyWith(
+            trip: workspace.trip.copyWith(description: description),
+          );
+          if (legacy) {
+            await file.writeAsString(jsonEncode({
+              'schemaVersion': key.version,
+              'userId': key.userId,
+              'tripId': key.tripId,
+              'workspace': padded.toJson(),
+            }));
+          } else {
+            await LocalCacheHelper.saveWorkspaceCache(key, padded);
+            expect((await file.readAsString()).contains('token='), isFalse);
+          }
+          final restored = await LocalCacheHelper.readWorkspaceCache(key);
+          expect(restored?.trip.description.contains('token='), isFalse);
+          expect(jsonDecode(restored!.trip.description), {'coverImageUrl': path, 'key': 1});
+          final bytes = await file.readAsString();
+          expect(bytes.contains('token='), isFalse);
+          expect(bytes.contains('#secret'), isFalse);
+          expect(bytes.contains('private-b'), isFalse);
+          expect(await LocalCacheHelper.readWorkspaceCache(other), isNull);
+        });
+      }
+    }
+    test('late-reload old logout cannot erase a new same-user publication', () async {
+      const key = ViewerWorkspaceKey(userId: 'viewer-a', tripId: 'trip-1');
+      final workspace = _workspaceWithPrivateRows();
+      await LocalCacheHelper.saveWorkspaceCache(key, workspace);
+      final gate = Completer<Directory>();
+      LocalCacheHelper.debugSetCacheDirectoryProvider(() => gate.future);
+      final cleanup = LocalCacheHelper.deleteWorkspaceCachesForUser(key.userId);
+      LocalCacheHelper.debugSetCacheDirectoryProvider(() async => cacheDirectory);
+      final updated = workspace.copyWith(trip: workspace.trip.copyWith(
+        title: 'new',
+        description: '{"coverImageUrl":"https://fixture.invalid/storage/v1/object/sign/trip-assets/trips/trip-1/cover_1.jpg?token=expired"}',
+      ));
+      await LocalCacheHelper.saveWorkspaceCache(key, updated);
+      gate.complete(cacheDirectory);
+      await cleanup;
+      final saved = await LocalCacheHelper.readWorkspaceCache(key);
+      expect(saved?.trip.title, 'new');
+      final raw = await File('${cacheDirectory.path}/${key.cacheFileName}').readAsString();
+      expect(raw, isNot(contains('token=')));
+      expect(saved?.trip.description, '{"coverImageUrl":"trips/trip-1/cover_1.jpg"}');
+    });
+
     test(
       'Given a legacy trip-only file, when reading v2, then it deletes it without decoding',
       () async {

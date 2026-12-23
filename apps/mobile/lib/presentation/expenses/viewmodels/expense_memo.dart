@@ -20,7 +20,7 @@ String buildExpenseMemo({
   fields['excludedMembers'] = fields['excludedMembers'] ?? <String>[];
   fields['splits'] = fields['splits'] ?? <String, double>{};
   fields['settledSplits'] = fields['settledSplits'] ?? <String, bool>{};
-  if (note != null && note.trim().isNotEmpty) {
+  if (note != null) {
     fields['memo'] = note.trim();
   }
 
@@ -32,7 +32,6 @@ String buildSettlementMemo({
   required Map<String, bool> settledSplits,
 }) {
   final fields = _decodeExistingMemo(expense.note);
-  fields['memo'] = expense.note.startsWith('{') ? '' : expense.note;
   fields['payerType'] = expense.payerType;
   fields['payMethod'] = expense.payMethod;
   fields['isDeposit'] = expense.isDeposit;
@@ -53,7 +52,6 @@ String buildSplitMemo({
   required Map<String, double> splits,
 }) {
   final fields = _decodeExistingMemo(expense.note);
-  fields['memo'] = expense.note.startsWith('{') ? '' : expense.note;
   fields['payerType'] = expense.payerType;
   fields['payMethod'] = expense.payMethod;
   fields['isDeposit'] = expense.isDeposit;
@@ -67,16 +65,18 @@ String buildSplitMemo({
   return jsonEncode(fields);
 }
 
+String expenseNote(Expense expense) {
+  final value = _decodeExistingMemo(expense.note)['memo'];
+  return value is String ? value : '';
+}
+
 Map<String, dynamic> _decodeExistingMemo(String? note) {
-  if (note == null || !note.startsWith('{') || !note.endsWith('}')) {
-    return <String, dynamic>{};
-  }
+  if (note == null || note.isEmpty) return {};
   try {
     final decoded = jsonDecode(note);
-    return decoded is Map<String, dynamic>
-        ? Map<String, dynamic>.from(decoded)
-        : <String, dynamic>{};
+    if (decoded is Map<String, dynamic>) return decoded;
   } on FormatException {
-    return <String, dynamic>{};
+    // Older clients stored plain text, including braces.
   }
+  return {'memo': note};
 }

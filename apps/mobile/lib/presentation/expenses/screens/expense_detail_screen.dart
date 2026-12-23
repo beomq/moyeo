@@ -8,6 +8,7 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
+import 'package:moyeo/data/models/settlement_snapshot.dart';
 import 'package:moyeo/core/util/settlement_helper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
@@ -17,12 +18,18 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_detail_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
-import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_member_card.dart';
+import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_save_feedback.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_memo.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
-class ExpenseDetailScreen extends ConsumerWidget {
+class ExpenseDetailScreen extends ConsumerStatefulWidget {
   final String tripId;
   final String expenseId;
 
@@ -32,43 +39,66 @@ class ExpenseDetailScreen extends ConsumerWidget {
     required this.expenseId,
   });
 
-  Future<void> _toggleSettled(
-    BuildContext context,
-    WidgetRef ref,
-    TripWorkspace workspace,
-    Expense expense,
-    String memberId,
-    bool settled,
-  ) async {
-    final result = await ref
-        .read(
-          expenseDetailViewModelProvider(
-            ExpenseDetailKey(tripId: tripId, expenseId: expense.id),
-          ).notifier,
-        )
-        .toggleSettlement(
-          expense: expense,
-          members: workspace.members,
-          memberId: memberId,
-          settled: settled,
-        );
-    if (!context.mounted) return;
-    result.when(
-      success:
-          (_) => ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(settled ? '수납 확인 완료' : '수납 확인 취소')),
-          ),
-      failure:
-          (error) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('수납 상태 업데이트 실패: $error'))),
-    );
+  @override
+  ConsumerState<ExpenseDetailScreen> createState() =>
+      _ExpenseDetailScreenState();
+}
+
+class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
+  String get tripId => widget.tripId;
+  String get expenseId => widget.expenseId;
+  late final bool _connected;
+  late final WorkspaceViewerIdentity? _viewer;
+  @override
+  void initState() {
+    super.initState();
+    _connected = ref.read(expenseBackendProvider);
+    _viewer = ref.read(currentWorkspaceViewerProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_connected &&
+          mounted &&
+          _viewer == ref.read(currentWorkspaceViewerProvider)) {
+        ensureExpenseData(ref, tripId);
+      }
+    });
+  }
+
+  Future<void> _act(
+    ExpenseAccess access,
+    Future<ExpenseSave> Function() write,
+    String success, {
+    bool close = false,
+  }) async {
+    if (!mounted ||
+        _viewer != ref.read(currentWorkspaceViewerProvider) ||
+        !access.read.current) {
+      return;
+    }
+    var message = success;
+    try {
+      final result = await write();
+      if (result == ExpenseSave.savedButRefreshFailed) {
+        message = '저장 후 동기화 실패';
+        close = false;
+      }
+    } on ExpenseWriteError catch (error) {
+      message = error.message;
+      close = false;
+    }
+    if (!mounted ||
+        _viewer != ref.read(currentWorkspaceViewerProvider) ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+    if (close) context.pop();
   }
 
   Future<void> _deleteExpense(
-    BuildContext context,
-    WidgetRef ref,
-    Expense expense,
+    ExpenseAccess access,
+    ExpenseDetailViewModel detail,
   ) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -90,50 +120,51 @@ class ExpenseDetailScreen extends ConsumerWidget {
           ),
     );
 
-    if (confirm != true) return;
-    final result =
-        await ref
-            .read(
-              expenseDetailViewModelProvider(
-                ExpenseDetailKey(tripId: tripId, expenseId: expense.id),
-              ).notifier,
-            )
-            .deleteExpense();
-    if (!context.mounted) return;
-    result.when(
-      success: (_) => context.pop(),
-      failure:
-          (error) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('경비 삭제 실패: $error'))),
-    );
+    if (confirm == true && mounted) {
+      await _act(
+        access,
+        () => detail.deleteExpense(access),
+        '경비를 삭제했습니다.',
+        close: true,
+      );
+    }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    if (_viewer != ref.watch(currentWorkspaceViewerProvider)) {
+      return const Scaffold(body: ExpenseNotFoundState());
+    }
     final workspaceState = ref.watch(currentUserTripWorkspaceProvider(tripId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
     final metrics = AdaptiveLayout.of(context);
-    final currentUserId = ref.watch(currentUserProvider)?.id;
-    final activeExpense = workspaceState.maybeWhen(
-      success:
-          (workspace) =>
-              workspace.expenses.where((e) => e.id == expenseId).firstOrNull,
-      orElse: () => null,
-    );
-    final canEdit =
-        activeExpense != null && activeExpense.createdBy == currentUserId;
+    final access = _connected ? ref.watch(expenseAccessProvider(tripId)) : null;
+    final row = access?.read.byExpenseId[expenseId];
+    final kept =
+        row != null &&
+        row.legacyClosed &&
+        row.batchId == null &&
+        ref.watch(keptClosureProvider(row)).asData?.value == true;
+    final canEdit = row != null && access!.canEdit(row);
+    final canReview = row != null && access!.canReviewLedger(row);
     final detailKey = ExpenseDetailKey(tripId: tripId, expenseId: expenseId);
     final detailState = ref.watch(expenseDetailViewModelProvider(detailKey));
     final detail = ref.read(expenseDetailViewModelProvider(detailKey).notifier);
     final catalog =
-        currencyDataOrNull(ref.watch(currencyCatalogProvider)) ??
+        access?.read.catalog.values ??
+        (_connected
+            ? null
+            : currencyDataOrNull(ref.watch(currencyCatalogProvider))) ??
         const <CurrencyCatalogEntry>[];
-    final ledgers = currencyDataOrNull(
-      ref.watch(tripCurrencyLedgersProvider(tripId)),
-    );
-    final currencyLedgerLookupComplete = ledgers != null;
+    final ledgers =
+        _connected
+            ? null
+            : currencyDataOrNull(
+              ref.watch(tripCurrencyLedgersProvider(tripId)),
+            );
+    final currencyLedgerLookupComplete =
+        _connected ? row != null : ledgers != null;
     final dashboard = ref.watch(tripDashboardViewModelProvider(tripId));
 
     return Scaffold(
@@ -156,9 +187,12 @@ class ExpenseDetailScreen extends ConsumerWidget {
           ),
         ),
         actions: [
-          if (canEdit)
+          if (canEdit || canReview)
             TextButton(
-              onPressed: () => context.pushExpenseEdit(tripId, expenseId),
+              onPressed:
+                  detailState.isSaving
+                      ? null
+                      : () => context.pushExpenseEdit(tripId, expenseId),
               child: Text(
                 '수정',
                 style: AppTextStyles.bodyMedium.copyWith(
@@ -169,7 +203,10 @@ class ExpenseDetailScreen extends ConsumerWidget {
             ),
           if (canEdit)
             TextButton(
-              onPressed: () => _deleteExpense(context, ref, activeExpense),
+              onPressed:
+                  detailState.isSaving
+                      ? null
+                      : () => _deleteExpense(access, detail),
               child: Text(
                 '삭제',
                 style: AppTextStyles.bodyMedium.copyWith(
@@ -197,37 +234,60 @@ class ExpenseDetailScreen extends ConsumerWidget {
             (msg) => AppErrorState(
               message: msg,
               onRetry:
-                  () => ref
-                      .read(currentUserTripWorkspaceProvider(tripId).notifier)
-                      .loadWorkspace(tripId),
+                  () =>
+                      ref
+                          .read(
+                            currentUserTripWorkspaceProvider(tripId).notifier,
+                          )
+                          .retryFailedReads(),
             ),
         success: (workspace) {
+          if (_connected && access == null) return ExpenseReadRecovery(tripId);
           final expense =
-              workspace.expenses.where((e) => e.id == expenseId).firstOrNull;
+              _connected
+                  ? row?.expense
+                  : workspace.expenses
+                      .where((e) => e.id == expenseId)
+                      .firstOrNull;
           if (expense == null) {
+            if (access != null && !access.read.complete) {
+              return ExpenseReadRecovery(tripId);
+            }
             return const ExpenseNotFoundState();
           }
 
           final currencyLedger =
+              row?.ledger ??
               ledgers
                   ?.where((ledger) => ledger.expenseId == expense.id)
                   .firstOrNull;
           final canUseLegacySplitEditor =
-              currencyLedgerLookupComplete && currencyLedger == null;
-          int exponent(String currency) =>
+              currencyLedgerLookupComplete &&
+              currencyLedger == null &&
+              (!_connected || canEdit);
+          int? catalogExponent(String currency) =>
               catalog
                   .where((entry) => entry.code == currency)
                   .firstOrNull
-                  ?.exponent ??
-              2;
+                  ?.exponent;
           final originalCurrency =
               currencyLedger?.originalCurrency ?? expense.currency;
+          final exponent = catalogExponent(originalCurrency);
+          final settleable = row?.isShared ?? isExpenseSettleable(expense);
+          final names = SettlementMemberLabels.of(workspace);
           final approximateDisplay =
               currencyLedger?.baseCurrency == 'KRW'
-                  ? ApproximateCurrencyDisplay.fromKnownMinor(
-                    amountMinor: currencyLedger!.baseAmountMinor,
-                    exponent: exponent('KRW'),
-                    currency: 'KRW',
+                  ? ApproximateCurrencyDisplay.fromWonSnapshot(
+                    originalAmountMinor: currencyLedger!.originalAmountMinor,
+                    originalExponent: catalogExponent(originalCurrency),
+                    fx: currencyLedger.fx,
+                  )
+                  : currencyLedger == null &&
+                      _connected &&
+                      expense.visibility == ExpenseVisibility.private
+                  ? ApproximateCurrencyDisplay.fromPrivatePurchase(
+                    expense,
+                    access?.read,
                   )
                   : currencyLedger == null
                   ? ApproximateCurrencyDisplay.fromMajor(
@@ -237,24 +297,21 @@ class ExpenseDetailScreen extends ConsumerWidget {
                     ratesBaseCurrency: dashboard.userBaseCurrency,
                     rates: dashboard.rates,
                   )
+                  : exponent == null
+                  ? null
                   : ApproximateCurrencyDisplay.resolve(
                     originalAmountMinor: currencyLedger.originalAmountMinor,
-                    originalExponent: exponent(originalCurrency),
+                    originalExponent: exponent,
                     originalCurrency: originalCurrency,
                     displayCurrency: 'KRW',
                     ratesBaseCurrency: dashboard.userBaseCurrency,
                     rates: dashboard.rates,
                   );
-          final splitResult = calculateExpenseSplits(
-            expense: expense,
-            members: workspace.members,
-          );
-          final fx = expense.fxRate > 0 ? expense.fxRate : 1.0;
-          final splits = {
-            for (final entry in splitResult.splits.entries)
-              entry.key: entry.value / fx,
-          };
-
+          final canAllocate =
+              canEdit &&
+              row.isShared &&
+              row.ledger != null &&
+              row.reasons.isEmpty;
           return SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -297,10 +354,14 @@ class ExpenseDetailScreen extends ConsumerWidget {
                               ],
                             ),
                             Gaps.h8,
-                            ExpenseBadges(expense: expense, compact: false),
+                            ExpenseBadges(
+                              expense: expense,
+                              compact: false,
+                              row: row,
+                            ),
                             Gaps.h8,
                             Text(
-                              '${expense.expenseDate.substring(0, 10)} · 결제인: ${_getMemberName(workspace.members, expense.paidBy)}',
+                              '${expense.expenseDate.split('T').first} · 결제인: ${names.label(expense.paidBy, fallback: '알 수 없는 멤버')}',
                               style: AppTextStyles.caption.copyWith(
                                 color: AppColors.of(context).textSecondary,
                               ),
@@ -322,15 +383,13 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                           expense.totalAmount,
                                           expense.currency,
                                         )
+                                        : exponent == null
+                                        ? '원금 통화 단위 확인 필요'
                                         : formatMinorAmount(
                                           currencyLedger.originalAmountMinor,
                                           currencyLedger.originalCurrency,
-                                          exponent(
-                                            currencyLedger.originalCurrency,
-                                          ),
+                                          exponent,
                                         ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
                                     style: AppTextStyles.titleLarge.copyWith(
                                       fontSize: metrics.isCompact ? 28 : 32,
                                       fontWeight: FontWeight.w700,
@@ -350,10 +409,11 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                   )
                                 else if (originalCurrency != 'KRW')
                                   Text(
-                                    approximateDisplay.label,
+                                    approximateDisplay?.label ?? 'KRW 환산 정보 없음',
                                     style: AppTextStyles.bodySmall.copyWith(
                                       color:
-                                          approximateDisplay.isAvailable
+                                          approximateDisplay?.isAvailable ==
+                                                  true
                                               ? AppColors.of(
                                                 context,
                                               ).textSecondary
@@ -415,6 +475,10 @@ class ExpenseDetailScreen extends ConsumerWidget {
                       ),
                       Gaps.h24,
 
+                      if (expenseNote(expense).isNotEmpty) ...[
+                        Text(expenseNote(expense)),
+                        Gaps.h16,
+                      ],
                       // 지분 정산 매칭 피드 헤더
                       Wrap(
                         alignment: WrapAlignment.spaceBetween,
@@ -423,9 +487,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
                         runSpacing: AppSpacing.s8,
                         children: [
                           Text(
-                            isExpenseSettleable(expense)
-                                ? '지분 정산 매칭 피드'
-                                : '정산 제외 지출',
+                            settleable ? '지분 정산 매칭 피드' : '정산 제외 지출',
                             style: AppTextStyles.bodyMedium.copyWith(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -433,7 +495,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
                             ),
                           ),
                           if (canUseLegacySplitEditor &&
-                              isExpenseSettleable(expense) &&
+                              settleable &&
                               expense.paymentType == 'personal')
                             TextButton.icon(
                               onPressed:
@@ -471,8 +533,9 @@ class ExpenseDetailScreen extends ConsumerWidget {
                         ),
 
                       // 멤버별 정산 리스트
-                      if (!detailState.isEditingSplit) ...[
-                        if (!isExpenseSettleable(expense))
+                      if (!canUseLegacySplitEditor ||
+                          !detailState.isEditingSplit) ...[
+                        if (!settleable)
                           Container(
                             padding: AppSpacing.all20,
                             decoration: BoxDecoration(
@@ -501,79 +564,96 @@ class ExpenseDetailScreen extends ConsumerWidget {
                               ],
                             ),
                           )
-                        else if (splits.isEmpty && canUseLegacySplitEditor)
-                          Container(
-                            padding: AppSpacing.all20,
-                            decoration: BoxDecoration(
-                              color: AppColors.of(context).surface,
-                              borderRadius: BorderRadius.circular(20),
+                        else if (row != null && access != null) ...[
+                          if (!kept)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.s8,
+                              ),
+                              child: Text(
+                                expenseSettlementLabel(row),
+                                style: AppTextStyles.caption,
+                              ),
                             ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  '아직 정산 배분이 설정되지 않았습니다.',
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    color: AppColors.of(context).textSecondary,
-                                  ),
+                          if ((kept ||
+                                  row.settlementKind ==
+                                      SettlementKind.review) &&
+                              access.canReviewClosure(row, kept: kept)) ...[
+                            Text(
+                              kept
+                                  ? '기존 마감 유지 · 직접 수납 아님'
+                                  : '기존 마감 확인 필요 · 직접 수납과 구분됩니다.',
+                            ),
+                            for (final reopen in [if (!kept) false, true])
+                              OutlinedButton(
+                                onPressed:
+                                    detailState.isSaving
+                                        ? null
+                                        : () => _act(
+                                          access,
+                                          () => detail.reviewClosure(
+                                            access,
+                                            reopen: reopen,
+                                          ),
+                                          '마감 검토를 저장했습니다.',
+                                        ),
+                                child: Text(
+                                  reopen ? '미수납으로 다시 열기' : '기존 마감 유지',
                                 ),
-                                Gaps.h12,
-                                ElevatedButton(
-                                  onPressed: () {
-                                    context.pushExpenseSplit(
-                                      tripId,
-                                      expense.id,
-                                    );
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor:
-                                        AppColors.of(context).primary,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: AppDecorations.borderMedium,
-                                    ),
-                                  ),
-                                  child: Text('배분 설정하기'),
+                              ),
+                          ],
+                          for (final share in row.shares)
+                            ExpenseSplitMemberCard.record(
+                              member: access.members[share.userId],
+                              displayName: names.label(
+                                share.userId,
+                                fallback: '알 수 없는 멤버',
+                              ),
+                              expense: expense,
+                              isMemberPayer: share.userId == expense.paidBy,
+                              settled: share.isSettled,
+                              isLoading: detailState.isSaving,
+                              storedAmount:
+                                  share.amountMinor == null
+                                      ? '지분 확인 필요'
+                                      : formatMinorAmount(
+                                        share.amountMinor!,
+                                        access.read.snapshot.baseCurrency,
+                                        access.read.snapshot.exponent!,
+                                      ),
+                              receiptStatus: _receiptStatus(row, share),
+                              onToggle:
+                                  access.canConfirmDirectReceipt(
+                                        row,
+                                        share.userId,
+                                        !share.isSettled,
+                                      )
+                                      ? () => _act(
+                                        access,
+                                        () => detail.toggleSettlement(
+                                          access,
+                                          share.userId,
+                                          !share.isSettled,
+                                        ),
+                                        share.isSettled
+                                            ? '수납 확인 취소'
+                                            : '수납 확인 완료',
+                                      )
+                                      : null,
+                            ),
+                          if (canAllocate)
+                            ExpansionTile(
+                              title: const Text('기준 통화 분담 변경'),
+                              children: [
+                                LedgerAllocationEditor(
+                                  key: ObjectKey(row),
+                                  expense: expense,
+                                  access: access,
                                 ),
                               ],
                             ),
-                          )
-                        else
-                          ...workspace.members
-                              .where((m) => splits.containsKey(m.id))
-                              .map((member) {
-                                final isMemberPayer =
-                                    member.id == expense.paidBy;
-                                final share = splits[member.id] ?? 0.0;
-                                final settled =
-                                    expense.settledSplits[member.id] ?? false;
-                                final isExcluded = expense.excludedMembers
-                                    .contains(member.id);
-                                final canToggle =
-                                    expense.paidBy == currentUserId ||
-                                    member.id == currentUserId;
-
-                                return ExpenseSplitMemberCard(
-                                  member: member,
-                                  expense: expense,
-                                  share: share,
-                                  settled: settled,
-                                  isExcluded: isExcluded,
-                                  isMemberPayer: isMemberPayer,
-                                  isLoading: detailState.isSaving,
-                                  canToggle: canToggle,
-                                  onToggle:
-                                      () => _toggleSettled(
-                                        context,
-                                        ref,
-                                        workspace,
-                                        expense,
-                                        member.id,
-                                        !settled,
-                                      ),
-                                );
-                              }),
+                        ],
                       ],
-
                       Gaps.h24,
 
                       // 하단 버튼
@@ -611,8 +691,18 @@ class ExpenseDetailScreen extends ConsumerWidget {
     );
   }
 
-  String _getMemberName(List<TripMember> members, String userId) {
-    return members.where((m) => m.id == userId).firstOrNull?.name ??
-        '알 수 없는 멤버';
+  String _receiptStatus(SettlementExpenseRow row, SettlementShare share) {
+    if (row.reasons.isNotEmpty) return '정산 상태 확인 필요';
+    if (share.userId == row.expense.paidBy) return '결제인 본인 지분';
+    final batch = row.settlementKind == SettlementKind.batch;
+    // A batch locks the expense but only freezes its outstanding shares.
+    if ((!batch || row.batchId != null && !row.legacyClosed) &&
+        share.isSettled &&
+        share.settledAt != null &&
+        share.amountMinor != null &&
+        share.amountMinor! > BigInt.zero) {
+      return '직접 수납 완료';
+    }
+    return batch ? '건별 수납 아님' : '저장된 지분';
   }
 }

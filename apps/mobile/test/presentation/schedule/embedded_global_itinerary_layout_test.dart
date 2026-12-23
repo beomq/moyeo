@@ -18,7 +18,11 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dar
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/golden_fonts.dart';
+
 void main() {
+  setUpAll(loadGoldenFonts);
+
   testWidgets(
     'embedded itinerary uses one header, one compact filter bar, and scrolls',
     (tester) async {
@@ -50,9 +54,6 @@ void main() {
   testWidgets('day schedule mounts onboarding only while setup is incomplete', (
     tester,
   ) async {
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
     await _pumpDaySchedule(
       tester,
       const Size(390, 844),
@@ -65,6 +66,8 @@ void main() {
     );
     expect(find.byKey(const Key('schedule-route-editor')), findsNothing);
     expect(find.byKey(const Key('schedule-personal-itinerary')), findsNothing);
+    expect(find.text('일별 일정'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await expectLater(
       find.byType(TripScheduleTab),
       matchesGoldenFile('goldens/day_schedule_onboarding_390x844_light.png'),
@@ -104,6 +107,7 @@ void main() {
   testWidgets(
     'accepted viewer keeps self-date entry without shared management',
     (tester) async {
+      _setViewport(tester, const Size(390, 844));
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -129,6 +133,17 @@ void main() {
 
       expect(find.byKey(const Key('schedule-personal-dates')), findsOneWidget);
       expect(find.byTooltip('내 참여 날짜'), findsOneWidget);
+      expect(find.byKey(const Key('schedule-trip-management')), findsNothing);
+
+      tester.view.physicalSize = const Size(768, 1024);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('schedule-personal-dates')),
+          matching: find.text('내 참여 날짜'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('schedule-trip-management')), findsNothing);
     },
   );
@@ -163,52 +178,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('renders the day schedule header on phone and tablet', (
-    tester,
-  ) async {
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    tester.view.devicePixelRatio = 1;
+  for (final fixture in const [
+    (Size(320, 568), ThemeMode.light, '320x568_light'),
+    (Size(320, 568), ThemeMode.dark, '320x568_dark'),
+    (Size(768, 1024), ThemeMode.light, '768x1024_light'),
+    (Size(768, 1024), ThemeMode.dark, '768x1024_dark'),
+  ]) {
+    testWidgets(
+      'renders the day schedule header on phone and tablet ${fixture.$3}',
+      (tester) async {
+        await _pumpDaySchedule(tester, fixture.$1, fixture.$2);
+        final title = fixture.$1.width == 768 ? '시간별 타임라인' : '일별 일정';
+        expect(find.text(title), findsOneWidget);
+        expect(find.byIcon(Icons.add), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: fixture.$3);
+        await expectLater(
+          find.byType(TripScheduleTab),
+          matchesGoldenFile('goldens/day_schedule_header_${fixture.$3}.png'),
+        );
+      },
+    );
+  }
 
-    for (final fixture in const [
-      (Size(320, 568), ThemeMode.light, '320x568_light'),
-      (Size(320, 568), ThemeMode.dark, '320x568_dark'),
-      (Size(768, 1024), ThemeMode.light, '768x1024_light'),
-      (Size(768, 1024), ThemeMode.dark, '768x1024_dark'),
-    ]) {
-      await _pumpDaySchedule(tester, fixture.$1, fixture.$2);
-      expect(tester.takeException(), isNull, reason: fixture.$3);
-      await expectLater(
-        find.byType(TripScheduleTab),
-        matchesGoldenFile('goldens/day_schedule_header_${fixture.$3}.png'),
-      );
-    }
-  });
-
-  testWidgets(
-    'renders the opened itinerary on phones and tablet in both themes',
-    (tester) async {
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      tester.view.devicePixelRatio = 1;
-
-      for (final fixture in const [
-        (Size(320, 568), ThemeMode.light, '320x568_light'),
-        (Size(320, 568), ThemeMode.dark, '320x568_dark'),
-        (Size(390, 844), ThemeMode.light, '390x844_light'),
-        (Size(390, 844), ThemeMode.dark, '390x844_dark'),
-        (Size(768, 1024), ThemeMode.light, '768x1024_light'),
-        (Size(768, 1024), ThemeMode.dark, '768x1024_dark'),
-      ]) {
+  for (final fixture in const [
+    (Size(320, 568), ThemeMode.light, '320x568_light'),
+    (Size(320, 568), ThemeMode.dark, '320x568_dark'),
+    (Size(390, 844), ThemeMode.light, '390x844_light'),
+    (Size(390, 844), ThemeMode.dark, '390x844_dark'),
+    (Size(768, 1024), ThemeMode.light, '768x1024_light'),
+    (Size(768, 1024), ThemeMode.dark, '768x1024_dark'),
+  ]) {
+    testWidgets(
+      'renders the opened itinerary on phones and tablet in both themes ${fixture.$3}',
+      (tester) async {
         await _pumpOpenedItinerary(tester, fixture.$1, fixture.$2);
+        expect(find.text('밀라노 대성당'), findsOneWidget);
+        expect(find.byIcon(Icons.search), findsOneWidget);
         expect(tester.takeException(), isNull, reason: fixture.$3);
         await expectLater(
           find.byType(TripScheduleTab),
           matchesGoldenFile('goldens/embedded_itinerary_${fixture.$3}.png'),
         );
-      }
-    },
-  );
+      },
+    );
+  }
 }
 
 Future<void> _pumpOpenedItinerary(
@@ -221,6 +234,13 @@ Future<void> _pumpOpenedItinerary(
   await tester.pump();
 }
 
+void _setViewport(WidgetTester tester, Size size) {
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+}
+
 Future<void> _pumpDaySchedule(
   WidgetTester tester,
   Size size,
@@ -228,8 +248,7 @@ Future<void> _pumpDaySchedule(
   bool setupIncomplete = false,
   StopWeatherForecastLoader? weatherLoader,
 }) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
+  _setViewport(tester, size);
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpWidget(
     ProviderScope(

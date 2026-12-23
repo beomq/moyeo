@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/models/settlement_snapshot.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
+
+import '../../core/util/settlement_contract_test.dart' as fixture;
+
+void main() {
+  const trip = ExpenseVisibility.trip, private = ExpenseVisibility.private;
+  for (final (type, visibility, deposit, reviewed, status, usage) in [
+    ('private', trip, false, false, '정산 제외', '개인 지출 (정산 제외)'),
+    ('private', private, false, false, '정산 제외', '개인 지출 (정산 제외)'),
+    ('personal', private, false, false, '정산 제외', '개인 지출 (정산 제외)'),
+    ('personal', trip, true, false, '정산 제외', '공금 입금 (정산 제외)'),
+    ('common', trip, false, false, '정산 제외', '공금 지출 (정산 제외)'),
+    ('personal', trip, false, false, '정산 전', '공동 지출 (정산 대상)'),
+    ('personal', trip, false, true, '이전 기록 검토', '공동 지출 (정산 대상)'),
+  ]) {
+    testWidgets(
+      'local card $type $visibility deposit=$deposit reviewed=$reviewed',
+      (tester) async {
+        final expense = SettlementExpenseRow.fromJson(
+          fixture.expense(3, 5),
+        ).expense.copyWith(
+          paymentType: type,
+          visibility: visibility,
+          isDeposit: deposit,
+          currency: 'KRW',
+          totalAmount: 12000,
+        );
+        final workspace = TripWorkspace(
+          trip: Trip(
+            id: expense.tripId,
+            title: '여행',
+            description: '',
+            baseCurrency: 'KRW',
+            startDate: '2026-07-01',
+            endDate: '2026-07-03',
+          ),
+          members: const [],
+          places: const [],
+          schedules: const [],
+          expenses: [expense],
+          photos: const [],
+          scheduleVotes: const [],
+          shoppingItems: const [],
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: lightTheme,
+            home: Scaffold(
+              body: ExpenseItemCard(
+                expense: expense,
+                workspace: workspace,
+                userBaseCurrency: 'KRW',
+                rates: const {},
+                currencyLedgerLookupComplete: reviewed,
+              ),
+            ),
+          ),
+        );
+        expect(find.text(status), findsOneWidget);
+        expect(find.text(usage), findsOneWidget);
+        expect(find.text('KRW ₩12,000'), findsOneWidget);
+        expect(
+          find.text(visibility == private ? '나만 보기' : '여행 멤버와 공유'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}

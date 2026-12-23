@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/account_deletion_repository.dart';
 import 'package:moyeo/presentation/profile/viewmodels/account_deletion_controller.dart';
 
@@ -10,6 +11,9 @@ void main() {
     final repository = _FakeAccountDeletionRepository();
     final container = ProviderContainer(
       overrides: [
+        currentWorkspaceViewerProvider.overrideWithValue(
+          const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
+        ),
         accountDeletionRepositoryProvider.overrideWithValue(repository),
       ],
     );

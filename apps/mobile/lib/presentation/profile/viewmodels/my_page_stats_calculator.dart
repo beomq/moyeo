@@ -48,6 +48,24 @@ MyPageStatsCalculation calculateMyPageStats({
   required String userId,
   required String userBaseCurrency,
   required Map<String, double> rates,
+}) => calculateProfileSpending(
+  burdens: [
+    for (final workspace in workspaces)
+      for (final expense in workspace.expenses)
+        (
+          title: expense.title,
+          currency: workspace.trip.baseCurrency.trim().toUpperCase(),
+          amount: calculatePersonalBurden(expense: expense, userId: userId),
+        ),
+  ],
+  userBaseCurrency: userBaseCurrency,
+  rates: rates,
+);
+
+MyPageStatsCalculation calculateProfileSpending({
+  required Iterable<({String title, String currency, double amount})> burdens,
+  required String userBaseCurrency,
+  required Map<String, double> rates,
 }) {
   final normalizedBase = userBaseCurrency.trim().toUpperCase();
   final categorySpending = <String, double>{
@@ -55,22 +73,20 @@ MyPageStatsCalculation calculateMyPageStats({
   };
   var totalSpending = 0.0;
 
-  for (final workspace in workspaces) {
-    final tripCurrency = workspace.trip.baseCurrency.trim().toUpperCase();
-    for (final expense in workspace.expenses) {
-      final burden = calculatePersonalBurden(expense: expense, userId: userId);
-      if (burden == 0) continue;
-
-      final converted = _convertStrict(
-        amount: burden,
-        fromCurrency: tripCurrency,
-        userBaseCurrency: normalizedBase,
-        rates: rates,
-      );
-      totalSpending += converted;
-      final category = _categoryForTitle(expense.title);
-      categorySpending[category] = categorySpending[category]! + converted;
+  for (final burden in burdens) {
+    if (burden.amount == 0) continue;
+    final converted = _convertStrict(
+      amount: burden.amount,
+      fromCurrency: burden.currency,
+      userBaseCurrency: normalizedBase,
+      rates: rates,
+    );
+    totalSpending += converted;
+    if (!totalSpending.isFinite) {
+      throw const MyPageStatsCalculationException('환율 정보를 확인해 주세요.');
     }
+    final category = _categoryForTitle(burden.title);
+    categorySpending[category] = categorySpending[category]! + converted;
   }
 
   return MyPageStatsCalculation(

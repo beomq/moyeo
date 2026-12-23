@@ -205,6 +205,10 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
   @override
   ManualVisitState build() {
     ref.watch(personalHistoryAccountKeyProvider);
+    _journey = null;
+    _quickVisit = null;
+    _initializedId = '';
+    _idempotencyKey = _uuid.v4();
     _active = true;
     ref.onDispose(() {
       _active = false;
@@ -258,32 +262,22 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
     _initializedId = identity;
     _journey = journey;
     if (_journey == null && journeyId != null) {
-      final journeysResult =
-          await ref.read(personalHistoryGatewayProvider).listJourneys();
+      state = const ManualVisitState(status: ManualVisitSaveStatus.loading);
+      final lookup = ref.read(personalHistoryGatewayProvider).getJourney;
+      final result = await lookup?.call(journeyId);
       if (!_isCurrent(operation)) return;
-      Exception? lookupError;
-      journeysResult.when(
-        success: (journeys) {
-          for (final candidate in journeys) {
-            if (candidate.id == journeyId) _journey = candidate;
-          }
-        },
-        failure: (error) => lookupError = error,
+      final found = result?.when(
+        success: (value) => value,
+        failure: (_) => null,
       );
-      if (lookupError != null) {
-        state = ManualVisitState(
-          status: ManualVisitSaveStatus.error,
-          errorMessage: _message(lookupError!),
-        );
-        return;
-      }
-      if (_journey == null) {
+      if (found == null || found.id != journeyId) {
         state = const ManualVisitState(
           status: ManualVisitSaveStatus.error,
-          errorMessage: '방문 기록을 찾을 수 없어요.',
+          errorMessage: '방문 기록을 불러오지 못했어요. 다시 시도해 주세요.',
         );
         return;
       }
+      _journey = found;
     }
     if (_journey == null) {
       state = const ManualVisitState(status: ManualVisitSaveStatus.ready);
@@ -307,15 +301,7 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
           status: ManualVisitSaveStatus.ready,
           loadedDestinations: destinations,
           destinations: destinations
-              .map(
-                (item) => PersonalHistoryDestinationSelection(
-                  countryIso2: item.countryIso2,
-                  countryName: koreanCountryName(item.countryIso2),
-                  cityId: item.cityId,
-                  cityName: item.cityName,
-                  timezone: item.timezone,
-                ),
-              )
+              .map(PersonalHistoryDestinationSelection.fromStored)
               .toList(growable: false),
           clearError: true,
         );
@@ -348,7 +334,12 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
   }
 
   Future<bool> save({bool addAnyway = false}) async {
-    if (state.isSubmitting || _journey?.isImported == true) return false;
+    if (state.isSubmitting ||
+        _journey?.isImported == true ||
+        state.status == ManualVisitSaveStatus.loading ||
+        (_journey == null && _quickVisit == null && _initializedId != 'new')) {
+      return false;
+    }
     late PersonalVisitPeriod period;
     try {
       period = _parsePeriod(state.precision, state.startInput, state.endInput);
@@ -410,7 +401,7 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
             )
             : await gateway.updateManualVisit(
               journeyId: _journey!.id,
-              title: null,
+              title: _journey!.title,
               period: period,
               destinations: inputs,
               idempotencyKey: _idempotencyKey,
@@ -516,7 +507,8 @@ class ManualVisitController extends AutoDisposeNotifier<ManualVisitState> {
       if (_duplicateCheckFailed) return null;
       final candidate =
           destinations
-              .map((item) => '${item.countryIso2}:${item.cityId ?? ''}')
+              .map(PersonalHistoryDestinationSelection.fromStored)
+              .map((item) => item.identity)
               .toSet();
       if (candidate.length == desired.length &&
           candidate.containsAll(desired)) {

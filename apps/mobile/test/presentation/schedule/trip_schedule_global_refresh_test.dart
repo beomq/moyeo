@@ -173,10 +173,12 @@ class _RefreshingWorkspaceViewModel extends CurrentUserTripWorkspaceViewModel {
       TripWorkspaceState.success(_workspaceForDate('2026-06-04'));
 
   @override
-  Future<Result<TripWorkspace, Exception>> loadWorkspace(
-    String targetTripId, {
-    bool includePhotos = true,
+  Future<Result<TripWorkspace, Exception>> refreshSections(
+    Set<WorkspaceSection> sections, {
+    bool afterWrite = false,
   }) async {
+    expect(sections, {WorkspaceSection.schedules, WorkspaceSection.votes});
+    expect(afterWrite, isFalse);
     _workspaceLoadCount += 1;
     final result = await _workspaceLoader();
     result.when(

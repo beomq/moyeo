@@ -35,7 +35,12 @@ void main() {
     controller.setDates(_range(1, 10));
     controller.setDestinations([zurich, milan]);
     controller.setDestinationDates(zurich.key, _range(2, 4));
+    controller.setTitle('Europe revised');
     controller.setDestinations([milan, zurich]);
+    expect(
+      container.read(globalTripCreateControllerProvider).title,
+      'Europe revised',
+    );
 
     final result = await controller.submit();
 

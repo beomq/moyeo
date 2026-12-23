@@ -10,13 +10,18 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/daily_weather.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_weather_provider.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
 
+import '../../support/golden_fonts.dart';
+
 void main() {
+  setUpAll(loadGoldenFonts);
+
   final now = DateTime.utc(2026, 9, 13, 15);
 
   test('today dated stop is default, otherwise the first ordered city is', () {
@@ -101,6 +106,7 @@ void main() {
     final requested = <WeatherStopOption>[];
     final container = ProviderContainer(
       overrides: [
+        currentWorkspaceViewerProvider.overrideWithValue(null),
         weatherNowProvider.overrideWithValue(now),
         tripWeatherStopsLoaderProvider.overrideWithValue(
           (_) async => Result.success([
@@ -212,6 +218,15 @@ void main() {
       expect(find.byKey(const ValueKey('weather-period-milan')), findsOneWidget);
       expect(find.text('2026-09-13 - 2026-09-16'), findsOneWidget);
       expect(find.text('날짜 미정'), findsOneWidget);
+      expect(find.text('구름 조금'), findsOneWidget);
+      expect(find.text('21° / 12°'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('weather-period-zurich')),
+          matching: find.byIcon(Icons.cloud_outlined),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('날씨 정보를 불러오지 못했어요.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await expectLater(

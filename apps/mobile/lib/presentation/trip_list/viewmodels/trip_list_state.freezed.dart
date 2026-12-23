@@ -27,6 +27,7 @@ mixin _$TripListState {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )
     success,
     required TResult Function(String message) error,
@@ -41,6 +42,7 @@ mixin _$TripListState {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult? Function(String message)? error,
@@ -55,6 +57,7 @@ mixin _$TripListState {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult Function(String message)? error,
@@ -157,6 +160,7 @@ class _$InitialImpl implements _Initial {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )
     success,
     required TResult Function(String message) error,
@@ -175,6 +179,7 @@ class _$InitialImpl implements _Initial {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult? Function(String message)? error,
@@ -193,6 +198,7 @@ class _$InitialImpl implements _Initial {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult Function(String message)? error,
@@ -297,6 +303,7 @@ class _$LoadingImpl implements _Loading {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )
     success,
     required TResult Function(String message) error,
@@ -315,6 +322,7 @@ class _$LoadingImpl implements _Loading {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult? Function(String message)? error,
@@ -333,6 +341,7 @@ class _$LoadingImpl implements _Loading {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult Function(String message)? error,
@@ -399,6 +408,7 @@ abstract class _$$SuccessImplCopyWith<$Res> {
     List<Trip> upcomingList,
     List<Trip> pastList,
     List<String> precacheImageUrls,
+    List<Trip> ongoingList,
   });
 
   $TripCopyWith<$Res> get mainTrip;
@@ -423,6 +433,7 @@ class __$$SuccessImplCopyWithImpl<$Res>
     Object? upcomingList = null,
     Object? pastList = null,
     Object? precacheImageUrls = null,
+    Object? ongoingList = null,
   }) {
     return _then(
       _$SuccessImpl(
@@ -446,6 +457,11 @@ class __$$SuccessImplCopyWithImpl<$Res>
             ? _value._precacheImageUrls
             : precacheImageUrls // ignore: cast_nullable_to_non_nullable
                 as List<String>,
+        ongoingList:
+            null == ongoingList
+                ? _value._ongoingList
+                : ongoingList // ignore: cast_nullable_to_non_nullable
+                    as List<Trip>,
       ),
     );
   }
@@ -469,11 +485,13 @@ class _$SuccessImpl implements _Success {
     this.mainTrip,
     final List<Trip> upcomingList,
     final List<Trip> pastList,
-    final List<String> precacheImageUrls,
-  ) : _trips = trips,
-      _upcomingList = upcomingList,
-      _pastList = pastList,
-      _precacheImageUrls = precacheImageUrls;
+    final List<String> precacheImageUrls, {
+    final List<Trip> ongoingList = const <Trip>[],
+  }) : _trips = trips,
+       _upcomingList = upcomingList,
+       _pastList = pastList,
+       _precacheImageUrls = precacheImageUrls,
+       _ongoingList = ongoingList;
 
   final List<Trip> _trips;
   @override
@@ -510,9 +528,20 @@ class _$SuccessImpl implements _Success {
     return EqualUnmodifiableListView(_precacheImageUrls);
   }
 
+  // 대표 여행 외에 오늘 진행 중인 여행들. 시작일·ID 순.
+  final List<Trip> _ongoingList;
+  // 대표 여행 외에 오늘 진행 중인 여행들. 시작일·ID 순.
+  @override
+  @JsonKey()
+  List<Trip> get ongoingList {
+    if (_ongoingList is EqualUnmodifiableListView) return _ongoingList;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_ongoingList);
+  }
+
   @override
   String toString() {
-    return 'TripListState.success(trips: $trips, mainTrip: $mainTrip, upcomingList: $upcomingList, pastList: $pastList, precacheImageUrls: $precacheImageUrls)';
+    return 'TripListState.success(trips: $trips, mainTrip: $mainTrip, upcomingList: $upcomingList, pastList: $pastList, precacheImageUrls: $precacheImageUrls, ongoingList: $ongoingList)';
   }
 
   @override
@@ -531,6 +560,10 @@ class _$SuccessImpl implements _Success {
             const DeepCollectionEquality().equals(
               other._precacheImageUrls,
               _precacheImageUrls,
+            ) &&
+            const DeepCollectionEquality().equals(
+              other._ongoingList,
+              _ongoingList,
             ));
   }
 
@@ -542,6 +575,7 @@ class _$SuccessImpl implements _Success {
     const DeepCollectionEquality().hash(_upcomingList),
     const DeepCollectionEquality().hash(_pastList),
     const DeepCollectionEquality().hash(_precacheImageUrls),
+    const DeepCollectionEquality().hash(_ongoingList),
   );
 
   /// Create a copy of TripListState
@@ -563,11 +597,19 @@ class _$SuccessImpl implements _Success {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )
     success,
     required TResult Function(String message) error,
   }) {
-    return success(trips, mainTrip, upcomingList, pastList, precacheImageUrls);
+    return success(
+      trips,
+      mainTrip,
+      upcomingList,
+      pastList,
+      precacheImageUrls,
+      ongoingList,
+    );
   }
 
   @override
@@ -581,6 +623,7 @@ class _$SuccessImpl implements _Success {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult? Function(String message)? error,
@@ -591,6 +634,7 @@ class _$SuccessImpl implements _Success {
       upcomingList,
       pastList,
       precacheImageUrls,
+      ongoingList,
     );
   }
 
@@ -605,6 +649,7 @@ class _$SuccessImpl implements _Success {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult Function(String message)? error,
@@ -617,6 +662,7 @@ class _$SuccessImpl implements _Success {
         upcomingList,
         pastList,
         precacheImageUrls,
+        ongoingList,
       );
     }
     return orElse();
@@ -666,14 +712,16 @@ abstract class _Success implements TripListState {
     final Trip mainTrip,
     final List<Trip> upcomingList,
     final List<Trip> pastList,
-    final List<String> precacheImageUrls,
-  ) = _$SuccessImpl;
+    final List<String> precacheImageUrls, {
+    final List<Trip> ongoingList,
+  }) = _$SuccessImpl;
 
   List<Trip> get trips;
   Trip get mainTrip;
   List<Trip> get upcomingList;
   List<Trip> get pastList;
-  List<String> get precacheImageUrls;
+  List<String> get precacheImageUrls; // 대표 여행 외에 오늘 진행 중인 여행들. 시작일·ID 순.
+  List<Trip> get ongoingList;
 
   /// Create a copy of TripListState
   /// with the given fields replaced by the non-null parameter values.
@@ -760,6 +808,7 @@ class _$ErrorImpl implements _Error {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )
     success,
     required TResult Function(String message) error,
@@ -778,6 +827,7 @@ class _$ErrorImpl implements _Error {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult? Function(String message)? error,
@@ -796,6 +846,7 @@ class _$ErrorImpl implements _Error {
       List<Trip> upcomingList,
       List<Trip> pastList,
       List<String> precacheImageUrls,
+      List<Trip> ongoingList,
     )?
     success,
     TResult Function(String message)? error,

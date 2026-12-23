@@ -1,6 +1,7 @@
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/global_currency_requests.dart';
+import 'package:moyeo/data/repositories/ordered_pages.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Typed Supabase boundary for the global-trip currency ledger contract.
@@ -17,7 +18,7 @@ class CurrencyRepository {
           .from('currency_catalog')
           .select('code,exponent,active');
       if (activeOnly) query = query.eq('active', true);
-      final response = await query.order('code');
+      final response = await orderedPages(() => query.order('code'), key: 'code');
       return Result.success(
         _rows(response).map(CurrencyCatalogEntry.fromJson).toList(),
       );
@@ -30,16 +31,19 @@ class CurrencyRepository {
     String tripId,
   ) async {
     try {
-      final response = await _client
+      final response = await orderedPages(() => _client
           .from('expense_currency_ledger')
           .select(
-            'expense_id,original_amount_minor,original_currency,'
-            'base_amount_minor,base_currency,fx_to_base,fx_kind,provider,'
+            'expense_id,original_amount_minor::text,original_currency,'
+            'base_amount_minor::text,base_currency,fx_to_base::text,fx_kind,provider,'
             'quoted_at,rate_date,fetched_at,confirmed_by,confirmed_at,'
             'expenses!inner(trip_id)',
           )
           .eq('expenses.trip_id', tripId)
-          .order('expense_id');
+          .order('expense_id'), key: 'expense_id');
+      if (response.any((row) => row['expenses']['trip_id'] != tripId)) {
+        throw const FormatException('Invalid ledger trip');
+      }
       return Result.success(
         _rows(response).map(ExpenseCurrencyLedger.fromJson).toList(),
       );
@@ -52,15 +56,16 @@ class CurrencyRepository {
     String tripId,
   ) async {
     try {
-      final response = await _client
+      final response = await orderedPages(() => _client
           .from('expense_currency_drafts')
           .select(
-            'id,trip_id,schedule_id,place_id,title,total_amount_minor,'
+            'id,trip_id,schedule_id,place_id,title,total_amount_minor::text,'
             'currency,paid_by,expense_date,memo,usage_type,participant_ids,'
             'created_by,idempotency_key,created_at,updated_at',
           )
           .eq('trip_id', tripId)
-          .order('created_at');
+          .order('created_at')
+          .order('id'), tripId: tripId);
       return Result.success(
         _rows(response).map(ExpenseCurrencyDraft.fromJson).toList(),
       );

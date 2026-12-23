@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,8 @@ import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/theme/native_theme_sync.dart';
 import 'package:moyeo/core/theme/theme_mode_provider.dart';
 
+import 'native_isolation.dart';
+
 const _localEmail = String.fromEnvironment('MOYEO_LOCAL_TEST_EMAIL');
 const _localPassword = String.fromEnvironment('MOYEO_LOCAL_TEST_PASSWORD');
 
@@ -25,6 +29,14 @@ Future<void> main() async {
     return;
   }
 
+  if (const bool.fromEnvironment('MOYEO_QA_LOOPBACK_ONLY')) {
+    // Initialize the Flutter binding and runApp in the same guarded zone.
+    return HttpOverrides.runWithHttpOverrides(_startPreview, NativePreviewHttp());
+  }
+  return _startPreview();
+}
+
+Future<void> _startPreview() async {
   final bootstrap = await bootstrapApp(
     config: const ClientConfig.fromEnvironment(),
     localPreview: true,
