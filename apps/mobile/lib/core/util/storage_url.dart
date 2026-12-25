@@ -26,9 +26,15 @@ bool validTripCover(String tripId, String path) {
   return parts.length >= 3 &&
       parts.first == 'trips' &&
       parts[1] == tripId &&
-      !parts.any((s) => s.isEmpty || s == '.' || s == '..' ||
-          s.contains(RegExp(r'[\\%?#]'))) &&
-      ((parts.length == 3 && RegExp(r'^cover_[0-9]+\.jpg$').hasMatch(parts.last)) ||
+      !parts.any(
+        (s) =>
+            s.isEmpty ||
+            s == '.' ||
+            s == '..' ||
+            s.contains(RegExp(r'[\\%?#]')),
+      ) &&
+      ((parts.length == 3 &&
+              RegExp(r'^cover_[0-9]+\.jpg$').hasMatch(parts.last)) ||
           (parts.length >= 4 && parts[2] == 'covers'));
 }
 
@@ -68,7 +74,8 @@ String toPublicStorageUrl(String? raw) {
     r'/object/(?:sign|public)/trip-assets/([^?]+)',
   ).firstMatch(raw);
   if (match != null) {
-    return Supabase.instance.client.storage.from('trip-assets')
+    return Supabase.instance.client.storage
+        .from('trip-assets')
         .getPublicUrl(Uri.decodeComponent(match.group(1)!));
   }
 

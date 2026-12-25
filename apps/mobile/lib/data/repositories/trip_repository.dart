@@ -16,14 +16,20 @@ part 'trip_invite_repository.dart';
 typedef CurrentUserIdReader = String? Function();
 
 enum WorkspaceSection {
-  metadata, members, places, schedules, expenses, votes, photos, shopping,
+  metadata,
+  members,
+  places,
+  schedules,
+  expenses,
+  votes,
+  photos,
+  shopping,
 }
 
 /// Capture interested readers *before* a legacy mutation. A later subscriber
 /// (including a new session of the same account) must not inherit its commit.
-typedef WorkspaceCommit = void Function(
-  WorkspaceSection section, String? tripId, String? expenseId,
-);
+typedef WorkspaceCommit =
+    void Function(WorkspaceSection section, String? tripId, String? expenseId);
 
 extension WorkspaceCommits on TripRepository {
   static final _listeners = Expando<Set<WorkspaceCommit>>();
@@ -34,12 +40,17 @@ extension WorkspaceCommits on TripRepository {
     return () => listeners.remove(listener);
   }
 
-  VoidCallback _commit(WorkspaceSection section, {String? tripId, String? expenseId}) {
+  VoidCallback _commit(
+    WorkspaceSection section, {
+    String? tripId,
+    String? expenseId,
+  }) {
     final listeners = _listeners[this];
     final recipients = listeners?.toList() ?? const <WorkspaceCommit>[];
     return () {
       for (final recipient in recipients) {
-        if (listeners!.contains(recipient)) recipient(section, tripId, expenseId);
+        if (listeners!.contains(recipient))
+          recipient(section, tripId, expenseId);
       }
     };
   }
@@ -93,12 +104,16 @@ class TripRepository {
       }
 
       // 현재 사용자가 accepted 상태인 멤버십 리스트 조회
-      final memberships = await orderedPages(() => _client
-          .from('trip_members')
-          .select('trip_id')
-          .eq('user_id', userId)
-          .eq('status', 'accepted')
-          .order('trip_id'), key: 'trip_id', current: () => _isCurrentUser(userId));
+      final memberships = await orderedPages(
+        () => _client
+            .from('trip_members')
+            .select('trip_id')
+            .eq('user_id', userId)
+            .eq('status', 'accepted')
+            .order('trip_id'),
+        key: 'trip_id',
+        current: () => _isCurrentUser(userId),
+      );
 
       final List<String> tripIds =
           memberships.map((m) => m['trip_id'] as String).toList();
@@ -111,11 +126,16 @@ class TripRepository {
       final trips = <Trip>[];
       for (var i = 0; i < tripIds.length; i += 100) {
         final batch = tripIds.skip(i).take(100).toSet();
-        final rows = await _client.from('trips').select()
-            .inFilter('id', batch.toList()).order('start_date').order('id');
+        final rows = await _client
+            .from('trips')
+            .select()
+            .inFilter('id', batch.toList())
+            .order('start_date')
+            .order('id');
         if (!_isCurrentUser(userId)) throw Exception('로그인 사용자가 변경되었습니다.');
         for (final row in rows) {
-          if (!batch.remove(row['id'])) throw const FormatException('Invalid trip');
+          if (!batch.remove(row['id']))
+            throw const FormatException('Invalid trip');
           trips.add(_mapTrip(row));
         }
         if (batch.isNotEmpty) throw Exception('여행 목록이 변경되었습니다. 다시 조회해 주세요.');
@@ -232,9 +252,11 @@ class TripRepository {
   Future<Result<TripWorkspace, Exception>> getTripWorkspace(
     String tripId, {
     bool includePhotos = true,
-  }) => getWorkspaceSections(tripId, {
-    ...WorkspaceSection.values,
-  }..removeWhere((s) => !includePhotos && s == WorkspaceSection.photos));
+  }) => getWorkspaceSections(
+    tripId,
+    {...WorkspaceSection.values}
+      ..removeWhere((s) => !includePhotos && s == WorkspaceSection.photos),
+  );
 
   Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
     String tripId,
@@ -256,34 +278,58 @@ class TripRepository {
       if (!valid()) throw Exception('로그인 사용자가 변경되었습니다.');
       final has = sections.contains;
       Future<List<Map<String, dynamic>>> load(
-        WorkspaceSection section, String table, String order, {
+        WorkspaceSection section,
+        String table,
+        String order, {
         String select = '*',
         String? versionKey,
       }) {
         if (!has(section)) return Future.value([]);
-        return orderedPages(() {
-          final rows = _client.from(table).select(select).eq('trip_id', tripId);
-          return (order == 'id' ? rows : rows.order(order)).order('id', ascending: true);
-        }, tripId: tripId, current: valid, versionKey: versionKey);
+        return orderedPages(
+          () {
+            final rows = _client
+                .from(table)
+                .select(select)
+                .eq('trip_id', tripId);
+            return (order == 'id' ? rows : rows.order(order)).order(
+              'id',
+              ascending: true,
+            );
+          },
+          tripId: tripId,
+          current: valid,
+          versionKey: versionKey,
+        );
       }
+
       final results = await Future.wait<dynamic>([
         has(WorkspaceSection.metadata)
             ? _client.from('trips').select('*').eq('id', tripId).maybeSingle()
             : Future.value(null),
         has(WorkspaceSection.members)
-            ? _loadAcceptedTripMemberRows(tripId) : Future.value([]),
+            ? _loadAcceptedTripMemberRows(tripId)
+            : Future.value([]),
         load(WorkspaceSection.places, 'places', 'created_at'),
         load(WorkspaceSection.schedules, 'schedules', 'sort_order'),
         completeExpenses != null && has(WorkspaceSection.expenses)
             ? completeExpenses()
-            : load(WorkspaceSection.expenses, 'expenses', 'expense_date',
-                select: '*, expense_participants(*)'),
+            : load(
+              WorkspaceSection.expenses,
+              'expenses',
+              'expense_date',
+              select: '*, expense_participants(*)',
+            ),
         load(WorkspaceSection.votes, 'schedule_votes', 'id'),
         load(WorkspaceSection.photos, 'photos', 'taken_at'),
-        load(WorkspaceSection.shopping, 'shopping_items', 'created_at',
-            versionKey: 'updated_at',
-            select: 'id,trip_id,name,category,target_price::text,actual_price::text,'
-                'currency,memo,image_url,is_purchased,created_by,created_at,updated_at'),
+        load(
+          WorkspaceSection.shopping,
+          'shopping_items',
+          'created_at',
+          versionKey: 'updated_at',
+          select:
+              'id,trip_id,name,category,target_price::text,actual_price::text,'
+              'currency,memo,image_url,is_purchased,created_by,created_at,updated_at',
+        ),
       ]);
 
       if (!valid()) {
@@ -374,9 +420,10 @@ class TripRepository {
           placeRows.map((p) => _mapPlace(p, assetSignedUrls)).toList();
       final List<ScheduleItem> schedules =
           scheduleRows.map((s) => _mapSchedule(s)).toList();
-      final expenses = completeExpenses == null
-          ? expenseRows.map((e) => mapExpenseRow(e)).toList()
-          : expenseRows.cast<Expense>();
+      final expenses =
+          completeExpenses == null
+              ? expenseRows.map((e) => mapExpenseRow(e)).toList()
+              : expenseRows.cast<Expense>();
       final List<ScheduleVote> scheduleVotes =
           voteRows.map((v) => _mapScheduleVote(v)).toList();
       final List<Photo> photos =
@@ -390,11 +437,19 @@ class TripRepository {
         trip: trip,
         members: has(WorkspaceSection.members) ? members : base?.members ?? [],
         places: has(WorkspaceSection.places) ? places : base?.places ?? [],
-        schedules: has(WorkspaceSection.schedules) ? schedules : base?.schedules ?? [],
-        expenses: has(WorkspaceSection.expenses) ? expenses : base?.expenses ?? [],
+        schedules:
+            has(WorkspaceSection.schedules) ? schedules : base?.schedules ?? [],
+        expenses:
+            has(WorkspaceSection.expenses) ? expenses : base?.expenses ?? [],
         photos: photos,
-        scheduleVotes: has(WorkspaceSection.votes) ? scheduleVotes : base?.scheduleVotes ?? [],
-        shoppingItems: has(WorkspaceSection.shopping) ? shoppingItems : base?.shoppingItems ?? [],
+        scheduleVotes:
+            has(WorkspaceSection.votes)
+                ? scheduleVotes
+                : base?.scheduleVotes ?? [],
+        shoppingItems:
+            has(WorkspaceSection.shopping)
+                ? shoppingItems
+                : base?.shoppingItems ?? [],
       );
 
       if (!valid()) {
@@ -573,7 +628,11 @@ class TripRepository {
 
   // ==================== [DB Row to Dart Model Mapping Helper] ====================
 
-  Future<Uint8List> downloadTripCover(String tripId, String path, String viewerId) async {
+  Future<Uint8List> downloadTripCover(
+    String tripId,
+    String path,
+    String viewerId,
+  ) async {
     if (!validTripCover(tripId, path) || !_isCurrentUser(viewerId)) {
       throw const FormatException('잘못된 여행 커버 요청입니다.');
     }
@@ -598,14 +657,20 @@ class TripRepository {
     String tripId,
   ) async {
     final responses = await Future.wait<dynamic>([
-      orderedPages(() => _client
-          .from('trip_members')
-          .select('user_id,role,status')
-          .eq('trip_id', tripId)
-          .eq('status', 'accepted')
-          .order('user_id', ascending: true), key: 'user_id'),
-      orderedPages(() => _client.rpc('list_trip_member_displays',
-          params: {'p_trip_id': tripId}).order('id', ascending: true)),
+      orderedPages(
+        () => _client
+            .from('trip_members')
+            .select('user_id,role,status')
+            .eq('trip_id', tripId)
+            .eq('status', 'accepted')
+            .order('user_id', ascending: true),
+        key: 'user_id',
+      ),
+      orderedPages(
+        () => _client
+            .rpc('list_trip_member_displays', params: {'p_trip_id': tripId})
+            .order('id', ascending: true),
+      ),
     ]);
     final memberRows = responses[0] as List<dynamic>;
     final displayRows = responses[1] as List<dynamic>;

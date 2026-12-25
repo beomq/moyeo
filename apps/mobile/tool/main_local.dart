@@ -31,7 +31,10 @@ Future<void> main() async {
 
   if (const bool.fromEnvironment('MOYEO_QA_LOOPBACK_ONLY')) {
     // Initialize the Flutter binding and runApp in the same guarded zone.
-    return HttpOverrides.runWithHttpOverrides(_startPreview, NativePreviewHttp());
+    return HttpOverrides.runWithHttpOverrides(
+      _startPreview,
+      NativePreviewHttp(),
+    );
   }
   return _startPreview();
 }

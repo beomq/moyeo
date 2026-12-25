@@ -166,16 +166,16 @@ class ShoppingItemCard extends StatelessWidget {
                               ),
                             ],
                             Gaps.h6,
-                          if (item.hasTarget)
+                            if (item.hasTarget)
                               Text(
-                              '예상가: ${prices?.target ?? '—'} ${item.currency}',
+                                '예상가: ${prices?.target ?? '—'} ${item.currency}',
                                 style: AppTextStyles.caption.copyWith(
                                   color: colors.textSecondary,
                                 ),
                               ),
-                          if (item.isPurchased && item.hasActual)
+                            if (item.isPurchased && item.hasActual)
                               Text(
-                              '구매가: ${prices?.actual ?? '—'} ${item.currency}',
+                                '구매가: ${prices?.actual ?? '—'} ${item.currency}',
                                 style: AppTextStyles.caption.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colors.primary,

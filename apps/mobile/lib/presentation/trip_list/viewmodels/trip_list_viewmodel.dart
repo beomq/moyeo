@@ -136,7 +136,8 @@ class TripListViewModel extends Notifier<TripListState> {
       if (trip.description.startsWith('{')) {
         final parsed = jsonDecode(trip.description);
         if (parsed is Map && parsed.containsKey('coverImageUrl')) {
-          if (tripObjectPath(parsed['coverImageUrl'] as String? ?? '') != null) {
+          if (tripObjectPath(parsed['coverImageUrl'] as String? ?? '') !=
+              null) {
             return null;
           }
           final resolved = toPublicStorageUrl(
