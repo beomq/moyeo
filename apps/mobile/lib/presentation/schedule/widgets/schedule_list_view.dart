@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_route_button.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
 class ScheduleListView extends ConsumerWidget {
@@ -73,23 +74,34 @@ class ScheduleListView extends ConsumerWidget {
         AppSpacing.s16,
         96,
       ),
-      itemCount: selectedSchedules.length,
+      // One more for the day's route after its last schedule.
+      itemCount: selectedSchedules.length + 1,
       itemBuilder:
-          (context, index) => ScheduleTimelineItemCard(
-            memo: memo,
-            item: selectedSchedules[index],
-            expenseSummary: totals == null
-                ? '경비는 상세에서 확인'
-                : totals.principal(selectedSchedules[index].id),
-            index: index,
-            total: selectedSchedules.length,
-            day: selectedDate,
-            compact: false,
-            isViewer: isViewer,
-            allDaySchedules: selectedSchedules,
-            currentUserId: currentUserId,
-            onDelete: () => onDeleteSchedule(selectedSchedules[index]),
-          ),
+          (context, index) =>
+              index == selectedSchedules.length
+                  ? ScheduleRouteButton(
+                    stops: [
+                      for (final item in selectedSchedules)
+                        (title: item.title, place: memo.placeFor(item.placeId)),
+                    ],
+                  )
+                  : ScheduleTimelineItemCard(
+                    memo: memo,
+                    item: selectedSchedules[index],
+                    expenseSummary:
+                        totals == null
+                            ? '경비는 상세에서 확인'
+                            : totals.principal(selectedSchedules[index].id),
+                    index: index,
+                    total: selectedSchedules.length,
+                    day: selectedDate,
+                    compact: false,
+                    isViewer: isViewer,
+                    allDaySchedules: selectedSchedules,
+                    currentUserId: currentUserId,
+                    onDelete:
+                        () => onDeleteSchedule(selectedSchedules[index]),
+                  ),
     );
   }
 }
