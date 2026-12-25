@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/currency_util.dart';
+import 'package:moyeo/core/util/open_shares.dart';
 import 'package:moyeo/core/util/settlement_projection.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
@@ -66,6 +67,11 @@ class _Board {
 
 final _boardCache = Expando<_Board>();
 
+String formatSettlementAmount(SettlementProjection p, BigInt v) =>
+    p.baseCurrency == 'KRW' && p.exponent == 0
+        ? CurrencyUtil.formatWon(v)
+        : formatMinorAmount(v, p.baseCurrency, p.exponent!);
+
 class ExpensesSettlementCard extends ConsumerWidget {
   const ExpensesSettlementCard({
     super.key,
@@ -81,6 +87,27 @@ class ExpensesSettlementCard extends ConsumerWidget {
   final bool currencyComplete;
   final VoidCallback? onOpen;
 
+  /// Who left is not readable any more, so the expense and the role in it say it.
+  String _departureNote(SettlementRead data, String actor) {
+    final here = {
+      for (final m in workspace.members)
+        if (m.status == 'accepted') m.id: m.role,
+    };
+    final stuck = [
+      for (final share in openShares([for (final row in data.rows) row.expense]))
+        if (!here.containsKey(share.expense.paidBy) ||
+            !share.debtors.every(here.containsKey))
+          share,
+    ];
+    final who = stuck.isEmpty
+        ? '여행에서 나간 사람이 있어 정산이 멈췄어요.'
+        : '${openShareNames(stuck)}'
+            '${stuck.length > 1 ? '의 결제자나 분담자' : here.containsKey(stuck.first.expense.paidBy) ? ' 분담자' : ' 결제자'}'
+            '가 여행에서 나가 정산이 멈췄어요.';
+    final invites = here[actor] == 'owner' || here[actor] == 'editor';
+    return '$who\n${invites ? '같은 계정으로 다시 초대해 주세요.' : '여행장에게 같은 계정으로 다시 초대해 달라고 해 주세요.'}';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actor = ref.watch(currentUserProvider)?.id;
@@ -95,9 +122,9 @@ class ExpensesSettlementCard extends ConsumerWidget {
     final net = board?.net;
     final known = net != null;
     final transfers = board?.routes ?? const <SettlementMinorTransfer>[];
-    String amount(BigInt v) => p!.baseCurrency == 'KRW' && p.exponent == 0
-        ? CurrencyUtil.formatWon(v)
-        : formatMinorAmount(v, p.baseCurrency, p.exponent!);
+    String amount(BigInt v) => formatSettlementAmount(p!, v);
+    final stopped = p != null && p.reasons.contains('departed')
+        ? _departureNote(data!, actor!) : null;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final caption = AppTextStyles.caption.copyWith(color: Colors.white);
     final dashboard = ref.watch(tripDashboardViewModelProvider(workspace.trip.id));
@@ -144,7 +171,10 @@ class ExpensesSettlementCard extends ConsumerWidget {
               Text(amount(t.amountMinor), style: caption),
             ]),
           ],
-        if (!known) Text('기존 마감 또는 원장 확인 필요', style: caption),
+        if (stopped != null)
+          Text(stopped, style: caption)
+        else if (!known)
+          Text('기존 마감 또는 원장 확인 필요', style: caption),
         if (board?.note case final note?) Text(note, style: caption),
         if ((board?.pendingCount ?? 0) > 0)
           Text('새 지출 대기 ${board!.pendingCount}건', style: caption),
