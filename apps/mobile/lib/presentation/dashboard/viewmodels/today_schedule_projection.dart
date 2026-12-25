@@ -1,4 +1,5 @@
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/core/util/korean_schedule_time.dart';
 import 'package:moyeo/core/util/zoned_schedule_time.dart';
 
 class TodayScheduleEntry {
@@ -20,13 +21,13 @@ List<TodayScheduleEntry> projectTodaySchedules(
   final entries = <TodayScheduleEntry>[];
   for (final item in workspace.schedules) {
     if (item.status != 'confirmed') continue;
-    final instant = item.startAt;
+    final instant = inKoreanTime(item.startAt);
     final date = item.localStartDate ??
         (instant != null && instant.length >= 10
             ? instant.substring(0, 10)
             : null);
     if (date == null) continue;
-    final zone = item.timezone;
+    final zone = item.localStartDate == null ? legacyScheduleZone : item.timezone;
     final localNow = zone == null
         ? now
         : ZonedScheduleTime.atLocation(now, zone);
@@ -36,12 +37,11 @@ List<TodayScheduleEntry> projectTodaySchedules(
     if (item.localStartDate != null) {
       final localTime = item.localStartTime;
       if (localTime != null) time = localTime.substring(0, 5);
-    } else if (instant != null) {
-      final parsed = DateTime.tryParse(instant);
-      if (parsed != null && (parsed.hour != 0 || parsed.minute != 0)) {
-        time = '${parsed.hour.toString().padLeft(2, '0')}:'
-            '${parsed.minute.toString().padLeft(2, '0')}';
-      }
+    } else if (instant != null &&
+        instant.length >= 16 &&
+        DateTime.tryParse(instant) != null) {
+      final legacyTime = instant.substring(11, 16);
+      if (legacyTime != '00:00') time = legacyTime;
     }
     entries.add(TodayScheduleEntry(
       schedule: item,

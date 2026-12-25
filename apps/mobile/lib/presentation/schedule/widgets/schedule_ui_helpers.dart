@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:moyeo/core/util/korean_schedule_time.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 
 class ScheduleMeta {
@@ -97,8 +98,8 @@ String scheduleDateKey(ScheduleItem schedule, [String? fallbackDate]) {
 /// Explicit display state for a schedule's civil time.
 ///
 /// Canonical local fields win. A canonical date with no time is all-day. A
-/// missing date is undated. Legacy instants retain the wall date/time encoded
-/// in their source string; midnight is a real `00:00`, not an all-day marker.
+/// missing date is undated. Legacy instants are Korean time, in whichever offset
+/// the server writes them; midnight is a real `00:00`, not an all-day marker.
 String scheduleTimeLabel(ScheduleItem schedule) {
   final localDate = _nonEmpty(schedule.localStartDate);
   if (localDate != null) {
@@ -134,7 +135,8 @@ String? _nonEmpty(String? value) {
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
-String? _legacyCivilDate(String? value) {
+String? _legacyCivilDate(String? instant) {
+  final value = inKoreanTime(instant);
   if (value == null || value.length < 10) return null;
   final candidate = value.substring(0, 10);
   try {
@@ -146,7 +148,8 @@ String? _legacyCivilDate(String? value) {
   }
 }
 
-String? _legacyCivilTime(String? value) {
+String? _legacyCivilTime(String? instant) {
+  final value = inKoreanTime(instant);
   if (value == null || value.length < 16) return null;
   final separator = value[10];
   if (separator != 'T' && separator != ' ') return null;

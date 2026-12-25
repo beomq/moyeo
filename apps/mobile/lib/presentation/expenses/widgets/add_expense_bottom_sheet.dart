@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/util/fx_quote.dart';
+import 'package:moyeo/core/util/korean_schedule_time.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -137,13 +138,9 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
         DateTime.tryParse(localDate) != null) {
       return localDate;
     }
-    final startAt = schedule.startAt;
-    if (startAt != null) {
-      try {
-        return DateTime.parse(startAt).toIso8601String().substring(0, 10);
-      } on FormatException {
-        // Fall through to the trip's explicit date range.
-      }
+    final startAt = inKoreanTime(schedule.startAt);
+    if (startAt != null && DateTime.tryParse(startAt) != null) {
+      return startAt.substring(0, 10);
     }
     return trip.startDate.substring(0, 10);
   }

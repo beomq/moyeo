@@ -41,10 +41,12 @@ final class ScheduleMove {
     }
 
     final source =
-        original.localStartDate ?? original.startAt?.substring(0, 10);
+        original.localStartDate ??
+        inKoreanTime(original.startAt)?.substring(0, 10);
     if (source == null) throw const FormatException('undated schedule');
     final delta = civil(target).difference(civil(source));
-    String? legacy(String? instant) {
+    String? legacy(String? value) {
+      final instant = inKoreanTime(value);
       if (instant == null) return null;
       final date = civil(instant.substring(0, 10)).add(delta);
       return '${date.toIso8601String().split('T').first}${instant.substring(10)}';
@@ -132,6 +134,9 @@ extension ScheduleMoves on ItineraryRepository {
           'local_end_date': before.localEndDate,
           'new_start_at': after?.startAt,
           'new_end_at': after?.endAt,
+          // By which the days above were told apart; without it the server
+          // takes UTC, as older versions of the app do.
+          'legacy_timezone': legacyScheduleZone,
         },
       },
     );

@@ -1,3 +1,4 @@
+import 'package:moyeo/core/util/korean_schedule_time.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/data/models/global_schedule.dart';

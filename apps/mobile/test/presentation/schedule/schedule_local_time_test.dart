@@ -40,8 +40,17 @@ void main() {
     expect(scheduleIsAllDay(schedule), isTrue);
   });
 
-  test('legacy midnight remains a real local wall time', () {
-    final schedule = _schedule(startAt: '2026-07-10T00:00:00-04:00');
+  test('a legacy schedule keeps the day and time it was entered with', () {
+    // Entered as 10:00, answered by the server in UTC.
+    final schedule = _schedule(startAt: '2026-07-10T01:00:00+00:00');
+
+    expect(scheduleDateKey(schedule), '2026-07-10');
+    expect(scheduleTimeLabel(schedule), '10:00');
+    expect(scheduleFullDateLabel(schedule), '2026.07.10 (금)');
+  });
+
+  test('legacy midnight remains a real wall time on its own day', () {
+    final schedule = _schedule(startAt: '2026-07-09T15:00:00+00:00');
 
     expect(scheduleDateKey(schedule), '2026-07-10');
     expect(scheduleTimeLabel(schedule), '00:00');

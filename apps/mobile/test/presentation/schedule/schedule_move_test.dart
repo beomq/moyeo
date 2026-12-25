@@ -16,6 +16,7 @@ import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/schedule/screens/schedule_reorder_screen.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -120,6 +121,7 @@ void main() {
         'local_end_date': _day,
         'new_start_at': '${_next}T13:00:00.000Z',
         'new_end_at': '${_next}T14:00:00.000Z',
+        'legacy_timezone': 'Asia/Seoul',
       });
       final saved = container.read(
         daySchedulesProvider((tripId: 'trip', dayKey: _next)),
@@ -131,6 +133,52 @@ void main() {
       expect(container.read(city).scope, 'city');
     },
   );
+
+  test('a legacy visit before 09:00 is dragged by its Korean day', () async {
+    // 07:00 in Korea on _day, which is still the day before in UTC.
+    const answered = '2026-03-06T22:00:00+00:00';
+    vm.initialize(const [
+      ScheduleItem(
+        id: 'visit',
+        tripId: 'trip',
+        title: '박물관',
+        description: 'memo',
+        startAt: answered,
+        endAt: answered,
+        sortOrder: 8,
+        createdBy: 'owner',
+        status: 'confirmed',
+      ),
+    ]);
+    reply.complete(
+      http.Response(
+        jsonEncode([
+          {
+            'id': 'visit',
+            'trip_id': 'trip',
+            'sort_order': 1,
+            'local_start_date': null,
+            'local_end_date': null,
+            'start_at': '${_day}T22:00:00+00:00',
+            'end_at': '${_day}T22:00:00+00:00',
+          },
+        ]),
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+    await move();
+    final sent = jsonDecode(requests.single.body);
+    expect(sent['p_expected_days'], {
+      _day: {'visit': 8},
+      _next: {},
+    });
+    expect(sent['p_context']['start_at'], answered);
+    expect(sent['p_context']['legacy_timezone'], 'Asia/Seoul');
+    final saved = container.read(provider).single;
+    expect(scheduleDateKey(saved), _next);
+    expect(scheduleTimeLabel(saved), '07:00');
+  });
 
   for (final flat in [true, false]) {
     test(

@@ -34,6 +34,21 @@ void main() {
     );
     expect(result.map((entry) => entry.timeLabel), ['시간 미정', '09:15']);
   });
+
+  test('legacy instants answered in UTC stand on their Korean day', () {
+    final result = projectTodaySchedules(
+      _workspace([
+        _schedule('early').copyWith(startAt: '2026-09-12T22:00:00+00:00'),
+        _schedule('no-time').copyWith(
+          startAt: '2026-09-12T15:00:00+00:00', sortOrder: 1),
+        _schedule('day-before').copyWith(startAt: '2026-09-12T14:00:00+00:00'),
+      ]),
+      now: DateTime.utc(2026, 9, 12, 23),
+    );
+    expect(result.map((entry) => entry.schedule.id), ['early', 'no-time']);
+    expect(result.map((entry) => entry.timeLabel), ['07:00', '시간 미정']);
+    expect(result.map((entry) => entry.dayNumber), [2, 2]);
+  });
 }
 
 ScheduleItem _schedule(String id, {String? date, String? time, String? zone}) =>
