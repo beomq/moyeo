@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # The app release runs these checks first.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Includes the caller, so a push does not cancel the checks of a running release.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+      # macOS minutes are expensive, so the mobile jobs run only for mobile changes.
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git diff --quiet "$BASE...HEAD" -- apps/mobile .github; then
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+          else
+            # A missing or unknown base (for example a release) also runs the mobile jobs.
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  server:
+    name: Server tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+      # After setup-cli, which puts its own older Bun on PATH.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.9
+      - uses: ./.github/actions/setup-postgres-client
+      - run: bun install --frozen-lockfile
+      # One lifecycle test starts its function with --cached-only.
+      - run: deno cache --frozen supabase/functions/delete-trip-private/index.ts
+      - name: Start a disposable Supabase stack
+        run: |
+          workdir="$(bun run ./supabase/scripts/moyeo_qa.ts prepare --lane 01)"
+          echo "MOYEO_LOCAL_SUPABASE_WORKDIR=$workdir" >> "$GITHUB_ENV"
+      - run: bun run test
+      - name: Rehearse the production backup and restore
+        run: |
+          supabase/scripts/backup.sh "$RUNNER_TEMP/backup" --workdir "$MOYEO_LOCAL_SUPABASE_WORKDIR"
+          supabase/scripts/verify_backup.sh "$RUNNER_TEMP/backup"
+      - name: Dispose of the stack
+        if: always() && env.MOYEO_LOCAL_SUPABASE_WORKDIR != ''
+        run: bun run ./supabase/scripts/moyeo_qa.ts dispose
+
+  flutter:
+    name: Flutter analyze and test
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    # Golden images are rendered on macOS.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+      - run: fvm flutter analyze --no-pub
+        working-directory: apps/mobile
+      - run: fvm flutter test --no-pub -r expanded
+        working-directory: apps/mobile
+      - name: Upload golden differences
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-failures
+          path: apps/mobile/test/**/failures/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  android:
+    name: Android debug build
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/free-disk-space
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: ./.github/actions/setup-flutter
+      - run: fvm flutter build apk --debug --no-pub
+        working-directory: apps/mobile

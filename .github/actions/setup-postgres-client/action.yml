@@ -1,0 +1,11 @@
+name: Set up PostgreSQL client
+description: Install the PostgreSQL 17 client tools that match the Supabase database
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get install -y postgresql-common
+        sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+        sudo apt-get install -y postgresql-client-17
+        echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"

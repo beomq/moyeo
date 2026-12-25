@@ -8,6 +8,8 @@
 	<string>app-store-connect</string>
 	<key>signingStyle</key>
 	<string>automatic</string>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
 	<key>teamID</key>
 	<string>Q4E6NKD9VN</string>
 	<key>uploadSymbols</key>
