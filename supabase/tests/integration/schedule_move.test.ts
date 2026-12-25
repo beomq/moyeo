@@ -116,6 +116,91 @@ describe("move_trip_schedule", () => {
     });
   });
 
+  it("shift-both: a legacy item before 09:00 moves by its Korean day when the caller counts so", async () => {
+    const context = { ...empty, start_at: `${day(22)}T22:00Z`, end_at: `${day(22)}T23:00Z` };
+    const id = await insert(null, 8, context);
+    const args = move(id, day(23), day(24));
+    const { owner } = fixture.ready();
+    const before = await readRows();
+    expect((await owner.client.rpc(rpc, { ...args, p_context: context })).error?.message).toBe("schedule_move_stale");
+    const unknown = { ...context, legacy_timezone: "America/New_York" };
+    expect((await owner.client.rpc(rpc, { ...args, p_context: unknown })).error?.message).toBe("schedule_move_invalid");
+    expect(await readRows()).toEqual(before);
+    const result = await owner.client.rpc(rpc, { ...args, p_context: { ...context, legacy_timezone: "Asia/Seoul" } });
+    expect(result.error).toBeNull();
+    expect((await readRows()).find(row => row.id === id)).toMatchObject({
+      start_at: `${day(23)}T22:00:00+00:00`, end_at: `${day(23)}T23:00:00+00:00`, local_start_date: null,
+    });
+  });
+
+  for (const [mode, middleDay] of [["UTC", 25], ["Asia/Seoul", 29]] as const) {
+    it(`${mode} client creates, lists and moves early and untimed schedules over HTTP`, async () => {
+      const { owner, viewer, trip } = fixture.ready();
+      const middle = day(middleDay);
+      const previous = day(middleDay - 1);
+      const next = day(middleDay + 1);
+      const early = crypto.randomUUID(), ten = crypto.randomUUID(), untimed = crypto.randomUUID();
+      const rows = [
+        { id: early, title: "early", sort_order: 8, start_at: `${middle}T07:00:00+09:00` },
+        { id: ten, title: "ten", sort_order: 9, start_at: `${middle}T10:00:00+09:00` },
+        { id: untimed, title: "untimed", sort_order: 10, start_at: `${next}T00:00:00+09:00` },
+      ];
+      const created = await owner.client.from("schedules").insert(rows.map(row => ({
+        ...row, trip_id: trip.id, created_by: owner.id, status: "confirmed",
+        end_at: row.start_at, description: "", place_id: null,
+      })));
+      expect(created.error).toBeNull();
+
+      const read = () => owner.client.from("schedules")
+        .select("id,sort_order,start_at,end_at,local_start_date")
+        .eq("trip_id", trip.id).in("id", [early, ten, untimed]).order("sort_order");
+      const before = await read();
+      expect(before.error).toBeNull();
+      expect(before.data?.map(row => [row.id, new Date(row.start_at).toISOString(), row.local_start_date])).toEqual([
+        [early, `${previous}T22:00:00.000Z`, null],
+        [ten, `${middle}T01:00:00.000Z`, null],
+        [untimed, `${middle}T15:00:00.000Z`, null],
+      ]);
+
+      const old = mode === "UTC";
+      const from = old ? previous : middle;
+      const to = old ? middle : next;
+      const payload = {
+        ...move(early, from, to),
+        p_expected_days: old
+          ? { [from]: { [early]: 8 }, [to]: { [ten]: 9, [untimed]: 10 } }
+          : { [from]: { [early]: 8, [ten]: 9 }, [to]: { [untimed]: 10 } },
+        p_ordered_days: old ? { [from]: [], [to]: [early, ten, untimed] }
+          : { [from]: [ten], [to]: [early, untimed] },
+        p_context: {
+          ...empty, start_at: `${previous}T22:00:00Z`, end_at: `${previous}T22:00:00Z`,
+          ...(old ? {} : { legacy_timezone: mode }),
+        },
+      };
+      expect((await viewer.client.rpc(rpc, payload)).error?.code).toBe("42501");
+      expect((await read()).data).toEqual(before.data);
+
+      const moved = await owner.client.rpc(rpc, payload);
+      expect(moved.error).toBeNull();
+      expect(moved.data).toHaveLength(3);
+      const after = await read();
+      expect(after.error).toBeNull();
+      const byId = new Map(after.data?.map(row => [row.id, row]));
+      for (const [id, order, instant] of [
+        [early, 1, `${middle}T22:00:00.000Z`],
+        [ten, old ? 2 : 1, `${middle}T01:00:00.000Z`],
+        [untimed, old ? 3 : 2, `${middle}T15:00:00.000Z`],
+      ] as const) {
+        const actual = byId.get(id);
+        if (actual === undefined) throw new Error(`Missing schedule ${id}`);
+        expect(actual.sort_order).toBe(order);
+        expect(new Date(actual.start_at).toISOString()).toBe(instant);
+        expect(new Date(actual.end_at).toISOString()).toBe(instant);
+        expect(actual.local_start_date).toBeNull();
+      }
+    });
+  }
+
   for (const [date, order, changed] of [[day(10), 8, false], [null, 8, false],
     [day(20), 8.5, false], [day(21), 8.5, true]] as const) {
     it(changed ? "no-half-order: same-day 8.5 → 8.6 is stale" :

@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/korean_schedule_time.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
@@ -106,7 +107,7 @@ class _EditScheduleBottomSheetState
     required String? placeId,
   }) async {
     setState(() => _isSubmitting = true);
-    final legacyStartAt = widget.schedule.startAt;
+    final legacyStartAt = inKoreanTime(widget.schedule.startAt);
     final startAt =
         widget.schedule.localStartDate == null &&
                 legacyStartAt != null &&
