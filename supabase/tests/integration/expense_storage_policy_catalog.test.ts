@@ -37,7 +37,6 @@ describe("Todo 7 storage policy catalog exactness", () => {
 		] satisfies z.infer<typeof policySchema>;
 		const retainedPolicies = [
 			{ name: "avatar_storage_delete", command: "DELETE", roles: ["public"] },
-			{ name: "avatar_storage_read", command: "SELECT", roles: ["public"] },
 			{ name: "avatar_storage_update", command: "UPDATE", roles: ["public"] },
 			{ name: "avatar_storage_write", command: "INSERT", roles: ["public"] },
 			{ name: "trip_storage_cover_read", command: "SELECT", roles: ["public"] },
@@ -63,9 +62,9 @@ describe("Todo 7 storage policy catalog exactness", () => {
 			},
 		] satisfies z.infer<typeof policySchema>;
 		const expected = [
-			...retainedPolicies.slice(0, 4),
+			...retainedPolicies.slice(0, 3),
 			...privacyPolicies,
-			...retainedPolicies.slice(4),
+			...retainedPolicies.slice(3),
 		];
 
 		// When

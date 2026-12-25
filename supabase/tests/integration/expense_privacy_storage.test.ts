@@ -116,4 +116,26 @@ describe("Todo 7 private receipt storage authorization", () => {
 		// Then
 		expect(mutation.error).not.toBeNull();
 	});
+
+	it("does not list profile pictures to somebody who is not signed in", async () => {
+		// Given
+		const ready = fixture.ready();
+		const folder = `avatars/${ready.aId}`;
+		const name = `${crypto.randomUUID()}.bin`;
+		await fixture.trackObject(`${folder}/${name}`);
+		const write = await ready.a.storage
+			.from("trip-assets")
+			.upload(`${folder}/${name}`, new Blob(["synthetic"]));
+		expect(write.error).toBeNull();
+
+		// When
+		const [signedIn, anonymous] = await Promise.all([
+			ready.b.storage.from("trip-assets").list(folder),
+			ready.anonymous.storage.from("trip-assets").list(folder),
+		]);
+
+		// Then
+		expect(signedIn.data?.map((entry) => entry.name)).toEqual([name]);
+		expect(anonymous.data ?? []).toEqual([]);
+	});
 });
