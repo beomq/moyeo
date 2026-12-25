@@ -1,0 +1,89 @@
+name: Deploy server
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: preview only lists pending migrations, deploy backs up and applies them
+        type: choice
+        options: [preview, deploy]
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+env:
+  PROJECT_REF: cxtswiucbejfbiycotss
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  DO_NOT_TRACK: "1"
+
+jobs:
+  deploy:
+    name: Supabase ${{ inputs.mode }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+      - name: Show pending migrations
+        run: supabase db push --remote="$PROJECT_REF" --dry-run --skip-vault
+
+      - name: Check backup settings
+        if: inputs.mode == 'deploy'
+        env:
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          KEY_SECRET: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+        run: |
+          for name in RECIPIENT BUCKET ENDPOINT KEY_ID KEY_SECRET; do
+            [ -n "${!name}" ] || { echo "::error::backup setting is missing: $name"; exit 1; }
+          done
+      - uses: ./.github/actions/setup-postgres-client
+        if: inputs.mode == 'deploy'
+      - name: Back up the database and test the restore
+        if: inputs.mode == 'deploy'
+        run: |
+          supabase/scripts/backup.sh "$RUNNER_TEMP/backup" --remote="$PROJECT_REF"
+          supabase/scripts/verify_backup.sh "$RUNNER_TEMP/backup"
+      - name: Encrypt and store the backup
+        if: inputs.mode == 'deploy'
+        env:
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          AWS_ENDPOINT_URL_S3: ${{ vars.BACKUP_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          sudo apt-get install -y age
+          archive="moyeo-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::7}.tar.gz.age"
+          tar -C "$RUNNER_TEMP" -czf - backup | age -r "$RECIPIENT" -o "$RUNNER_TEMP/$archive"
+          rm -rf "$RUNNER_TEMP/backup"
+          aws s3 cp "$RUNNER_TEMP/$archive" "s3://$BUCKET/$archive" --only-show-errors
+          stored="$(aws s3api head-object --bucket "$BUCKET" --key "$archive" --query ContentLength --output text)"
+          [ "$stored" = "$(stat -c %s "$RUNNER_TEMP/$archive")" ]
+          echo "Backup: \`$archive\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply migrations
+        if: inputs.mode == 'deploy'
+        run: supabase db push --remote="$PROJECT_REF" --skip-vault --yes
+      - name: Deploy functions
+        if: inputs.mode == 'deploy'
+        # Only the functions that production serves today.
+        run: supabase functions deploy delete-trip-private google-places send-push --use-api --remote="$PROJECT_REF" --yes
+      - name: Check that nothing is pending
+        if: inputs.mode == 'deploy'
+        run: |
+          supabase db push --remote="$PROJECT_REF" --dry-run --skip-vault --output-format json | tee result.json
+          tail -n 1 result.json | jq -e '.upToDate == true'

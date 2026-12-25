@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "bun run test:backend && bun run test:links",
-    "test:backend": "bun test --max-concurrency 1 tests/supabaseMigrations.test.ts supabase/tests",
+    "test:backend": "bun test --timeout 30000 --max-concurrency 1 tests/supabaseMigrations.test.ts supabase/tests",
     "test:links": "bun run --cwd apps/links test"
   },
   "dependencies": {

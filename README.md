@@ -38,3 +38,5 @@ fvm flutter run
 ```
 
 Supabase DB 부트스트랩의 유일한 소스는 `supabase/migrations/`입니다. 로컬 백엔드 실행과 배포에는 Supabase CLI를 사용합니다. 모바일 배포, Supabase 배포, 정적 초대 사이트 배포는 서로 독립적이며 이 저장소의 명령은 원격 서비스 설정을 변경하지 않습니다.
+
+모바일 앱은 `v버전` 태그를 푸시해 배포합니다. 절차와 필요한 비밀키는 [앱 배포](apps/mobile/docs/release/app-release.md)에 있습니다.

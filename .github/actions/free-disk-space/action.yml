@@ -1,0 +1,9 @@
+name: Free disk space
+description: The runner image leaves too little space for the NDK and the Gradle build
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+        df -h /
