@@ -16,6 +16,10 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_cover_cache.dart';
 import 'package:moyeo/core/util/country_name.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/open_shares.dart';
+import 'package:moyeo/core/util/settlement_projection.dart';
+import 'package:moyeo/data/providers/settlement_provider.dart';
+import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
@@ -714,6 +718,36 @@ String _stopSummary(int index, TripStop stop) {
   return '${index + 1}. $country · $place · $dates';
 }
 
+/// What leaving would leave open, from what the app has already read.
+String? _openSettlementWarning(WidgetRef ref, String tripId, String userId) {
+  final workspace = ref
+      .read(currentUserTripWorkspaceProvider(tripId))
+      .whenOrNull(success: (workspace) => workspace);
+  final mine = [
+    for (final share in openShares(workspace?.expenses ?? const []))
+      if (share.expense.paidBy == userId || share.debtors.contains(userId))
+        share,
+  ];
+  if (mine.isEmpty) return null;
+  // The sum only when the settlement is on screen: asking for it here would
+  // be a new request.
+  final book =
+      ref.exists(settlementProvider(tripId))
+          ? ref.read(settlementProvider(tripId)).asData?.value.projection
+          : null;
+  final net =
+      book == null || book.status == SettlementProjectionStatus.review
+          ? null
+          : book.balances[userId]?.netMinor;
+  final sum =
+      net == null || net == BigInt.zero
+          ? ''
+          : '\n${net.isNegative ? '보낼 금액' : '받을 금액'} '
+              '${formatSettlementAmount(book!, net.abs())}';
+  return '${openShareNames(mine)} 정산이 아직 안 끝났어요.$sum\n'
+      '지금 나가면 다시 들어올 때까지\n정산이 멈춰요.';
+}
+
 Future<void> leaveTripWorkspace(
   BuildContext context,
   WidgetRef ref,
@@ -722,12 +756,15 @@ Future<void> leaveTripWorkspace(
   final currentUserId = ref.read(currentUserProvider)?.id;
   if (currentUserId == null) return;
 
+  final warning = _openSettlementWarning(ref, tripId, currentUserId);
   final confirm = await showDialog<bool>(
     context: context,
     builder:
         (context) => AlertDialog(
           title: const Text('여행 나가기 🚪'),
-          content: const Text('이 여행에서 나가시겠습니까? 참여 멤버에서 탈퇴 처리 됩니다.'),
+          content: Text(
+            ['이 여행에서 나갈까요?', if (warning != null) warning].join('\n\n'),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
