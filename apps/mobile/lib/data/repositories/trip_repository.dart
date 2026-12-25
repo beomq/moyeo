@@ -61,6 +61,15 @@ class GooglePlacesPhotoUrls {
   String? urlFor(String photoName) => urls[photoName];
 }
 
+/// An answer of accept_trip_invite that asking again cannot change.
+enum InviteRefusal implements Exception {
+  unavailable('invite_unavailable'),
+  emailMismatch('invite_email_mismatch');
+
+  const InviteRefusal(this.serverMessage);
+  final String serverMessage;
+}
+
 class TripRepository {
   TripRepository({
     SupabaseClient? client,
@@ -164,6 +173,9 @@ class TripRepository {
 
       return Result.success(tripId);
     } on PostgrestException catch (e) {
+      for (final refusal in InviteRefusal.values) {
+        if (e.message == refusal.serverMessage) return Result.failure(refusal);
+      }
       return Result.failure(Exception('초대 수락 실패: ${e.message}'));
     } catch (e) {
       return Result.failure(Exception('초대 수락 중 오류 발생: $e'));

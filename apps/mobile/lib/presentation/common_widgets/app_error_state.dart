@@ -10,12 +10,14 @@ class AppErrorState extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
   final String retryLabel;
+  final IconData retryIcon;
 
   AppErrorState({
     super.key,
     required this.message,
     this.onRetry,
     this.retryLabel = '다시 시도',
+    this.retryIcon = Icons.refresh,
   });
 
   @override
@@ -46,7 +48,7 @@ class AppErrorState extends StatelessWidget {
               Gaps.h16,
               ElevatedButton.icon(
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh, size: 18),
+                icon: Icon(retryIcon, size: 18),
                 label: Text(retryLabel),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.primary,

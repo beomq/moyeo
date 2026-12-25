@@ -6,6 +6,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/pending_invite_repository.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 
@@ -23,9 +24,14 @@ final class RepositoryInviteAcceptor implements InviteAcceptor {
     final result = await ref
         .read(tripRepositoryProvider)
         .acceptTripInvite(token);
-    var accepted = false;
-    result.when(success: (_) => accepted = true, failure: (_) {});
-    if (accepted) {
+    // A refused invite would be resumed on every launch; one that failed for
+    // want of a network stays for the next try.
+    var spent = false;
+    result.when(
+      success: (_) => spent = true,
+      failure: (error) => spent = error is InviteRefusal,
+    );
+    if (spent) {
       final cleared = await ref
           .read(pendingInviteStoreProvider)
           .clearIfMatches(token);
@@ -90,11 +96,31 @@ class InviteAcceptanceScreen extends ConsumerWidget {
                       child: LoadingIndicator(message: '여행으로 이동하고 있어요...'),
                     ),
                 failure:
-                    (error) => AppErrorState(
-                      message: error.toString().replaceAll('Exception: ', ''),
-                      onRetry:
-                          () => ref.invalidate(inviteAcceptanceProvider(token)),
-                    ),
+                    (error) =>
+                        error is InviteRefusal
+                            ? AppErrorState(
+                              message: switch (error) {
+                                InviteRefusal.unavailable =>
+                                  '만료됐거나 더 쓸 수 없는 초대 링크예요.\n'
+                                      '새 링크를 받아 주세요.',
+                                InviteRefusal.emailMismatch =>
+                                  '다른 이메일로 보낸 초대예요.\n'
+                                      '초대받은 계정으로 로그인해 주세요.',
+                              },
+                              retryLabel: '내 여행으로 이동',
+                              retryIcon: Icons.arrow_forward,
+                              onRetry: () => context.go('/trips'),
+                            )
+                            : AppErrorState(
+                              message: error.toString().replaceAll(
+                                'Exception: ',
+                                '',
+                              ),
+                              onRetry:
+                                  () => ref.invalidate(
+                                    inviteAcceptanceProvider(token),
+                                  ),
+                            ),
               ),
         ),
       ),

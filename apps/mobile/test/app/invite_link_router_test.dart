@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:moyeo/app/app_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
 import 'package:moyeo/data/repositories/pending_invite_repository.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/invites/screens/invite_acceptance_screen.dart';
 
 void main() {
@@ -96,6 +101,98 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/invite/$token');
     expect(acceptor.tokens, [token]);
   });
+
+  for (final refusal in ['invite_unavailable', 'invite_email_mismatch']) {
+    testWidgets('$refusal drops the stored invite and leads to the trips', (
+      tester,
+    ) async {
+      final pendingStore = _MemoryPendingInviteStore(token: _token);
+      var router = await _pumpSignedIn(
+        tester,
+        pendingStore,
+        (request) async => http.Response(
+          '{"code":"P0001","message":"$refusal"}',
+          400,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(router.routeInformationProvider.value.uri.path, '/invite/$_token');
+      expect(find.textContaining(refusal), findsNothing);
+      expect(find.text('다시 시도'), findsNothing);
+      expect(pendingStore.token, isNull);
+
+      await tester.tap(find.text('내 여행으로 이동'));
+      await tester.pumpAndSettle();
+      expect(find.text('trips-route'), findsOneWidget);
+
+      // The next launch must not come back to the dead link.
+      router = await _pumpSignedIn(
+        tester,
+        pendingStore,
+        (request) async => fail('asked again: ${request.url}'),
+      );
+      expect(router.routeInformationProvider.value.uri.path, '/trips');
+    });
+  }
+
+  testWidgets('an invite that failed for want of a network stays', (
+    tester,
+  ) async {
+    final pendingStore = _MemoryPendingInviteStore(token: _token);
+    var calls = 0;
+    await _pumpSignedIn(tester, pendingStore, (request) async {
+      calls++;
+      throw http.ClientException('offline', request.url);
+    });
+
+    expect(pendingStore.token, _token);
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(pendingStore.token, _token);
+  });
+}
+
+const _token = 'abcdefghijklmnopqrstuv';
+
+Future<GoRouter> _pumpSignedIn(
+  WidgetTester tester,
+  PendingInviteStore pendingStore,
+  Future<http.Response> Function(http.Request) reply,
+) async {
+  final auth = _InviteRouterAuthRepository()..publishSignedIn();
+  final client = SupabaseClient(
+    'https://invite-router.invalid',
+    'invite-router-fixture-key',
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+    httpClient: MockClient(reply),
+  );
+  final router = buildAppRouter(
+    auth,
+    pendingInviteStore: pendingStore,
+    loginBuilder: (_) => const Scaffold(body: Text('login-route')),
+    tripsBuilder: (_) => const Scaffold(body: Text('trips-route')),
+  );
+  addTearDown(() async {
+    router.dispose();
+    await auth.close();
+    // Not awaited: its isolate answers outside the fake clock of the test.
+    unawaited(client.dispose());
+  });
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        pendingInviteStoreProvider.overrideWithValue(pendingStore),
+        tripRepositoryProvider.overrideWithValue(TripRepository(client: client)),
+      ],
+      child: MaterialApp.router(theme: lightTheme, routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return router;
 }
 
 class _MemoryPendingInviteStore implements PendingInviteStore {
