@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_spacing.dart';
@@ -21,6 +23,25 @@ class ScheduleRouteButton extends StatelessWidget {
   static bool _onMap(Place? place) =>
       place != null && (place.lat != 0 || place.lng != 0);
 
+  /// False when the places would not all arrive, or nothing took the link.
+  static Future<bool> _launch(Uri url, int places) async {
+    final inBrowser = places <= _browserLimit;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Android treats both external modes alike, so the Maps app is asked for
+      // by an address only it takes.
+      if (!inBrowser &&
+          !await canLaunchUrl(Uri.parse('google.navigation:q=0,0'))) {
+        return false;
+      }
+      return launchUrl(url, mode: LaunchMode.externalApplication);
+    }
+    if (await launchUrl(url, mode: LaunchMode.externalNonBrowserApplication)) {
+      return true;
+    }
+    return inBrowser &&
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+  }
+
   Future<void> _open(BuildContext context, List<Place> places) async {
     final points = [for (final p in places) '${p.lat},${p.lng}'];
     final url = Uri.https('www.google.com', '/maps/dir/', {
@@ -30,12 +51,13 @@ class ScheduleRouteButton extends StatelessWidget {
       if (points.length > 2)
         'waypoints': points.sublist(1, points.length - 1).join('|'),
     });
-    if (await launchUrl(url, mode: LaunchMode.externalNonBrowserApplication)) {
-      return;
+    var opened = false;
+    try {
+      opened = await _launch(url, places.length);
+    } on PlatformException {
+      // Android throws where nothing can take an address.
     }
-    if (places.length <= _browserLimit) {
-      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
-    }
+    if (opened) return;
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
