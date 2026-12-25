@@ -1,3 +1,4 @@
+import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/money_minor.dart';
@@ -29,8 +30,9 @@ String? shoppingMinor(String raw, int exponent) {
   if (text.isEmpty) return null;
   if (text.length > 24 || text.startsWith('-')) throw const FormatException();
   final minor = MoneyMinor.parse(text, exponent: exponent);
-  if (minor > BigInt.parse('9223372036854775807'))
+  if (minor > BigInt.parse('9223372036854775807')) {
     throw const FormatException();
+  }
   return minor.toString();
 }
 
@@ -203,7 +205,7 @@ class ShoppingPurchaseRepository {
       'target_price': target,
       'currency': currency,
       'memo': memo,
-      'image_url': image,
+      'image_url': storedPicture(image),
     };
     final table = _client.from('shopping_items');
     final query =

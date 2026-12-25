@@ -46,6 +46,7 @@ Future<void> _startPreview() async {
     initializers: BootstrapInitializers(
       initializeSupabase: ({required url, required publishableKey}) async {
         await Supabase.initialize(url: url, publishableKey: publishableKey);
+        keepPicturesForSessions(Supabase.instance.client);
       },
       initializeFirebase: _skipProvider,
       initializePushNotifications: _skipProvider,

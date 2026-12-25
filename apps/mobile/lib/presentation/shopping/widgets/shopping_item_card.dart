@@ -86,7 +86,7 @@ class ShoppingItemCard extends StatelessWidget {
     final rawImageUrl = item.imageUrl;
     final imageUrl =
         rawImageUrl != null && rawImageUrl.isNotEmpty
-            ? toPublicStorageUrl(rawImageUrl)
+            ? pictureRef(rawImageUrl)
             : null;
 
     return RepaintBoundary(

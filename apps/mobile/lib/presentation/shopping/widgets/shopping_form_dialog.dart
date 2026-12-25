@@ -146,7 +146,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     final colors = AppColors.of(context);
     final imageUrl =
         widget.item?.imageUrl != null && widget.item!.imageUrl!.isNotEmpty
-            ? toPublicStorageUrl(widget.item!.imageUrl)
+            ? pictureRef(widget.item!.imageUrl)
             : null;
 
     if (_selectedImage != null) {
@@ -481,11 +481,12 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                                     _priceController.text,
                                     digits,
                                   );
-                                  if (minor != null)
+                                  if (minor != null) {
                                     targetPrice = MoneyMinor.format(
                                       BigInt.parse(minor),
                                       exponent: digits,
                                     );
+                                  }
                                 } on FormatException {
                                   setState(
                                     () =>

@@ -57,10 +57,7 @@ class TripCoverImage extends ConsumerWidget {
     final path = tripObjectPath(imageUrl);
     if (path == null) {
       return AppNetworkImage(
-        imageUrl:
-            imageUrl.startsWith('/api')
-                ? imageUrl
-                : toPublicStorageUrl(imageUrl),
+        imageUrl: imageUrl.startsWith('/api') ? imageUrl : pictureRef(imageUrl),
         width: width,
         height: height,
         fit: fit,

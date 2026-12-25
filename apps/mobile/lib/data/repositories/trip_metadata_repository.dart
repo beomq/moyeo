@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/util/photo_pipeline.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -96,7 +97,10 @@ class TripMetadataRepository {
   Future<String> _uploadCover(String tripId, File file) async {
     final storagePath =
         'trips/$tripId/cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
-    await _client.storage.from('trip-assets').upload(storagePath, file);
+    await PhotoPipeline.uploadWithoutPlace(
+      file,
+      (clean) => _client.storage.from('trip-assets').upload(storagePath, clean),
+    );
     return storagePath;
   }
 

@@ -41,7 +41,7 @@ void main() {
     expect(validTripCover('other', key.path), isFalse);
     expect(validTripCover('t', 'trips/t/covers/../receipts/x'), isFalse);
     expect(
-      toPublicStorageUrl('https://example.invalid/image'),
+      pictureRef('https://example.invalid/image'),
       'https://example.invalid/image',
     );
   });

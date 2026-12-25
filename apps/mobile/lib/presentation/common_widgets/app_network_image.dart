@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:moyeo/core/util/place_photo_reference.dart';
+import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:moyeo/data/providers/place_photo_provider.dart';
 
 /// 공통 네트워크 이미지 위젯.
@@ -61,10 +62,22 @@ class AppNetworkImage extends ConsumerWidget {
     final view = PlatformDispatcher.instance.views.firstOrNull;
     final dpr = view?.devicePixelRatio ?? 1.0;
     final cacheSize = (radius * 2 * dpr).ceil();
+    return providerFor(imageUrl, maxWidth: cacheSize, maxHeight: cacheSize);
+  }
+
+  /// A picture of our bucket is kept by its path; any other address as it is.
+  static CachedNetworkImageProvider providerFor(
+    String imageUrl, {
+    int? maxWidth,
+    int? maxHeight,
+  }) {
+    final path = tripPicturePath(imageUrl);
     return CachedNetworkImageProvider(
-      imageUrl,
-      maxWidth: cacheSize,
-      maxHeight: cacheSize,
+      path ?? imageUrl,
+      cacheKey: path == null ? null : TripPictures.cacheKey(path),
+      cacheManager: path == null ? null : TripPictures.shared?.cache,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
     );
   }
 
@@ -136,8 +149,11 @@ class AppNetworkImage extends ConsumerWidget {
       }
     }
 
+    final path = tripPicturePath(resolvedUrl);
     return CachedNetworkImage(
-      imageUrl: resolvedUrl,
+      imageUrl: path ?? resolvedUrl,
+      cacheKey: path == null ? null : TripPictures.cacheKey(path),
+      cacheManager: path == null ? null : TripPictures.shared?.cache,
       width: width,
       height: height,
       fit: fit,

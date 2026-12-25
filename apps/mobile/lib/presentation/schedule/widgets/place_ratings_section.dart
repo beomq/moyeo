@@ -221,7 +221,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                             avatarUrl.isNotEmpty
                                 ? avatarUrl
                                 : (member.avatarUrl ?? '');
-                        final finalAvatar = toPublicStorageUrl(
+                        final finalAvatar = pictureRef(
                           rawAvatar.isNotEmpty ? rawAvatar : null,
                         );
 

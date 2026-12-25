@@ -1,0 +1,235 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+const _bucket = 'trip-assets';
+final _fullAddress = RegExp(
+  r'/object/(?:sign|public|authenticated)/trip-assets/([^?#]+)',
+);
+final _barePath = RegExp(r'^(?:trips|avatars|shopping|covers)/');
+
+/// The path in our bucket that [value] names, whether it was stored as a path
+/// or, by older versions, as a full address. Null for a Google or local picture.
+String? tripPicturePath(String value) {
+  final text = value.trim();
+  if (_barePath.hasMatch(text)) return text.split(RegExp(r'[?#]')).first;
+  final match = _fullAddress.firstMatch(text);
+  if (match == null) return null;
+  try {
+    return Uri.decodeComponent(match[1]!);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// What may be written into the database: never a full address of ours.
+String? storedPicture(String? value) =>
+    value == null ? null : tripPicturePath(value) ?? value;
+
+/// Hour long links. Paths asked for while one screen builds go in one call.
+/// A link carries a token: it is never a cache key and never logged.
+class PictureLinks {
+  PictureLinks(this._sign, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  static const life = Duration(hours: 1);
+  static const _margin = Duration(minutes: 5);
+
+  final Future<Map<String, String>> Function(List<String> paths, Duration life)
+  _sign;
+  final DateTime Function() _now;
+  final _links = <String, ({String url, DateTime until})>{};
+  var _waiting = <String, Completer<String>>{};
+
+  Future<String> link(String path) {
+    final held = _links[path];
+    if (held != null && held.until.difference(_now()) > _margin) {
+      return Future.value(held.url);
+    }
+    if (_waiting.isEmpty) Timer(const Duration(milliseconds: 20), _flush);
+    return (_waiting[path] ??= Completer<String>()).future;
+  }
+
+  void forget(String path) => _links.remove(path);
+  void clear() => _links.clear();
+
+  Future<void> _flush() async {
+    final asked = _waiting;
+    _waiting = {};
+    final until = _now().add(life);
+    try {
+      final signed = await _sign(asked.keys.toList(), life);
+      for (final entry in asked.entries) {
+        final url = signed[entry.key];
+        if (url == null || url.isEmpty) {
+          entry.value.completeError(StateError('no link for a picture'));
+        } else {
+          _links[entry.key] = (url: url, until: until);
+          entry.value.complete(url);
+        }
+      }
+    } catch (_) {
+      for (final waiter in asked.values) {
+        if (!waiter.isCompleted) {
+          waiter.completeError(StateError('pictures could not be signed'));
+        }
+      }
+    }
+  }
+}
+
+/// Downloads a path through a fresh link. A refused link is replaced once.
+class SignedFileService extends FileService {
+  SignedFileService(this.links, {http.Client? client})
+    : _http = HttpFileService(httpClient: client) {
+    concurrentFetches = 30;
+  }
+
+  final PictureLinks links;
+  final HttpFileService _http;
+
+  @override
+  Future<FileServiceResponse> get(
+    String url, {
+    Map<String, String>? headers,
+  }) async {
+    var response = await _fetch(url, headers);
+    if (const {400, 401, 403}.contains(response.statusCode)) {
+      links.forget(url);
+      response = await _fetch(url, headers);
+    }
+    return _Kept(response);
+  }
+
+  Future<FileServiceResponse> _fetch(
+    String path,
+    Map<String, String>? headers,
+  ) async {
+    final link = await links.link(path);
+    try {
+      return await _http.get(link, headers: headers);
+    } on http.ClientException {
+      // The original names the link, and with it the token.
+      throw http.ClientException('a picture could not be downloaded');
+    }
+  }
+}
+
+/// A path never gets other bytes, so what was received stays good offline and
+/// is not asked for again when the link's own cache time runs out.
+class _Kept implements FileServiceResponse {
+  _Kept(this._inner);
+  final FileServiceResponse _inner;
+
+  @override
+  Stream<List<int>> get content => _inner.content;
+  @override
+  int? get contentLength => _inner.contentLength;
+  @override
+  String? get eTag => _inner.eTag;
+  @override
+  String get fileExtension => _inner.fileExtension;
+  @override
+  int get statusCode => _inner.statusCode;
+  @override
+  DateTime get validTill => DateTime.now().add(const Duration(days: 30));
+}
+
+/// Avatars ask for a resized copy, which only an image cache manager makes.
+class _PictureCache extends CacheManager with ImageCacheManager {
+  _PictureCache(super.config);
+}
+
+/// The pictures of our bucket on this device, kept by bucket and path.
+class TripPictures {
+  TripPictures({required this.links, required this.cache, required this.keys});
+
+  factory TripPictures.supabase(SupabaseClient Function() client) {
+    final links = PictureLinks((paths, life) async {
+      final signed = await client().storage
+          .from(_bucket)
+          .createSignedUrlsResult(paths, life.inSeconds);
+      return {
+        for (final s in signed.whereType<SignedUrlSuccess>())
+          s.path: s.signedUrl,
+      };
+    });
+    final config = Config(
+      'tripPictures',
+      fileService: SignedFileService(links),
+    );
+    return TripPictures(
+      links: links,
+      cache: _PictureCache(config),
+      keys: () async {
+        await config.repo.open();
+        return [for (final o in await config.repo.getAllObjects()) o.key];
+      },
+    );
+  }
+
+  /// Set when the app starts. Null where there is no device to keep files on.
+  static TripPictures? shared;
+
+  final PictureLinks links;
+  final BaseCacheManager cache;
+  final Future<List<String>> Function() keys;
+  String? _account;
+
+  static String cacheKey(String path) => '$_bucket/$path';
+
+  /// Call with every session change. What one account could see is not left on
+  /// the device for the next.
+  Future<void> accountIs(String? userId) async {
+    final before = _account;
+    _account = userId;
+    // Without a viewer nothing may stay, also at a start that finds no session.
+    if (userId != null && (before == null || before == userId)) return;
+    links.clear();
+    _forgetDecoded();
+    await cache.emptyCache();
+  }
+
+  /// Drops the pictures of every trip that is not among [tripIds].
+  Future<void> keepOnlyTrips(Set<String> tripIds) =>
+      _drop((trip) => !tripIds.contains(trip));
+
+  Future<void> dropTrip(String tripId) => _drop((trip) => trip == tripId);
+
+  /// For callers whose own work must not wait for, or fail with, the cache.
+  void dropTripLater(String tripId) => _later(dropTrip(tripId));
+  void keepOnlyTripsLater(Set<String> tripIds) =>
+      _later(keepOnlyTrips(tripIds));
+  void accountIsLater(String? userId) => _later(accountIs(userId));
+
+  void _later(Future<void> work) => unawaited(
+    work.catchError((Object error) {
+      debugPrint('Picture cache cleanup failed: ${error.runtimeType}');
+    }),
+  );
+
+  Future<void> _drop(bool Function(String tripId) gone) async {
+    var dropped = false;
+    for (final key in await keys()) {
+      final part = key.split('/');
+      if (part.length < 3 || (part[1] != 'trips' && part[1] != 'shopping')) {
+        continue;
+      }
+      if (!gone(part[2])) continue;
+      links.forget(part.sublist(1).join('/'));
+      await cache.removeFile(key);
+      dropped = true;
+    }
+    if (dropped) _forgetDecoded();
+  }
+
+  void _forgetDecoded() {
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+  }
+}

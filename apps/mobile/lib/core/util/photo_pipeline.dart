@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:exif/exif.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:moyeo/core/util/place_data.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -39,6 +40,48 @@ class PhotoUploadPlan {
 }
 
 class PhotoPipeline {
+  /// Hands [upload] a copy of [file] without the place it was taken, and
+  /// removes the copy afterwards, also when the upload fails.
+  static Future<T> uploadWithoutPlace<T>(
+    File file,
+    Future<T> Function(File clean) upload,
+  ) async {
+    final dir = await Directory.systemTemp.createTemp('upload');
+    try {
+      return await upload(await _copyWithoutPlace(file, dir));
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  }
+
+  /// A JPEG keeps its pixels; anything else is encoded again, which leaves
+  /// metadata behind.
+  static Future<File> _copyWithoutPlace(File file, Directory dir) async {
+    final name = file.uri.pathSegments.last;
+    final clean = File('${dir.path}/$name');
+    final jpeg = jpegWithoutPlace(await file.readAsBytes());
+    if (jpeg != null) return clean.writeAsBytes(jpeg);
+    final extension = name.split('.').last.toLowerCase();
+    final result = await FlutterImageCompress.compressAndGetFile(
+      file.path,
+      clean.path,
+      // No smaller than the source: only the metadata is to go.
+      minWidth: 100000,
+      minHeight: 100000,
+      quality: 95,
+      format: switch (extension) {
+        'png' => CompressFormat.png,
+        'webp' => CompressFormat.webp,
+        'heic' || 'heif' => CompressFormat.heic,
+        _ => CompressFormat.jpeg,
+      },
+    );
+    if (result == null) {
+      throw Exception('사진의 위치 정보를 지우지 못했습니다.');
+    }
+    return File(result.path);
+  }
+
   static const _uuid = Uuid();
 
   // 1. EXIF 데이터 읽기

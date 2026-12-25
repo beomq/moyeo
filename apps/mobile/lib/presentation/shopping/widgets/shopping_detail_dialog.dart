@@ -62,7 +62,7 @@ class ShoppingDetailDialog extends StatelessWidget {
     final dialogInset = metrics.isCompact ? AppSpacing.s12 : AppSpacing.s24;
     final imageUrl =
         item.imageUrl != null && item.imageUrl!.isNotEmpty
-            ? toPublicStorageUrl(item.imageUrl)
+            ? pictureRef(item.imageUrl)
             : null;
 
     return Dialog(
