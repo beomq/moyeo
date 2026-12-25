@@ -39,7 +39,7 @@ describe("Todo 7 storage policy catalog exactness", () => {
 			{ name: "avatar_storage_delete", command: "DELETE", roles: ["public"] },
 			{ name: "avatar_storage_update", command: "UPDATE", roles: ["public"] },
 			{ name: "avatar_storage_write", command: "INSERT", roles: ["public"] },
-			{ name: "trip_storage_cover_read", command: "SELECT", roles: ["public"] },
+			{ name: "trip_storage_cover_read", command: "SELECT", roles: ["authenticated"] },
 			{
 				name: "trip_storage_shopping_delete",
 				command: "DELETE",
