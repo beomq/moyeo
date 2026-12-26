@@ -51,25 +51,31 @@ String cleanScheduleMemo(String memo) {
   return result.trim();
 }
 
-List<DateTime> getTripDays(String startDate, String endDate) {
-  try {
-    final start = DateTime.parse(startDate);
-    final end = DateTime.parse(endDate);
-    final days = <DateTime>[];
+List<DateTime> getTripDays(
+  String startDate,
+  String endDate, {
+  int? limit = 366,
+}) {
+  // 기기에서 자정이 없거나 하루가 24시간이 아닌 날에도 여행 날짜를 그대로 센다.
+  DateTime? calendarDay(String value) =>
+      value.length < 10
+          ? null
+          : DateTime.tryParse('${value.substring(0, 10)}T00:00:00Z');
 
-    for (
-      var cursor = start;
-      !cursor.isAfter(end);
-      cursor = cursor.add(const Duration(days: 1))
-    ) {
-      days.add(cursor);
-      if (days.length >= 366) break;
-    }
+  final start = calendarDay(startDate);
+  final end = calendarDay(endDate);
+  if (start == null || end == null) return const [];
 
-    return days.isEmpty ? [start] : days;
-  } catch (_) {
-    return const [];
+  final days = <DateTime>[];
+  for (
+    var cursor = start;
+    !cursor.isAfter(end);
+    cursor = cursor.add(const Duration(days: 1))
+  ) {
+    days.add(cursor);
+    if (limit != null && days.length >= limit) break;
   }
+  return days.isEmpty ? [start] : days;
 }
 
 String dateKey(DateTime date) {
