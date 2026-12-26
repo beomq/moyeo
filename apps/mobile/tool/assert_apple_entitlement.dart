@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:yaml/yaml.dart';
+
 const _defaultEntitlements = 'ios/Runner/Runner.entitlements';
-const _defaultReleaseEntitlements =
-    'ios/Runner/RunnerRelease.entitlements';
+const _defaultReleaseEntitlements = 'ios/Runner/RunnerRelease.entitlements';
 const _defaultProject = 'ios/Runner.xcodeproj/project.pbxproj';
-const _defaultPodLock = 'ios/Podfile.lock';
+const _defaultPubLock = 'pubspec.lock';
+const _defaultManifest =
+    'ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift';
 const _appleEntitlement = 'com.apple.developer.applesignin';
 const _appleCapability = 'com.apple.SignInWithApple';
 
@@ -21,12 +24,17 @@ void main(List<String> arguments) {
       'missing_release_entitlements',
     );
     final project = _readRegularFile(invocation.project, 'missing_project');
-    final podLock = _readRegularFile(invocation.podLock, 'missing_pod_lock');
+    final pubLock = _readRegularFile(invocation.pubLock, 'missing_pub_lock');
+    final manifest = invocation.manifest;
 
     _assertEntitlements(entitlements);
     _assertEntitlements(releaseEntitlements);
     _assertProject(project);
-    _assertPodLock(podLock);
+    _assertPackageManager(_readRegularFile('pubspec.yaml', 'missing_pubspec'));
+    _assertApplePackage(pubLock);
+    if (manifest != null) {
+      _assertLinkedProduct(_readRegularFile(manifest, 'missing_manifest'));
+    }
 
     stdout.writeln(
       jsonEncode(<String, Object?>{
@@ -34,7 +42,8 @@ void main(List<String> arguments) {
         'apple_sign_in_entitlement': <String>['Default'],
         'system_capability': 'enabled',
         'configurations': const <String>['Debug', 'Profile', 'Release'],
-        'pod': 'sign_in_with_apple',
+        'linked_product':
+            manifest == null ? 'not_checked' : 'sign_in_with_apple',
       }),
     );
   } on _AssertionFailure catch (error) {
@@ -87,6 +96,13 @@ void _assertEntitlements(String xml) {
 }
 
 void _assertProject(String project) {
+  _require(
+    RegExp(
+      r'^\s*[A-F0-9]+ /\* FlutterGeneratedPluginSwiftPackage in Frameworks \*/,$',
+      multiLine: true,
+    ).hasMatch(project),
+    'swift_package_not_linked',
+  );
   final capabilityPattern = RegExp(
     '${RegExp.escape(_appleCapability)}\\s*=\\s*\\{'
     r'\s*enabled\s*=\s*1;\s*\};',
@@ -157,30 +173,59 @@ List<_ConfigurationBlock> _configurationBlocks(String project) {
   return blocks;
 }
 
-void _assertPodLock(String podLock) {
+// Flutter generates the native dependency graph only on a Mac. Also check
+// the checked-in opt-in on hosts where that graph cannot be generated.
+void _assertPackageManager(String pubspec) {
+  try {
+    final settings = loadYaml(pubspec);
+    _require(switch (settings) {
+      {'flutter': {'config': {'enable-swift-package-manager': true}}} => true,
+      _ => false,
+    }, 'swift_package_manager_disabled');
+  } on YamlException {
+    throw const _AssertionFailure('invalid_pubspec');
+  }
+}
+
+// Apple is a local path dependency in Flutter's generated Swift package,
+// not a remote pin in Package.resolved. Pub owns its source and checksum.
+void _assertApplePackage(String pubLock) {
+  try {
+    final lock = loadYaml(pubLock);
+    _require(switch (lock) {
+      {
+        'packages': {
+          'sign_in_with_apple': {
+            'dependency': 'direct main',
+            'source': 'hosted',
+            'description': {
+              'name': 'sign_in_with_apple',
+              'url': 'https://pub.dev',
+              'sha256': final String checksum,
+            },
+          },
+        },
+      } =>
+        RegExp(r'^[0-9a-f]{64}$').hasMatch(checksum),
+      _ => false,
+    }, 'apple_package_lock');
+  } on YamlException {
+    throw const _AssertionFailure('apple_package_lock');
+  }
+}
+
+void _assertLinkedProduct(String manifest) {
+  final entries = const LineSplitter()
+      .convert(manifest)
+      .map((line) => line.trim().replaceFirst(RegExp(r',$'), ''));
   _require(
-    RegExp(
-          r'^  - sign_in_with_apple \(0\.0\.1\):$',
-          multiLine: true,
-        ).allMatches(podLock).length ==
-        1,
-    'apple_pod_missing',
-  );
-  _require(
-    RegExp(
-          r'^  - sign_in_with_apple \(from `\.symlinks/plugins/sign_in_with_apple/ios`\)$',
-          multiLine: true,
-        ).allMatches(podLock).length ==
-        1,
-    'apple_pod_dependency',
-  );
-  _require(
-    RegExp(
-          r'^  sign_in_with_apple: [a-f0-9]{40}$',
-          multiLine: true,
-        ).allMatches(podLock).length ==
-        1,
-    'apple_pod_checksum',
+    entries.contains(
+          '.package(name: "sign_in_with_apple", path: "../.packages/sign_in_with_apple")',
+        ) &&
+        entries.contains(
+          '.product(name: "sign-in-with-apple", package: "sign_in_with_apple")',
+        ),
+    'apple_swift_dependency',
   );
 }
 
@@ -211,7 +256,8 @@ final class _Invocation {
     required this.entitlements,
     required this.releaseEntitlements,
     required this.project,
-    required this.podLock,
+    required this.pubLock,
+    required this.manifest,
   });
 
   static _Invocation parse(List<String> arguments) {
@@ -223,7 +269,8 @@ final class _Invocation {
             '--entitlements',
             '--release-entitlements',
             '--project',
-            '--pod-lock',
+            '--pub-lock',
+            '--manifest',
           }.contains(option) ||
           values.containsKey(option) ||
           arguments[index + 1].isEmpty) {
@@ -236,14 +283,17 @@ final class _Invocation {
       releaseEntitlements:
           values['--release-entitlements'] ?? _defaultReleaseEntitlements,
       project: values['--project'] ?? _defaultProject,
-      podLock: values['--pod-lock'] ?? _defaultPodLock,
+      pubLock: values['--pub-lock'] ?? _defaultPubLock,
+      manifest:
+          values['--manifest'] ?? (Platform.isMacOS ? _defaultManifest : null),
     );
   }
 
   final String entitlements;
   final String releaseEntitlements;
   final String project;
-  final String podLock;
+  final String pubLock;
+  final String? manifest;
 }
 
 final class _AssertionFailure implements Exception {

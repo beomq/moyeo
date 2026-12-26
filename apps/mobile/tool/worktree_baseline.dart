@@ -408,7 +408,7 @@ class _Verifier {
 
   static List<String> _withoutPinnedLines(List<String> lines) {
     const pins = <String>{
-      '  sign_in_with_apple: 7.0.1',
+      '  sign_in_with_apple: 8.0.0',
       '  crypto: 3.0.7',
       '  fake_async: 1.3.3',
     };
@@ -1030,7 +1030,6 @@ Map<String, Map<String, Object?>> _walk(Directory root) {
     '.dart_tool',
     'build',
     '.fvm',
-    'Pods',
     '.omo',
     '.codegraph',
     '.worktrees',
@@ -1089,7 +1088,10 @@ bool _recordMatches(Map<String, Object?> left, Map<String, Object?> right) {
 bool _isParentOfAllowed(String path, Set<String> allowed) =>
     allowed.any((entry) => entry.startsWith('$path/'));
 
-bool _isTodoOneResolverLock(String path) => path == 'ios/Podfile.lock';
+bool _isTodoOneResolverLock(String path) => const {
+  'ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+  'ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+}.contains(path);
 
 bool _isEphemeralPath(String path) {
   const exact = <String>{
@@ -1105,7 +1107,6 @@ bool _isEphemeralPath(String path) {
     '.omo/',
     'apps/mobile/.omo/',
     '.worktrees/',
-    'ios/.symlinks/',
     'ios/Flutter/ephemeral/',
   ];
   return path == '.codegraph' ||

@@ -55,26 +55,26 @@ dependencies:
   http: ^1.2.2
   image_picker: ^1.1.2
   path: ^1.9.0
-  flutter_image_compress: ^2.3.0
+  flutter_image_compress: ^2.5.1
 
   # Map
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
-  timezone: 0.9.4
-  share_plus: 10.0.0
+  timezone: 0.10.1
+  share_plus: 10.1.4
 
   # Push Notification & Kakao Login
-  kakao_flutter_sdk_user: ^1.9.0
-  firebase_core: ^2.32.0
-  firebase_messaging: ^14.9.4
-  flutter_local_notifications: ^17.2.2
+  kakao_flutter_sdk_user: ^1.10.0
+  firebase_core: ^4.15.2
+  firebase_messaging: ^16.7.1
+  flutter_local_notifications: ^19.5.0
   get_it: ^7.6.0
   exif: ^3.3.0
   path_provider: ^2.1.3
   uuid: ^4.4.0
   url_launcher: ^6.3.0
   flutter_web_auth_2: 5.1.0
-  sign_in_with_apple: 7.0.1
+  sign_in_with_apple: 8.0.0
   crypto: 3.0.7
 
 dev_dependencies:
@@ -82,6 +82,7 @@ dev_dependencies:
     sdk: flutter
   fake_async: 1.3.3
   url_launcher_platform_interface: 2.3.2
+  yaml: ^3.1.3
   flutter_lints: ^5.0.0
   build_runner: any
   freezed: any
@@ -92,6 +93,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  config:
+    enable-swift-package-manager: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

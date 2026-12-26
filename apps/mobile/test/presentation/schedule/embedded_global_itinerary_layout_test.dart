@@ -23,6 +23,15 @@ import '../../support/golden_fonts.dart';
 void main() {
   setUpAll(loadGoldenFonts);
 
+  testWidgets('선택한 날짜별 보기의 라이트 모드 글자색을 유지한다', (tester) async {
+    await _pumpDaySchedule(tester, const Size(320, 568), ThemeMode.light);
+
+    final label = tester.widget<RichText>(
+      find.descendant(of: find.text('날짜별 보기'), matching: find.byType(RichText)),
+    );
+    expect(label.text.style?.color, const Color(0xFF1A1A2C));
+  });
+
   testWidgets(
     'embedded itinerary uses one header, one compact filter bar, and scrolls',
     (tester) async {
