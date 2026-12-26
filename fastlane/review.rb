@@ -183,7 +183,8 @@ module Review
 
     def collect(page)
       list = @app.get_ready_review_submission(platform: IOS, includes: 'items')
-      return list if list && page.app_version_state == COLLECTED && list.includes_app_store_version?
+      # 이 버전 하나만 담겨 있을 때만 이어서 보낸다. 적다 만 앱 내 구입이 함께 나가지 않게 한다.
+      return list if list && page.app_version_state == COLLECTED && (list.items || []).length == 1 && list.includes_app_store_version?
       Review.stop!('보내지 않은 심사 목록에 다른 것이 담겨 있어요. App Store Connect에서 비워 주세요') if list && !(list.items || []).empty?
       list ||= @app.create_review_submission(platform: IOS)
       list.add_app_store_version_to_review_items(app_store_version_id: page.id)

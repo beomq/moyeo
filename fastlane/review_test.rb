@@ -216,6 +216,13 @@ class ReviewTest < Minitest::Test
     assert_empty @said
   end
 
+  def test_what_lies_beside_the_version_in_an_unsent_list_does_not_go_along
+    @apple.versions << @apple.page('v2', '1.0.6', 'READY_FOR_REVIEW', build: @apple.builds_there.first, release_type: 'MANUAL')
+    @apple.list = FakeApple::List.new(@apple, [:item, :purchase], false)
+    assert_match(/다른 것이 담겨/, stopped { apple })
+    changed_nothing
+  end
+
   def test_a_list_with_something_unknown_in_it_is_not_sent
     @apple.list = FakeApple::List.new(@apple, [:item], true)
     assert_match(/다른 것이 담겨/, stopped { apple })
