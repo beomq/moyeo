@@ -30,9 +30,14 @@ iOS 인증서와 프로필은 보관하지 않는다. `scripts/ci/build_ipa.sh`�
 
 ## 로컬에서 IPA 만들기
 
-위 표의 공개용 설정 세 개와 `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`(`.p8` 파일 경로)를 환경 변수로 넣고 `apps/mobile`에서 실행한다. CocoaPods가 필요하다.
+위 표의 공개용 설정 세 개와 `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`(`.p8` 파일 경로)를 환경 변수로 넣고 `apps/mobile`에서 실행한다.
+
+iOS 의존성은 Xcode의 Swift Package Manager가 설치한다. 처음 받거나 Flutter 버전이 바뀌면 `.fvmrc`에 맞게 `fvm install`을 실행한 뒤 다음 순서로 준비한다. 이전 SDK의 빌드 산출물이 남아 있으면 `fvm flutter clean`을 먼저 실행한다.
 
 ```bash
+fvm flutter pub get --enforce-lockfile
 scripts/ci/write_client_config.sh
 scripts/ci/build_ipa.sh build/ios/ipa/moyeo.ipa
 ```
+
+Xcode에서 직접 빌드할 때도 먼저 위의 패키지와 설정을 준비하고 `ios/Runner.xcworkspace`를 연다. 플러그인 버전을 바꿀 때는 `pubspec.lock`과 두 Xcode 공유 경로의 `Package.resolved` 변경을 함께 검토한다.
