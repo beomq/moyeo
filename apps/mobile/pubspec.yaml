@@ -55,18 +55,18 @@ dependencies:
   http: ^1.2.2
   image_picker: ^1.1.2
   path: ^1.9.0
-  flutter_image_compress: ^2.3.0
+  flutter_image_compress: ^2.5.1
 
   # Map
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
   timezone: 0.9.4
-  share_plus: 10.0.0
+  share_plus: 10.1.4
 
   # Push Notification & Kakao Login
-  kakao_flutter_sdk_user: ^1.9.0
-  firebase_core: ^2.32.0
-  firebase_messaging: ^14.9.4
+  kakao_flutter_sdk_user: ^1.10.0
+  firebase_core: ^4.15.2
+  firebase_messaging: ^16.7.1
   flutter_local_notifications: ^17.2.2
   get_it: ^7.6.0
   exif: ^3.3.0
