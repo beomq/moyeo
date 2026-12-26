@@ -25,6 +25,19 @@ void main() {
   });
   tearDown(() => root.delete(recursive: true));
 
+  JsonCacheInfoRepository recordsFor(String name) {
+    final records = JsonCacheInfoRepository(databaseName: name);
+    addTearDown(() async {
+      // Restarts and trip lookups can open the same repository more than once.
+      // Only the last close cancels the timer and awaits the JSON write.
+      await records.openCompleter?.future;
+      while (records.openConnections > 0) {
+        await records.close();
+      }
+    });
+    return records;
+  }
+
   int files() {
     final folder = Directory('${root.path}/tripPictures');
     return folder.existsSync()
@@ -45,7 +58,7 @@ void main() {
     run++;
     return TripPictures.over(
       held,
-      records: JsonCacheInfoRepository(databaseName: 'records$run'),
+      records: recordsFor('records$run'),
       client: MockClient((request) async {
         await download;
         return http.Response.bytes(Uint8List(64), 200);
@@ -157,7 +170,7 @@ void main() {
   test('a download that breaks off leaves no half file', () async {
     final held = TripPictures.over(
       links(),
-      records: JsonCacheInfoRepository(databaseName: 'broken'),
+      records: recordsFor('broken'),
       client: MockClient.streaming((request, body) async {
         Stream<List<int>> half() async* {
           yield Uint8List(16);
@@ -176,7 +189,7 @@ void main() {
   });
 
   test('a picture read from disk is also dropped by a later removal', () async {
-    final records = JsonCacheInfoRepository(databaseName: 'restart');
+    final records = recordsFor('restart');
     final first = TripPictures.over(
       links(),
       records: records,
@@ -261,7 +274,7 @@ void main() {
     ('nobody signed in', null, 0),
   ]) {
     test('a start after a broken switch, as $name', () async {
-      final records = JsonCacheInfoRepository(databaseName: 'left-$name');
+      final records = recordsFor('left-$name');
       TripPictures start() => TripPictures.over(
         links(),
         records: records,
@@ -311,9 +324,7 @@ void main() {
   ]) {
     for (final next in ['b', null]) {
       test('a mark that $name empties the folder for $next', () async {
-        final records = JsonCacheInfoRepository(
-          databaseName: 'mark-${mark.length}-$next',
-        );
+        final records = recordsFor('mark-${mark.length}-$next');
         TripPictures start() => TripPictures.over(
           links(),
           records: records,
