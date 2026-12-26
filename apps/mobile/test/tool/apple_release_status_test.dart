@@ -63,14 +63,6 @@ void main() {
         _output(source),
         contains('"apple_sign_in_entitlement":["Default"]'),
       );
-      expect(
-        _output(source),
-        contains(
-          Platform.isMacOS
-              ? '"linked_product":"sign_in_with_apple"'
-              : '"linked_product":"not_checked"',
-        ),
-      );
 
       final status = await _runStatus(temporary);
       expect(status.exitCode, 0, reason: _output(status));

@@ -30,6 +30,15 @@ void main() {
         },
       });
     });
+
+    test('Flutter links Sign in with Apple into the iOS app', () async {
+      final result = await Process.run('fvm', [
+        'dart',
+        'tool/assert_apple_entitlement.dart',
+      ]);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(result.stdout, contains('"linked_product":"sign_in_with_apple"'));
+    });
   }
 
   test('iOS allows querying the KakaoTalk authentication scheme', () {
