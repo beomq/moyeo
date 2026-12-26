@@ -46,7 +46,11 @@ Future<kakao.OAuthToken> _loginWithKakaoAccount() =>
 bool _isKakaoCancellation(Object error) =>
     (error is PlatformException && error.code == 'CANCELED') ||
     (error is kakao.KakaoClientException &&
-        error.reason == kakao.ClientErrorCause.cancelled);
+        error.reason == kakao.ClientErrorCause.cancelled) ||
+    // access_denied also covers age restrictions, not just consent cancellation.
+    (error is kakao.KakaoAuthException &&
+        error.error == kakao.AuthErrorCause.accessDenied &&
+        error.errorDescription == 'User denied access');
 
 class KakaoSdkLogin {
   KakaoSdkLogin({

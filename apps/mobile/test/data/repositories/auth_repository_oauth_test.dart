@@ -330,6 +330,27 @@ void main() {
   });
 
   group('Kakao SDK route', () {
+    test('연령 제한과 사유가 없는 거절은 사용자 취소가 아니다', () async {
+      for (final description in ['Not allowed under age 14', null]) {
+        final denied = AuthRepository(
+          client: client,
+          kakaoLogin:
+              () async =>
+                  throw kakao.KakaoAuthException(
+                    kakao.AuthErrorCause.accessDenied,
+                    description,
+                  ),
+        );
+
+        final result = await denied.signInWithKakao();
+
+        result.when(
+          success: (_) => fail('거절 사유: $description'),
+          failure: (error) => expect(error, isA<Exception>()),
+        );
+      }
+    });
+
     for (final installed in [true, false]) {
       test(
         'native cancellation exits quietly (Talk installed: $installed)',

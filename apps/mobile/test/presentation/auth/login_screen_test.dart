@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -18,6 +19,56 @@ import 'package:moyeo/presentation/common_widgets/app_logo.dart';
 
 void main() {
   group('retained Google/Kakao login characterization', () {
+    for (final installed in [true, false]) {
+      testWidgets('동의 취소 뒤 오류 없이 다시 시도한다 (카카오톡 설치: $installed)', (
+        tester,
+      ) async {
+        var talks = 0;
+        var accounts = 0;
+        final cancellation = kakao.KakaoAuthException.fromJson({
+          'error': 'access_denied',
+          'error_description': 'User denied access',
+        });
+        final sdk = KakaoSdkLogin(
+          isTalkInstalled: () async => installed,
+          loginWithTalk: () async {
+            talks++;
+            throw cancellation;
+          },
+          loginWithAccount: () async {
+            accounts++;
+            throw cancellation;
+          },
+        );
+        final client =
+            (await tester.runAsync(
+              () async => SupabaseClient(
+                'https://fixture.invalid',
+                'fixture',
+                authOptions: const AuthClientOptions(autoRefreshToken: false),
+              ),
+            ))!;
+        addTearDown(client.dispose);
+        final registrar = _RecordingPostLoginRegistrar();
+        await _pumpLogin(
+          tester,
+          AuthRepository(client: client, kakaoLogin: sdk.call),
+          registrar: registrar,
+        );
+
+        final button = _buttonOfType(ButtonType.kakao);
+        for (var attempt = 1; attempt <= 2; attempt++) {
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          expect(talks, installed ? attempt : 0);
+          expect(accounts, installed ? 0 : attempt);
+          expect(find.byType(SnackBar), findsNothing);
+          expect(tester.widget<CustomButton>(button).enabled, isTrue);
+          expect(registrar.calls, 0);
+        }
+      });
+    }
+
     testWidgets('Kakao cancellation clears loading without registering push', (
       tester,
     ) async {
