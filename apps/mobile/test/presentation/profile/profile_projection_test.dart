@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
@@ -33,7 +34,7 @@ class _Harness {
   Future<Json> Function(http.Request)? profileRequest;
   late final ProviderContainer container;
 
-  _Harness() {
+  _Harness({double usdRate = 0.001}) {
     final client = SupabaseClient('http://test.invalid', 'test-key',
       accessToken: () async => 'test-token',
       httpClient: MockClient((request) async {
@@ -64,7 +65,7 @@ class _Harness {
       myPageStatsProvider.overrideWith(() => MyPageStatsNotifier(
         httpClient: MockClient((request) async {
           fx++;
-          return http.Response('{"rates":{"USD":0.001}}', 200);
+          return http.Response('{"rates":{"USD":$usdRate}}', 200);
         }),
       )),
     ]);
@@ -81,6 +82,27 @@ class _Harness {
 }
 
 void main() {
+  test('한 여행의 같은 식비에 34센트와 예전 배분액 0.005달러가 섞여도 500원이다', () async {
+    final h = _Harness(usdRate: 0.00069);
+    h.page = (_) async => _page([
+      {
+        ...row(1),
+        'base_currency': 'USD',
+        'exponent': 2,
+        'spending': [
+          {'title': '식사', 'amount_minor': '34', 'legacy_amount': '0.005'},
+        ],
+      },
+    ]);
+
+    final stats = await h.load();
+
+    expect(stats.errorMessage, isNull);
+    expect(CurrencyUtil.formatAmount(stats.totalSpending, 'KRW'), '₩500');
+    expect(stats.totalSpending, 500);
+    expect(stats.categorySpending['식비'], 500);
+  });
+
   test('same-names: two pages, 51 distinct trips, one FX call, exact categories', () async {
     final h = _Harness();
     h.page = (cursor) async => cursor == null
