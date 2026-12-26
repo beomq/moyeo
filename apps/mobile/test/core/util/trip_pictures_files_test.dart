@@ -28,7 +28,11 @@ void main() {
   int files() {
     final folder = Directory('${root.path}/tripPictures');
     return folder.existsSync()
-        ? folder.listSync(recursive: true).whereType<File>().length
+        ? folder
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => !file.path.endsWith('.owner'))
+            .length
         : 0;
   }
 
@@ -226,6 +230,7 @@ void main() {
       links: held,
       cache: _Slow(emptying.future),
       keys: () async => [],
+      owner: PictureOwner.memory('a'),
     );
     await subject.accountIs('a');
     final removal = subject.accountIs(null);
@@ -246,6 +251,57 @@ void main() {
     await removal;
     await next;
     expect(fetched, 1);
+  });
+
+  // A switch from a to b that the app did not live to finish: a's files are
+  // there and the folder still says a.
+  for (final (name, next, kept) in [
+    ('another account', 'b', 0),
+    ('the same account', 'a', 2),
+    ('nobody signed in', null, 0),
+  ]) {
+    test('a start after a broken switch, as $name', () async {
+      final records = JsonCacheInfoRepository(databaseName: 'left-$name');
+      TripPictures start() => TripPictures.over(
+        links(),
+        records: records,
+        client: MockClient(
+          (r) async => http.Response.bytes(Uint8List(64), 200),
+        ),
+      );
+      final before = start();
+      await before.accountIs('a');
+      await receive(before, 'trips/t/photos/a.jpg');
+      await receive(before, 'avatars/a/d.jpg');
+      await pumpEventQueue();
+      expect(files(), 2);
+
+      await start().accountIs(next);
+
+      expect(files(), kept);
+    });
+  }
+
+  test('the cache of the version before is emptied once', () async {
+    final folder = Directory('${root.path}/libCachedImageData');
+    int left() =>
+        folder.existsSync()
+            ? folder.listSync(recursive: true).whereType<File>().length
+            : 0;
+    Future<void> leftBehind() async {
+      for (final name in ['a.jpg', 'b.jpg']) {
+        await File('${folder.path}/$name').create(recursive: true);
+      }
+    }
+
+    await leftBehind();
+    await pictures(links()).accountIs('a');
+    expect(left(), 0);
+
+    // Later starts leave what the app keeps there for outside addresses.
+    await leftBehind();
+    await pictures(links()).accountIs('a');
+    expect(left(), 2);
   });
 }
 

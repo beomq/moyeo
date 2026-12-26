@@ -309,6 +309,27 @@ class _PictureCache extends CacheManager with ImageCacheManager {
   _PictureCache(super.config);
 }
 
+/// Whose pictures are on the device: a user id, '' once they were emptied for
+/// nobody, null when nothing says.
+class PictureOwner {
+  PictureOwner(this.read, this.write);
+
+  factory PictureOwner.memory([String? held]) =>
+      PictureOwner(() async => held, (owner) async => held = owner);
+
+  /// Written beside the pictures, so it goes wherever they go.
+  factory PictureOwner.inFolder(FileSystem folder) {
+    mark() => folder.createFile('.owner');
+    return PictureOwner(() async {
+      final file = await mark();
+      return await file.exists() ? file.readAsString() : null;
+    }, (owner) async => (await mark()).writeAsString(owner));
+  }
+
+  final Future<String?> Function() read;
+  final Future<void> Function(String owner) write;
+}
+
 /// The pictures of our bucket on this device, kept by bucket and path.
 class TripPictures {
   TripPictures({
@@ -316,7 +337,9 @@ class TripPictures {
     required this.cache,
     required this.keys,
     this.sweep,
-  });
+    this.dropOld,
+    PictureOwner? owner,
+  }) : owner = owner ?? PictureOwner.memory();
 
   factory TripPictures.supabase(SupabaseClient Function() client) {
     final links = PictureLinks((paths, life) async {
@@ -354,6 +377,14 @@ class TripPictures {
     return TripPictures(
       links: links,
       cache: _PictureCache(config),
+      owner: PictureOwner.inFolder(folder),
+      // Versions up to 1.0.5 kept the pictures in the library's own cache,
+      // whose removal leaves the files: the folder goes as a whole.
+      dropOld: () async {
+        final old = IOFileSystem(DefaultCacheManager.key);
+        final directory = (await old.createFile('.sweep')).parent;
+        if (await directory.exists()) await directory.delete(recursive: true);
+      },
       sweep: () async {
         // Files no record names: a half written one, or one an older build left.
         final directory = (await folder.createFile('.sweep')).parent;
@@ -376,22 +407,39 @@ class TripPictures {
   final BaseCacheManager cache;
   final Future<List<String>> Function() keys;
   final Future<void> Function()? sweep;
+  final Future<void> Function()? dropOld;
+  final PictureOwner owner;
   String? _account;
 
   static String cacheKey(String path) => '$_bucket/$path';
 
   /// Call with every session change. What one account could see is not left on
   /// the device for the next.
-  Future<void> accountIs(String? userId) async {
+  Future<void> accountIs(String? userId) {
     final before = _account;
     _account = userId;
-    // Without a viewer nothing may stay, also at a start that finds no session.
-    if (userId != null && (before == null || before == userId)) return;
+    if (userId != null && before == userId) return Future.value();
     links.clear();
     _forgetDecoded();
-    final removal = cache.emptyCache().then((_) => sweep?.call());
-    links.removing(removal);
-    await removal;
+    // Downloads wait, and one change of hands ends before the next begins.
+    final change = links.settled.then((_) => _handOver(userId));
+    links.removing(change);
+    return change;
+  }
+
+  /// The new owner is written only after the folder was emptied for it, so a
+  /// start after the app quit half way empties again.
+  Future<void> _handOver(String? userId) async {
+    final held = await owner.read();
+    // The same account after a restart keeps its pictures.
+    if (userId != null && held == userId) return;
+    // Without a viewer nothing may stay, also at a start that finds no session.
+    if (userId == null || held != '') {
+      await cache.emptyCache();
+      await sweep?.call();
+    }
+    if (held == null) await dropOld?.call();
+    await owner.write(userId ?? '');
   }
 
   /// Drops the pictures of every trip that is not among [tripIds].
