@@ -1,11 +1,10 @@
 /*
  * Public, client-safe deployment configuration.
- * Production identifiers are configured, but download links stay disabled
- * until each public listing is independently verified.
+ * A store button is a link only while its listing is verified as public.
  */
 globalThis.MOYEO_LINK_CONFIG = Object.freeze({
   appleAppStoreId: "6791827980",
-  appleListingVerified: false,
+  appleListingVerified: true,
   googlePlayPackageName: "com.beomseok.moyeo",
-  googlePlayListingVerified: false,
+  googlePlayListingVerified: true,
 });
