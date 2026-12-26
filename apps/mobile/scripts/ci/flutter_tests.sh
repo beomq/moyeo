@@ -12,11 +12,13 @@ trap 'rm -rf -- "$work"' EXIT
 find test -type f -name '*_test.dart' -print0 > "$work/files"
 linux=()
 macos=()
+mac_only="@TestOn[[:space:]]*\([[:space:]]*['\"]mac-os['\"][[:space:]]*\)"
 while IFS= read -r -d '' file; do
   # Use *_golden_test.dart for indirect comparisons through a helper.
   # Also catch existing mixed files and tests registered only on macOS.
   source=$(<"$file")
-  if [[ $file == *golden* || $source == *matchesGoldenFile* || $source == *Platform.isMacOS* ]]; then
+  if [[ $file == *golden* || $source == *matchesGoldenFile* ||
+        $source == *Platform.isMacOS* || $source =~ $mac_only ]]; then
     macos+=("$file")
   else
     linux+=("$file")
