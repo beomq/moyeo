@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
 import 'package:moyeo/core/config.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
+import 'package:moyeo/presentation/auth/viewmodels/apple_login_viewmodel.dart';
+import 'package:moyeo/presentation/auth/viewmodels/post_login_registrar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -42,7 +46,13 @@ void main() {
   });
 
   test('non-iOS Google OAuth keeps the existing browser flow', () async {
-    await repository.signInWithGoogle();
+    final result = await repository.signInWithGoogle();
+
+    // The window is open, nobody is signed in yet.
+    result.when(
+      success: (authenticated) => expect(authenticated, isFalse),
+      failure: (error) => fail('opening the window is not an error: $error'),
+    );
 
     expect(launcher.launches, hasLength(1));
     expect(
@@ -54,6 +64,41 @@ void main() {
       containsPair('provider', 'google'),
     );
   });
+
+  test('a browser that does not open is a failure', () async {
+    launcher.launchResult = false;
+
+    final result = await repository.signInWithGoogle();
+
+    result.when(
+      success: (_) => fail('nothing was opened'),
+      failure: (error) => expect('$error', contains('로그인 화면을 열 수 없습니다')),
+    );
+  });
+
+  test(
+    'an open browser window neither registers push nor keeps loading',
+    () async {
+      final registrar = _CountingRegistrar();
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repository),
+          postLoginRegistrarProvider.overrideWithValue(registrar),
+        ],
+      );
+      addTearDown(container.dispose);
+      final login = container.listen(appleLoginViewModelProvider, (_, _) {});
+
+      // Closing the window sends nothing back: the screen must be free again.
+      await container
+          .read(appleLoginViewModelProvider.notifier)
+          .signInWithGoogle();
+
+      expect(registrar.calls, 0);
+      expect(login.read().isLoading, isFalse);
+      expect(login.read().feedback, isNull);
+    },
+  );
 
   group('iOS Google authentication session', () {
     test(
@@ -639,6 +684,13 @@ class _LaunchRecord {
 
   final LaunchOptions options;
   final String url;
+}
+
+class _CountingRegistrar implements PostLoginRegistrar {
+  int calls = 0;
+
+  @override
+  Future<void> register() async => calls++;
 }
 
 class _RecordingUrlLauncher extends UrlLauncherPlatform {
