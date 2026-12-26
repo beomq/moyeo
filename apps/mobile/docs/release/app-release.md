@@ -1,19 +1,22 @@
 # 앱 배포
 
-`v버전` 태그를 푸시하면 `.github/workflows/release-app.yml`이 서버와 앱 테스트를 모두 돌린 뒤 TestFlight와 Play 내부 테스트에 올린다. 스토어 공개는 App Store Connect와 Play Console에서 직접 한다.
+`v버전` 태그에서 `.github/workflows/release-app.yml`을 실행하면 서버와 앱 테스트를 모두 돌린 뒤 고른 스토어(TestFlight, Play 내부 테스트)에 올린다. 태그를 푸시하는 것만으로는 시작하지 않는다. 스토어 공개는 App Store Connect와 Play Console에서 직접 한다.
 
 ## 순서
 
 1. 앱이 새 서버 기능을 쓰면 서버를 먼저 배포한다. 정산 묶음은 `docs/settlement-operations.md`를 따른다.
 2. `apps/mobile/pubspec.yaml`의 `version`을 올려 `main`에 합친다. `+` 뒤의 빌드 번호는 이미 올린 번호보다 커야 한다.
-3. `main`의 해당 커밋에 같은 버전의 태그를 붙여 푸시한다.
+3. `main`의 해당 커밋에 같은 버전의 태그를 붙여 푸시하고, 그 태그에서 실행한다.
 
    ```bash
    git tag v1.0.6+16
    git push origin v1.0.6+16
+   gh workflow run release-app.yml --ref v1.0.6+16 -f platform=all
    ```
 
-태그와 `pubspec.yaml`의 버전이 다르면 멈춘다. 한쪽 스토어만 실패하면 GitHub의 Actions에서 `Release app`을 수동으로 실행하고 해당 플랫폼을 고른다.
+태그와 `pubspec.yaml`의 버전이 다르거나 브랜치에서 실행하면 멈춘다. 한쪽 스토어만 올리거나 다시 올릴 때는 같은 태그에서 플랫폼을 골라 실행한다.
+
+bq 스튜디오의 프로젝트 화면에서 배포하기를 누르면 2와 3을 한 번에 한다.
 
 ## 저장소 비밀키
 
