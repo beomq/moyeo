@@ -303,6 +303,69 @@ void main() {
     await pictures(links()).accountIs('a');
     expect(left(), 2);
   });
+
+  // The app quit with a's pictures on the device, and the mark is damaged.
+  for (final (name, mark) in <(String, List<int>)>[
+    ('cannot be read', [0xFF, 0xFE, 0xFD]),
+    ('was left empty by a full disk', []),
+  ]) {
+    for (final next in ['b', null]) {
+      test('a mark that $name empties the folder for $next', () async {
+        final records = JsonCacheInfoRepository(
+          databaseName: 'mark-${mark.length}-$next',
+        );
+        TripPictures start() => TripPictures.over(
+          links(),
+          records: records,
+          client: MockClient(
+            (r) async => http.Response.bytes(Uint8List(64), 200),
+          ),
+        );
+        final before = start();
+        await before.accountIs('a');
+        await receive(before, 'trips/t/photos/a.jpg');
+        await pumpEventQueue();
+        await File('${root.path}/tripPictures/.owner').writeAsBytes(mark);
+
+        await start().accountIs(next);
+
+        expect(files(), 0);
+      });
+    }
+  }
+
+  test('emptied for nobody is a word, not an empty file', () async {
+    await pictures(links()).accountIs(null);
+
+    final mark = File('${root.path}/tripPictures/.owner');
+    expect(await mark.readAsString(), isNotEmpty);
+  });
+
+  test(
+    'a mark that cannot be written hides nothing and empties again',
+    () async {
+      String? held;
+      var full = true;
+      final cache = _Counting();
+      TripPictures start() => TripPictures(
+        links: links(),
+        cache: cache,
+        keys: () async => [],
+        owner: PictureOwner(() async => held, (String? owner) async {
+          if (owner != null && full) throw const FileSystemException('full');
+          held = owner;
+        }),
+      );
+
+      // Completes: downloads are not held back by the mark.
+      await start().accountIs('a');
+      full = false;
+      await start().accountIs('a');
+
+      expect(cache.emptied, 2);
+      expect(held, 'a');
+    },
+  );
 }
 
 class _Slow implements BaseCacheManager {
@@ -312,6 +375,15 @@ class _Slow implements BaseCacheManager {
 
   @override
   Future<void> emptyCache() => until;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Counting implements BaseCacheManager {
+  int emptied = 0;
+
+  @override
+  Future<void> emptyCache() async => emptied++;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

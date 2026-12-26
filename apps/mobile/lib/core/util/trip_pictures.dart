@@ -309,25 +309,39 @@ class _PictureCache extends CacheManager with ImageCacheManager {
   _PictureCache(super.config);
 }
 
-/// Whose pictures are on the device: a user id, '' once they were emptied for
-/// nobody, null when nothing says.
+/// Whose pictures are on the device: a user id, [nobody] once they were emptied
+/// for nobody, null when nothing says.
 class PictureOwner {
   PictureOwner(this.read, this.write);
 
   factory PictureOwner.memory([String? held]) =>
       PictureOwner(() async => held, (owner) async => held = owner);
 
-  /// Written beside the pictures, so it goes wherever they go.
+  /// Written beside the pictures, so it goes wherever they go. Writing null
+  /// takes the mark away; a new one appears whole or not at all.
   factory PictureOwner.inFolder(FileSystem folder) {
     mark() => folder.createFile('.owner');
-    return PictureOwner(() async {
-      final file = await mark();
-      return await file.exists() ? file.readAsString() : null;
-    }, (owner) async => (await mark()).writeAsString(owner));
+    return PictureOwner(
+      () async {
+        final file = await mark();
+        return await file.exists() ? file.readAsString() : null;
+      },
+      (owner) async {
+        final file = await mark();
+        if (await file.exists()) await file.delete();
+        if (owner == null) return;
+        final next = await folder.createFile('.owner.new');
+        await next.writeAsString(owner, flush: true);
+        await next.rename(file.path);
+      },
+    );
   }
 
+  /// A word no user id can be, so that an empty file never means it.
+  static const nobody = 'nobody';
+
   final Future<String?> Function() read;
-  final Future<void> Function(String owner) write;
+  final Future<void> Function(String? owner) write;
 }
 
 /// The pictures of our bucket on this device, kept by bucket and path.
@@ -430,16 +444,38 @@ class TripPictures {
   /// The new owner is written only after the folder was emptied for it, so a
   /// start after the app quit half way empties again.
   Future<void> _handOver(String? userId) async {
-    final held = await owner.read();
+    final held = await _heldBy();
     // The same account after a restart keeps its pictures.
     if (userId != null && held == userId) return;
+    // From here the folder is nobody's in particular until it is written again.
+    await _mark(null);
     // Without a viewer nothing may stay, also at a start that finds no session.
-    if (userId == null || held != '') {
+    if (userId == null || held != PictureOwner.nobody) {
       await cache.emptyCache();
       await sweep?.call();
     }
     if (held == null) await dropOld?.call();
-    await owner.write(userId ?? '');
+    await _mark(userId ?? PictureOwner.nobody);
+  }
+
+  /// A mark that cannot be read, or that is empty, says nothing.
+  Future<String?> _heldBy() async {
+    try {
+      final held = await owner.read();
+      return held == null || held.isEmpty ? null : held;
+    } catch (error) {
+      debugPrint('Picture owner read failed: ${error.runtimeType}');
+      return null;
+    }
+  }
+
+  /// Pictures show without the mark; the next start then empties again.
+  Future<void> _mark(String? held) async {
+    try {
+      await owner.write(held);
+    } catch (error) {
+      debugPrint('Picture owner write failed: ${error.runtimeType}');
+    }
   }
 
   /// Drops the pictures of every trip that is not among [tripIds].
