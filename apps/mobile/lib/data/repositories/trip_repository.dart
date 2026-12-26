@@ -87,13 +87,16 @@ class TripRepository {
   TripRepository({
     SupabaseClient? client,
     CurrentUserIdReader? currentUserIdReader,
-  }) : _client = client ?? Supabase.instance.client,
+    WebpEncoder encodeWebp = PhotoPipeline.encodeWebp,
+  }) : _encodeWebp = encodeWebp,
+       _client = client ?? Supabase.instance.client,
        _currentUserIdReader =
            currentUserIdReader ??
            (() => (client ?? Supabase.instance.client).auth.currentUser?.id);
 
   final SupabaseClient _client;
   final CurrentUserIdReader _currentUserIdReader;
+  final WebpEncoder _encodeWebp;
 
   bool _isCurrentUser(String userId) => _currentUserIdReader() == userId;
 
@@ -931,30 +934,31 @@ class TripRepository {
       // 1) EXIF 추출
       final exif = await PhotoPipeline.readExif(file);
 
-      // 2) WebP 이미지 변환
-      final variants = await PhotoPipeline.generateVariants(file);
-
-      // 3) 업로드 경로 생성
+      // 2) 업로드 경로 생성
       final plan = PhotoPipeline.buildUploadPlan(
         tripId: tripId,
         originalFileName: file.path.split('/').last,
       );
 
-      // 4) Supabase Storage 업로드 (trip-assets 버킷)
-      await Future.wait([
-        PhotoPipeline.uploadWithoutPlace(
-          variants.original,
-          (clean) => _client.storage
+      // 3) WebP 로 바꿔 업로드 (trip-assets 버킷). 만든 파일은 끝나면 지운다
+      await PhotoPipeline.withVariants(
+        file,
+        (variants) => Future.wait([
+          PhotoPipeline.uploadWithoutPlace(
+            variants.original,
+            (clean) => _client.storage
+                .from('trip-assets')
+                .upload(plan.originalPath, clean),
+          ),
+          _client.storage
               .from('trip-assets')
-              .upload(plan.originalPath, clean),
-        ),
-        _client.storage
-            .from('trip-assets')
-            .upload(plan.compressedPath, variants.compressed),
-        _client.storage
-            .from('trip-assets')
-            .upload(plan.thumbnailPath, variants.thumbnail),
-      ]);
+              .upload(plan.compressedPath, variants.compressed),
+          _client.storage
+              .from('trip-assets')
+              .upload(plan.thumbnailPath, variants.thumbnail),
+        ]),
+        encode: _encodeWebp,
+      );
 
       // 5) 데이터베이스에 사진 정보 기록
       final response =

@@ -5,6 +5,7 @@ import {
   copyInviteCode,
   detectPlatform,
   getStoreDestination,
+  getStoreDestinations,
   isValidInviteToken,
   resolveInviteToken,
 } from "../assets/app.js";
@@ -47,15 +48,19 @@ describe("invite token contract", () => {
 });
 
 describe("platform and store contract", () => {
-  test("keeps configured production listings disabled until they are public", () => {
-    expect(deploymentConfig).toMatchObject({
-      appleAppStoreId: "6791827980",
-      appleListingVerified: false,
-      googlePlayPackageName: "com.beomseok.moyeo",
-      googlePlayListingVerified: false,
-    });
-    expect(getStoreDestination("ios", deploymentConfig)).toBeNull();
-    expect(getStoreDestination("android", deploymentConfig)).toBeNull();
+  test("links the two published listings of the production deployment", () => {
+    expect(getStoreDestination("ios", deploymentConfig)?.url).toBe("https://apps.apple.com/app/id6791827980");
+    expect(getStoreDestination("android", deploymentConfig)?.url).toBe(
+      "https://play.google.com/store/apps/details?id=com.beomseok.moyeo",
+    );
+  });
+
+  test("offers one store to a phone and both to a computer", () => {
+    const urls = (platform) => getStoreDestinations(platform, deploymentConfig).map((store) => new URL(store.url).host);
+    expect(urls("ios")).toEqual(["apps.apple.com"]);
+    expect(urls("android")).toEqual(["play.google.com"]);
+    expect(urls("unknown")).toEqual(["apps.apple.com", "play.google.com"]);
+    expect(getStoreDestinations("unknown", {})).toEqual([]);
   });
 
   test("detects Android, iOS, iPad desktop UA, and unknown clients", () => {

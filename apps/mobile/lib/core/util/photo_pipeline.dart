@@ -13,6 +13,16 @@ class PhotoExif {
   const PhotoExif({this.takenAt, this.latitude, this.longitude});
 }
 
+/// Writes a WebP copy of [source] at [target], neither side under [edge] unless
+/// the source is smaller, and returns its path; null when it cannot.
+typedef WebpEncoder =
+    Future<String?> Function(
+      String source,
+      String target, {
+      required int edge,
+      required int quality,
+    });
+
 class PhotoVariantFiles {
   final File original;
   final File compressed;
@@ -148,22 +158,55 @@ class PhotoPipeline {
     }
   }
 
-  // 2. 사진 압축 및 리사이즈 처리 (원본, 압축본, 썸네일 파일 생성)
-  static Future<PhotoVariantFiles> generateVariants(File originalFile) async {
-    final tempDir = await getTemporaryDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
+  /// The compressor of the device.
+  static Future<String?> encodeWebp(
+    String source,
+    String target, {
+    required int edge,
+    required int quality,
+  }) async =>
+      (await FlutterImageCompress.compressAndGetFile(
+        source,
+        target,
+        minWidth: edge,
+        minHeight: edge,
+        quality: quality,
+        format: CompressFormat.webp,
+      ))?.path;
 
-    final compressedPath = '${tempDir.path}/${timestamp}_compressed.webp';
-    final thumbnailPath = '${tempDir.path}/${timestamp}_thumb.webp';
+  // 2. 사진 압축 및 리사이즈 처리 (원본, 압축본, 썸네일 파일 생성)
+
+  /// Hands [use] the compressed copy and the thumbnail of [originalFile], and
+  /// removes them afterwards, also when making or using them fails. The
+  /// original is the user's and stays.
+  static Future<T> withVariants<T>(
+    File originalFile,
+    Future<T> Function(PhotoVariantFiles variants) use, {
+    WebpEncoder encode = encodeWebp,
+  }) async {
+    final temp = await getTemporaryDirectory();
+    final dir = await temp.createTemp('variants');
+    try {
+      return await use(await _generateVariants(originalFile, dir, encode));
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  }
+
+  static Future<PhotoVariantFiles> _generateVariants(
+    File originalFile,
+    Directory dir,
+    WebpEncoder encode,
+  ) async {
+    final compressedPath = '${dir.path}/compressed.webp';
+    final thumbnailPath = '${dir.path}/thumb.webp';
 
     // compressed: long edge 1920, quality 82, format WebP
-    final compressedResult = await FlutterImageCompress.compressAndGetFile(
+    final compressedResult = await encode(
       originalFile.path,
       compressedPath,
-      minWidth: 1920,
-      minHeight: 1920,
+      edge: 1920,
       quality: 82,
-      format: CompressFormat.webp,
     );
 
     if (compressedResult == null) {
@@ -171,13 +214,11 @@ class PhotoPipeline {
     }
 
     // thumbnail: long edge 400, quality 78, format WebP
-    final thumbnailResult = await FlutterImageCompress.compressAndGetFile(
+    final thumbnailResult = await encode(
       originalFile.path,
       thumbnailPath,
-      minWidth: 400,
-      minHeight: 400,
+      edge: 400,
       quality: 78,
-      format: CompressFormat.webp,
     );
 
     if (thumbnailResult == null) {
@@ -186,8 +227,8 @@ class PhotoPipeline {
 
     return PhotoVariantFiles(
       original: originalFile,
-      compressed: File(compressedResult.path),
-      thumbnail: File(thumbnailResult.path),
+      compressed: File(compressedResult),
+      thumbnail: File(thumbnailResult),
     );
   }
 

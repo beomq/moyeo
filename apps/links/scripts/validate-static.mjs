@@ -36,9 +36,9 @@ if (!html.includes('lang="ko"') || !html.includes('aria-live="polite"')) failure
 if (!html.includes('data-open-app') || !html.includes('data-store-action')) failures.push("required actions missing");
 if (!html.includes('<link rel="canonical" href="https://moyeo-invite.pages.dev/invite/">')) failures.push("production canonical invite URL missing");
 if (/https:\/\/beomq\.github\.io\/(?:invite|trips\/invite)/.test(html + app)) failures.push("provisional invite origin remains");
-if (/apps\.apple\.com|play\.google\.com/.test(html + config)) failures.push("active store URL present in unverified deployment config");
+if (/apps\.apple\.com|play\.google\.com/.test(html + config)) failures.push("store URL written by hand; it is built from the identifiers");
 if (!config.includes('appleAppStoreId: "6791827980"') || !config.includes('googlePlayPackageName: "com.beomseok.moyeo"')) failures.push("production store identifiers missing");
-if (!config.includes("appleListingVerified: false") || !config.includes("googlePlayListingVerified: false")) failures.push("unreleased store listings do not fail closed");
+if (!config.includes("appleListingVerified: true") || !config.includes("googlePlayListingVerified: true")) failures.push("published store listings are not linked");
 if (/innerHTML|document\.write|eval\s*\(/.test(app)) failures.push("unsafe dynamic rendering API present");
 if (!app.includes("textContent = token")) failures.push("invite token is not rendered through textContent");
 if (!fallback.includes('/assets/legacy-redirect.js')) failures.push("legacy path compatibility bridge missing");
@@ -63,4 +63,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`Validated ${required.length} static artifacts; store links remain fail-closed.`);
+console.log(`Validated ${required.length} static artifacts; both store listings are linked.`);

@@ -123,6 +123,5 @@ Strategy: restrained mixed surface treatment inherited from Moyeo mobile. The in
 
 | Item | Location | Why accepted | Owner / Exit |
 |---|---|---|---|
-| Store downloads unavailable | `config.js`, invitation page | Production identifiers are configured, but both public listing checks returned HTTP 404 on 2026-09-08; active URLs would mislead users | Release owner verifies each public listing, then enables only its matching flag |
 | Physical-device link dispatch | Fresh signed iOS and Android installs | Direct association files, Apple CDN, and Google Digital Asset Links verification passed, but OS dispatch was not exercised on physical devices | Release owner tests canonical HTTPS invites on fresh signed installs before release |
 | Browser visual/Lighthouse QA pending | rendered static page | Browser-driving tools are unavailable to this child task | Parent runs real-browser QA at 375/768/1280 px and mobile/desktop Lighthouse |

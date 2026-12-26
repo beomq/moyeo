@@ -61,19 +61,9 @@ class _ConfirmWishlistBottomSheetState
   }
 
   List<String> _getTripDates(String startStr, String endStr) {
-    try {
-      final start = DateTime.parse(startStr.substring(0, 10));
-      final end = DateTime.parse(endStr.substring(0, 10));
-      final dates = <String>[];
-      var current = start;
-      while (!current.isAfter(end)) {
-        dates.add(current.toIso8601String().substring(0, 10));
-        current = current.add(const Duration(days: 1));
-      }
-      return dates;
-    } catch (_) {
-      return [startStr.substring(0, 10)];
-    }
+    final days = getTripDays(startStr, endStr, limit: null);
+    if (days.isEmpty) return [startStr.split('T').first];
+    return days.map(dateKey).toList();
   }
 
   Future<void> _confirmWishlistToSchedule(

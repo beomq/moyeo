@@ -71,6 +71,12 @@ export function getStoreDestination(platform, config = {}) {
   return null;
 }
 
+/** A phone gets its own store; a computer cannot tell which phone, so both. */
+export function getStoreDestinations(platform, config = {}) {
+  const platforms = platform === "unknown" ? ["ios", "android"] : [platform];
+  return platforms.map((name) => getStoreDestination(name, config)).filter(Boolean);
+}
+
 export async function copyInviteCode(token, clipboard) {
   if (!isValidInviteToken(token) || typeof clipboard?.writeText !== "function") return false;
   try {
@@ -81,16 +87,21 @@ export async function copyInviteCode(token, clipboard) {
   }
 }
 
-function renderStoreAction(element, platform, config) {
-  const destination = getStoreDestination(platform, config);
-  if (destination) {
-    const anchor = document.createElement("a");
-    anchor.className = "action-button action-button--secondary";
-    anchor.href = destination.url;
-    anchor.rel = "external noopener";
-    anchor.replaceChildren(...element.childNodes);
-    anchor.querySelector("span").textContent = destination.label;
-    element.replaceWith(anchor);
+function renderStoreAction(element, note, platform, config) {
+  const destinations = getStoreDestinations(platform, config);
+  if (destinations.length) {
+    note.textContent = platform === "unknown"
+      ? "휴대폰에 앱을 설치한 뒤, 이 초대 링크를 휴대폰에서 눌러 주세요."
+      : "앱이 없다면 먼저 설치해 주세요.";
+    element.replaceWith(...destinations.map((destination) => {
+      const anchor = document.createElement("a");
+      anchor.className = "action-button action-button--secondary";
+      anchor.href = destination.url;
+      anchor.rel = "external noopener";
+      anchor.replaceChildren(...[...element.childNodes].map((node) => node.cloneNode(true)));
+      anchor.querySelector("span").textContent = destination.label;
+      return anchor;
+    }));
     return;
   }
 
@@ -133,7 +144,8 @@ export function initializePage({ location = globalThis.location, navigator = glo
     platform: navigator.platform,
     maxTouchPoints: navigator.maxTouchPoints,
   });
-  renderStoreAction(storeAction, currentPlatform, globalThis.MOYEO_LINK_CONFIG ?? {});
+  const storeNote = document.querySelector("[data-store-note]");
+  renderStoreAction(storeAction, storeNote, currentPlatform, globalThis.MOYEO_LINK_CONFIG ?? {});
 
   copyButton.addEventListener("click", async () => {
     const copied = await copyInviteCode(token, navigator.clipboard);

@@ -17,6 +17,8 @@ import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
+    show dateKey, getTripDays, weekdayKo;
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
@@ -121,7 +123,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             .toList();
     form.initializeForCreate(
       currency: workspace.trip.baseCurrency,
-      expenseDate: _dateKey(tripDays.first),
+      expenseDate: dateKey(tripDays.first),
       paidBy:
           _viewer?.userId ??
           (workspace.members.isEmpty ? null : workspace.members.first.id),
@@ -162,34 +164,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     }
   }
 
-  String _weekdayKo(DateTime date) {
-    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-    return weekdays[date.weekday - 1];
-  }
-
   List<DateTime> _getTripDays(String startDate, String endDate) {
-    try {
-      final start = DateTime.parse(startDate);
-      final end = DateTime.parse(endDate);
-      final days = <DateTime>[];
-      for (
-        var cursor = start;
-        !cursor.isAfter(end);
-        cursor = cursor.add(const Duration(days: 1))
-      ) {
-        days.add(cursor);
-        if (days.length >= 366) break;
-      }
-      return days.isEmpty ? [start] : days;
-    } catch (_) {
-      return [DateTime.now()];
-    }
-  }
-
-  String _dateKey(DateTime date) {
-    final month = date.month.toString().padLeft(2, '0');
-    final day = date.day.toString().padLeft(2, '0');
-    return '${date.year}-$month-$day';
+    final days = getTripDays(startDate, endDate);
+    return days.isEmpty ? [DateTime.now()] : days;
   }
 
   InputDecoration _inputDeco(String hintText, {Widget? prefix}) {
@@ -807,9 +784,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         items:
                             tripDays.map((d) {
                               final label =
-                                  '${d.month}/${d.day} (${_weekdayKo(d)})';
+                                  '${d.month}/${d.day} (${weekdayKo(d)})';
                               return DropdownMenuItem(
-                                value: _dateKey(d),
+                                value: dateKey(d),
                                 child: Text(
                                   label,
                                   style: AppTextStyles.caption.copyWith(
