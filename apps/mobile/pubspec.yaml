@@ -60,14 +60,14 @@ dependencies:
   # Map
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
-  timezone: 0.9.4
+  timezone: 0.10.1
   share_plus: 10.1.4
 
   # Push Notification & Kakao Login
   kakao_flutter_sdk_user: ^1.10.0
   firebase_core: ^4.15.2
   firebase_messaging: ^16.7.1
-  flutter_local_notifications: ^17.2.2
+  flutter_local_notifications: ^19.5.0
   get_it: ^7.6.0
   exif: ^3.3.0
   path_provider: ^2.1.3
