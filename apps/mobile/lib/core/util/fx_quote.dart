@@ -38,30 +38,89 @@ abstract final class FxQuote {
     required double sourceRate,
     required double krwRate,
   }) {
-    if (!sourceRate.isFinite ||
-        !krwRate.isFinite ||
-        sourceRate <= 0 ||
-        krwRate <= 0) {
-      return null;
-    }
-    final principal = _Decimal.parse(amount);
-    if (principal == null) return null;
-    final source = _Decimal.parse(sourceRate.toString())!;
-    final won = _Decimal.parse(krwRate.toString())!;
-    var numerator = principal.coefficient * won.coefficient;
-    var denominator = source.coefficient;
-    final power = principal.power + won.power - source.power;
-    if (power >= 0) {
-      numerator *= BigInt.from(10).pow(power);
-    } else {
-      denominator *= BigInt.from(10).pow(-power);
-    }
+    final value = _convert(_Decimal.parse(amount), sourceRate, krwRate);
+    if (value == null) return null;
+    final (numerator, denominator) = value;
     // ~/ truncates toward zero, already the ceiling for negative values.
     final quotient = numerator ~/ denominator;
     return numerator > BigInt.zero &&
             numerator.remainder(denominator) != BigInt.zero
         ? quotient + BigInt.one
         : quotient;
+  }
+
+  static (BigInt, BigInt)? _convert(
+    _Decimal? principal,
+    double sourceRate,
+    double targetRate,
+  ) {
+    if (!sourceRate.isFinite ||
+        !targetRate.isFinite ||
+        sourceRate <= 0 ||
+        targetRate <= 0) {
+      return null;
+    }
+    if (principal == null) return null;
+    final source = _Decimal.parse(sourceRate.toString())!;
+    final target = _Decimal.parse(targetRate.toString())!;
+    var numerator = principal.coefficient * target.coefficient;
+    var denominator = source.coefficient;
+    final power = principal.power + target.power - source.power;
+    if (power >= 0) {
+      numerator *= BigInt.from(10).pow(power);
+    } else {
+      denominator *= BigInt.from(10).pow(-power);
+    }
+    return (numerator, denominator);
+  }
+}
+
+/// Totals keep fractional won until display. Combine like rates first so that
+/// the number of divisions depends on currencies, not on expense count.
+final class KrwTotal {
+  final _amounts = <({double source, double won}), _Decimal>{};
+
+  void add(double amount, {required double sourceRate, double krwRate = 1}) {
+    final key = (source: sourceRate, won: krwRate);
+    // Avoid decimal parsing for exactly representable integer amounts.
+    const exactIntegerLimit = 9007199254740992; // 2^53
+    final value =
+        amount.abs() < exactIntegerLimit && amount.truncateToDouble() == amount
+            ? _Decimal(BigInt.from(amount), 0)
+            : _Decimal.parse(amount.toString());
+    if (value == null) throw const FormatException('Invalid FX amount');
+    _amounts.update(key, (sum) => sum + value, ifAbsent: () => value);
+  }
+
+  void addAll(KrwTotal other) {
+    other._amounts.forEach((key, value) {
+      _amounts.update(key, (sum) => sum + value, ifAbsent: () => value);
+    });
+  }
+
+  double get amount {
+    var numerator = BigInt.zero;
+    var denominator = BigInt.one;
+    for (final entry in _amounts.entries) {
+      final rate = entry.key;
+      final value = FxQuote._convert(entry.value, rate.source, rate.won);
+      if (value == null) throw const FormatException('Invalid FX rate');
+      final (n, d) = value;
+      final common = denominator.gcd(d);
+      final scale = d ~/ common;
+      numerator = numerator * scale + n * (denominator ~/ common);
+      denominator *= scale;
+    }
+    // BigInt / converts each operand to double. Split off whole won first
+    // so an exact integer stays exact, even with a very large denominator.
+    final whole = numerator ~/ denominator;
+    final remainder = numerator.remainder(denominator);
+    if (remainder == BigInt.zero) return whole.toDouble();
+    final shift = (denominator.bitLength - 1023).clamp(
+      0,
+      denominator.bitLength,
+    );
+    return whole.toDouble() + (remainder >> shift) / (denominator >> shift);
   }
 }
 
@@ -71,6 +130,15 @@ class _Decimal {
 
   final BigInt coefficient;
   final int power;
+
+  _Decimal operator +(_Decimal other) {
+    if (power == other.power) {
+      return _Decimal(coefficient + other.coefficient, power);
+    }
+    if (power < other.power) return other + this;
+    final scale = BigInt.from(10).pow(power - other.power);
+    return _Decimal(coefficient * scale + other.coefficient, other.power);
+  }
 
   static final _pattern = RegExp(r'^(-?\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$');
 

@@ -1,3 +1,4 @@
+import 'package:moyeo/core/util/fx_quote.dart';
 import 'package:moyeo/core/util/settlement_helper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 
@@ -66,49 +67,57 @@ MyPageStatsCalculation calculateProfileSpending({
   required Iterable<({String title, String currency, double amount})> burdens,
   required String userBaseCurrency,
   required Map<String, double> rates,
+  Map<String, double> referenceWon = const {},
 }) {
   final normalizedBase = userBaseCurrency.trim().toUpperCase();
   final categorySpending = <String, double>{
     for (final category in _categoryNames) category: 0,
   };
+  final won = <String, KrwTotal>{};
   var totalSpending = 0.0;
 
   for (final burden in burdens) {
     if (burden.amount == 0) continue;
-    final converted = _convertStrict(
-      amount: burden.amount,
-      fromCurrency: burden.currency,
-      userBaseCurrency: normalizedBase,
-      rates: rates,
-    );
-    totalSpending += converted;
-    if (!totalSpending.isFinite) {
+    final currency = burden.currency;
+    final rate = currency == normalizedBase ? 1.0 : rates[currency];
+    if (rate == null || !rate.isFinite || rate <= 0) {
+      throw MyPageStatsCalculationException(
+        '$currency 환율 정보가 없어 내 여행비를 계산할 수 없습니다.',
+      );
+    }
+    if (!burden.amount.isFinite) {
       throw const MyPageStatsCalculationException('환율 정보를 확인해 주세요.');
     }
     final category = _categoryForTitle(burden.title);
-    categorySpending[category] = categorySpending[category]! + converted;
+    if (normalizedBase == 'KRW') {
+      final reference = referenceWon[currency];
+      (won[category] ??= KrwTotal()).add(
+        burden.amount,
+        sourceRate: reference == null ? rate : 1,
+        krwRate: reference ?? 1,
+      );
+    } else {
+      final converted = burden.amount / rate;
+      totalSpending += converted;
+      categorySpending[category] = categorySpending[category]! + converted;
+    }
   }
 
+  if (won.isNotEmpty) {
+    final total = KrwTotal();
+    for (final entry in won.entries) {
+      total.addAll(entry.value);
+      categorySpending[entry.key] = entry.value.amount;
+    }
+    totalSpending = total.amount;
+  }
+  if (!totalSpending.isFinite) {
+    throw const MyPageStatsCalculationException('환율 정보를 확인해 주세요.');
+  }
   return MyPageStatsCalculation(
     totalSpending: totalSpending,
     categorySpending: categorySpending,
   );
-}
-
-double _convertStrict({
-  required double amount,
-  required String fromCurrency,
-  required String userBaseCurrency,
-  required Map<String, double> rates,
-}) {
-  if (fromCurrency == userBaseCurrency) return amount;
-  final rate = rates[fromCurrency];
-  if (rate == null || !rate.isFinite || rate <= 0) {
-    throw MyPageStatsCalculationException(
-      '$fromCurrency 환율 정보가 없어 내 여행비를 계산할 수 없습니다.',
-    );
-  }
-  return amount / rate;
 }
 
 String _categoryForTitle(String rawTitle) {

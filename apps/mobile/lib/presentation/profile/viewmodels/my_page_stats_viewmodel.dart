@@ -178,7 +178,10 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
       );
       if (!current()) return;
       final spending = calculateProfileSpending(
-        burdens: burdens, userBaseCurrency: base, rates: rates.rates,
+        burdens: burdens,
+        userBaseCurrency: base,
+        rates: rates.rates,
+        referenceWon: rates.referenceWon,
       );
       state = MyPageStats(
         totalTrips: data.trips.length,

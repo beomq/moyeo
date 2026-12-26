@@ -3,6 +3,40 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_calculator.dart';
 
 void main() {
+  for (final amounts in [
+    [3.45],
+    [0.02, 3.43],
+  ]) {
+    test('USD $amounts 합산 시 정확히 5,000원인 환산액에 1원이 더해지지 않는다', () {
+      final result = calculateProfileSpending(
+        burdens: [
+          for (final amount in amounts)
+            (title: '식사', currency: 'USD', amount: amount),
+        ],
+        userBaseCurrency: 'KRW',
+        rates: const {'USD': 0.00069},
+      );
+
+      expect(result.totalSpending, 5000);
+      expect(result.categorySpending['식비'], 5000);
+    });
+  }
+
+  test('다른 통화의 식비와 교통비는 각각 올리지 않고 원화로 합산한다', () {
+    final result = calculateProfileSpending(
+      burdens: const [
+        (title: '식사', currency: 'USD', amount: 0.23),
+        (title: '택시', currency: 'JPY', amount: 2.0),
+      ],
+      userBaseCurrency: 'KRW',
+      rates: const {'USD': 0.00069, 'JPY': 0.12},
+    );
+
+    expect(result.totalSpending, 350);
+    expect(result.categorySpending['식비'], closeTo(1000 / 3, 1e-10));
+    expect(result.categorySpending['교통'], closeTo(50 / 3, 1e-10));
+  });
+
   group('calculateMyPageStats', () {
     test('one-member personal burden matches the historical gross total', () {
       final result = calculateMyPageStats(

@@ -60,18 +60,19 @@ void main() {
   test(
     'missing and zero supported rates use a disclosed reference rate',
     () async {
-      for (final rates in <Map<String, num>>[
-        {},
-        {'JPY': 0},
+      for (final (currency, amount, rates, expected) in [
+        ('JPY', 1000.0, <String, num>{}, 9100),
+        ('JPY', 1000.0, {'JPY': 0}, 9100),
+        ('EUR', 0.02, <String, num>{}, 29),
       ]) {
         var requests = 0;
         final repository = _FakeStatsRepository(
           listTripsHandler:
-              () async => Result.success([_trip(id: 'trip', base: 'JPY')]),
+              () async => Result.success([_trip(id: 'trip', base: currency)]),
           getProfileHandler: (_) async => Result.success(_profile()),
           getWorkspaceHandler:
               (_, {required includePhotos}) async =>
-                  Result.success(_workspace(base: 'JPY', personalBurden: 1000)),
+                  Result.success(_workspace(base: currency, personalBurden: amount)),
         );
         final client = MockClient((_) async {
           requests++;
@@ -82,9 +83,9 @@ void main() {
         await _waitForSettled(container);
         final state = container.read(myPageStatsProvider);
         expect(state.errorMessage, isNull);
-        expect(state.totalSpending, 9100);
-        expect(state.categorySpending['식비'], 9100);
-        expect(state.fallbackCurrencies, {'JPY'});
+        expect(state.totalSpending, expected);
+        expect(state.categorySpending['식비'], expected);
+        expect(state.fallbackCurrencies, {currency});
         expect(requests, 1);
         container.dispose();
       }
