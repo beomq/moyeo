@@ -6,6 +6,12 @@ class MyPageFxRateResolution {
     required this.rates,
     required this.fallbackCurrencies,
   });
+
+  // Rounding 1 / rate to double can add a won when the total is displayed.
+  Map<String, double> get referenceWon => {
+    for (final currency in fallbackCurrencies)
+      currency: _krwReferenceRates[currency]!,
+  };
 }
 
 /// Reference values in KRW per one unit of currency.

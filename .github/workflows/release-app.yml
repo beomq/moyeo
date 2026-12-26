@@ -1,10 +1,9 @@
-# Pushing a v* tag tests the app and uploads it to TestFlight and Play internal testing.
+# Started by hand on a v* tag: tests the app and uploads it to the chosen stores,
+# TestFlight and Play internal testing. Pushing a tag alone starts nothing.
 # Publishing to the stores stays manual in App Store Connect and Play Console.
 name: Release app
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       platform:
@@ -30,8 +29,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the tag against pubspec.yaml
-        if: github.ref_type == 'tag'
         run: |
+          if [ "$GITHUB_REF_TYPE" != 'tag' ]; then
+            echo "::error::run this on a v* tag, not on a branch"
+            exit 1
+          fi
           version="$(sed -n 's/^version: *//p' apps/mobile/pubspec.yaml)"
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match pubspec.yaml version $version"

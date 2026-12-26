@@ -29,6 +29,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
   final _titleController = TextEditingController();
   final _memoController = TextEditingController();
 
+  bool _saving = false;
   String _selectedCategory = 'etc';
   String? _pickedAmpm = '오전';
   String? _pickedHour;
@@ -133,6 +134,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
   }
 
   Future<void> _saveSchedule(TripWorkspace workspace) async {
+    if (_saving) return;
     final title = _titleController.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(
@@ -162,6 +164,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                 )
                 .toList();
 
+    setState(() => _saving = true);
     try {
       String? placeName;
       String? placeAddress;
@@ -236,6 +239,8 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -556,7 +561,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                         ),
                         elevation: 0,
                       ),
-                      onPressed: () => _saveSchedule(workspace),
+                      onPressed: _saving ? null : () => _saveSchedule(workspace),
                       icon: const Icon(
                         Icons.check,
                         color: Colors.white,

@@ -20,7 +20,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     _tripRepository = sl<TripRepository>();
     ref.onDispose(() {
       _generation++;
-      _saving = false;
+      _rollback = null;
     });
     return [];
   }
@@ -29,14 +29,18 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
 
   // 일정 데이터 초기 주입
   void initialize(List<ScheduleItem> schedules) {
-    if (_saving) return;
     final sorted = List<ScheduleItem>.from(schedules)
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-    state = sorted;
+    if (saving) {
+      // Keep the preview visible, but don't discard a concurrent refresh.
+      _rollback = sorted;
+    } else {
+      state = sorted;
+    }
   }
 
-  bool _saving = false;
-  bool get saving => _saving;
+  List<ScheduleItem>? _rollback;
+  bool get saving => _rollback != null;
 
   Future<void> reorderFlat(
     int oldIndex,
@@ -102,7 +106,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     required int targetPosition,
     required String tripStartDate,
   }) async {
-    if (_saving) return null;
+    if (saving) return null;
     final before = state;
     final item =
         before
@@ -137,18 +141,19 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
       return '이 날짜에는 해당 시각으로 이동할 수 없어요. 일정 편집에서 시간을 확인해 주세요.';
     }
     final generation = _generation;
-    _saving = true;
+    _rollback = before;
     state = [for (final s in before) move.preview[s.id] ?? s];
     final result = await ref.read(itineraryProvider).moveSchedule(move);
     if (generation != _generation) return null;
-    _saving = false;
+    final latest = _rollback ?? before;
+    _rollback = null;
     if (viewer != ref.read(currentWorkspaceViewerProvider)) {
       state = [];
       return '로그인 사용자가 변경됐어요.';
     }
     return result.when<String?>(
       failure: (error) {
-        state = before;
+        state = latest;
         return '일정 이동을 저장하지 못했어요. 새로고침 후 다시 시도해 주세요.';
       },
       success: (saved) {
@@ -158,7 +163,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
                 ? ref.read(provider).whenOrNull(success: (w) => w)
                 : null;
         final updated = [
-          for (final s in workspace?.schedules ?? before)
+          for (final s in workspace?.schedules ?? latest)
             saved[s.id]?.applyTo(s) ?? s,
         ];
         state = updated;

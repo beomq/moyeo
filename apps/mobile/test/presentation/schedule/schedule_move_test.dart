@@ -206,6 +206,29 @@ void main() {
     );
   }
 
+  test('이동 중 받은 최신 순서로 충돌 후 다시 시도한다', () async {
+    final pending = move();
+    await move();
+    vm.initialize([_event.copyWith(sortOrder: 4)]);
+    final latest = _event.copyWith(title: '새 박물관', sortOrder: 2);
+    vm.initialize([latest]);
+    expect(container.read(provider).single.localStartDate, _next);
+    reply.complete(http.Response('{}', 409));
+    await pending;
+    expect(requests, hasLength(1));
+    final displayed = container.read(provider);
+
+    reply = Completer();
+    reply.complete(http.Response('{}', 409));
+    await move();
+    expect(requests, hasLength(2));
+    expect(jsonDecode(requests.last.body)['p_expected_days'], {
+      _day: {'visit': 2},
+      _next: {},
+    });
+    expect(displayed, [latest]);
+  });
+
   test('no-half-order: disposed controller ignores a late response', () async {
     final pending = move();
     container.invalidate(provider);
