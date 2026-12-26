@@ -78,12 +78,11 @@ jobs:
         if: always() && env.MOYEO_LOCAL_SUPABASE_WORKDIR != ''
         run: bun run ./supabase/scripts/moyeo_qa.ts dispose
 
-  flutter:
-    name: Flutter analyze and test
+  flutter_linux:
+    name: Flutter analysis and Linux tests
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
-    # Golden images are rendered on macOS.
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,7 +91,21 @@ jobs:
       - uses: ./.github/actions/setup-flutter
       - run: fvm flutter analyze --no-pub
         working-directory: apps/mobile
-      - run: fvm flutter test --no-pub -r expanded
+      - run: bash scripts/ci/flutter_tests.sh linux
+        working-directory: apps/mobile
+
+  flutter_macos:
+    name: Flutter goldens and iOS configuration
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+      - run: bash scripts/ci/flutter_tests.sh macos
         working-directory: apps/mobile
       - name: Upload golden differences
         if: failure()
@@ -102,6 +115,27 @@ jobs:
           path: apps/mobile/test/**/failures/*.png
           if-no-files-found: ignore
           retention-days: 7
+
+  # Keep the required check name. A skipped dependent job alone would not block a merge.
+  flutter:
+    name: Flutter analyze and test
+    needs: [changes, flutter_linux, flutter_macos]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check both Flutter results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          MOBILE: ${{ needs.changes.outputs.mobile }}
+          LINUX: ${{ needs.flutter_linux.result }}
+          MACOS: ${{ needs.flutter_macos.result }}
+        run: |
+          test "$CHANGES" = success
+          if [ "$MOBILE" = false ]; then exit 0; fi
+          test "$MOBILE" = true
+          test "$LINUX" = success
+          test "$MACOS" = success
 
   android:
     name: Android debug build
