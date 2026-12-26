@@ -143,4 +143,119 @@ void main() {
     expect(calls, 2);
     expect(drained, isTrue);
   });
+
+  Future<FileInfo> shown(TripPictures held, String path) async =>
+      await held.cache
+              .getFileStream(path, key: TripPictures.cacheKey(path))
+              .firstWhere((r) => r is FileInfo)
+          as FileInfo;
+
+  test('a download that breaks off leaves no half file', () async {
+    final held = TripPictures.over(
+      links(),
+      records: JsonCacheInfoRepository(databaseName: 'broken'),
+      client: MockClient.streaming((request, body) async {
+        Stream<List<int>> half() async* {
+          yield Uint8List(16);
+          throw http.ClientException('cut');
+        }
+
+        return http.StreamedResponse(half(), 200);
+      }),
+    );
+    await held.accountIs('a');
+
+    await receive(held, 'trips/t/photos/a.jpg').then((_) {}, onError: (_) {});
+    await pumpEventQueue();
+
+    expect(files(), 0);
+  });
+
+  test('a picture read from disk is also dropped by a later removal', () async {
+    final records = JsonCacheInfoRepository(databaseName: 'restart');
+    final first = TripPictures.over(
+      links(),
+      records: records,
+      client: MockClient((r) async => http.Response.bytes(Uint8List(64), 200)),
+    );
+    await first.accountIs('a');
+    await shown(first, 'trips/t/photos/a.jpg');
+    await pumpEventQueue();
+
+    // The next start of the app: nothing was downloaded in this process, and
+    // a resized copy may still be written from the file that is here.
+    final held = links();
+    final again = TripPictures.over(
+      held,
+      records: records,
+      client: MockClient((r) async => fail('the file is here')),
+    );
+    await shown(again, 'trips/t/photos/a.jpg');
+    held.clear();
+
+    expect(held.stale('trips/t/photos/a.jpg'), isTrue);
+  });
+
+  test('the next account keeps a download it joined', () async {
+    final download = Completer<void>();
+    final held = pictures(links(), download: download.future);
+    await held.accountIs('a');
+    final first = shown(
+      held,
+      'trips/t/photos/a.jpg',
+    ).then((_) {}, onError: (_) {});
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await held.accountIs(null);
+    await held.accountIs('b');
+    final second = shown(held, 'trips/t/photos/a.jpg');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    download.complete();
+    final received = await second;
+    await first;
+    await pumpEventQueue();
+
+    expect(await received.file.exists(), isTrue);
+    expect(files(), 1);
+  });
+
+  test('downloads wait until the last account\'s pictures are gone', () async {
+    final emptying = Completer<void>();
+    final held = links();
+    final subject = TripPictures(
+      links: held,
+      cache: _Slow(emptying.future),
+      keys: () async => [],
+    );
+    await subject.accountIs('a');
+    final removal = subject.accountIs(null);
+    var fetched = 0;
+    final service = SignedFileService(
+      held,
+      client: MockClient((request) async {
+        fetched++;
+        return http.Response('x', 200);
+      }),
+    );
+
+    final next = service.get('trips/t/photos/a.jpg');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(fetched, 0);
+
+    emptying.complete();
+    await removal;
+    await next;
+    expect(fetched, 1);
+  });
+}
+
+class _Slow implements BaseCacheManager {
+  _Slow(this.until);
+
+  final Future<void> until;
+
+  @override
+  Future<void> emptyCache() => until;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

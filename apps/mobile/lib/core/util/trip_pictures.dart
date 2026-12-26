@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -61,8 +62,17 @@ class PictureLinks {
 
   String _generation(String path) => '$_account/${_trips[tripOf(path)] ?? 0}';
 
-  /// Call when a download of [path] begins.
-  void started(String path) => _started[path] = _generation(path);
+  /// Call every time [path] is looked for, on disk or over the network: the
+  /// viewer of now wants it, also when an older download of it is under way.
+  void wanted(String path) => _started[path] = _generation(path);
+
+  /// Completes when the pictures of the account before are off the device.
+  Future<void> get settled => _removal;
+  Future<void> _removal = Future.value();
+
+  /// Downloads wait for [removal], so that it cannot take what they bring.
+  void removing(Future<void> removal) =>
+      _removal = Future.wait([_removal, removal.catchError((Object _) {})]);
 
   /// Whether what that download brings was removed in the meantime.
   bool stale(String path) =>
@@ -149,7 +159,8 @@ class SignedFileService extends FileService {
     String url, {
     Map<String, String>? headers,
   }) async {
-    links.started(url);
+    await links.settled;
+    links._started.putIfAbsent(url, () => links._generation(url));
     var response = await _fetch(url, headers);
     if (const {400, 401, 403}.contains(response.statusCode)) {
       // The refused answer is read away, or its connection stays open.
@@ -157,12 +168,21 @@ class SignedFileService extends FileService {
       links.forget(url);
       response = await _fetch(url, headers);
     }
-    if (links.stale(url)) {
-      await response.content.drain<void>();
-      throw StateError('pictures were removed');
+    // The whole picture is here before a file of it is made, so a broken
+    // connection leaves no half file behind.
+    final body = BytesBuilder(copy: false);
+    try {
+      await response.content.forEach(body.add);
+    } on http.ClientException {
+      throw _failed();
     }
-    return _Kept(response);
+    if (links.stale(url)) throw StateError('pictures were removed');
+    return _Kept(response, body.takeBytes());
   }
+
+  /// The original names the link, and with it the token.
+  static http.ClientException _failed() =>
+      http.ClientException('a picture could not be downloaded');
 
   Future<FileServiceResponse> _fetch(
     String path,
@@ -172,8 +192,7 @@ class SignedFileService extends FileService {
     try {
       return await _http.get(link, headers: headers);
     } on http.ClientException {
-      // The original names the link, and with it the token.
-      throw http.ClientException('a picture could not be downloaded');
+      throw _failed();
     }
   }
 }
@@ -181,13 +200,14 @@ class SignedFileService extends FileService {
 /// A path never gets other bytes, so what was received stays good offline and
 /// is not asked for again when the link's own cache time runs out.
 class _Kept implements FileServiceResponse {
-  _Kept(this._inner);
+  _Kept(this._inner, this._body);
   final FileServiceResponse _inner;
+  final Uint8List _body;
 
   @override
-  Stream<List<int>> get content => _inner.content;
+  Stream<List<int>> get content => Stream.value(_body);
   @override
-  int? get contentLength => _inner.contentLength;
+  int? get contentLength => _body.length;
   @override
   String? get eTag => _inner.eTag;
   @override
@@ -209,9 +229,10 @@ class _Records implements CacheInfoRepository {
   final FileSystem _files;
   final PictureLinks _links;
 
-  bool _stale(CacheObject object) => _links.stale(
-    object.key.substring(object.key.indexOf('$_bucket/') + _bucket.length + 1),
-  );
+  static String _path(String key) =>
+      key.substring(key.indexOf('$_bucket/') + _bucket.length + 1);
+
+  bool _stale(CacheObject object) => _links.stale(_path(object.key));
 
   Future<void> _delete(String name) async {
     final file = await _files.createFile(name);
@@ -261,7 +282,11 @@ class _Records implements CacheInfoRepository {
   @override
   Future<bool> open() => _inner.open();
   @override
-  Future<CacheObject?> get(String key) => _inner.get(key);
+  Future<CacheObject?> get(String key) {
+    _links.wanted(_path(key));
+    return _inner.get(key);
+  }
+
   @override
   Future<int> update(CacheObject cacheObject, {bool setTouchedToNow = true}) =>
       _inner.update(cacheObject, setTouchedToNow: setTouchedToNow);
@@ -364,8 +389,9 @@ class TripPictures {
     if (userId != null && (before == null || before == userId)) return;
     links.clear();
     _forgetDecoded();
-    await cache.emptyCache();
-    await sweep?.call();
+    final removal = cache.emptyCache().then((_) => sweep?.call());
+    links.removing(removal);
+    await removal;
   }
 
   /// Drops the pictures of every trip that is not among [tripIds].
@@ -395,6 +421,7 @@ class TripPictures {
       final trip = PictureLinks.tripOf(path);
       if (trip != null && gone(trip)) links.forgetTrip(trip);
     }
+    final forgotten = <String>{};
     var dropped = false;
     for (final key in await keys()) {
       final part = key.split('/');
@@ -402,8 +429,11 @@ class TripPictures {
       if (trip == null || !gone(trip)) continue;
       links.forget(part.sublist(1).join('/'));
       await cache.removeFile(key);
+      forgotten.add(trip);
       dropped = true;
     }
+    // Removing looks the record up, which counts as wanting it: not this one.
+    forgotten.forEach(links.forgetTrip);
     if (dropped) _forgetDecoded();
   }
 
