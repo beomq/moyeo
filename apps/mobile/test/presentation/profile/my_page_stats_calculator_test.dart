@@ -22,6 +22,21 @@ void main() {
     });
   }
 
+  test('달러 프로필에서 엔화 금액을 나눠 더해도 0.035달러가 줄지 않는다', () {
+    final result = calculateProfileSpending(
+      burdens: const [
+        (title: '식사', currency: 'JPY', amount: 3),
+        (title: '식사', currency: 'JPY', amount: 0.5),
+      ],
+      userBaseCurrency: 'USD',
+      rates: const {'JPY': 100},
+    );
+
+    expect(result.totalSpending, 0.035);
+    expect(result.categorySpending['식비'], 0.035);
+    expect(result.totalSpending.toStringAsFixed(2), '0.04');
+  });
+
   test('다른 통화의 식비와 교통비는 각각 올리지 않고 원화로 합산한다', () {
     final result = calculateProfileSpending(
       burdens: const [
