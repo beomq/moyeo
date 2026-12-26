@@ -18,6 +18,19 @@
 
 bq 스튜디오의 프로젝트 화면에서 배포하기를 누르면 2와 3을 한 번에 한다.
 
+## 심사에 넣기
+
+`.github/workflows/review.yaml`은 이미 올린 빌드를 심사에 넣는다. 빌드와 업로드는 하지 않는다. 태그가 아니라 `main`에서 한 번에 한 스토어씩 실행한다.
+
+```bash
+gh workflow run review.yaml --ref main -f platform=ios -f version=1.0.6 -f build=16 \
+  -f notes_ko='달라진 것' -f notes_en='What is new'
+```
+
+달라진 것은 스토어 글이 있는 언어에만 적는다. 없는 언어를 새로 만들지 않는다.
+
+승인돼도 스스로 공개되지 않는다. iOS는 직접 공개로 바꾸고 다시 읽은 뒤에 넣는다. Android는 Play Console에서 관리형 게시를 켜 두어야 한다. 다른 버전이 심사 중이면 취소하지 않고 멈춘다.
+
 ## 저장소 비밀키
 
 | 이름 | 내용 |
