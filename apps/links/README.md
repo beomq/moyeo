@@ -24,15 +24,17 @@ python3 -m http.server 43127
 
 `showcase.html` is the primitive/state harness used before product-page composition.
 
-## Store configuration (blocked)
+## Store configuration
 
-`config.js` contains the production identifiers `appleAppStoreId: "6791827980"` and `googlePlayPackageName: "com.beomseok.moyeo"`. Both explicit listing-verification flags remain `false`: read-only checks of the App Store and Play Store URLs returned HTTP 404 on 2026-09-08. A store CTA becomes a real link only when both its identifier and explicit listing-verification flag are valid.
+`config.js` contains the production identifiers `appleAppStoreId: "6791827980"` and `googlePlayPackageName: "com.beomseok.moyeo"`. Both listing-verification flags are `true`: the App Store and Play Store pages of version 1.0.5 returned HTTP 200 on 2026-12-26. A store button becomes a link only while both its identifier and its flag are valid, so set a flag back to `false` if a listing is withdrawn.
 
-Before release:
+What the page offers:
 
-1. Confirm `https://apps.apple.com/app/id6791827980` returns the public production listing, then set `appleListingVerified: true`.
-2. Confirm `https://play.google.com/store/apps/details?id=com.beomseok.moyeo` returns the public production listing, then set `googlePlayListingVerified: true`.
-3. Re-run the tests and browser QA. Do not enable either flag based only on the bundle/package identity.
+- iPhone and iPad: "앱에서 초대 열기" and the App Store.
+- Android: "앱에서 초대 열기" and Google Play.
+- A computer: both stores, with a note to open the link on the phone.
+
+An installed app is opened by the HTTPS link itself (Universal Link / App Link) or, when the page is shown anyway (for example inside another app's browser), by the custom-scheme button.
 
 The checked privacy and account-deletion destination is `https://beomq.github.io/moyeo-privacy/`.
 
