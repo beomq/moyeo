@@ -204,7 +204,9 @@ class AuthRepository {
 
     try {
       await _launchOAuth(OAuthProvider.google);
-      return const Result.success(true);
+      // An open window is not a login. One that finishes later arrives as an
+      // auth event; one that is closed sends nothing back.
+      return Result.success(currentSession != null);
     } on AuthException catch (error) {
       return Result.failure(Exception('구글 로그인 실패: ${error.message}'));
     } catch (error) {
