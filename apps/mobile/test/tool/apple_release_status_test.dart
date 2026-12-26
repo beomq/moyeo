@@ -55,8 +55,8 @@ void main() {
         'ios/Runner/RunnerRelease.entitlements',
         '--project',
         'ios/Runner.xcodeproj/project.pbxproj',
-        '--pod-lock',
-        'ios/Podfile.lock',
+        '--pub-lock',
+        'pubspec.lock',
       ]);
       expect(source.exitCode, 0, reason: _output(source));
       expect(
@@ -69,6 +69,43 @@ void main() {
       expect(_output(status), contains('CODE_COMPLETE_USER_GATES_PENDING'));
     },
   );
+
+  test('Apple release check rejects a transitive Apple dependency', () async {
+    final temporary = await _temporary('apple-indirect-');
+    addTearDown(() => temporary.delete(recursive: true));
+    final lock = File('${temporary.path}/pubspec.lock')..writeAsStringSync(
+      File('pubspec.lock').readAsStringSync().replaceFirst(
+        '  sign_in_with_apple:\n    dependency: "direct main"',
+        '  sign_in_with_apple:\n    dependency: transitive',
+      ),
+    );
+    final source = await Process.run('fvm', <String>[
+      'dart',
+      _sourceAssertion,
+      '--pub-lock',
+      lock.path,
+    ]);
+    expect(source.exitCode, 1, reason: _output(source));
+    expect(source.stderr, contains('apple_package_lock'));
+  });
+
+  test('Apple release check rejects an unlinked Swift product', () async {
+    final temporary = await _temporary('apple-unlinked-');
+    addTearDown(() => temporary.delete(recursive: true));
+    final manifest = File('${temporary.path}/Package.swift')
+      ..writeAsStringSync('''
+        .package(name: "sign_in_with_apple", path: "../.packages/sign_in_with_apple"),
+        .product(name: "share-plus", package: "share_plus"),
+      ''');
+    final source = await Process.run('fvm', <String>[
+      'dart',
+      _sourceAssertion,
+      '--manifest',
+      manifest.path,
+    ]);
+    expect(source.exitCode, 1, reason: _output(source));
+    expect(source.stderr, contains('apple_swift_dependency'));
+  });
 
   test(
     'release status verifier rejects stale summary, reordered gates, and escaped evidence',

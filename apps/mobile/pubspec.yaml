@@ -82,6 +82,7 @@ dev_dependencies:
     sdk: flutter
   fake_async: 1.3.3
   url_launcher_platform_interface: 2.3.2
+  yaml: ^3.1.3
   flutter_lints: ^5.0.0
   build_runner: any
   freezed: any
@@ -92,6 +93,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  config:
+    enable-swift-package-manager: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
