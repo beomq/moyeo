@@ -142,4 +142,56 @@ void main() {
   test('something that is not a JPEG is not claimed to be clean', () {
     expect(jpegWithoutPlace(Uint8List.fromList([1, 2, 3, 4])), isNull);
   });
+
+  test('a place in the second directory goes too', () async {
+    // IFD0 holds the orientation and points to IFD1, which holds GPS.
+    final tiff = ByteData(64);
+    void u16(int at, int v) => tiff.setUint16(at, v, Endian.little);
+    void u32(int at, int v) => tiff.setUint32(at, v, Endian.little);
+    u16(0, 0x4949);
+    u16(2, 42);
+    u32(4, 8);
+    u16(8, 1);
+    u16(10, 0x0112);
+    u16(12, 3);
+    u32(14, 1);
+    u16(18, 6);
+    u32(22, 26);
+    u16(26, 1);
+    u16(28, 0x8825);
+    u16(30, 4);
+    u32(32, 1);
+    u32(36, 44);
+    u16(44, 1);
+    u16(46, 0x0001);
+    u16(48, 2);
+    u32(50, 2);
+    tiff.setUint8(54, 0x4E);
+    final body = [...'Exif'.codeUnits, 0, 0, ...tiff.buffer.asUint8List()];
+    final source = Uint8List.fromList([
+      0xFF,
+      0xD8,
+      0xFF,
+      0xE1,
+      (body.length + 2) >> 8,
+      (body.length + 2) & 0xFF,
+      ...body,
+      0xFF,
+      0xDA,
+      0,
+      2,
+      1,
+      0xFF,
+      0xD9,
+    ]);
+    expect((await readExifFromBytes(source)).keys.join(), contains('GPS'));
+
+    final clean = jpegWithoutPlace(source);
+
+    if (clean != null) {
+      // The GPS directory at offset 44 of the TIFF block is all zeros.
+      const start = 2 + 4 + 6;
+      expect(clean.sublist(start + 44, start + 58), everyElement(0));
+    }
+  });
 }

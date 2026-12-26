@@ -39,6 +39,12 @@ class PhotoUploadPlan {
   });
 }
 
+/// The place could not be taken out of a picture, so it must not be uploaded.
+class PlaceRemovalException implements Exception {
+  @override
+  String toString() => '사진의 위치 정보를 지우지 못했습니다.';
+}
+
 class PhotoPipeline {
   /// Hands [upload] a copy of [file] without the place it was taken, and
   /// removes the copy afterwards, also when the upload fails.
@@ -54,6 +60,20 @@ class PhotoPipeline {
     }
   }
 
+  /// What a picture that is not a JPEG is encoded to, and under which name.
+  static ({String name, CompressFormat format}) compressTarget(String name) {
+    final dot = name.lastIndexOf('.');
+    final base = dot < 0 ? name : name.substring(0, dot);
+    return switch (name.substring(dot + 1).toLowerCase()) {
+      'png' => (name: name, format: CompressFormat.png),
+      'webp' => (name: name, format: CompressFormat.webp),
+      'heic' => (name: name, format: CompressFormat.heic),
+      'heif' => (name: '$base.heic', format: CompressFormat.heic),
+      'jpg' || 'jpeg' => (name: name, format: CompressFormat.jpeg),
+      _ => (name: '$base.jpg', format: CompressFormat.jpeg),
+    };
+  }
+
   /// A JPEG keeps its pixels; anything else is encoded again, which leaves
   /// metadata behind.
   static Future<File> _copyWithoutPlace(File file, Directory dir) async {
@@ -61,25 +81,22 @@ class PhotoPipeline {
     final clean = File('${dir.path}/$name');
     final jpeg = jpegWithoutPlace(await file.readAsBytes());
     if (jpeg != null) return clean.writeAsBytes(jpeg);
-    final extension = name.split('.').last.toLowerCase();
-    final result = await FlutterImageCompress.compressAndGetFile(
-      file.path,
-      clean.path,
-      // No smaller than the source: only the metadata is to go.
-      minWidth: 100000,
-      minHeight: 100000,
-      quality: 95,
-      format: switch (extension) {
-        'png' => CompressFormat.png,
-        'webp' => CompressFormat.webp,
-        'heic' || 'heif' => CompressFormat.heic,
-        _ => CompressFormat.jpeg,
-      },
-    );
-    if (result == null) {
-      throw Exception('사진의 위치 정보를 지우지 못했습니다.');
+    final target = compressTarget(name);
+    try {
+      final result = await FlutterImageCompress.compressAndGetFile(
+        file.path,
+        File('${dir.path}/${target.name}').path,
+        // No smaller than the source: only the metadata is to go.
+        minWidth: 100000,
+        minHeight: 100000,
+        quality: 95,
+        format: target.format,
+      );
+      if (result != null) return File(result.path);
+    } catch (_) {
+      // A compressor that fails leaves the picture as it was: not to be sent.
     }
-    return File(result.path);
+    throw PlaceRemovalException();
   }
 
   static const _uuid = Uuid();

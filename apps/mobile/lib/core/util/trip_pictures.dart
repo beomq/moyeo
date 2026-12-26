@@ -45,7 +45,41 @@ class PictureLinks {
   final _links = <String, ({String url, DateTime until})>{};
   var _waiting = <String, Completer<String>>{};
 
-  Future<String> link(String path) {
+  // What was asked for before a sign-out or before leaving a trip is not handed
+  // out or kept afterwards: each removal starts a new generation.
+  int _account = 0;
+  final _trips = <String, int>{};
+  final _started = <String, String>{};
+
+  /// The trip a path belongs to, null for a profile picture.
+  static String? tripOf(String path) {
+    final part = path.split('/');
+    return part.length > 2 && (part[0] == 'trips' || part[0] == 'shopping')
+        ? part[1]
+        : null;
+  }
+
+  String _generation(String path) => '$_account/${_trips[tripOf(path)] ?? 0}';
+
+  /// Call when a download of [path] begins.
+  void started(String path) => _started[path] = _generation(path);
+
+  /// Whether what that download brings was removed in the meantime.
+  bool stale(String path) =>
+      _started[path] != null && _started[path] != _generation(path);
+
+  Iterable<String> get startedPaths => _started.keys;
+
+  Future<String> link(String path) async {
+    final asked = _generation(path);
+    final url = await _held(path);
+    if (_generation(path) != asked) {
+      throw StateError('pictures were removed');
+    }
+    return url;
+  }
+
+  Future<String> _held(String path) {
     final held = _links[path];
     if (held != null && held.until.difference(_now()) > _margin) {
       return Future.value(held.url);
@@ -55,11 +89,27 @@ class PictureLinks {
   }
 
   void forget(String path) => _links.remove(path);
-  void clear() => _links.clear();
+
+  void forgetTrip(String tripId) {
+    _trips[tripId] = (_trips[tripId] ?? 0) + 1;
+    _links.removeWhere((path, _) => tripOf(path) == tripId);
+  }
+
+  void clear() {
+    _account++;
+    _links.clear();
+    final waiting = _waiting;
+    _waiting = {};
+    for (final waiter in waiting.values) {
+      waiter.completeError(StateError('pictures were removed'));
+    }
+  }
 
   Future<void> _flush() async {
     final asked = _waiting;
+    if (asked.isEmpty) return;
     _waiting = {};
+    final generations = {for (final p in asked.keys) p: _generation(p)};
     final until = _now().add(life);
     try {
       final signed = await _sign(asked.keys.toList(), life);
@@ -68,7 +118,9 @@ class PictureLinks {
         if (url == null || url.isEmpty) {
           entry.value.completeError(StateError('no link for a picture'));
         } else {
-          _links[entry.key] = (url: url, until: until);
+          if (_generation(entry.key) == generations[entry.key]) {
+            _links[entry.key] = (url: url, until: until);
+          }
           entry.value.complete(url);
         }
       }
@@ -97,10 +149,17 @@ class SignedFileService extends FileService {
     String url, {
     Map<String, String>? headers,
   }) async {
+    links.started(url);
     var response = await _fetch(url, headers);
     if (const {400, 401, 403}.contains(response.statusCode)) {
+      // The refused answer is read away, or its connection stays open.
+      await response.content.drain<void>();
       links.forget(url);
       response = await _fetch(url, headers);
+    }
+    if (links.stale(url)) {
+      await response.content.drain<void>();
+      throw StateError('pictures were removed');
     }
     return _Kept(response);
   }
@@ -139,6 +198,87 @@ class _Kept implements FileServiceResponse {
   DateTime get validTill => DateTime.now().add(const Duration(days: 30));
 }
 
+/// flutter_cache_manager 3.4.1 forgets a record but leaves its file: it opens
+/// the stored name as a path of its own. Every way a picture is recorded or
+/// forgotten passes here, so the file goes with the record, and a download that
+/// ends after its pictures were removed is not kept.
+class _Records implements CacheInfoRepository {
+  _Records(this._inner, this._files, this._links);
+
+  final CacheInfoRepository _inner;
+  final FileSystem _files;
+  final PictureLinks _links;
+
+  bool _stale(CacheObject object) => _links.stale(
+    object.key.substring(object.key.indexOf('$_bucket/') + _bucket.length + 1),
+  );
+
+  Future<void> _delete(String name) async {
+    final file = await _files.createFile(name);
+    if (await file.exists()) await file.delete();
+  }
+
+  Future<void> _deleteFiles(Set<int> ids) async {
+    for (final object in await _inner.getAllObjects()) {
+      if (ids.contains(object.id)) await _delete(object.relativePath);
+    }
+  }
+
+  @override
+  Future<dynamic> updateOrInsert(CacheObject cacheObject) async {
+    if (!_stale(cacheObject)) return _inner.updateOrInsert(cacheObject);
+    await _delete(cacheObject.relativePath);
+    return cacheObject;
+  }
+
+  @override
+  Future<CacheObject> insert(
+    CacheObject cacheObject, {
+    bool setTouchedToNow = true,
+  }) async {
+    if (!_stale(cacheObject)) {
+      return _inner.insert(cacheObject, setTouchedToNow: setTouchedToNow);
+    }
+    await _delete(cacheObject.relativePath);
+    return cacheObject;
+  }
+
+  @override
+  Future<int> delete(int id) async {
+    await _deleteFiles({id});
+    return _inner.delete(id);
+  }
+
+  @override
+  Future<int> deleteAll(Iterable<int> ids) async {
+    final gone = ids.toSet();
+    await _deleteFiles(gone);
+    return _inner.deleteAll(gone);
+  }
+
+  @override
+  Future<bool> exists() => _inner.exists();
+  @override
+  Future<bool> open() => _inner.open();
+  @override
+  Future<CacheObject?> get(String key) => _inner.get(key);
+  @override
+  Future<int> update(CacheObject cacheObject, {bool setTouchedToNow = true}) =>
+      _inner.update(cacheObject, setTouchedToNow: setTouchedToNow);
+  @override
+  Future<List<CacheObject>> getAllObjects() => _inner.getAllObjects();
+  @override
+  Future<List<CacheObject>> getObjectsOverCapacity(int capacity) =>
+      _inner.getObjectsOverCapacity(capacity);
+  @override
+  Future<List<CacheObject>> getOldObjects(Duration maxAge) =>
+      _inner.getOldObjects(maxAge);
+  @override
+  Future<bool> close() => _inner.close();
+  @override
+  Future<void> deleteDataFile() => _inner.deleteDataFile();
+}
+
 /// Avatars ask for a resized copy, which only an image cache manager makes.
 class _PictureCache extends CacheManager with ImageCacheManager {
   _PictureCache(super.config);
@@ -146,7 +286,12 @@ class _PictureCache extends CacheManager with ImageCacheManager {
 
 /// The pictures of our bucket on this device, kept by bucket and path.
 class TripPictures {
-  TripPictures({required this.links, required this.cache, required this.keys});
+  TripPictures({
+    required this.links,
+    required this.cache,
+    required this.keys,
+    this.sweep,
+  });
 
   factory TripPictures.supabase(SupabaseClient Function() client) {
     final links = PictureLinks((paths, life) async {
@@ -158,13 +303,40 @@ class TripPictures {
           s.path: s.signedUrl,
       };
     });
+    return TripPictures.over(links);
+  }
+
+  /// The pictures as files of this device. The arguments that have defaults
+  /// are what a test replaces.
+  factory TripPictures.over(
+    PictureLinks links, {
+    CacheInfoRepository? records,
+    FileSystem? files,
+    http.Client? client,
+  }) {
+    const name = 'tripPictures';
+    final folder = files ?? IOFileSystem(name);
     final config = Config(
-      'tripPictures',
-      fileService: SignedFileService(links),
+      name,
+      repo: _Records(
+        records ?? CacheObjectProvider(databaseName: name),
+        folder,
+        links,
+      ),
+      fileSystem: folder,
+      fileService: SignedFileService(links, client: client),
     );
     return TripPictures(
       links: links,
       cache: _PictureCache(config),
+      sweep: () async {
+        // Files no record names: a half written one, or one an older build left.
+        final directory = (await folder.createFile('.sweep')).parent;
+        if (!await directory.exists()) return;
+        await for (final file in directory.list()) {
+          await file.delete(recursive: true);
+        }
+      },
       keys: () async {
         await config.repo.open();
         return [for (final o in await config.repo.getAllObjects()) o.key];
@@ -178,6 +350,7 @@ class TripPictures {
   final PictureLinks links;
   final BaseCacheManager cache;
   final Future<List<String>> Function() keys;
+  final Future<void> Function()? sweep;
   String? _account;
 
   static String cacheKey(String path) => '$_bucket/$path';
@@ -192,13 +365,17 @@ class TripPictures {
     links.clear();
     _forgetDecoded();
     await cache.emptyCache();
+    await sweep?.call();
   }
 
   /// Drops the pictures of every trip that is not among [tripIds].
   Future<void> keepOnlyTrips(Set<String> tripIds) =>
       _drop((trip) => !tripIds.contains(trip));
 
-  Future<void> dropTrip(String tripId) => _drop((trip) => trip == tripId);
+  Future<void> dropTrip(String tripId) {
+    links.forgetTrip(tripId);
+    return _drop((trip) => trip == tripId);
+  }
 
   /// For callers whose own work must not wait for, or fail with, the cache.
   void dropTripLater(String tripId) => _later(dropTrip(tripId));
@@ -213,13 +390,16 @@ class TripPictures {
   );
 
   Future<void> _drop(bool Function(String tripId) gone) async {
+    // Downloads under way have no record yet: their trips count too.
+    for (final path in links.startedPaths.toList()) {
+      final trip = PictureLinks.tripOf(path);
+      if (trip != null && gone(trip)) links.forgetTrip(trip);
+    }
     var dropped = false;
     for (final key in await keys()) {
       final part = key.split('/');
-      if (part.length < 3 || (part[1] != 'trips' && part[1] != 'shopping')) {
-        continue;
-      }
-      if (!gone(part[2])) continue;
+      final trip = PictureLinks.tripOf(part.sublist(1).join('/'));
+      if (trip == null || !gone(trip)) continue;
       links.forget(part.sublist(1).join('/'));
       await cache.removeFile(key);
       dropped = true;

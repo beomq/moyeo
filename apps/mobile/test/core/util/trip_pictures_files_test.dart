@@ -1,0 +1,146 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:moyeo/core/util/trip_pictures.dart';
+
+/// What is on the device is checked as files in the tripPictures folder, not
+/// as cache records.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory root;
+  var run = 0;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('pictures');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => root.path,
+        );
+  });
+  tearDown(() => root.delete(recursive: true));
+
+  int files() {
+    final folder = Directory('${root.path}/tripPictures');
+    return folder.existsSync()
+        ? folder.listSync(recursive: true).whereType<File>().length
+        : 0;
+  }
+
+  PictureLinks links([Future<void>? gate]) => PictureLinks((paths, life) async {
+    await gate;
+    return {for (final p in paths) p: 'https://files.invalid/$p?token=1'};
+  });
+
+  TripPictures pictures(PictureLinks held, {Future<void>? download}) {
+    run++;
+    return TripPictures.over(
+      held,
+      records: JsonCacheInfoRepository(databaseName: 'records$run'),
+      client: MockClient((request) async {
+        await download;
+        return http.Response.bytes(Uint8List(64), 200);
+      }),
+    );
+  }
+
+  Future<void> receive(TripPictures held, String path) =>
+      held.cache.getSingleFile(path, key: TripPictures.cacheKey(path));
+
+  Future<TripPictures> signedIn() async {
+    final held = pictures(links());
+    await held.accountIs('a');
+    for (final path in [
+      'trips/kept/photos/a.jpg',
+      'trips/gone/photos/b.jpg',
+      'shopping/gone/i/c.jpg',
+      'avatars/a/d.jpg',
+    ]) {
+      await receive(held, path);
+    }
+    // Records are written after the file is handed out.
+    await pumpEventQueue();
+    expect(files(), 4);
+    return held;
+  }
+
+  for (final (name, next) in [
+    ('signing out', null),
+    ('another account', 'b'),
+  ]) {
+    test('$name leaves no file', () async {
+      final held = await signedIn();
+      await held.accountIs(next);
+      expect(files(), 0);
+    });
+  }
+
+  test('leaving a trip removes that trip\'s files', () async {
+    final held = await signedIn();
+    await held.dropTrip('gone');
+    expect(files(), 2);
+  });
+
+  for (final (name, during) in <(String, Future<void> Function(TripPictures))>[
+    ('signing out', (held) => held.accountIs(null)),
+    ('leaving the trip', (held) => held.dropTrip('t')),
+  ]) {
+    test('a download that ends after $name is not kept', () async {
+      final download = Completer<void>();
+      final held = pictures(links(), download: download.future);
+      await held.accountIs('a');
+      final asked = receive(
+        held,
+        'trips/t/photos/a.jpg',
+      ).then((_) {}, onError: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      await during(held);
+      download.complete();
+      await asked;
+      await pumpEventQueue();
+
+      expect(files(), 0);
+    });
+  }
+
+  test('a link asked for before signing out is not handed out', () async {
+    final signing = Completer<void>();
+    final held = links(signing.future);
+    final link = held.link('trips/t/a');
+    final refused = expectLater(link, throwsStateError);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    held.clear();
+    signing.complete();
+
+    await refused;
+  });
+
+  test('the refused answer is read to its end before asking again', () async {
+    var drained = false;
+    var calls = 0;
+    final service = SignedFileService(
+      links(),
+      client: MockClient.streaming((request, body) async {
+        calls++;
+        if (calls > 1) return http.StreamedResponse(const Stream.empty(), 200);
+        final refused = StreamController<List<int>>(
+          onListen: () => drained = true,
+        );
+        unawaited(refused.close());
+        return http.StreamedResponse(refused.stream, 400);
+      }),
+    );
+
+    await service.get('trips/t/a');
+
+    expect(calls, 2);
+    expect(drained, isTrue);
+  });
+}

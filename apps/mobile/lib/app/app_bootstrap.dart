@@ -158,12 +158,31 @@ Future<void> _initializeSupabase({
   keepPicturesForSessions(Supabase.instance.client);
 }
 
+/// Empties the pictures when the session changes hands.
+void watchPictureSession(
+  Stream<AuthState> changes,
+  Session? Function() current,
+  TripPictures pictures,
+) {
+  changes.listen(
+    (state) => pictures.accountIsLater(state.session?.user.id),
+    // A sign-out can drop the session and then throw before it says signedOut.
+    // An error that leaves the session, such as a lost connection, empties
+    // nothing.
+    onError: (Object _) {
+      if (current() == null) pictures.accountIsLater(null);
+    },
+  );
+}
+
 /// The pictures kept on this device belong to the signed-in account: signing
 /// out or switching empties them. Every start that opens Supabase calls this.
 void keepPicturesForSessions(SupabaseClient client) {
   final pictures = TripPictures.shared = TripPictures.supabase(() => client);
-  client.auth.onAuthStateChange.listen(
-    (state) => pictures.accountIsLater(state.session?.user.id),
+  watchPictureSession(
+    client.auth.onAuthStateChange,
+    () => client.auth.currentSession,
+    pictures,
   );
 }
 

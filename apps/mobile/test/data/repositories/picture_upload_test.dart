@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:moyeo/core/util/photo_pipeline.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -27,6 +29,7 @@ final _marked = Uint8List.fromList([
 ]);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late List<http.Request> sent;
   late TripRepository repository;
 
@@ -102,5 +105,49 @@ void main() {
     expect(copy.path, isNot(file.path));
     expect(copy.existsSync(), isFalse);
     expect(file.existsSync(), isTrue);
+  });
+
+  test('a picture that has to be encoded is named after its new form', () {
+    for (final (name, encoded) in [
+      ('a.gif', 'a.jpg'),
+      ('a.bmp', 'a.jpg'),
+      ('a.heif', 'a.heic'),
+      ('a.JPG', 'a.JPG'),
+      ('a.png', 'a.png'),
+    ]) {
+      expect(PhotoPipeline.compressTarget(name).name, encoded);
+    }
+  });
+
+  test('a cover that cannot be cleaned is a failure, not a throw', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('flutter_image_compress'),
+          (call) async => null,
+        );
+    final dir = await Directory.systemTemp.createTemp('picture');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = await File('${dir.path}/broken.png').writeAsBytes([1, 2, 3]);
+    final client = SupabaseClient(
+      'https://fixture.invalid',
+      'key',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient((request) async => fail('nothing may be sent')),
+    );
+    addTearDown(client.dispose);
+
+    final result = await TripMetadataRepository(
+      client: client,
+    ).patchTripMetadata(
+      tripId: 't',
+      patch: TripDetailsPatch(
+        title: 'x',
+        startDate: '2026-01-01',
+        endDate: '2026-01-02',
+        cover: ReplaceTripCover(file),
+      ),
+    );
+
+    expect(result, isA<Failure<void, Exception>>());
   });
 }

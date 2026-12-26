@@ -69,11 +69,33 @@ bool _clearGps(Uint8List data, int start) {
   final order = view.getUint16(0) == 0x4949 ? Endian.little : Endian.big;
   bool fits(int offset, int length) =>
       offset >= 0 && offset + length <= view.lengthInBytes;
-  final first = view.getUint32(4, order);
-  if (!fits(first, 2)) return false;
-  final count = view.getUint16(first, order);
+  // Every directory of the chain: IFD1, the thumbnail's, can name a place too.
+  final seen = <int>{};
+  var directory = view.getUint32(4, order);
+  while (directory != 0) {
+    if (!seen.add(directory) || !fits(directory, 2)) return false;
+    final count = view.getUint16(directory, order);
+    if (!fits(directory + 2 + count * 12, 4)) return false;
+    if (!_clearEntries(data, view, start, order, directory, count)) {
+      return false;
+    }
+    directory = view.getUint32(directory + 2 + count * 12, order);
+  }
+  return true;
+}
+
+bool _clearEntries(
+  Uint8List data,
+  ByteData view,
+  int start,
+  Endian order,
+  int directory,
+  int count,
+) {
+  bool fits(int offset, int length) =>
+      offset >= 0 && offset + length <= view.lengthInBytes;
   for (var i = 0; i < count; i++) {
-    final entry = first + 2 + i * 12;
+    final entry = directory + 2 + i * 12;
     if (!fits(entry, 12)) return false;
     if (view.getUint16(entry, order) != 0x8825) continue;
     final gps = view.getUint32(entry + 8, order);

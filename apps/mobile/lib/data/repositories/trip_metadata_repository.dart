@@ -91,6 +91,8 @@ class TripMetadataRepository {
       return Result.failure(Exception(_messageFor(error.message)));
     } on StorageException catch (error) {
       return Result.failure(Exception('커버 이미지 업로드 실패: ${error.message}'));
+    } on PlaceRemovalException catch (error) {
+      return Result.failure(Exception(error.toString()));
     }
   }
 
