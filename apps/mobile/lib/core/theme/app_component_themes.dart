@@ -13,9 +13,11 @@ class AppComponentThemes {
   static final ColorScheme lightColorScheme = ColorScheme.fromSeed(
     seedColor: const Color(0xFF4F46E5),
     brightness: Brightness.light,
-    // Flutter 3.38의 선택된 일정 보기와 참여자 아바타 전경색을 유지한다.
+    // Flutter 3.41에서 바뀐 Material 3의 라이트 전경색을 3.38과 맞춘다.
     onPrimaryContainer: const Color(0xFF16134A),
     onSecondaryContainer: const Color(0xFF1A1A2C),
+    onTertiaryContainer: const Color(0xFF2F1123),
+    onErrorContainer: const Color(0xFF410002),
     primary: const Color(0xFF4F46E5),
     onPrimary: Colors.white,
     secondary: const Color(0xFF10B981),
