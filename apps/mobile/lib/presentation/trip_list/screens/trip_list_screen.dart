@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -204,7 +204,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                         if (!mounted) return;
                         for (final url in currentUrls) {
                           await precacheImage(
-                            CachedNetworkImageProvider(url),
+                            AppNetworkImage.providerFor(url),
                             context,
                           ).catchError((e) {
                             debugPrint(

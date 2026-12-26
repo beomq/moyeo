@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
+import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:moyeo/core/config.dart';
@@ -154,6 +155,35 @@ Future<void> _initializeSupabase({
   required String publishableKey,
 }) async {
   await Supabase.initialize(url: url, publishableKey: publishableKey);
+  keepPicturesForSessions(Supabase.instance.client);
+}
+
+/// Empties the pictures when the session changes hands.
+void watchPictureSession(
+  Stream<AuthState> changes,
+  Session? Function() current,
+  TripPictures pictures,
+) {
+  changes.listen(
+    (state) => pictures.accountIsLater(state.session?.user.id),
+    // A sign-out can drop the session and then throw before it says signedOut.
+    // An error that leaves the session, such as a lost connection, empties
+    // nothing.
+    onError: (Object _) {
+      if (current() == null) pictures.accountIsLater(null);
+    },
+  );
+}
+
+/// The pictures kept on this device belong to the signed-in account: signing
+/// out or switching empties them. Every start that opens Supabase calls this.
+void keepPicturesForSessions(SupabaseClient client) {
+  final pictures = TripPictures.shared = TripPictures.supabase(() => client);
+  watchPictureSession(
+    client.auth.onAuthStateChange,
+    () => client.auth.currentSession,
+    pictures,
+  );
 }
 
 Future<void> _initializeFirebase() => Firebase.initializeApp();

@@ -38,7 +38,7 @@ class PlacePhotoImage extends ConsumerWidget {
     }
 
     if (reference.storagePath != null) {
-      return _image(toPublicStorageUrl(reference.storagePath!), null);
+      return _image(pictureRef(reference.storagePath!), null);
     }
 
     final photoName = reference.photoName;

@@ -31,7 +31,10 @@ Future<void> main() async {
 
   if (const bool.fromEnvironment('MOYEO_QA_LOOPBACK_ONLY')) {
     // Initialize the Flutter binding and runApp in the same guarded zone.
-    return HttpOverrides.runWithHttpOverrides(_startPreview, NativePreviewHttp());
+    return HttpOverrides.runWithHttpOverrides(
+      _startPreview,
+      NativePreviewHttp(),
+    );
   }
   return _startPreview();
 }
@@ -43,6 +46,7 @@ Future<void> _startPreview() async {
     initializers: BootstrapInitializers(
       initializeSupabase: ({required url, required publishableKey}) async {
         await Supabase.initialize(url: url, publishableKey: publishableKey);
+        keepPicturesForSessions(Supabase.instance.client);
       },
       initializeFirebase: _skipProvider,
       initializePushNotifications: _skipProvider,

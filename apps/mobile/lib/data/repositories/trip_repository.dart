@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/lifecycle_response.dart';
 import 'package:moyeo/core/util/result.dart';
@@ -16,14 +17,20 @@ part 'trip_invite_repository.dart';
 typedef CurrentUserIdReader = String? Function();
 
 enum WorkspaceSection {
-  metadata, members, places, schedules, expenses, votes, photos, shopping,
+  metadata,
+  members,
+  places,
+  schedules,
+  expenses,
+  votes,
+  photos,
+  shopping,
 }
 
 /// Capture interested readers *before* a legacy mutation. A later subscriber
 /// (including a new session of the same account) must not inherit its commit.
-typedef WorkspaceCommit = void Function(
-  WorkspaceSection section, String? tripId, String? expenseId,
-);
+typedef WorkspaceCommit =
+    void Function(WorkspaceSection section, String? tripId, String? expenseId);
 
 extension WorkspaceCommits on TripRepository {
   static final _listeners = Expando<Set<WorkspaceCommit>>();
@@ -34,12 +41,18 @@ extension WorkspaceCommits on TripRepository {
     return () => listeners.remove(listener);
   }
 
-  VoidCallback _commit(WorkspaceSection section, {String? tripId, String? expenseId}) {
+  VoidCallback _commit(
+    WorkspaceSection section, {
+    String? tripId,
+    String? expenseId,
+  }) {
     final listeners = _listeners[this];
     final recipients = listeners?.toList() ?? const <WorkspaceCommit>[];
     return () {
       for (final recipient in recipients) {
-        if (listeners!.contains(recipient)) recipient(section, tripId, expenseId);
+        if (listeners!.contains(recipient)) {
+          recipient(section, tripId, expenseId);
+        }
       }
     };
   }
@@ -93,12 +106,16 @@ class TripRepository {
       }
 
       // 현재 사용자가 accepted 상태인 멤버십 리스트 조회
-      final memberships = await orderedPages(() => _client
-          .from('trip_members')
-          .select('trip_id')
-          .eq('user_id', userId)
-          .eq('status', 'accepted')
-          .order('trip_id'), key: 'trip_id', current: () => _isCurrentUser(userId));
+      final memberships = await orderedPages(
+        () => _client
+            .from('trip_members')
+            .select('trip_id')
+            .eq('user_id', userId)
+            .eq('status', 'accepted')
+            .order('trip_id'),
+        key: 'trip_id',
+        current: () => _isCurrentUser(userId),
+      );
 
       final List<String> tripIds =
           memberships.map((m) => m['trip_id'] as String).toList();
@@ -111,11 +128,17 @@ class TripRepository {
       final trips = <Trip>[];
       for (var i = 0; i < tripIds.length; i += 100) {
         final batch = tripIds.skip(i).take(100).toSet();
-        final rows = await _client.from('trips').select()
-            .inFilter('id', batch.toList()).order('start_date').order('id');
+        final rows = await _client
+            .from('trips')
+            .select()
+            .inFilter('id', batch.toList())
+            .order('start_date')
+            .order('id');
         if (!_isCurrentUser(userId)) throw Exception('로그인 사용자가 변경되었습니다.');
         for (final row in rows) {
-          if (!batch.remove(row['id'])) throw const FormatException('Invalid trip');
+          if (!batch.remove(row['id'])) {
+            throw const FormatException('Invalid trip');
+          }
           trips.add(_mapTrip(row));
         }
         if (batch.isNotEmpty) throw Exception('여행 목록이 변경되었습니다. 다시 조회해 주세요.');
@@ -138,19 +161,7 @@ class TripRepository {
     try {
       final memberRows = await _loadAcceptedTripMemberRows(tripId);
 
-      final avatarPaths = <String>[];
-      for (final row in memberRows) {
-        final display = row['member_display'] as Map<String, dynamic>?;
-        final rawAvatar = display?['avatar_url'] as String?;
-        final norm = normalizeAvatarPath(rawAvatar);
-        if (norm != null) {
-          avatarPaths.add(norm);
-        }
-      }
-
-      final signedUrls = await _createSignedUrls(avatarPaths);
-      final members =
-          memberRows.map((row) => _mapMember(row, signedUrls)).toList();
+      final members = memberRows.map(_mapMember).toList();
       return Result.success(members);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('여행 멤버 조회 실패: ${e.message}'));
@@ -232,9 +243,11 @@ class TripRepository {
   Future<Result<TripWorkspace, Exception>> getTripWorkspace(
     String tripId, {
     bool includePhotos = true,
-  }) => getWorkspaceSections(tripId, {
-    ...WorkspaceSection.values,
-  }..removeWhere((s) => !includePhotos && s == WorkspaceSection.photos));
+  }) => getWorkspaceSections(
+    tripId,
+    {...WorkspaceSection.values}
+      ..removeWhere((s) => !includePhotos && s == WorkspaceSection.photos),
+  );
 
   Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
     String tripId,
@@ -256,34 +269,58 @@ class TripRepository {
       if (!valid()) throw Exception('로그인 사용자가 변경되었습니다.');
       final has = sections.contains;
       Future<List<Map<String, dynamic>>> load(
-        WorkspaceSection section, String table, String order, {
+        WorkspaceSection section,
+        String table,
+        String order, {
         String select = '*',
         String? versionKey,
       }) {
         if (!has(section)) return Future.value([]);
-        return orderedPages(() {
-          final rows = _client.from(table).select(select).eq('trip_id', tripId);
-          return (order == 'id' ? rows : rows.order(order)).order('id', ascending: true);
-        }, tripId: tripId, current: valid, versionKey: versionKey);
+        return orderedPages(
+          () {
+            final rows = _client
+                .from(table)
+                .select(select)
+                .eq('trip_id', tripId);
+            return (order == 'id' ? rows : rows.order(order)).order(
+              'id',
+              ascending: true,
+            );
+          },
+          tripId: tripId,
+          current: valid,
+          versionKey: versionKey,
+        );
       }
+
       final results = await Future.wait<dynamic>([
         has(WorkspaceSection.metadata)
             ? _client.from('trips').select('*').eq('id', tripId).maybeSingle()
             : Future.value(null),
         has(WorkspaceSection.members)
-            ? _loadAcceptedTripMemberRows(tripId) : Future.value([]),
+            ? _loadAcceptedTripMemberRows(tripId)
+            : Future.value([]),
         load(WorkspaceSection.places, 'places', 'created_at'),
         load(WorkspaceSection.schedules, 'schedules', 'sort_order'),
         completeExpenses != null && has(WorkspaceSection.expenses)
             ? completeExpenses()
-            : load(WorkspaceSection.expenses, 'expenses', 'expense_date',
-                select: '*, expense_participants(*)'),
+            : load(
+              WorkspaceSection.expenses,
+              'expenses',
+              'expense_date',
+              select: '*, expense_participants(*)',
+            ),
         load(WorkspaceSection.votes, 'schedule_votes', 'id'),
         load(WorkspaceSection.photos, 'photos', 'taken_at'),
-        load(WorkspaceSection.shopping, 'shopping_items', 'created_at',
-            versionKey: 'updated_at',
-            select: 'id,trip_id,name,category,target_price::text,actual_price::text,'
-                'currency,memo,image_url,is_purchased,created_by,created_at,updated_at'),
+        load(
+          WorkspaceSection.shopping,
+          'shopping_items',
+          'created_at',
+          versionKey: 'updated_at',
+          select:
+              'id,trip_id,name,category,target_price::text,actual_price::text,'
+              'currency,memo,image_url,is_purchased,created_by,created_at,updated_at',
+        ),
       ]);
 
       if (!valid()) {
@@ -304,64 +341,6 @@ class TripRepository {
       final List<dynamic> photoRows = results[6] as List<dynamic>;
       final List<dynamic> shoppingRows = results[7] as List<dynamic>;
 
-      // 1) 서명 대상 에셋 경로 수집
-      final List<String> assetPaths = [];
-      final List<String> avatarPaths = [];
-      final List<String> photoPaths = [];
-
-      // 장소 커버 경로 수집
-      for (final row in placeRows) {
-        final String memo = row['memo'] ?? '';
-        if (memo.startsWith('[coverImage:')) {
-          final match = RegExp(r'^\[coverImage: ([^\]]+)\]').firstMatch(memo);
-          final path = match?.group(1);
-          if (path != null &&
-              !path.startsWith('http') &&
-              !path.startsWith('/')) {
-            assetPaths.add(path);
-          }
-        }
-      }
-
-      // 아바타 경로 수집
-      for (final row in memberRows) {
-        final display = row['member_display'] as Map<String, dynamic>?;
-        final rawAvatar = display?['avatar_url'] as String?;
-        final norm = normalizeAvatarPath(rawAvatar);
-        if (norm != null) {
-          avatarPaths.add(norm);
-        }
-      }
-
-      // 사진 스토리지 경로 수집 (이미 http URL 또는 로컬 API 경로인 경우 서명 불필요 → 제외)
-      for (final row in photoRows) {
-        final thumb = row['thumbnail_url'] as String?;
-        final comp = row['compressed_url'] as String?;
-        final orig = row['original_url'] as String?;
-        if (thumb != null &&
-            !thumb.startsWith('http') &&
-            !thumb.startsWith('/')) {
-          photoPaths.add(thumb);
-        }
-        if (comp != null && !comp.startsWith('http') && !comp.startsWith('/')) {
-          photoPaths.add(comp);
-        }
-        if (orig != null && !orig.startsWith('http') && !orig.startsWith('/')) {
-          photoPaths.add(orig);
-        }
-      }
-
-      // 2) 서명 URL 생성
-      final signedUrls = await Future.wait([
-        _createSignedUrls(assetPaths),
-        _createSignedUrls(avatarPaths, bucket: 'trip-assets'),
-        _createSignedUrls(photoPaths),
-      ]);
-
-      final Map<String, String> assetSignedUrls = signedUrls[0];
-      final Map<String, String> avatarSignedUrls = signedUrls[1];
-      final Map<String, String> photoSignedUrls = signedUrls[2];
-
       if (!_isCurrentUser(userId)) {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
@@ -369,19 +348,19 @@ class TripRepository {
       // 3) Dart 모델 맵핑
       final trip = tripRow == null ? base!.trip : _mapTrip(tripRow);
       final List<TripMember> members =
-          memberRows.map((m) => _mapMember(m, avatarSignedUrls)).toList();
-      final List<Place> places =
-          placeRows.map((p) => _mapPlace(p, assetSignedUrls)).toList();
+          memberRows.map((m) => _mapMember(m)).toList();
+      final List<Place> places = placeRows.map((p) => _mapPlace(p)).toList();
       final List<ScheduleItem> schedules =
           scheduleRows.map((s) => _mapSchedule(s)).toList();
-      final expenses = completeExpenses == null
-          ? expenseRows.map((e) => mapExpenseRow(e)).toList()
-          : expenseRows.cast<Expense>();
+      final expenses =
+          completeExpenses == null
+              ? expenseRows.map((e) => mapExpenseRow(e)).toList()
+              : expenseRows.cast<Expense>();
       final List<ScheduleVote> scheduleVotes =
           voteRows.map((v) => _mapScheduleVote(v)).toList();
       final List<Photo> photos =
           has(WorkspaceSection.photos)
-              ? photoRows.map((p) => _mapPhoto(p, photoSignedUrls)).toList()
+              ? photoRows.map((p) => _mapPhoto(p)).toList()
               : base?.photos ?? [];
       final List<ShoppingItem> shoppingItems =
           shoppingRows.map((s) => _mapShoppingItem(s)).toList();
@@ -390,11 +369,19 @@ class TripRepository {
         trip: trip,
         members: has(WorkspaceSection.members) ? members : base?.members ?? [],
         places: has(WorkspaceSection.places) ? places : base?.places ?? [],
-        schedules: has(WorkspaceSection.schedules) ? schedules : base?.schedules ?? [],
-        expenses: has(WorkspaceSection.expenses) ? expenses : base?.expenses ?? [],
+        schedules:
+            has(WorkspaceSection.schedules) ? schedules : base?.schedules ?? [],
+        expenses:
+            has(WorkspaceSection.expenses) ? expenses : base?.expenses ?? [],
         photos: photos,
-        scheduleVotes: has(WorkspaceSection.votes) ? scheduleVotes : base?.scheduleVotes ?? [],
-        shoppingItems: has(WorkspaceSection.shopping) ? shoppingItems : base?.shoppingItems ?? [],
+        scheduleVotes:
+            has(WorkspaceSection.votes)
+                ? scheduleVotes
+                : base?.scheduleVotes ?? [],
+        shoppingItems:
+            has(WorkspaceSection.shopping)
+                ? shoppingItems
+                : base?.shoppingItems ?? [],
       );
 
       if (!valid()) {
@@ -558,22 +545,13 @@ class TripRepository {
     }
   }
 
-  // Legacy non-cover assets only. Trip covers retain an object path.
-  Future<Map<String, String>> _createSignedUrls(
-    List<String> paths, {
-    String bucket = 'trip-assets',
-  }) async {
-    final uniquePaths =
-        paths.where((path) => path.trim().isNotEmpty).toSet().toList();
-    if (uniquePaths.isEmpty) return {};
-
-    final storage = _client.storage.from(bucket);
-    return {for (final p in uniquePaths) p: storage.getPublicUrl(p)};
-  }
-
   // ==================== [DB Row to Dart Model Mapping Helper] ====================
 
-  Future<Uint8List> downloadTripCover(String tripId, String path, String viewerId) async {
+  Future<Uint8List> downloadTripCover(
+    String tripId,
+    String path,
+    String viewerId,
+  ) async {
     if (!validTripCover(tripId, path) || !_isCurrentUser(viewerId)) {
       throw const FormatException('잘못된 여행 커버 요청입니다.');
     }
@@ -598,14 +576,20 @@ class TripRepository {
     String tripId,
   ) async {
     final responses = await Future.wait<dynamic>([
-      orderedPages(() => _client
-          .from('trip_members')
-          .select('user_id,role,status')
-          .eq('trip_id', tripId)
-          .eq('status', 'accepted')
-          .order('user_id', ascending: true), key: 'user_id'),
-      orderedPages(() => _client.rpc('list_trip_member_displays',
-          params: {'p_trip_id': tripId}).order('id', ascending: true)),
+      orderedPages(
+        () => _client
+            .from('trip_members')
+            .select('user_id,role,status')
+            .eq('trip_id', tripId)
+            .eq('status', 'accepted')
+            .order('user_id', ascending: true),
+        key: 'user_id',
+      ),
+      orderedPages(
+        () => _client
+            .rpc('list_trip_member_displays', params: {'p_trip_id': tripId})
+            .order('id', ascending: true),
+      ),
     ]);
     final memberRows = responses[0] as List<dynamic>;
     final displayRows = responses[1] as List<dynamic>;
@@ -628,15 +612,11 @@ class TripRepository {
     }).toList();
   }
 
-  TripMember _mapMember(
-    Map<String, dynamic> row,
-    Map<String, String> signedUrls,
-  ) {
+  TripMember _mapMember(Map<String, dynamic> row) {
     final display = row['member_display'] as Map<String, dynamic>?;
     final rawAvatar = display?['avatar_url'] as String?;
     final norm = normalizeAvatarPath(rawAvatar);
-    final signedAvatar = (norm != null) ? signedUrls[norm] : null;
-    final avatarUrl = signedAvatar ?? rawAvatar;
+    final avatarUrl = norm ?? rawAvatar;
 
     return TripMember(
       id: row['user_id'] as String,
@@ -648,21 +628,8 @@ class TripRepository {
     );
   }
 
-  Place _mapPlace(Map<String, dynamic> row, Map<String, String> signedUrls) {
-    String memo = row['memo'] ?? '';
-    if (memo.startsWith('[coverImage:')) {
-      final match = RegExp(r'^\[coverImage: ([^\]]+)\]').firstMatch(memo);
-      final path = match?.group(1);
-      if (path != null) {
-        final signed = signedUrls[path];
-        if (signed != null) {
-          memo = memo.replaceFirst(
-            RegExp(r'^\[coverImage: [^\]]+\]'),
-            '[coverImage: $signed]',
-          );
-        }
-      }
-    }
+  Place _mapPlace(Map<String, dynamic> row) {
+    final String memo = row['memo'] ?? '';
 
     return Place(
       id: row['id'] as String,
@@ -713,17 +680,10 @@ class TripRepository {
     );
   }
 
-  Photo _mapPhoto(Map<String, dynamic> row, Map<String, String> signedUrls) {
+  Photo _mapPhoto(Map<String, dynamic> row) {
     final thumb = row['thumbnail_url'] as String;
     final comp = row['compressed_url'] as String;
     final orig = row['original_url'] as String?;
-
-    // 이미 http URL이거나 로컬 API 프록시 경로이면 서명 URL lookup 없이 직접 사용
-    // 스토리지 경로(non-http)인 경우에만 서명 URL을 조회
-    String resolveUrl(String path) {
-      if (path.startsWith('http') || path.startsWith('/')) return path;
-      return signedUrls[path] ?? path;
-    }
 
     return Photo(
       id: row['id'] as String,
@@ -735,8 +695,8 @@ class TripRepository {
       lat: row['lat'] != null ? (row['lat'] as num).toDouble() : null,
       lng: row['lng'] != null ? (row['lng'] as num).toDouble() : null,
       takenAt: row['taken_at'] as String?,
-      displayUrl: resolveUrl(comp),
-      thumbnailUrl: resolveUrl(thumb),
+      displayUrl: comp,
+      thumbnailUrl: thumb,
     );
   }
 
@@ -760,7 +720,7 @@ class TripRepository {
                 'actual_price': item.actualPrice,
                 'currency': item.currency,
                 'memo': item.memo,
-                'image_url': item.imageUrl,
+                'image_url': storedPicture(item.imageUrl),
                 'is_purchased': item.isPurchased,
                 'created_by': currentUserId,
               })
@@ -797,7 +757,7 @@ class TripRepository {
                 'actual_price': item.actualPrice,
                 'currency': item.currency,
                 'memo': item.memo,
-                'image_url': item.imageUrl,
+                'image_url': storedPicture(item.imageUrl),
                 'is_purchased': item.isPurchased,
                 'updated_at': DateTime.now().toIso8601String(),
               })
@@ -835,7 +795,11 @@ class TripRepository {
           '${DateTime.now().millisecondsSinceEpoch}_${file.path.split('/').last}';
       final storagePath = 'shopping/$tripId/$itemId/$fileName';
 
-      await _client.storage.from('trip-assets').upload(storagePath, file);
+      await PhotoPipeline.uploadWithoutPlace(
+        file,
+        (clean) =>
+            _client.storage.from('trip-assets').upload(storagePath, clean),
+      );
       return Result.success(storagePath);
     } on StorageException catch (e) {
       return Result.failure(Exception('이미지 업로드 실패: ${e.message}'));
@@ -978,9 +942,12 @@ class TripRepository {
 
       // 4) Supabase Storage 업로드 (trip-assets 버킷)
       await Future.wait([
-        _client.storage
-            .from('trip-assets')
-            .upload(plan.originalPath, variants.original),
+        PhotoPipeline.uploadWithoutPlace(
+          variants.original,
+          (clean) => _client.storage
+              .from('trip-assets')
+              .upload(plan.originalPath, clean),
+        ),
         _client.storage
             .from('trip-assets')
             .upload(plan.compressedPath, variants.compressed),
@@ -1007,13 +974,7 @@ class TripRepository {
               .select()
               .single();
 
-      // display_url, thumbnail_url에 대한 signedUrl 생성
-      final signedUrls = await _createSignedUrls([
-        plan.compressedPath,
-        plan.thumbnailPath,
-      ]);
-
-      return Result.success(_mapPhoto(response, signedUrls));
+      return Result.success(_mapPhoto(response));
     } on PostgrestException catch (e) {
       return Result.failure(Exception('사진 정보 DB 등록 실패: ${e.message}'));
     } on StorageException catch (e) {
@@ -1027,17 +988,7 @@ class TripRepository {
       final response =
           await _client.from('profiles').select('*').eq('id', userId).single();
 
-      String? signedAvatarUrl;
-      final rawAvatar = response['avatar_url'] as String?;
-      final norm = normalizeAvatarPath(rawAvatar);
-      if (norm != null) {
-        final signedUrls = await _createSignedUrls([norm]);
-        signedAvatarUrl = signedUrls[norm];
-      }
-
-      return Result.success(
-        _mapUserProfile(response, signedAvatarUrl: signedAvatarUrl),
-      );
+      return Result.success(_mapUserProfile(response));
     } on PostgrestException catch (e) {
       return Result.failure(Exception('프로필 조회 실패: ${e.message}'));
     } catch (e) {
@@ -1055,7 +1006,7 @@ class TripRepository {
     try {
       final updates = <String, dynamic>{};
       if (name != null) updates['name'] = name;
-      if (avatarUrl != null) updates['avatar_url'] = avatarUrl;
+      if (avatarUrl != null) updates['avatar_url'] = storedPicture(avatarUrl);
       if (baseCurrency != null) updates['base_currency'] = baseCurrency;
 
       if (updates.isEmpty) {
@@ -1070,17 +1021,7 @@ class TripRepository {
               .select()
               .single();
 
-      String? signedAvatarUrl;
-      final rawAvatar = response['avatar_url'] as String?;
-      final norm = normalizeAvatarPath(rawAvatar);
-      if (norm != null) {
-        final signedUrls = await _createSignedUrls([norm]);
-        signedAvatarUrl = signedUrls[norm];
-      }
-
-      return Result.success(
-        _mapUserProfile(response, signedAvatarUrl: signedAvatarUrl),
-      );
+      return Result.success(_mapUserProfile(response));
     } on PostgrestException catch (e) {
       return Result.failure(Exception('프로필 수정 실패: ${e.message}'));
     } catch (e) {
@@ -1099,7 +1040,11 @@ class TripRepository {
       final storagePath = 'avatars/$userId/$fileName';
 
       // Supabase Storage에 업로드 (trip-assets 버킷)
-      await _client.storage.from('trip-assets').upload(storagePath, file);
+      await PhotoPipeline.uploadWithoutPlace(
+        file,
+        (clean) =>
+            _client.storage.from('trip-assets').upload(storagePath, clean),
+      );
 
       return Result.success(storagePath);
     } on StorageException catch (e) {
@@ -1109,15 +1054,13 @@ class TripRepository {
     }
   }
 
-  UserProfile _mapUserProfile(
-    Map<String, dynamic> row, {
-    String? signedAvatarUrl,
-  }) {
+  UserProfile _mapUserProfile(Map<String, dynamic> row) {
+    final avatar = row['avatar_url'] as String?;
     return UserProfile(
       id: row['id'] as String,
       email: row['email'] as String,
       name: row['name'] as String?,
-      avatarUrl: signedAvatarUrl ?? row['avatar_url'] as String?,
+      avatarUrl: normalizeAvatarPath(avatar) ?? avatar,
       createdAt: row['created_at'] as String,
       baseCurrency: row['base_currency'] as String? ?? 'KRW',
     );
@@ -1841,7 +1784,10 @@ class TripRepository {
       final path =
           'trips/$tripId/places/$placeId/${DateTime.now().millisecondsSinceEpoch}.$fileExt';
 
-      await _client.storage.from('trip-assets').upload(path, file);
+      await PhotoPipeline.uploadWithoutPlace(
+        file,
+        (clean) => _client.storage.from('trip-assets').upload(path, clean),
+      );
 
       String newMemo = '';
       if (originalMemo.startsWith('[coverImage:')) {
@@ -2128,6 +2074,7 @@ class TripRepository {
           rows.single['user_id'] != userId) {
         return Result.failure(Exception('여행 나가기 결과를 확인하지 못했습니다.'));
       }
+      TripPictures.shared?.dropTripLater(tripId);
       return const Result.success(null);
     } catch (_) {
       return Result.failure(Exception('여행 나가기 실패'));

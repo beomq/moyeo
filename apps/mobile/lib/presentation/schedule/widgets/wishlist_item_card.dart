@@ -102,7 +102,7 @@ class WishlistItemCard extends StatelessWidget {
                   backgroundImage:
                       avatarUrl != null && avatarUrl.isNotEmpty
                           ? AppNetworkImage.circleAvatarProvider(
-                            imageUrl: toPublicStorageUrl(avatarUrl),
+                            imageUrl: pictureRef(avatarUrl),
                             radius: 9,
                           )
                           : null,

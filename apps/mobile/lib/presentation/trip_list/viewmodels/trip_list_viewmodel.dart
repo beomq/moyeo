@@ -1,3 +1,4 @@
+import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/util/native_invite_link.dart';
 import '../../../../core/util/result.dart';
@@ -51,7 +52,11 @@ class TripListViewModel extends Notifier<TripListState> {
     }
 
     state = result.when(
-      success: (trips) => _buildSuccessState(trips),
+      success: (trips) {
+        // A trip that is gone from the list was left, or the viewer removed.
+        TripPictures.shared?.keepOnlyTripsLater({for (final t in trips) t.id});
+        return _buildSuccessState(trips);
+      },
       failure:
           (error) => TripListState.error(
             error.toString().replaceAll('Exception: ', ''),
@@ -136,12 +141,11 @@ class TripListViewModel extends Notifier<TripListState> {
       if (trip.description.startsWith('{')) {
         final parsed = jsonDecode(trip.description);
         if (parsed is Map && parsed.containsKey('coverImageUrl')) {
-          if (tripObjectPath(parsed['coverImageUrl'] as String? ?? '') != null) {
+          if (tripObjectPath(parsed['coverImageUrl'] as String? ?? '') !=
+              null) {
             return null;
           }
-          final resolved = toPublicStorageUrl(
-            parsed['coverImageUrl'] as String?,
-          );
+          final resolved = pictureRef(parsed['coverImageUrl'] as String?);
           if (resolved.isNotEmpty) return resolved;
         }
       }
