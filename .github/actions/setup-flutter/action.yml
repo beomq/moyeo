@@ -26,10 +26,13 @@ runs:
         path: |
           ~/fvm/versions
           ~/.pub-cache/hosted
+          ~/.pub-cache/hosted-hashes
         key: flutter-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/mobile/.fvmrc', 'apps/mobile/pubspec.lock') }}
     - name: Install Flutter and packages
       shell: bash
       working-directory: apps/mobile
       run: |
-        fvm install
+        # FVM's offline resolution can drop hashes before pub checks the lockfile.
+        fvm install --skip-pub-get
         fvm flutter pub get --enforce-lockfile
+        git diff --exit-code -- pubspec.lock
