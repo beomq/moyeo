@@ -63,6 +63,14 @@ void main() {
         _output(source),
         contains('"apple_sign_in_entitlement":["Default"]'),
       );
+      expect(
+        _output(source),
+        contains(
+          Platform.isMacOS
+              ? '"linked_product":"sign_in_with_apple"'
+              : '"linked_product":"not_checked"',
+        ),
+      );
 
       final status = await _runStatus(temporary);
       expect(status.exitCode, 0, reason: _output(status));
@@ -87,6 +95,24 @@ void main() {
     ]);
     expect(source.exitCode, 1, reason: _output(source));
     expect(source.stderr, contains('apple_package_lock'));
+  });
+
+  test('Apple release check names the Swift product it found linked', () async {
+    final temporary = await _temporary('apple-linked-');
+    addTearDown(() => temporary.delete(recursive: true));
+    final manifest = File('${temporary.path}/Package.swift')
+      ..writeAsStringSync('''
+        .package(name: "sign_in_with_apple", path: "../.packages/sign_in_with_apple"),
+        .product(name: "sign-in-with-apple", package: "sign_in_with_apple"),
+      ''');
+    final source = await Process.run('fvm', <String>[
+      'dart',
+      _sourceAssertion,
+      '--manifest',
+      manifest.path,
+    ]);
+    expect(source.exitCode, 0, reason: _output(source));
+    expect(source.stdout, contains('"linked_product":"sign_in_with_apple"'));
   });
 
   test('Apple release check rejects an unlinked Swift product', () async {

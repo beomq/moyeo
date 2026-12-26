@@ -42,7 +42,8 @@ void main(List<String> arguments) {
         'apple_sign_in_entitlement': <String>['Default'],
         'system_capability': 'enabled',
         'configurations': const <String>['Debug', 'Profile', 'Release'],
-        'swift_package': 'sign_in_with_apple',
+        'linked_product':
+            manifest == null ? 'not_checked' : 'sign_in_with_apple',
       }),
     );
   } on _AssertionFailure catch (error) {
