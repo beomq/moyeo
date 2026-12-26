@@ -408,7 +408,7 @@ class _Verifier {
 
   static List<String> _withoutPinnedLines(List<String> lines) {
     const pins = <String>{
-      '  sign_in_with_apple: 7.0.1',
+      '  sign_in_with_apple: 8.0.0',
       '  crypto: 3.0.7',
       '  fake_async: 1.3.3',
     };
