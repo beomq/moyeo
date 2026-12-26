@@ -49,6 +49,16 @@ abstract final class FxQuote {
         : quotient;
   }
 
+  /// Half away from zero on the decimal as written. In a double, 1.005 * 100
+  /// is 100.49999999999999.
+  static BigInt? cents(String amount) {
+    final value = _convert(_Decimal.parse(amount), 1, 100);
+    if (value == null) return null;
+    final (numerator, denominator) = value;
+    final half = numerator.isNegative ? -denominator : denominator;
+    return (numerator * BigInt.two + half) ~/ (denominator * BigInt.two);
+  }
+
   static (BigInt, BigInt)? _convert(
     _Decimal? principal,
     double sourceRate,
@@ -110,6 +120,13 @@ final class FxTotal {
       final scale = d ~/ common;
       numerator = numerator * scale + n * (denominator ~/ common);
       denominator *= scale;
+    }
+    final common = numerator.gcd(denominator);
+    numerator ~/= common;
+    denominator ~/= common;
+    // Both are exact in a double: one division rounds once, to the nearest.
+    if (numerator.bitLength <= 53 && denominator.bitLength <= 53) {
+      return numerator / denominator;
     }
     // BigInt / converts each operand to double. Split off whole units first
     // so an exact integer stays exact, even with a very large denominator.

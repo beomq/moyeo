@@ -156,15 +156,15 @@ class CurrencyUtil {
     final noDecimal = currency == 'JPY';
     final rounded =
         noDecimal
-            ? amount.roundToDouble()
-            : (amount * 100).roundToDouble() / 100;
-    final parts = rounded.abs().toStringAsFixed(noDecimal ? 0 : 2).split('.');
-    final intPart = parts[0].replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+$)'),
-      (m) => '${m[1]},',
-    );
-    final body = parts.length > 1 ? '$intPart.${parts[1]}' : intPart;
-    final sign = rounded < 0 ? '-' : '';
+            ? BigInt.from(amount.roundToDouble())
+            : FxQuote.cents(amount.toString())!;
+    final digits = rounded.abs().toString().padLeft(noDecimal ? 1 : 3, '0');
+    final point = digits.length - (noDecimal ? 0 : 2);
+    final intPart = digits
+        .substring(0, point)
+        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    final body = noDecimal ? intPart : '$intPart.${digits.substring(point)}';
+    final sign = rounded.isNegative ? '-' : '';
     return '$sign${symbol(currency)}$body';
   }
 }
