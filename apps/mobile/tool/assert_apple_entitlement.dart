@@ -168,7 +168,7 @@ void _assertPodLock(String podLock) {
   );
   _require(
     RegExp(
-          r'^  - sign_in_with_apple \(from `\.symlinks/plugins/sign_in_with_apple/ios`\)$',
+          r'^  - sign_in_with_apple \(from `\.symlinks/plugins/sign_in_with_apple/darwin`\)$',
           multiLine: true,
         ).allMatches(podLock).length ==
         1,
