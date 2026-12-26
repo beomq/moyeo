@@ -12,7 +12,7 @@ describe("Todo 7 nonreceipt storage namespace preservation", () => {
 		expect(await fixture.cleanup()).toBe(0);
 	}, 60_000);
 
-	it("preserves authenticated avatar writes and anonymous avatar reads", async () => {
+	it("preserves avatar writes and lets only signed-in users read them", async () => {
 		// Given
 		const ready = fixture.ready();
 		const objectPath = `avatars/${ready.aId}/${crypto.randomUUID()}.bin`;
@@ -25,14 +25,17 @@ describe("Todo 7 nonreceipt storage namespace preservation", () => {
 		const update = await ready.a.storage
 			.from("trip-assets")
 			.update(objectPath, new Blob(["avatar-update"]));
-		const download = await ready.anonymous.storage
-			.from("trip-assets")
-			.download(objectPath);
+		const [signedIn, anonymous] = await Promise.all([
+			ready.b.storage.from("trip-assets").download(objectPath),
+			ready.anonymous.storage.from("trip-assets").download(objectPath),
+		]);
 
 		// Then
 		expect(upload.error).toBeNull();
 		expect(update.error).toBeNull();
-		expect(download.error).toBeNull();
+		expect(await signedIn.data?.text()).toBe("avatar-update");
+		expect(anonymous.data).toBeNull();
+		expect(anonymous.error).not.toBeNull();
 	});
 
 	it.each([
