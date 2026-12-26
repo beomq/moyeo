@@ -89,22 +89,25 @@ ProfileTrip _trip(Object? row, String viewer) {
     return (
       id: id, title: title, city: city?.trim(), currency: currency,
       companions: people,
-      spending: [for (final item in spending) _burden(item, exponent)],
+      spending: [for (final item in spending) ..._burdens(item, exponent)],
     );
   }
   throw const FormatException('Invalid profile trip');
 }
 
-ProfileBurden _burden(Object? item, int exponent) {
+Iterable<ProfileBurden> _burdens(Object? item, int exponent) sync* {
   if (item case {
     'title': String title, 'amount_minor': String raw, 'legacy_amount': String? legacy,
   } when RegExp(r'^\d{1,19}$').hasMatch(raw) &&
       (legacy == null || RegExp(r'^\d+(\.\d+)?$').hasMatch(legacy))) {
     final minor = BigInt.parse(raw);
-    final amount = double.parse(MoneyMinor.format(minor, exponent: exponent)) +
-        (legacy == null ? 0 : double.parse(legacy));
-    if (minor.bitLength <= 63 && amount.isFinite) {
-      return (title: title, amount: amount);
+    final previous = legacy == null ? 0.0 : double.parse(legacy);
+    if (minor.bitLength <= 63 && previous.isFinite) {
+      // Let the decimal accumulator combine these before converting to won.
+      final amount = double.parse(MoneyMinor.format(minor, exponent: exponent));
+      yield (title: title, amount: amount);
+      if (previous != 0) yield (title: title, amount: previous);
+      return;
     }
   }
   throw const FormatException('Invalid personal burden');
