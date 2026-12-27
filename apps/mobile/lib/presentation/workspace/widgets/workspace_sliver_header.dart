@@ -53,6 +53,7 @@ class WorkspaceSliverHeader extends ConsumerStatefulWidget {
 
 class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
   late final ValueNotifier<double> _scrollNotifier;
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _retryNotice;
 
   @override
   void initState() {
@@ -86,20 +87,57 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
     _scrollNotifier.value = _currentOffset;
   }
 
+  void _showRetryNotice(String tripId, WorkspaceViewerIdentity viewer) {
+    if (_retryNotice != null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final status = workspaceReadStatusProvider(tripId);
+    final notice = messenger.showSnackBar(
+      SnackBar(
+        // 다른 안내 뒤에 대기하다가 재조회가 끝난 뒤에야 표시될 수도 있다.
+        content: Consumer(
+          builder: (noticeContext, noticeRef, _) {
+            if (mounted &&
+                widget.workspace.trip.id == tripId &&
+                noticeRef.watch(currentWorkspaceViewerProvider) == viewer &&
+                noticeRef.watch(status).savedButRefreshFailed) {
+              return const Text('저장은 완료되었지만 새 정보를 불러오지 못했습니다.');
+            }
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (noticeContext.mounted && messenger.mounted) {
+                messenger.removeCurrentSnackBar();
+              }
+            });
+            return const SizedBox.shrink();
+          },
+        ),
+        action: SnackBarAction(
+          label: '다시 조회',
+          onPressed: () {
+            // 이 동작은 현재 안내를 닫는다. 다시 실패하면 새 안내를 허용한다.
+            _retryNotice = null;
+            if (mounted &&
+                widget.workspace.trip.id == tripId &&
+                ref.read(currentWorkspaceViewerProvider) == viewer &&
+                ref.read(status).savedButRefreshFailed) {
+              ref.read(currentUserTripWorkspaceProvider(tripId).notifier).retryFailedReads();
+            }
+          },
+        ),
+      ),
+    );
+    _retryNotice = notice;
+    notice.closed.then((_) {
+      if (_retryNotice == notice) _retryNotice = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewer = ref.watch(currentWorkspaceViewerProvider);
     final tripId = widget.workspace.trip.id;
     ref.listen(workspaceReadStatusProvider(tripId), (previous, next) {
       if (!next.savedButRefreshFailed || viewer == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('저장은 완료되었지만 새 정보를 불러오지 못했습니다.'),
-        action: SnackBarAction(label: '다시 조회', onPressed: () {
-          if (mounted && ref.read(currentWorkspaceViewerProvider) == viewer) {
-            ref.read(currentUserTripWorkspaceProvider(tripId).notifier).retryFailedReads();
-          }
-        }),
-      ));
+      _showRetryNotice(tripId, viewer);
     });
     final currentUserId = ref.watch(currentUserProvider)?.id;
     final isIdentityResolved = viewer != null && viewer.userId == currentUserId;
