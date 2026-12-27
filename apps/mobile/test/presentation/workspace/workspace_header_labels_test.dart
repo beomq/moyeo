@@ -365,6 +365,13 @@ List<String> _controlProblems(
       of: _action(label),
       matching: find.text(label),
     );
+    if (label == '멤버 권한 관리' && text.evaluate().isEmpty) {
+      final icon = find.descendant(of: _action(label), matching: find.byIcon(Icons.manage_accounts_outlined));
+      if (icon.hitTestable().evaluate().length != 1 || find.byTooltip(label).evaluate().length != 1) {
+        problems.add('$label icon or accessible name is missing');
+      }
+      continue;
+    }
     if (!_isWhole(tester, text)) problems.add('$label label is cut');
     if (text.hitTestable().evaluate().isEmpty) {
       problems.add('$label label is covered');

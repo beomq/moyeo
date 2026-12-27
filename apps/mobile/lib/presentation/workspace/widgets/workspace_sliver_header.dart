@@ -22,9 +22,9 @@ const double kHeaderBlurCollapseThreshold = 0.6;
 
 /// 상단 버튼 줄의 위 여백, 버튼 하나의 최소 높이(뒤로가기는 한 변), 탭바 칸의
 /// 최소 높이. 글자가 커지면 실제 높이는 내용에 맞춰 이 값에서 늘어난다.
-const double _headerActionTop = AppSpacing.s8;
+const double _headerActionTop = AppSpacing.s12;
 const double _headerActionHeight = 48.0;
-const double _headerTabBarHeight = 48.0;
+const double _headerTabBarHeight = 44.0;
 
 const String _memberActionLabel = '멤버 권한 관리';
 const String _manageActionLabel = '여행 관리';
@@ -167,7 +167,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
         final trip = widget.workspace.trip;
         final String tripDates = '${trip.startDate} — ${trip.endDate}';
         final double horizontalInset =
-            metrics.isCompact ? AppSpacing.s20 : metrics.horizontalPadding;
+            metrics.isCompact ? AppSpacing.s16 : metrics.horizontalPadding;
 
         // 헤더의 높이는 고정값이 아니라 지금 글자 배율로 잰 내용에서 나온다.
         // 글자가 커지면 탭바·버튼 줄·정보 블록이 차지하는 만큼 헤더가 자라고,
@@ -188,19 +188,20 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           _headerActionHeight,
           (height, action) => math.max(height, action.height),
         );
-        // 라벨 버튼이 뒤로가기 옆 한 줄에 다 들어가지 않으면 줄이거나 자르지
-        // 않고 세로로 쌓는다.
-        final bool stackActions =
-            labelledActions.fold(
-              _headerActionHeight,
-              (width, action) => width + AppSpacing.s4 + action.width,
-            ) >
-            contentWidth - 2 * horizontalInset;
+        // 좁은 폭에서는 멤버 관리를 이름이 있는 아이콘으로 남긴다.
+        final available = contentWidth - 2 * horizontalInset;
+        final labelsWidth = labelledActions.fold<double>(
+          _headerActionHeight,
+          (width, action) => width + AppSpacing.s8 + action.width,
+        );
+        final compactMember = labelsWidth > available;
+        final stackActions = compactMember && labelledActions.isNotEmpty &&
+            2 * (_headerActionHeight + AppSpacing.s8) + labelledActions.last.width > available;
         final int actionRows = stackActions ? labelledActions.length : 1;
         final double toolbarHeight =
             _headerActionTop +
             actionRows * actionHeight +
-            (actionRows - 1) * AppSpacing.s4;
+            (actionRows - 1) * AppSpacing.s8;
 
         final double contentBottom =
             tabBarHeight +
@@ -256,9 +257,12 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 widget.dDayText.isEmpty ? '' : ' • ${widget.dDayText}';
 
             final double statusBarHeight = MediaQuery.of(context).padding.top;
-            final double collapsedTitleInset = metrics.isCompact ? 64.0 : 96.0;
+            final double collapsedTitleInset = horizontalInset + _headerActionHeight + AppSpacing.s8;
             final double collapsedTitleRightInset =
-                isIdentityResolved ? 272.0 : collapsedTitleInset;
+                isIdentityResolved
+                    ? horizontalInset + AppSpacing.s16 + labelledActions.last.width +
+                        (compactMember ? _headerActionHeight : labelledActions.first.width)
+                    : collapsedTitleInset;
 
             // 스크롤 오프셋을 기반으로 비율을 직접 도출합니다.
             final double collapseDistance = expandedHeight - toolbarHeight;
@@ -444,11 +448,12 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                                   stackActions
                                       ? CrossAxisAlignment.end
                                       : CrossAxisAlignment.center,
-                              spacing: AppSpacing.s4,
+                              spacing: AppSpacing.s8,
                               children: [
                                 if (isIdentityResolved) ...[
                                   _HeaderActionButton(
                                     label: _memberActionLabel,
+                                    showLabel: !compactMember,
                                     icon: Icons.manage_accounts_outlined,
                                     onPressed:
                                         () => Navigator.push(
@@ -715,7 +720,7 @@ class _HeaderActionButton extends StatelessWidget {
   final bool showLabel;
 
   static const TextStyle _labelStyle = TextStyle(
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: FontWeight.w700,
   );
   static const double _iconSize = 16;
@@ -756,7 +761,8 @@ class _HeaderActionButton extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.white,
                     backgroundColor: backgroundColor,
-                    minimumSize: const Size(44, 48),
+                    minimumSize: const Size(44, 36),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.s10,
                     ),
@@ -768,14 +774,13 @@ class _HeaderActionButton extends StatelessWidget {
                 : SizedBox(
                   width: _headerActionHeight,
                   height: _headerActionHeight,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: backgroundColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      onPressed: onPressed,
-                      icon: Icon(icon, size: 20, color: Colors.white),
+                  child: IconButton(
+                    onPressed: onPressed,
+                    padding: EdgeInsets.zero,
+                    icon: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: backgroundColor,
+                      child: Icon(icon, size: 18, color: Colors.white),
                     ),
                   ),
                 ),
