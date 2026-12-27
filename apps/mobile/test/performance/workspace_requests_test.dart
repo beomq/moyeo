@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 
 import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_screen.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
@@ -74,6 +76,18 @@ Future<void> _snap(WidgetTester tester, String name) async {
   });
 }
 
+class _PersonalDone extends ProfileCache {
+  int reads = 0;
+  @override
+  Future<bool> isPersonalSetupComplete({
+    required String userId,
+    required String tripId,
+  }) async {
+    reads++;
+    return true;
+  }
+}
+
 class _Server {
   int user = 1;
   String city = '도쿄';
@@ -86,7 +100,7 @@ class _Server {
   bool malformed = false;
   bool schedule = false;
   bool linked = false;
-  String end = '2026-09-02';
+  String? end = '2026-09-02';
   final calls = <String, int>{};
   final fail = <String>{};
   final hold = <String, Completer<void>>{};
@@ -143,7 +157,9 @@ class _Server {
           {'iso2': 'JP', 'name_en': 'Japan', 'default_currency': 'JPY'},
         ];
       case 'upsert_trip_stop':
-        end = jsonDecode(request.body)['p_local_end_date'] as String;
+        if (!fail.contains(key)) {
+          end = jsonDecode(request.body)['p_local_end_date'] as String?;
+        }
         return (payload('trip_stops', request) as List).first;
       case 'trip_stops':
         return [
@@ -156,7 +172,7 @@ class _Server {
               'visit_kind': 'planned',
               'created_at': stamp,
               'updated_at': stamp,
-              'local_start_date': '2026-09-01',
+              'local_start_date': end == null ? null : '2026-09-01',
               'local_end_date': end,
               'destination': {
                 'id': id(7),
@@ -320,6 +336,8 @@ class _Server {
     bool dark = false,
     TargetPlatform? platform,
     bool ended = false,
+    ScheduleSetupStore? setup,
+    GoRouter? router,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -362,7 +380,7 @@ class _Server {
           return WorkspaceViewerIdentity(userId: id(n), generation: n);
         }),
         workspaceCacheStoreProvider.overrideWithValue(cache),
-        scheduleSetupStoreProvider.overrideWith((_) async => cache),
+        scheduleSetupStoreProvider.overrideWith((_) async => setup ?? cache),
         if (ended)
           scheduleClockProvider.overrideWithValue(() => DateTime(2026, 10)),
         weatherNowProvider.overrideWithValue(DateTime.utc(2026, 9, 1)),
@@ -375,11 +393,20 @@ class _Server {
         container: c,
         child: RepaintBoundary(
           key: _surface,
-          child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: (dark ? darkTheme : lightTheme).copyWith(platform: platform),
-            home: TripWorkspaceScreen(tripId: _trip),
-          ),
+          child:
+              router != null
+                  ? MaterialApp.router(
+                    theme: lightTheme,
+                    routerConfig: router,
+                    debugShowCheckedModeBanner: false,
+                  )
+                  : MaterialApp(
+                    debugShowCheckedModeBanner: false,
+                    theme: (dark ? darkTheme : lightTheme).copyWith(
+                      platform: platform,
+                    ),
+                    home: TripWorkspaceScreen(tripId: _trip),
+                  ),
         ),
       ),
     );
@@ -726,6 +753,111 @@ void main() {
       expect(record, findsNothing);
     }, () => server.transport);
   });
+
+  for (final failure in [null, 'upsert_trip_stop', 'trip_stops']) {
+    testWidgets('홈에서 도시 날짜 저장 후 복귀: ${failure ?? '성공'}', (tester) async {
+      final server =
+          _Server()
+            ..stops = 1
+            ..end = null;
+      final setup = _PersonalDone();
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => TripWorkspaceScreen(tripId: _trip),
+          ),
+          GoRoute(
+            path: '/trips/:id/route',
+            builder:
+                (_, state) =>
+                    TripRouteEditorScreen(tripId: state.pathParameters['id']!),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await http.runWithClient(() async {
+        await server.mount(tester, router: router, setup: setup, ended: true);
+        await tester.pumpAndSettle();
+        final prompt = find.text('여행 날짜 설정');
+        expect(prompt, findsOneWidget);
+        await _snap(tester, 'before-$failure');
+        Future<void> tap(Finder target) async {
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(prompt);
+        await tap(find.byKey(const Key('workspace-route-editor')));
+        await tap(find.byTooltip('구간 수정'));
+        await tap(find.byKey(const Key('stop-date-range')));
+        await tap(find.text('Save'));
+        if (failure != null) server.fail.add(failure);
+        final reads = server.count('trip_stops');
+        final checks = setup.reads;
+        await tap(find.byKey(const Key('save-stop-edit')));
+        expect(server.count('upsert_trip_stop'), 1);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(TripWorkspaceScreen), findsOneWidget);
+        await _snap(tester, 'back-$failure');
+        final rejected = failure == 'upsert_trip_stop';
+        expect(server.end, rejected ? isNull : '2026-09-01');
+        expect(prompt, rejected ? findsOneWidget : findsNothing);
+        expect(
+          find.byKey(const Key('schedule-setup-error')),
+          failure == 'trip_stops' ? findsOneWidget : findsNothing,
+        );
+        expect(server.count('trip_stops'), reads + (rejected ? 0 : 1));
+        expect(setup.reads, checks + (rejected ? 0 : 1));
+      }, () => server.transport);
+    });
+  }
+
+  for (final switchUser in [false, true]) {
+    testWidgets('도시 날짜 저장 대기 중 ${switchUser ? '계정 변경' : '홈 닫기'}', (
+      tester,
+    ) async {
+      final server = _Server();
+      final setup = _PersonalDone();
+      await http.runWithClient(() async {
+        final c = await server.mount(tester, setup: setup);
+        await tester.pumpAndSettle();
+        final route = tripRouteEditorControllerProvider(_trip);
+        final sub = c.listen(route, (_, _) {});
+        addTearDown(sub.close);
+        await tester.pump();
+        final held = server.hold['upsert_trip_stop'] = Completer<void>();
+        final edit = c
+            .read(route.notifier)
+            .edit(
+              stop: c.read(route).stops.first,
+              startDate: '2026-09-01',
+              endDate: '2026-09-01',
+              timezone: 'Asia/Tokyo',
+              tripBounds: TripDateBounds.parse('2026-09-01', '2026-09-02'),
+            );
+        await tester.pump();
+        expect(server.hold, isEmpty);
+        if (switchUser) {
+          server.user = 2;
+          c.read(_viewer.notifier).state = 2;
+        } else {
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+        await tester.pumpAndSettle();
+        final checks = setup.reads;
+        final reads = server.count('trip_stops');
+        held.complete();
+        expect(await edit, !switchUser);
+        await tester.pumpAndSettle();
+        expect(setup.reads, checks);
+        expect(server.count('trip_stops'), reads + (switchUser ? 0 : 1));
+      }, () => server.transport);
+    });
+  }
 
   testWidgets('cold-warm-tabs', (tester) async {
     final server = _Server();

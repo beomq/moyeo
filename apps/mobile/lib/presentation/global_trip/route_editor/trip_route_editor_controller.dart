@@ -7,6 +7,7 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 class StopDateValidation {
@@ -288,8 +289,9 @@ class TripRouteEditorController
       mutating: false,
       error: message,
     );
-    if (addedStops.isNotEmpty) {
-      invalidateTripDestinationCurrencies(ref, _tripId);
+    if (addedStops.isNotEmpty &&
+        _viewer == ref.read(currentWorkspaceViewerProvider)) {
+      _invalidateStopData();
       _refreshWorkspace();
     }
   }
@@ -373,11 +375,12 @@ class TripRouteEditorController
     // The write succeeded even if its readback fails. Revoke old currencies
     // and forecasts, including on date-only edits, before the shared read.
     if (_viewer != ref.read(currentWorkspaceViewerProvider)) return;
-    invalidateTripDestinationCurrencies(ref, _tripId);
+    _invalidateStopData();
     final shared = tripStopsProvider(_tripId);
-    final result = await (ref.exists(shared)
-        ? ref.read(shared)
-        : _gateway.listStops(_tripId));
+    final result =
+        await (ref.exists(shared)
+            ? ref.read(shared)
+            : _gateway.listStops(_tripId));
     if (!_isCurrent(operation)) return;
     result.when(
       success: (stops) {
@@ -386,6 +389,11 @@ class TripRouteEditorController
       },
       failure: _fail,
     );
+  }
+
+  void _invalidateStopData() {
+    invalidateTripDestinationCurrencies(ref, _tripId);
+    ref.invalidate(scheduleSetupControllerProvider(_tripId));
   }
 
   void _refreshWorkspace() {
