@@ -299,6 +299,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                     ))
                   : displayedExpenses.isEmpty
                   ? SliverFillRemaining(
+                    hasScrollBody: false,
                     child: Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,

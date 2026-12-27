@@ -145,45 +145,38 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
 
         return Scaffold(
           backgroundColor: colors.background,
-          body: AdaptiveLayoutBuilder(
-            builder: (context, metrics) {
-              return Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: metrics.contentMaxWidth,
-                  ),
-                  child: NestedScrollView(
-                    key: PageStorageKey(widget.key),
-                    controller: _scrollController,
-                    headerSliverBuilder: (
-                      BuildContext context,
-                      bool innerBoxIsScrolled,
-                    ) {
-                      return <Widget>[
-                        _ReservePinnedHeader(
-                          child: WorkspaceSliverHeader(
-                            workspace: workspace,
-                            dDayText: dDayText,
-                            scrollController: _scrollController,
-                            selectedIndex: _selectedIndex,
-                            onTabSelected: _select,
-                          ),
-                        ),
-                      ];
-                    },
-                    // The header already owns the status bar. In particular,
-                    // the home Scaffold must not install a second iOS tap
-                    // region over the first row of cards.
-                    body: MediaQuery.removePadding(
-                      context: context,
-                      removeTop: true,
+          body: NestedScrollView(
+            key: PageStorageKey(widget.key),
+            controller: _scrollController,
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              _ReservePinnedHeader(
+                child: WorkspaceSliverHeader(
+                  workspace: workspace,
+                  dDayText: dDayText,
+                  scrollController: _scrollController,
+                  selectedIndex: _selectedIndex,
+                  onTabSelected: _select,
+                ),
+              ),
+            ],
+            // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
+            body: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: AdaptiveLayoutBuilder(
+                  builder: (context, metrics) => Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: metrics.contentMaxWidth),
                       child: _buildTabContent(workspace, status),
                     ),
                   ),
                 ),
-              );
-            },
+              ),
+            ),
           ),
         );
       },

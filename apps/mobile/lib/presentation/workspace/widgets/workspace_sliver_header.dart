@@ -155,7 +155,15 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
 
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final metrics = AdaptiveLayout.fromWidth(constraints.crossAxisExtent);
+        final safe = MediaQuery.paddingOf(context);
+        final metrics = AdaptiveLayout.fromWidth(
+          constraints.crossAxisExtent - safe.horizontal,
+        );
+        final contentWidth = math.min(
+          metrics.width,
+          AdaptiveLayout.of(context).contentMaxWidth,
+        );
+        final gutter = (metrics.width - contentWidth) / 2;
         final trip = widget.workspace.trip;
         final String tripDates = '${trip.startDate} — ${trip.endDate}';
         final double horizontalInset =
@@ -166,7 +174,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
         // 기본 배율에서는 디자인 높이(220/240)가 그대로 남는다.
         final double tabBarHeight = math.max(
           _headerTabBarHeight,
-          WorkspaceTabBar.heightFor(context, metrics.width),
+          WorkspaceTabBar.heightFor(context, contentWidth),
         );
         final List<Size> labelledActions = [
           if (isIdentityResolved)
@@ -187,7 +195,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
               _headerActionHeight,
               (width, action) => width + AppSpacing.s4 + action.width,
             ) >
-            metrics.width - 2 * horizontalInset;
+            contentWidth - 2 * horizontalInset;
         final int actionRows = stackActions ? labelledActions.length : 1;
         final double toolbarHeight =
             _headerActionTop +
@@ -302,7 +310,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                       opacity: imageOpacity,
                       child: PlacePhotoImage(
                         coverImage: coverRef,
-                        width: metrics.width,
+                        width: constraints.crossAxisExtent,
                         height: expandedHeight,
                         fit: BoxFit.cover,
                         fallback: Container(
@@ -322,7 +330,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                       child: TripCoverImage(
                         tripId: trip.id,
                         imageUrl: coverUrl,
-                        width: metrics.width,
+                        width: constraints.crossAxisExtent,
                         height: expandedHeight,
                         fit: BoxFit.cover,
                         errorWidget: Container(
@@ -385,11 +393,19 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                         ),
                       ),
                     ),
+                  // SliverAppBar의 bottom은 이미 가로 안전 여백을 소비한다.
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: tabBarHeight,
+                    child: ColoredBox(color: colors.background),
+                  ),
                   // 아래 영역: 사진과 함께 정보 (D-Day 배지, 여행 타이틀, 날짜) - 스크롤에 따라 페이드아웃 (35% 시점에 조기 페이드아웃)
                   Positioned(
                     bottom: contentBottom,
-                    left: horizontalInset,
-                    right: horizontalInset,
+                    left: safe.left + gutter + horizontalInset,
+                    right: safe.right + gutter + horizontalInset,
                     height: compactInfoHeight,
                     child: Opacity(
                       opacity: (1.0 - (scrollRatio / 0.35)).clamp(0.0, 1.0),
@@ -403,8 +419,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                   // 상단 컨트롤 바 영역: 뒤로가기 및 우측 설정/권한/수정 버튼들 배치 (Y축 상태바 아래에 정밀 정렬)
                   Positioned(
                     top: actualStatusBarHeight + _headerActionTop,
-                    left: horizontalInset,
-                    right: horizontalInset,
+                    left: safe.left + gutter + horizontalInset,
+                    right: safe.right + gutter + horizontalInset,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,8 +501,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                   // 접혔을 때 상단 고급 매거진풍 타이틀 (2줄 서브메타+메인 레이어 구조, 스무스 페이드인 - 65% 이상에서 페이드인 시작)
                   Positioned(
                     top: actualStatusBarHeight,
-                    left: collapsedTitleInset,
-                    right: collapsedTitleRightInset,
+                    left: safe.left + gutter + collapsedTitleInset,
+                    right: safe.right + gutter + collapsedTitleRightInset,
                     height: kToolbarHeight,
                     child: IgnorePointer(
                       child: Opacity(
@@ -570,6 +586,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 preferredSize: Size.fromHeight(tabBarHeight),
                 child: Container(
                   color: colors.background, // 탭바 배경을 단색으로 채워줌
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
                   child: WorkspaceTabBar(
                     selectedIndex: widget.selectedIndex,
                     onTabSelected: widget.onTabSelected,

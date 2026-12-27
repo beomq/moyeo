@@ -122,7 +122,7 @@ class _EmptyScheduleState extends StatelessWidget {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

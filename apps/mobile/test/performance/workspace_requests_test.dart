@@ -379,6 +379,40 @@ void main() {
     }
   }
 
+  testWidgets('접고 펼쳐도 다섯 탭의 선택과 가로 안전 영역을 유지한다', (tester) async {
+    final server = _Server();
+    await http.runWithClient(() async {
+      await server.mount(tester, platform: TargetPlatform.iOS);
+      final tabs = find.byType(WorkspaceTabBar);
+      const names = ['홈', '일정', '경비', '사진', '위시리스트'];
+      for (final (i, name) in names.indexed) {
+        await _tab(tester, name);
+        await tester.pumpAndSettle();
+        final calls = Map.of(server.calls);
+        for (final (width, height, right) in [
+          (466.0, 678.0, 84.0), (951.0, 669.0, 84.0),
+          (669.0, 951.0, 0.0), (466.0, 678.0, 84.0),
+        ]) {
+          tester.view.physicalSize = Size(width, height);
+          final inset = FakeViewPadding(right: right, bottom: 34);
+          tester.view.padding = inset;
+          tester.view.viewPadding = inset;
+          await tester.pumpAndSettle();
+          expect(tester.widget<WorkspaceTabBar>(tabs).selectedIndex, i);
+          expect(server.calls, calls);
+          expect(tester.getSize(find.byType(Scaffold).first).width, width);
+          for (final element in [find.text('여행 관리').first, tabs, find.byType(FloatingActionButton)]) {
+            for (final hit in element.evaluate()) {
+              final rect = tester.getRect(find.byElementPredicate((e) => e == hit));
+              expect(rect.right, lessThanOrEqualTo(width - right), reason: '$name $width $element');
+            }
+          }
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }, () => server.transport);
+  });
+
   testWidgets('cold-warm-tabs', (tester) async {
     final server = _Server();
     await http.runWithClient(() async {
