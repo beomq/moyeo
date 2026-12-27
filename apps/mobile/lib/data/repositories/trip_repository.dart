@@ -1240,6 +1240,7 @@ class TripRepository {
     String? startAt,
     String? endAt,
     String? placeId,
+    bool clearPlace = false,
     String? status,
     int? sortOrder,
   }) async {
@@ -1249,7 +1250,9 @@ class TripRepository {
       if (description != null) updates['description'] = description;
       if (startAt != null) updates['start_at'] = startAt;
       if (endAt != null) updates['end_at'] = endAt;
-      if (placeId != null) updates['place_id'] = placeId;
+      if (clearPlace || placeId != null) {
+        updates['place_id'] = clearPlace ? null : placeId;
+      }
       if (status != null) updates['status'] = status;
       if (sortOrder != null) updates['sort_order'] = sortOrder;
 

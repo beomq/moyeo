@@ -53,7 +53,9 @@ class _TripScheduleDetailScreenState
     final scheduleId = widget.scheduleId;
     final vm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
     final result = await vm.ensureHome();
-    if (!mounted || widget.tripId != id || widget.scheduleId != scheduleId ||
+    if (!mounted ||
+        widget.tripId != id ||
+        widget.scheduleId != scheduleId ||
         viewer != ref.read(currentWorkspaceViewerProvider)) {
       return;
     }
@@ -151,7 +153,10 @@ class _TripScheduleDetailScreenState
     if (index < 0 || index >= newLinks.length) return;
     newLinks.removeAt(index);
 
-    final newPacked = jsonEncode({'memo': meta.memo, 'links': newLinks});
+    final newPacked = jsonEncode({
+      ...editableScheduleDescription(item.description),
+      'links': newLinks,
+    });
 
     final tripRepo = sl<TripRepository>();
     final result = await tripRepo.updateSchedule(
@@ -199,12 +204,19 @@ class _TripScheduleDetailScreenState
     );
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (status.failed.any((section) => section != WorkspaceSection.shopping &&
-        section != WorkspaceSection.expenses)) {
-      return Scaffold(body: Center(child: TextButton(
-        onPressed: () => _load(viewer),
-        child: const Text('일정 정보를 다시 불러오기'),
-      )));
+    if (status.failed.any(
+      (section) =>
+          section != WorkspaceSection.shopping &&
+          section != WorkspaceSection.expenses,
+    )) {
+      return Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () => _load(viewer),
+            child: const Text('일정 정보를 다시 불러오기'),
+          ),
+        ),
+      );
     }
 
     return workspaceState.when(
@@ -229,7 +241,9 @@ class _TripScheduleDetailScreenState
           ),
       success: (workspace) {
         if (!status.loaded.contains(WorkspaceSection.schedules)) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
         final schedule = workspace.schedules.firstWhere(
           (s) => s.id == widget.scheduleId,
@@ -256,15 +270,29 @@ class _TripScheduleDetailScreenState
 
         final isWishlist = schedule.status == 'wishlist';
         if (!isWishlist && status.failed.contains(WorkspaceSection.expenses)) {
-          return Scaffold(body: Center(child: TextButton(
-            onPressed: () => ref.read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
-                .retryFailedReads(),
-            child: const Text('경비 정보 다시 조회'),
-          )));
+          return Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed:
+                    () =>
+                        ref
+                            .read(
+                              currentUserTripWorkspaceProvider(
+                                widget.tripId,
+                              ).notifier,
+                            )
+                            .retryFailedReads(),
+                child: const Text('경비 정보 다시 조회'),
+              ),
+            ),
+          );
         }
         if (!status.photosLoaded ||
-            (!isWishlist && !status.loaded.contains(WorkspaceSection.expenses))) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            (!isWishlist &&
+                !status.loaded.contains(WorkspaceSection.expenses))) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
         final associatedPlace =
             schedule.placeId != null

@@ -15,6 +15,19 @@ class ScheduleMeta {
   });
 }
 
+/// 표시용 메모는 표지 정보를 걷어내므로 저장할 때는 원문에서 바꾼 값만 덮어쓴다.
+Map<String, dynamic> editableScheduleDescription(String description) {
+  if (description.trimLeft().startsWith('{')) {
+    try {
+      final decoded = jsonDecode(description);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } on FormatException {
+      // 예전 일정에는 일반 텍스트가 들어 있다.
+    }
+  }
+  return {'memo': description, 'links': []};
+}
+
 ScheduleMeta parseScheduleMeta(String description) {
   try {
     if (description.startsWith('{') && description.endsWith('}')) {

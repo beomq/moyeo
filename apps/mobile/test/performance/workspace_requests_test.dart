@@ -100,6 +100,8 @@ class _Server {
   bool malformed = false;
   bool schedule = false;
   bool linked = false;
+  String? description;
+  final schedulePatches = <Map<String, dynamic>>[];
   String? end = '2026-09-02';
   final calls = <String, int>{};
   final fail = <String>{};
@@ -262,6 +264,13 @@ class _Server {
           'next': null,
         };
       case 'schedules':
+        if (request.method == 'PATCH') {
+          final patch = jsonDecode(request.body) as Map<String, dynamic>;
+          schedulePatches.add(patch);
+          description = patch['description'] as String? ?? description;
+          if (patch.containsKey('place_id')) linked = patch['place_id'] != null;
+          return [];
+        }
         return [
           if (schedule)
             {
@@ -272,6 +281,7 @@ class _Server {
               },
               'id': id(19),
               'title': '산책',
+              if (description != null) 'description': description,
               'sort_order': 1,
               'trip_id': _trip,
               'created_by': id(user),
@@ -1419,6 +1429,85 @@ void main() {
       expect(server.count('shopping_items'), 0);
     }, () => server.transport);
   });
+
+  for (final action in ['메모', '장소 유지', '장소 해제', '링크 추가', '링크 삭제']) {
+    testWidgets('일정 편집 요청: $action', (tester) async {
+      final server =
+          _Server()
+            ..schedule = true
+            ..linked = action.startsWith('장소')
+            ..description = jsonEncode({
+              'category': 'restaurant',
+              'memo': '예약',
+              'links': [
+                {
+                  'url': 'https://example.invalid/menu',
+                  'type': 'blog',
+                  'comment': '메뉴',
+                },
+              ],
+            });
+      await http.runWithClient(() async {
+        await server.mount(tester);
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .push(
+              MaterialPageRoute<void>(
+                builder:
+                    (_) => TripScheduleDetailScreen(
+                      tripId: _trip,
+                      scheduleId: id(19),
+                    ),
+              ),
+            );
+        await tester.pumpAndSettle();
+        Future<void> tap(Finder target) async {
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        if (action == '링크 추가') {
+          await tap(find.text('+ 추가').first);
+          await tester.enterText(
+            find.byType(TextField).first,
+            'https://example.invalid/map',
+          );
+          await tap(find.text('추가 완료'));
+        } else if (action == '링크 삭제') {
+          await tap(
+            find.widgetWithIcon(IconButton, Icons.delete_outline_rounded).last,
+          );
+        } else {
+          await tap(find.byIcon(Icons.edit_rounded).first);
+          await tester.enterText(find.byType(TextField).at(1), '예약 변경');
+          if (action == '장소 해제') {
+            await tap(find.text('우에노 공원').last);
+            await tap(find.text('선택 안 함').last);
+          }
+          await tap(find.text('저장하기'));
+        }
+        final patch = server.schedulePatches.single;
+        if (action == '장소 해제') {
+          expect(patch, containsPair('place_id', null));
+        } else {
+          expect(patch, isNot(contains('place_id')));
+        }
+        final saved = jsonDecode(patch['description'] as String);
+        expect(saved['category'], 'restaurant');
+        expect(saved['memo'], action.startsWith('링크') ? '예약' : '예약 변경');
+        expect(
+          saved['links'],
+          hasLength(switch (action) {
+            '링크 추가' => 2,
+            '링크 삭제' => 0,
+            _ => 1,
+          }),
+        );
+      }, () => server.transport);
+    });
+  }
 
   testWidgets('schedule detail and photo tab share empty read', (tester) async {
     final server = _Server()..schedule = true;

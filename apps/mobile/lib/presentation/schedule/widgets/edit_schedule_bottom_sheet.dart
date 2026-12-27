@@ -63,9 +63,10 @@ class _EditScheduleBottomSheetState
   @override
   void initState() {
     super.initState();
-    final meta = _parseDetailDescription(widget.schedule.description);
+    final memo =
+        editableScheduleDescription(widget.schedule.description)['memo'];
     _titleController = TextEditingController(text: widget.schedule.title);
-    _descController = TextEditingController(text: meta.memo);
+    _descController = TextEditingController(text: memo is String ? memo : '');
     _selectedPlaceId = widget.schedule.placeId;
     final dateKey = scheduleDateKey(widget.schedule);
     _dayStr = dateKey == undatedScheduleDateKey ? null : dateKey;
@@ -80,22 +81,6 @@ class _EditScheduleBottomSheetState
     _titleController.dispose();
     _descController.dispose();
     super.dispose();
-  }
-
-  _DetailScheduleMeta _parseDetailDescription(String description) {
-    try {
-      if (description.startsWith('{') && description.endsWith('}')) {
-        final parsed = jsonDecode(description) as Map<String, dynamic>;
-        final rawLinks = parsed['links'] as List<dynamic>? ?? [];
-        final links =
-            rawLinks.map((l) => Map<String, dynamic>.from(l as Map)).toList();
-        return _DetailScheduleMeta(
-          memo: parsed['memo'] as String? ?? '',
-          links: links,
-        );
-      }
-    } catch (_) {}
-    return _DetailScheduleMeta(memo: description, links: []);
   }
 
   Future<void> _updateSchedule({
@@ -124,7 +109,8 @@ class _EditScheduleBottomSheetState
       description: description,
       startAt: startAt,
       endAt: startAt,
-      placeId: placeId,
+      placeId: placeId == widget.schedule.placeId ? null : placeId,
+      clearPlace: widget.schedule.placeId != null && placeId == null,
     );
 
     result.when(
@@ -184,7 +170,6 @@ class _EditScheduleBottomSheetState
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final meta = _parseDetailDescription(widget.schedule.description);
 
     return Container(
       decoration: BoxDecoration(
@@ -373,10 +358,11 @@ class _EditScheduleBottomSheetState
                           "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}";
                     }
 
-                    // Serialize new description (keep original links, update memo)
                     final newPackedDesc = jsonEncode({
+                      ...editableScheduleDescription(
+                        widget.schedule.description,
+                      ),
                       'memo': _descController.text.trim(),
-                      'links': meta.links,
                     });
 
                     await _updateSchedule(
@@ -402,10 +388,4 @@ class _EditScheduleBottomSheetState
       ),
     );
   }
-}
-
-class _DetailScheduleMeta {
-  final String memo;
-  final List<Map<String, dynamic>> links;
-  _DetailScheduleMeta({required this.memo, required this.links});
 }
