@@ -12,6 +12,7 @@ import 'package:moyeo/core/util/local_cache_helper.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/presentation/expenses/screens/expense_detail_screen.dart';
@@ -161,6 +162,7 @@ void main() {
             ),
           ),
           workspaceCacheStoreProvider.overrideWithValue(server.cache),
+          scheduleSetupStoreProvider.overrideWith((_) async => server.cache),
         ],
       );
       addTearDown(box.dispose);
