@@ -427,6 +427,15 @@ Future<List<String>> _expandedProblems(
   final actions = _actionRects(tester, identity);
 
   final pill = tester.getRect(_statusPill());
+  if (tester.view.physicalSize.width / tester.view.devicePixelRatio < 600) {
+    final title = find.byWidgetPredicate(
+      (w) => w is Text && w.data == '여행 1' && w.style?.fontSize == 24,
+    );
+    final left = tester.getTopLeft(title).dx;
+    if ((pill.left - left).abs() > 0.01) {
+      problems.add('badge ${pill.left} is not aligned to title $left');
+    }
+  }
   for (final MapEntry(key: label, value: action) in actions.entries) {
     // The badge sits flush beside the round back button by design; the
     // labelled actions need visible air around them.

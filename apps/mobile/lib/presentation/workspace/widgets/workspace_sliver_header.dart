@@ -425,6 +425,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                     child: Opacity(
                       opacity: (1.0 - (scrollRatio / 0.35)).clamp(0.0, 1.0),
                       child: _TripInfoBlock(
+                        compact: metrics.isCompact,
                         status: widget.dDayText,
                         title: trip.title,
                         dates: tripDates,
@@ -621,12 +622,14 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
 /// 그리며, 헤더가 그만큼 자리를 잡도록 [heightOf]가 같은 높이를 알려 준다.
 class _TripInfoBlock extends StatelessWidget {
   const _TripInfoBlock({
+    required this.compact,
     required this.status,
     required this.title,
     required this.dates,
   });
 
   /// 비어 있으면 배지를 그리지 않는다.
+  final bool compact;
   final String status;
   final String title;
   final String dates;
@@ -675,7 +678,7 @@ class _TripInfoBlock extends StatelessWidget {
         // D-Day 배지
         if (status.isNotEmpty) ...[
           Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.s24 * 2),
+            padding: EdgeInsets.only(left: compact ? 0 : AppSpacing.s24 * 2),
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.s10,
