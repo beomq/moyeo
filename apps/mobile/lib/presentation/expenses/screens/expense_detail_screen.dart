@@ -77,10 +77,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     var message = success;
     try {
       final result = await write();
-      if (result == ExpenseSave.savedButRefreshFailed) {
-        message = '저장 후 동기화 실패';
-        close = false;
-      }
+      if (result == ExpenseSave.savedButRefreshFailed) return;
     } on ExpenseWriteError catch (error) {
       message = error.message;
       close = false;

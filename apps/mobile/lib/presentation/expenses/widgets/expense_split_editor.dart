@@ -226,10 +226,8 @@ class _LedgerAllocationEditorState
       final result = await ref
           .read(expenseSplitViewModelProvider(_splitKey).notifier)
           .save(widget.expense, access);
-      message =
-          result == ExpenseSave.savedButRefreshFailed
-              ? '저장 후 동기화 실패'
-              : '분담을 저장했습니다.';
+      if (result == ExpenseSave.savedButRefreshFailed) return;
+      message = '분담을 저장했습니다.';
     } on Exception catch (error) {
       message =
           error is FormatException
