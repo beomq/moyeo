@@ -60,7 +60,7 @@ void main() {
     },
   );
 
-  testWidgets('day schedule mounts onboarding only while setup is incomplete', (
+  testWidgets('date view leaves setup prompts to the dashboard', (
     tester,
   ) async {
     await _pumpDaySchedule(
@@ -71,7 +71,7 @@ void main() {
     );
     expect(
       find.byKey(const Key('schedule-trip-management-prompt')),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.byKey(const Key('schedule-route-editor')), findsNothing);
     expect(find.byKey(const Key('schedule-personal-itinerary')), findsNothing);

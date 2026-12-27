@@ -7,6 +7,9 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import '../../profile/viewmodels/profile_viewmodel.dart';
+import '../../schedule/schedule_setup_controller.dart';
+import '../../schedule/widgets/schedule_trip_actions.dart';
+import '../../workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -72,6 +75,8 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
     final workspace = result.when(success: (w) => w, failure: (_) => widget.workspace);
     await ref.read(tripDashboardViewModelProvider(id).notifier).refresh(workspace);
+    if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
+    await ref.read(scheduleSetupControllerProvider(id).notifier).load();
   }
 
   @override
@@ -85,6 +90,10 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
         ref.read(tripDashboardViewModelProvider(id).notifier).profileCurrencyChanged(base);
       }
     });
+    final canManage = viewer != null && widget.workspace.members.any(
+      (member) => member.id == viewer.userId &&
+          (member.role == 'owner' || member.role == 'editor'),
+    );
     final dashboardState = ref.watch(
       tripDashboardViewModelProvider(widget.workspace.trip.id),
     );
@@ -123,6 +132,15 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                           state: dashboardState,
                           trip: widget.workspace.trip,
                           stacked: stackSummaryCards,
+                        ),
+                        ScheduleTripActions(
+                          tripId: id,
+                          endDate: widget.workspace.trip.endDate,
+                          onManageTrip: canManage
+                              ? () => showWorkspaceSettingsDialog(
+                                  context, ref, widget.workspace, true,
+                                )
+                              : null,
                         ),
                         gap,
                         DashboardDdayHeader(workspace: widget.workspace),

@@ -16,7 +16,6 @@ import 'package:moyeo/presentation/schedule/widgets/add_schedule_dialog.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';
-import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 import 'package:moyeo/presentation/workspace/screens/workspace_tab_stack.dart';
@@ -285,13 +284,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                 showCityView: _showCityView,
                 onChanged: _selectView,
               ),
-              if (!_showCityView)
-                ScheduleTripActions(
-                  tripId: widget.workspace.trip.id,
-                  endDate: widget.workspace.trip.endDate,
-                  onManageTrip:
-                      _canManageSharedSchedule ? _openTripManagement : null,
-                ),
               Expanded(
                 child: WorkspaceTabStack(
                   index: _showCityView ? 1 : 0,

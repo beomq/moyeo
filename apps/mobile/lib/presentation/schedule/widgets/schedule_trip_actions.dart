@@ -37,21 +37,15 @@ class ScheduleTripActions extends ConsumerWidget {
       endDate: endDate,
       now: ref.watch(scheduleClockProvider)(),
     );
-    final showCard =
-        state.loading ||
-        state.error != null ||
-        state.showCityPeriodPrompt ||
-        state.showPersonalPrompt ||
-        hasEnded;
-    if (!showCard) return const SizedBox.shrink();
+    final showSetup =
+        onManageTrip != null &&
+        (state.showCityPeriodPrompt || state.showPersonalPrompt);
+    if (!state.loading && state.error == null && !showSetup && !hasEnded) {
+      return const SizedBox.shrink();
+    }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.s20,
-        AppSpacing.s8,
-        AppSpacing.s20,
-        AppSpacing.s8,
-      ),
+      padding: const EdgeInsets.only(top: AppSpacing.s8),
       child: AppCard(
         padding: EdgeInsets.zero,
         child: Column(
@@ -78,25 +72,19 @@ class ScheduleTripActions extends ConsumerWidget {
                 ),
               )
             else ...[
-              if ((state.showCityPeriodPrompt || state.showPersonalPrompt) &&
-                  onManageTrip != null)
+              if (showSetup)
                 _ScheduleActionTile(
                   key: const Key('schedule-trip-management-prompt'),
                   icon: Icons.tune,
-                  title: '여행 관리를 완료해 주세요',
-                  subtitle: '방문 도시별 날짜와 내 참여 날짜를 한곳에서 설정할 수 있어요.',
+                  title: '여행 날짜 설정',
                   onTap: onManageTrip!,
                 ),
-              if ((state.showCityPeriodPrompt || state.showPersonalPrompt) &&
-                  onManageTrip != null &&
-                  hasEnded)
-                const Divider(height: 1),
+              if (showSetup && hasEnded) const Divider(height: 1),
               if (hasEnded)
                 _ScheduleActionTile(
                   key: const Key('schedule-visit-map-import'),
                   icon: Icons.add_location_alt_outlined,
                   title: '내 여행 지도에 기록',
-                  subtitle: '실제로 방문한 도시를 직접 확인한 뒤 기록해요.',
                   onTap:
                       () => context.push(
                         '/trips/${Uri.encodeComponent(tripId)}/visits/import',
@@ -115,29 +103,26 @@ class _ScheduleActionTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
-    minTileHeight: 64,
+    minTileHeight: 48,
+    dense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
     leading: Icon(icon, color: context.colors.primary),
-    title: Text(title, style: AppTextStyles.bodyMedium),
-    subtitle: Text(
-      subtitle,
-      maxLines: 2,
+    title: Text(
+      title,
+      style: AppTextStyles.bodyMedium,
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: AppTextStyles.bodySmall.copyWith(
-        color: context.colors.textSecondary,
-      ),
     ),
+
     trailing: const Icon(Icons.chevron_right),
     onTap: onTap,
   );

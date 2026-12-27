@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -39,6 +40,42 @@ void main() {
     expect(managementOpenCount, 1);
   });
 
+  testWidgets('종료 여행의 한 줄 안내는 같은 여행의 지도 기록을 연다', (tester) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder:
+              (_, _) => const Scaffold(
+                body: ScheduleTripActions(
+                  tripId: 'trip-1',
+                  endDate: '2026-09-11',
+                ),
+              ),
+        ),
+        GoRoute(
+          path: '/trips/:tripId/visits/import',
+          builder: (_, state) => Text('기록: ${state.pathParameters['tripId']}'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          scheduleSetupControllerProvider.overrideWith(_IncompleteSetup.new),
+          scheduleClockProvider.overrideWithValue(() => DateTime(2026, 9, 12)),
+        ],
+        child: MaterialApp.router(theme: lightTheme, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('여행 날짜 설정'), findsNothing);
+    await tester.tap(find.text('내 여행 지도에 기록'));
+    await tester.pumpAndSettle();
+    expect(find.text('기록: trip-1'), findsOneWidget);
+  });
+
   testWidgets('incomplete setup links to management without separate routes', (
     tester,
   ) async {
@@ -67,7 +104,8 @@ void main() {
       find.byKey(const Key('schedule-trip-management-prompt')),
       findsOneWidget,
     );
-    expect(find.textContaining('내 참여 날짜'), findsOneWidget);
+    expect(find.text('여행 날짜 설정'), findsOneWidget);
+    expect(find.textContaining('내 참여 날짜'), findsNothing);
     expect(find.byKey(const Key('schedule-route-editor')), findsNothing);
     expect(find.byKey(const Key('schedule-personal-itinerary')), findsNothing);
 

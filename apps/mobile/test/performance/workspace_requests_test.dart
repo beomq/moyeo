@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -210,7 +211,7 @@ class _Server {
 
   Future<ProviderContainer> mount(WidgetTester tester, {
     Size size = const Size(390, 844), bool dark = false,
-    TargetPlatform? platform,
+    TargetPlatform? platform, bool ended = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -241,6 +242,7 @@ class _Server {
       }),
       workspaceCacheStoreProvider.overrideWithValue(cache),
       scheduleSetupStoreProvider.overrideWith((_) async => cache),
+      if (ended) scheduleClockProvider.overrideWithValue(() => DateTime(2026, 10)),
       weatherNowProvider.overrideWithValue(DateTime.utc(2026, 9, 1)),
       weatherHttpClientProvider.overrideWithValue(transport),
     ]);
@@ -413,6 +415,51 @@ void main() {
     }, () => server.transport);
   });
 
+  testWidgets('여행 설정을 읽는 동안과 실패했을 때도 일정은 사용할 수 있다', (tester) async {
+    const key = 'personal_itinerary_preferences';
+    final server = _Server()..fail.add(key);
+    final pending = server.hold[key] = Completer<void>();
+    await http.runWithClient(() async {
+      await server.mount(tester);
+      final loading = find.byKey(const Key('schedule-setup-loading'));
+      final error = find.byKey(const Key('schedule-setup-error'));
+      expect(loading, findsOneWidget);
+      await _tab(tester, '일정');
+      expect(loading, findsNothing);
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
+      expect(find.byType(ScheduleDateSelector), findsOneWidget);
+      await _tab(tester, '홈');
+      expect(error, findsOneWidget);
+      server.fail.clear();
+      await tester.tap(find.descendant(of: error, matching: find.text('다시 시도')));
+      await tester.pumpAndSettle();
+      expect(server.count(key), 2);
+      expect(error, findsNothing);
+    }, () => server.transport);
+  });
+
+  testWidgets('종료 여행과 미설정 날짜의 안내는 일정 대신 홈에만 보인다', (tester) async {
+    final server = _Server()..stops = 0;
+    await http.runWithClient(() async {
+      await server.mount(tester, ended: true);
+      await tester.pumpAndSettle();
+      final manage = find.byKey(const Key('schedule-trip-management-prompt'));
+      final record = find.byKey(const Key('schedule-visit-map-import'));
+      expect(manage, findsOneWidget);
+      expect(record, findsOneWidget);
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      expect(find.text('방문 도시와 날짜 관리'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await _tab(tester, '일정');
+      expect(manage, findsNothing);
+      expect(record, findsNothing);
+    }, () => server.transport);
+  });
+
   testWidgets('cold-warm-tabs', (tester) async {
     final server = _Server();
     await http.runWithClient(() async {
@@ -427,6 +474,7 @@ void main() {
           'trips', 'trip_members', 'list_trip_member_displays', 'places',
           'schedules', 'schedule_votes', 'profiles', 'trip_stops',
           'list_curated_destination_countries', 'forecast', 'fx',
+          'personal_itinerary_preferences',
         ]) key: 1,
       });
       expect(c.read(_dashboard).weatherForecasts, hasLength(2));
@@ -534,9 +582,10 @@ void main() {
       expect(find.byType(TripScheduleTab, skipOffstage: false), findsNothing);
       expect(find.byType(TripExpensesTab, skipOffstage: false), findsNothing);
       for (final key in ['expenses', 'photos', 'shopping_items',
-          'trip_settlement_snapshot', 'personal_itinerary_preferences']) {
+          'trip_settlement_snapshot']) {
         expect(server.calls[key], before[key], reason: key);
       }
+      expect(server.count('personal_itinerary_preferences'), 2);
       expect(server.count('trip_stops'), 2);
     }, () => server.transport);
   });
@@ -693,7 +742,8 @@ void main() {
       await visit('홈');
       expect(nested.innerController.positions.single, same(home));
       expect(home.pixels, homeEnd);
-      await drag(const Offset(165, 375), 120);
+      // 홈으로 옮긴 설정 행을 포함해 안쪽을 되감고 헤더를 조금 펼친다.
+      await drag(const Offset(165, 375), homeEnd + 40);
       expect(outer.pixels, lessThan(outer.maxScrollExtent));
       expect(home.pixels, 0);
       expect(expense.pixels, moved);
