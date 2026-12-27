@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
+    show scheduleClockProvider;
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +44,13 @@ final schedule = ScheduleItem(
 );
 
 class ExpenseFixture implements WorkspaceCacheStore {
-  ExpenseFixture({String? user, this.warm = false}) {
+  final String endDate;
+  ExpenseFixture({
+    String? user,
+    this.warm = false,
+    this.endDate = '2026-12-21',
+    DateTime? now,
+  }) {
     session = StateProvider(
       (_) => WorkspaceViewerIdentity(userId: user ?? writer, generation: 1),
     );
@@ -62,6 +70,7 @@ class ExpenseFixture implements WorkspaceCacheStore {
     addTearDown(() => sl.unregister<CurrencyRepository>());
     box = ProviderContainer(
       overrides: [
+        if (now != null) scheduleClockProvider.overrideWithValue(() => now),
         currentWorkspaceViewerProvider.overrideWith(
           (ref) => ref.watch(session),
         ),
@@ -261,7 +270,7 @@ class ExpenseFixture implements WorkspaceCacheStore {
           'id': journey,
           'title': '여행',
           'start_date': '2026-12-20',
-          'end_date': '2026-12-21',
+          'end_date': endDate,
           'base_currency': 'KRW',
         });
       case 'trip_members':

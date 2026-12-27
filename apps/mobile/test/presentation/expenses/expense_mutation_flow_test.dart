@@ -72,6 +72,41 @@ void main() {
     );
     await icons.load();
   });
+  for (final (day, sheet, expected) in [
+    (19, false, '2026-12-20'),
+    (22, false, '2026-12-22'),
+    (23, false, '2026-12-23'),
+    (24, false, '2026-12-20'),
+    (22, true, '2026-12-20'),
+  ]) {
+    testWidgets('결제 날짜를 고르지 않고 등록: 12/$day 일정 연결=$sheet', (tester) async {
+      final h =
+          (await tester.runAsync(
+            () async => ExpenseFixture(
+              now: DateTime(2026, 12, day, 23, 59),
+              endDate: '2026-12-23',
+            ),
+          ))!;
+      await h.open();
+      await _mount(
+        tester,
+        h,
+        sheet
+            ? AddExpenseBottomSheet(
+              schedule: schedule,
+              workspace: h.access.workspace,
+            )
+            : AddExpenseScreen(tripId: journey),
+      );
+      final fields = find.byType(TextField);
+      if (!sheet) await tester.enterText(fields.first, '셋째 날 저녁');
+      await tester.enterText(fields.at(sheet ? 1 : 2), '10.25');
+      await tester.enterText(fields.at(sheet ? 2 : 3), '1300');
+      await _tap(tester, sheet ? '경비 등록' : '등록 완료');
+      expect(h.writes.single.$2['p_expense_date'], expected);
+    });
+  }
+
   test('lost-reply-and-exclusion: excluding the 40 payer leaves 40', () {
     final box = ProviderContainer();
     addTearDown(box.dispose);

@@ -18,7 +18,9 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
-    show dateKey, getTripDays, weekdayKo;
+    show dateKey, getTripDays, initialTripDateKey, weekdayKo;
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
+    show scheduleClockProvider;
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
@@ -123,7 +125,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             .toList();
     form.initializeForCreate(
       currency: workspace.trip.baseCurrency,
-      expenseDate: dateKey(tripDays.first),
+      expenseDate: initialTripDateKey(
+        tripDays,
+        ref.read(scheduleClockProvider)(),
+      ),
       paidBy:
           _viewer?.userId ??
           (workspace.members.isEmpty ? null : workspace.members.first.id),

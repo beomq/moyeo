@@ -84,6 +84,12 @@ String dateKey(DateTime date) {
   return '${date.year}-$month-$day';
 }
 
+/// 오늘이 선택 가능한 여행 날짜가 아니면 첫날을 쓴다.
+String initialTripDateKey(List<DateTime> days, DateTime now) {
+  final today = dateKey(now);
+  return days.any((day) => dateKey(day) == today) ? today : dateKey(days.first);
+}
+
 String weekdayKo(DateTime date) {
   const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
   return weekdays[date.weekday - 1];
