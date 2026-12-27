@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_calculator.dart';
 
@@ -21,6 +22,113 @@ void main() {
       expect(result.categorySpending['식비'], 5000);
     });
   }
+
+  test('달러 프로필에서 엔화 금액을 나눠 더해도 0.035달러가 줄지 않는다', () {
+    final result = calculateProfileSpending(
+      burdens: const [
+        (title: '식사', currency: 'JPY', amount: 3),
+        (title: '식사', currency: 'JPY', amount: 0.5),
+      ],
+      userBaseCurrency: 'USD',
+      rates: const {'JPY': 100},
+    );
+
+    expect(result.totalSpending, 0.035);
+    expect(result.categorySpending['식비'], 0.035);
+    expect(result.totalSpending.toStringAsFixed(2), '0.04');
+  });
+
+  test('달러 프로필의 엔화 247엔은 합계와 식비 모두 1.24달러다', () {
+    final result = calculateProfileSpending(
+      burdens: const [(title: '식사', currency: 'JPY', amount: 247)],
+      userBaseCurrency: 'USD',
+      rates: const {'JPY': 200},
+    );
+
+    for (final amount in [
+      result.totalSpending,
+      result.categorySpending['식비']!,
+    ]) {
+      expect(amount, 1.235);
+      expect(CurrencyUtil.formatAmount(amount, 'USD'), r'$1.24');
+    }
+  });
+
+  test('달러로 바꾼 금액은 정확한 분수를 반올림한 센트와 같다', () {
+    for (final (rate, over, under) in [
+      (200.0, 200, 1),
+      (125.0, 125, 1),
+      (160.0, 160, 1),
+      (0.92, 92, 100),
+    ]) {
+      for (var amount = 1; amount <= 120; amount++) {
+        final total =
+            calculateProfileSpending(
+              burdens: [
+                (title: '식사', currency: 'JPY', amount: amount.toDouble()),
+              ],
+              userBaseCurrency: 'USD',
+              rates: {'JPY': rate},
+            ).totalSpending;
+        final cents = (200 * amount * under + over) ~/ (2 * over);
+        expect(
+          CurrencyUtil.formatAmount(total, 'USD'),
+          '\$${cents ~/ 100}.${'${cents % 100}'.padLeft(2, '0')}',
+          reason: '$amount / $rate',
+        );
+      }
+    }
+  });
+
+  test('자릿수가 많은 환율을 여럿 더해도 반 센트를 올린다', () {
+    const rates = {
+      'JPY': 200.0,
+      'EUR': 0.921345,
+      'THB': 33.712345,
+      'CNY': 7.123457,
+    };
+    final result = calculateProfileSpending(
+      burdens: [
+        for (final MapEntry(:key, :value) in rates.entries)
+          (title: '식사', currency: key, amount: key == 'JPY' ? 161 : value),
+      ],
+      userBaseCurrency: 'USD',
+      rates: rates,
+    );
+
+    expect(result.totalSpending, 3.805);
+    expect(CurrencyUtil.formatAmount(result.totalSpending, 'USD'), r'$3.81');
+  });
+
+  test('실수로 정확히 셀 수 없는 큰 원화 합계도 그대로 더한다', () {
+    final result = calculateProfileSpending(
+      burdens: const [
+        (title: '식사', currency: 'KRW', amount: 9007199254740992),
+        (title: '식사', currency: 'KRW', amount: 9007199254740992),
+        (title: '식사', currency: 'KRW', amount: 1000),
+      ],
+      userBaseCurrency: 'KRW',
+      rates: const {},
+    );
+
+    expect(
+      CurrencyUtil.formatAmount(result.totalSpending, 'KRW'),
+      '₩18,014,398,509,482,984',
+    );
+  });
+
+  test('분자와 분모가 실수의 한도를 넘어도 합계를 낸다', () {
+    final result = calculateProfileSpending(
+      burdens: const [
+        (title: '식사', currency: 'JPY', amount: 3e-300),
+        (title: '식사', currency: 'EUR', amount: 5),
+      ],
+      userBaseCurrency: 'USD',
+      rates: const {'JPY': 7e300, 'EUR': 2},
+    );
+
+    expect(result.totalSpending, 2.5);
+  });
 
   test('다른 통화의 식비와 교통비는 각각 올리지 않고 원화로 합산한다', () {
     final result = calculateProfileSpending(

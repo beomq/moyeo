@@ -83,6 +83,11 @@ void main() {
     expect(CurrencyUtil.formatAmount(-1.9, 'KRW'), '-₩1');
     expect(CurrencyUtil.formatAmount(1.1, 'JPY'), '¥1');
     expect(CurrencyUtil.formatAmount(1.234, 'USD'), r'$1.23');
+    // 1.005 * 100 is 100.49999999999999 in a double.
+    expect(CurrencyUtil.formatAmount(1.005, 'USD'), r'$1.01');
+    expect(CurrencyUtil.formatAmount(-1.005, 'USD'), r'-$1.01');
+    expect(CurrencyUtil.formatAmount(-0.004, 'USD'), r'$0.00');
+    expect(CurrencyUtil.formatAmount(1234567.895, 'USD'), r'$1,234,567.90');
   });
 
   test('cross rates preserve integers and unrounded conversion contracts', () {

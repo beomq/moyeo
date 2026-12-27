@@ -73,8 +73,7 @@ MyPageStatsCalculation calculateProfileSpending({
   final categorySpending = <String, double>{
     for (final category in _categoryNames) category: 0,
   };
-  final won = <String, KrwTotal>{};
-  var totalSpending = 0.0;
+  final totals = <String, FxTotal>{};
 
   for (final burden in burdens) {
     if (burden.amount == 0) continue;
@@ -89,28 +88,20 @@ MyPageStatsCalculation calculateProfileSpending({
       throw const MyPageStatsCalculationException('환율 정보를 확인해 주세요.');
     }
     final category = _categoryForTitle(burden.title);
-    if (normalizedBase == 'KRW') {
-      final reference = referenceWon[currency];
-      (won[category] ??= KrwTotal()).add(
-        burden.amount,
-        sourceRate: reference == null ? rate : 1,
-        krwRate: reference ?? 1,
-      );
-    } else {
-      final converted = burden.amount / rate;
-      totalSpending += converted;
-      categorySpending[category] = categorySpending[category]! + converted;
-    }
+    final reference = normalizedBase == 'KRW' ? referenceWon[currency] : null;
+    (totals[category] ??= FxTotal()).add(
+      burden.amount,
+      sourceRate: reference == null ? rate : 1,
+      targetRate: reference ?? 1,
+    );
   }
 
-  if (won.isNotEmpty) {
-    final total = KrwTotal();
-    for (final entry in won.entries) {
-      total.addAll(entry.value);
-      categorySpending[entry.key] = entry.value.amount;
-    }
-    totalSpending = total.amount;
+  final total = FxTotal();
+  for (final entry in totals.entries) {
+    total.addAll(entry.value);
+    categorySpending[entry.key] = entry.value.amount;
   }
+  final totalSpending = total.amount;
   if (!totalSpending.isFinite) {
     throw const MyPageStatsCalculationException('환율 정보를 확인해 주세요.');
   }
