@@ -5,6 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 import 'package:flutter/material.dart';
+import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
+import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +81,7 @@ class _Server {
   bool pricedGift = false;
   bool malformed = false;
   bool schedule = false;
+  bool linked = false;
   String end = '2026-09-02';
   final calls = <String, int>{};
   final fail = <String>{};
@@ -182,6 +186,7 @@ class _Server {
       case 'schedules':
         return [
           if (schedule) {
+            if (linked) ...{'place_id': id(9), 'local_start_time': '12:00:00', 'timezone': 'Asia/Tokyo'},
             'id': id(19), 'title': '산책', 'sort_order': 1, 'trip_id': _trip,
             'created_by': id(user), 'created_at': stamp, 'updated_at': stamp,
             'status': 'confirmed', 'local_start_date': '2026-09-01',
@@ -199,7 +204,9 @@ class _Server {
               'created_at': stamp, 'updated_at': stamp,
             },
         ];
-      case 'schedule_votes' || 'places' || 'photos' ||
+      case 'places':
+        return [if (linked) {'id': id(9), 'trip_id': _trip, 'name': '우에노 공원', 'category': 'park', 'is_wishlist': false, 'lat': 35.7, 'lng': 139.7}];
+      case 'schedule_votes' || 'photos' ||
           'expenses' || 'expense_currency_drafts' ||
           'expense_currency_ledger' || 'personal_itinerary_preferences':
         return [];
@@ -379,6 +386,38 @@ void main() {
         }, () => server.transport);
       }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     }
+  }
+
+  for (final size in [const Size(466, 678), const Size(402, 874)]) {
+    testWidgets('첫 일정 전체와 조작을 스크롤 없이 표시한다 $size', (tester) async {
+      final server = _Server()..schedule = true..linked = true;
+      await http.runWithClient(() async {
+        final inset = FakeViewPadding(right: size.width == 466 ? 84 : 0, top: size.width == 466 ? 0 : 62, bottom: 34);
+        tester.view.padding = inset;
+        tester.view.viewPadding = inset;
+        await server.mount(tester, platform: TargetPlatform.iOS, size: size);
+        await _tab(tester, '일정');
+        await tester.pumpAndSettle();
+        final add = find.byType(FloatingActionButton);
+        final card = find.byType(ScheduleTimelineItemCard).first;
+        final bin = find.descendant(of: card, matching: find.byType(AppIconButton));
+        expect(find.descendant(of: card, matching: find.text('우에노 공원')), findsOneWidget);
+        expect(find.descendant(of: card, matching: find.textContaining('12:00')), findsOneWidget);
+        expect(find.descendant(of: card, matching: find.text('산책')), findsOneWidget);
+        expect(tester.getBottomLeft(card).dy, lessThanOrEqualTo(size.height - inset.bottom));
+        for (final other in [bin,find.byType(ScheduleDateSelector)]) {
+          expect(tester.getRect(add).overlaps(tester.getRect(other)), isFalse);
+        }
+        expect(tester.widget<AppIconButton>(bin).variant, AppIconButtonVariant.neutral);
+        expect(tester.getSize(bin).shortestSide, greaterThanOrEqualTo(44));
+        await tester.tap(bin);
+        await tester.pumpAndSettle();
+        expect(find.byType(DeleteScheduleDialog), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(card, findsOneWidget);
+      }, () => server.transport);
+    });
   }
 
   testWidgets('접고 펼쳐도 다섯 탭의 선택과 가로 안전 영역을 유지한다', (tester) async {

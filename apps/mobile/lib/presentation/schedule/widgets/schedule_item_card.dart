@@ -354,13 +354,23 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                       AppIconButton(
                                         icon: Icons.delete_outline_rounded,
                                         tooltip: '삭제',
-                                        variant:
-                                            AppIconButtonVariant.destructive,
                                         iconSize: 18,
                                         onPressed: onDelete,
                                       ),
                                   ],
                                 ),
+                                if (place != null && place.name.isNotEmpty) ...[
+                                  Gaps.h4,
+                                  Text(
+                                    place.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      color: colors.textSecondary,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
                                 if (meta.memo.isNotEmpty) ...[
                                   Gaps.h4,
                                   Text(
