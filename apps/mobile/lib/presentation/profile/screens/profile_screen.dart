@@ -54,12 +54,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return const Scaffold(body: Center(child: Text('로그인이 필요한 화면입니다.')));
     }
     final profileState = ref.watch(profileViewModelProvider);
-    final stats = widget.active
-        ? ref.watch(myPageStatsProvider)
-        : const MyPageStats(isLoading: true);
-    final mainTrip = ref.watch(tripListViewModelProvider.select(
-      (state) => state.whenOrNull(success: (_, main, __, ___, ____, _____) => main),
-    ));
+    final stats =
+        widget.active
+            ? ref.watch(myPageStatsProvider)
+            : const MyPageStats(isLoading: true);
+    final mainTrip = ref.watch(
+      tripListViewModelProvider.select(
+        (state) => state.whenOrNull(
+          success:
+              (_, main, __, ___, ____, _____, cached) => cached ? null : main,
+        ),
+      ),
+    );
     final accountDeletionState = ref.watch(accountDeletionControllerProvider);
     final deletion = ref.read(accountDeletionControllerProvider.notifier);
 
@@ -67,8 +73,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (mainTrip != null && mainTrip.id.isNotEmpty) {
       final now = ref.watch(tripListClockProvider)();
       final start = DateTime.tryParse(mainTrip.startDate) ?? now;
-      final days = DateTime.utc(start.year, start.month, start.day)
-          .difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+      final days =
+          DateTime.utc(
+            start.year,
+            start.month,
+            start.day,
+          ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
       activeTripBadge = switch (days) {
         < 0 => '진행 중인 여행 보유',
         0 => 'D-Day 활성 여행 보유',
@@ -88,10 +98,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   child: LoadingIndicator(message: '프로필을 불러오는 중...'),
                 ),
             error:
-                (message) => AppErrorState(
-                  message: message,
-                  onRetry: _refresh,
-                ),
+                (message) => AppErrorState(message: message, onRetry: _refresh),
             success: (profile) {
               if (profile.id != viewer.userId) {
                 return const Center(child: LoadingIndicator());
@@ -170,7 +177,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               title: const Text('내 방문 지도'),
                               subtitle: const Text('확인한 개인 방문을 나라별로 살펴봐요'),
                               trailing: const Icon(Icons.chevron_right),
-                              onTap: widget.onOpenVisitMap ??
+                              onTap:
+                                  widget.onOpenVisitMap ??
                                   () => context.push('/visits/map'),
                             ),
                             Divider(
@@ -186,7 +194,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               title: const Text('개인 방문 기록'),
                               subtitle: const Text('지난 여행을 추가하거나 기록을 관리해요'),
                               trailing: const Icon(Icons.chevron_right),
-                              onTap: widget.onOpenVisitHistory ??
+                              onTap:
+                                  widget.onOpenVisitHistory ??
                                   () => context.push('/visits'),
                             ),
                           ],
@@ -200,7 +209,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       Gaps.h16,
                       AccountDeletionSection(
                         state: accountDeletionState,
-                        onRequestDeletion: _whileActive(deletion.requestDeletion),
+                        onRequestDeletion: _whileActive(
+                          deletion.requestDeletion,
+                        ),
                         onRetry: _whileActive(deletion.retry),
                         onReauthenticate: _whileActive(
                           deletion.reauthenticateAndRetry,

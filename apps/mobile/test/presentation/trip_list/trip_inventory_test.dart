@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:moyeo/core/util/local_cache_helper.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +56,7 @@ typedef _Sections =
 
 _Sections _sections(TripListState state) => state.maybeWhen(
   success:
-      (trips, main, upcoming, past, _, ongoing) => (
+      (trips, main, upcoming, past, _, ongoing, _) => (
         trips: trips,
         main: main.id,
         ongoing: ongoing.map((t) => t.id).toList(),
@@ -74,7 +77,7 @@ Future<_Sections> _successWhere(
     tripListViewModelProvider,
     (_, next) {
       final isSuccess = next.maybeWhen(
-        success: (_, _, _, _, _, _) => true,
+        success: (_, _, _, _, _, _, _) => true,
         orElse: () => false,
       );
       if (!isSuccess || reached.isCompleted) return;
@@ -103,7 +106,159 @@ ProviderContainer _container(
   return container;
 }
 
+Future<TripListState> _settledList(ProviderContainer c) {
+  final done = Completer<TripListState>();
+  final sub = c.listen(tripListViewModelProvider, (_, value) {
+    if (!done.isCompleted &&
+        value != const TripListState.initial() &&
+        value != const TripListState.loading()) {
+      done.complete(value);
+    }
+  }, fireImmediately: true);
+  return done.future
+      .timeout(const Duration(seconds: 5))
+      .whenComplete(sub.close);
+}
+
 void main() {
+  group('오프라인 여행 목록', () {
+    late Directory folder;
+    late _ScriptedTripRepository repo;
+    setUp(() async {
+      folder = await Directory.systemTemp.createTemp('moyeo-trips-');
+      LocalCacheHelper.debugSetCacheDirectoryProvider(() async => folder);
+      repo = _ScriptedTripRepository();
+    });
+    tearDown(() async {
+      LocalCacheHelper.debugSetCacheDirectoryProvider(null);
+      await folder.delete(recursive: true);
+      expect(folder.existsSync(), isFalse);
+    });
+
+    Future<void> save(
+      List<Trip> trips, {
+      WorkspaceViewerIdentity viewer = _viewerA,
+    }) async {
+      repo.respond(trips);
+      final c = _container(repo, viewer: () => viewer);
+      await _successWhere(c, (_) => true);
+      await c.read(tripListViewModelProvider.notifier).pendingCacheWrite;
+    }
+
+    Future<TripListState> restart(WorkspaceViewerIdentity viewer) async {
+      repo.offline = true;
+      final c = _container(repo, viewer: () => viewer);
+      return _settledList(c);
+    }
+
+    test('다른 계정에는 안 보이고, 서버가 준 빈 목록도 이전 여행을 대체한다', () async {
+      await save(_inventory);
+      expect(
+        (await restart(_viewerB)).whenOrNull(error: (message) => message),
+        'offline',
+      );
+      expect(_sections(await restart(_viewerA)).trips, _inventory);
+      await save([]);
+      expect(_sections(await restart(_viewerA)).trips, isEmpty);
+    });
+
+    test('계정별 파일의 손상과 소유자 불일치를 무시하고 목록 외 정보를 남기지 않는다', () async {
+      await save([
+        _inventory.first.copyWith(
+          description: '비공개 설명',
+          gphotosAlbumUrl: '앨범 주소',
+        ),
+      ]);
+      final file = folder.listSync().whereType<File>().single;
+      final raw = await file.readAsString();
+      expect(raw, isNot(contains('비공개 설명')));
+      expect(raw, isNot(contains('앨범 주소')));
+      await file.writeAsString(
+        raw.replaceAll(_viewerA.userId, _viewerB.userId),
+      );
+      expect((await restart(_viewerA)).whenOrNull(error: (m) => m), 'offline');
+      await file.writeAsString('{');
+      expect((await restart(_viewerA)).whenOrNull(error: (m) => m), 'offline');
+    });
+
+    test('로그아웃 중 도착한 응답은 파일이나 다음 계정으로 되살아나지 않는다', () async {
+      final uid = StateProvider<String?>((_) => _viewerA.userId);
+      repo.respond(_inventory);
+      final c = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWith((ref) {
+            final id = ref.watch(uid);
+            return id == null
+                ? null
+                : User(
+                  id: id,
+                  appMetadata: const {},
+                  userMetadata: const {},
+                  aud: 'authenticated',
+                  createdAt: '2026-01-01',
+                );
+          }),
+          tripRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(tripListViewModelProvider, (_, _) {});
+      await _successWhere(c, (_) => true);
+      final vm = c.read(tripListViewModelProvider.notifier);
+      await vm.pendingCacheWrite;
+      expect(folder.listSync().whereType<File>(), hasLength(1));
+      final late = repo.hold();
+      final pending = vm.loadTrips();
+      repo.offline = true;
+      c.read(uid.notifier).state = null;
+      await c.pump();
+      late.complete(Result.success(_inventory));
+      await pending;
+      await _settledList(c);
+      expect((await restart(_viewerA)).whenOrNull(error: (m) => m), 'offline');
+      await folder.list().toList();
+      expect(folder.listSync(), isEmpty);
+    });
+
+    testWidgets('다시 켜면 저장한 목록과 안내, 연결 복구 뒤에는 최신 목록만 보인다', (tester) async {
+      await tester.runAsync(
+        () => save([_trip('old', '저장한 여행', '2026-12-19', '2026-12-24')]),
+      );
+      repo.offline = true;
+      final c = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWithValue(null),
+          currentWorkspaceViewerProvider.overrideWithValue(_viewerA),
+          tripListClockProvider.overrideWithValue(() => _today),
+          tripRepositoryProvider.overrideWithValue(repo),
+          notificationUnreadCountProvider.overrideWithValue(0),
+          profileViewModelProvider.overrideWith(_FixedProfileViewModel.new),
+          myPageStatsProvider.overrideWith(_FixedStatsNotifier.new),
+        ],
+      );
+      addTearDown(c.dispose);
+      await tester.runAsync(() => _settledList(c));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(theme: lightTheme, home: const TripListScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('저장한 여행'), findsOneWidget);
+      expect(find.textContaining('이전 목록'), findsOneWidget);
+      repo.respond([_trip('new', '새 여행', '2026-12-19', '2026-12-24')]);
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(find.text('새 여행'), findsOneWidget);
+      expect(find.text('저장한 여행'), findsNothing);
+      expect(find.textContaining('이전 목록'), findsNothing);
+    });
+  });
+
   test(
     'overlap-preserved: every trip lands in exactly one section with stable order',
     () async {
@@ -134,11 +289,10 @@ void main() {
     'overlap-preserved: upcoming trip is featured only when nothing is live',
     () async {
       final container = _container(
-        _ScriptedTripRepository()
-          ..respond([
-            for (final trip in _inventory)
-              if (!trip.id.startsWith('live')) trip,
-          ]),
+        _ScriptedTripRepository()..respond([
+          for (final trip in _inventory)
+            if (!trip.id.startsWith('live')) trip,
+        ]),
         viewer: () => _viewerA,
       );
 
@@ -150,31 +304,33 @@ void main() {
     },
   );
 
-  test('stale-viewer: a late response for viewer A never overwrites B', () async {
-    var viewer = _viewerA;
-    final repository = _ScriptedTripRepository();
-    final container = _container(repository, viewer: () => viewer);
-    await _successWhere(container, (_) => true);
+  test(
+    'stale-viewer: a late response for viewer A never overwrites B',
+    () async {
+      var viewer = _viewerA;
+      final repository = _ScriptedTripRepository();
+      final container = _container(repository, viewer: () => viewer);
+      await _successWhere(container, (_) => true);
 
-    final responseForA = repository.hold();
-    final loadForA = container
-        .read(tripListViewModelProvider.notifier)
-        .loadTrips();
+      final responseForA = repository.hold();
+      final loadForA =
+          container.read(tripListViewModelProvider.notifier).loadTrips();
 
-    repository.respond([_trip('trip-b', 'B 여행', '2026-12-20', '2026-12-23')]);
-    viewer = _viewerB;
-    container.invalidate(currentWorkspaceViewerProvider);
-    await _successWhere(container, (sections) => sections.main == 'trip-b');
+      repository.respond([_trip('trip-b', 'B 여행', '2026-12-20', '2026-12-23')]);
+      viewer = _viewerB;
+      container.invalidate(currentWorkspaceViewerProvider);
+      await _successWhere(container, (sections) => sections.main == 'trip-b');
 
-    responseForA.complete(
-      Result.success([_trip('trip-a', 'A 여행', '2026-12-20', '2026-12-23')]),
-    );
-    await loadForA;
+      responseForA.complete(
+        Result.success([_trip('trip-a', 'A 여행', '2026-12-20', '2026-12-23')]),
+      );
+      await loadForA;
 
-    final sections = _sections(container.read(tripListViewModelProvider));
-    expect(sections.trips.map((t) => t.id), ['trip-b']);
-    expect(sections.main, 'trip-b');
-  });
+      final sections = _sections(container.read(tripListViewModelProvider));
+      expect(sections.trips.map((t) => t.id), ['trip-b']);
+      expect(sections.main, 'trip-b');
+    },
+  );
 
   test(
     'stale-viewer: an earlier request of the same viewer cannot replace a newer one',
@@ -255,7 +411,11 @@ class _ScriptedTripRepository implements TripRepository {
     return completer;
   }
 
-  void respond(List<Trip> trips) => _response = trips;
+  bool offline = false;
+  void respond(List<Trip> trips) {
+    offline = false;
+    _response = trips;
+  }
 
   @override
   Future<Result<List<TripMember>, Exception>> listAcceptedTripMembers(
@@ -265,6 +425,7 @@ class _ScriptedTripRepository implements TripRepository {
   @override
   Future<Result<List<Trip>, Exception>> listTrips() {
     if (_held.isNotEmpty) return _held.removeAt(0).future;
+    if (offline) return Future.value(Result.failure(Exception('offline')));
     return Future.value(Result.success(_response));
   }
 

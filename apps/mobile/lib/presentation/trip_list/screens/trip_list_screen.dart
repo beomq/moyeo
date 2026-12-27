@@ -138,6 +138,31 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
         return Column(
           children: [
             _buildHeader(context, unreadCount, metrics),
+            if (tripListState.whenOrNull(
+                  success: (_, _, _, _, _, _, cached) => cached,
+                ) ==
+                true)
+              _constrainListItem(
+                metrics,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s16,
+                  ),
+                  child: Row(
+                    children: [
+                      const Expanded(child: Text('새로 불러오지 못해 이전 목록을 보여 드려요.')),
+                      TextButton(
+                        onPressed:
+                            () =>
+                                ref
+                                    .read(tripListViewModelProvider.notifier)
+                                    .loadTrips(),
+                        child: const Text('다시 시도'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh:
@@ -164,6 +189,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                     pastList,
                     precacheImageUrls,
                     ongoingList,
+                    _,
                   ) {
                     if (trips.isEmpty) {
                       return SingleChildScrollView(

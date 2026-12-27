@@ -20,54 +20,49 @@ void main() {
     await sl.reset();
   });
 
-  test(
-    '지난 여행만 있으면 가장 가까운 여행으로 승격하지 않고 모두 지난 여행에 둔다',
-    () async {
-      sl.registerSingleton<TripRepository>(
-        _FixedTripRepository(const [_olderPastTrip, _recentPastTrip]),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          currentWorkspaceViewerProvider.overrideWith(
-            (ref) => const WorkspaceViewerIdentity(
-              userId: 'demo-user',
-              generation: 1,
-            ),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
+  test('지난 여행만 있으면 가장 가까운 여행으로 승격하지 않고 모두 지난 여행에 둔다', () async {
+    sl.registerSingleton<TripRepository>(
+      _FixedTripRepository(const [_olderPastTrip, _recentPastTrip]),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        currentWorkspaceViewerProvider.overrideWith(
+          (ref) =>
+              const WorkspaceViewerIdentity(userId: 'demo-user', generation: 1),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
 
-      final settled = Completer<void>();
-      final subscription = container.listen<TripListState>(
-        tripListViewModelProvider,
-        (_, next) {
-          final done = next.maybeWhen(
-            success: (_, _, _, _, _, _) => true,
-            error: (_) => true,
-            orElse: () => false,
-          );
-          if (done && !settled.isCompleted) settled.complete();
-        },
-        fireImmediately: true,
-      );
-      addTearDown(subscription.close);
-      await settled.future.timeout(const Duration(seconds: 5));
+    final settled = Completer<void>();
+    final subscription = container.listen<TripListState>(
+      tripListViewModelProvider,
+      (_, next) {
+        final done = next.maybeWhen(
+          success: (_, _, _, _, _, _, _) => true,
+          error: (_) => true,
+          orElse: () => false,
+        );
+        if (done && !settled.isCompleted) settled.complete();
+      },
+      fireImmediately: true,
+    );
+    addTearDown(subscription.close);
+    await settled.future.timeout(const Duration(seconds: 5));
 
-      final state = container.read(tripListViewModelProvider);
-      state.when(
-        initial: () => fail('여행 목록이 initial 상태에 머물렀습니다.'),
-        loading: () => fail('여행 목록이 loading 상태에 머물렀습니다.'),
-        error: (message) => fail('여행 목록 로드 실패: $message'),
-        success: (trips, mainTrip, upcoming, past, precacheUrls, ongoing) {
-          expect(ongoing, isEmpty);
-          expect(mainTrip.id, isEmpty);
-          expect(upcoming, isEmpty);
-          expect(past.map((trip) => trip.id), ['recent-past', 'older-past']);
-        },
-      );
-    },
-  );
+    final state = container.read(tripListViewModelProvider);
+    state.when(
+      initial: () => fail('여행 목록이 initial 상태에 머물렀습니다.'),
+      loading: () => fail('여행 목록이 loading 상태에 머물렀습니다.'),
+      error: (message) => fail('여행 목록 로드 실패: $message'),
+      success: (trips, mainTrip, upcoming, past, precacheUrls, ongoing, _) {
+        expect(ongoing, isEmpty);
+        expect(mainTrip.id, isEmpty);
+        expect(upcoming, isEmpty);
+        expect(past.map((trip) => trip.id), ['recent-past', 'older-past']);
+      },
+    );
+  });
 }
 
 class _FixedTripRepository extends TripRepository {
