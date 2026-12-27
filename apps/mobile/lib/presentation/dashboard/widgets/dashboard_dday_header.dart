@@ -38,11 +38,20 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
           )
           .createTripInvite(role: role);
 
-      result.when(
+      await result.when<Future<void>>(
         success: (token) async {
+          if (!mounted) return;
           final inviteLink = Config.tripInviteDeepLink(token);
 
-          await Clipboard.setData(ClipboardData(text: inviteLink));
+          try {
+            await Clipboard.setData(ClipboardData(text: inviteLink));
+          } on PlatformException {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('초대 링크 복사에 실패했습니다. 다시 시도해 주세요.')),
+            );
+            return;
+          }
 
           if (mounted) {
             showDialog(
@@ -70,19 +79,12 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
             );
           }
         },
-        failure: (e) {
-          throw e;
-        },
+        failure: (e) async => throw e,
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '초대 링크 생성 실패: ${e.toString().replaceAll('Exception: ', '')}',
-            ),
-          ),
-        );
+        final message = e.toString().replaceFirst('Exception: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }

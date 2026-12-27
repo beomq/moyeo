@@ -144,7 +144,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                             ? null
                             : () async {
                               final input = _inviteController.text.trim();
-                              if (input.isEmpty) return;
+                              if (_isLoading || input.isEmpty) return;
 
                               setState(() {
                                 _isLoading = true;
@@ -155,8 +155,10 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                   .acceptTripInvite(input);
 
                               if (!mounted || !context.mounted) return;
+                              final route = ModalRoute.of(context);
+                              if (route == null || !route.isCurrent) return;
 
-                              result.when(
+                              await result.when<Future<void>>(
                                 success: (newTripId) async {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
@@ -167,7 +169,11 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                       .read(tripListViewModelProvider.notifier)
                                       .loadTrips();
 
-                                  if (!mounted || !context.mounted) return;
+                                  if (!mounted ||
+                                      !context.mounted ||
+                                      !route.isCurrent) {
+                                    return;
+                                  }
 
                                   if (Navigator.canPop(context)) {
                                     Navigator.pop(context);
@@ -175,7 +181,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
 
                                   context.push('/trips/$newTripId');
                                 },
-                                failure: (error) {
+                                failure: (error) async {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
@@ -186,7 +192,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                 },
                               );
 
-                              if (mounted) {
+                              if (mounted && route.isCurrent) {
                                 setState(() {
                                   _isLoading = false;
                                 });

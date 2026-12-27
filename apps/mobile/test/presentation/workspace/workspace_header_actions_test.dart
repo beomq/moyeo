@@ -15,6 +15,59 @@ import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dar
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  for (final queued in [false, true]) {
+    testWidgets('다른 재조회가 성공하면 실패 안내만 닫는다 (대기: $queued)', (tester) async {
+      await tester.pumpWidget(
+        const _HeaderHarness(user: _owner, viewer: _ownerViewer),
+      );
+      final context = tester.element(find.byType(WorkspaceSliverHeader));
+      final container = ProviderScope.containerOf(context, listen: false);
+      final status = container.read(workspaceReadStatusProvider('trip-1').notifier);
+      final messenger = ScaffoldMessenger.of(context);
+      if (queued) {
+        messenger.showSnackBar(const SnackBar(content: Text('다른 작업 안내')));
+        await tester.pumpAndSettle();
+      }
+      status.state = const WorkspaceReadStatus(
+        saved: true,
+        failed: {WorkspaceSection.photos},
+      );
+      await tester.pumpAndSettle();
+      if (!queued) expect(find.text('다시 조회'), findsOneWidget);
+
+      status.state = const WorkspaceReadStatus(loaded: {WorkspaceSection.photos});
+      await tester.pumpAndSettle();
+      if (queued) {
+        expect(find.text('다른 작업 안내'), findsOneWidget);
+        messenger.hideCurrentSnackBar();
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining('저장은 완료되었지만'), findsNothing);
+      expect(find.text('다시 조회'), findsNothing);
+    });
+  }
+
+  testWidgets('같은 조회 실패가 유지될 때 안내가 중복으로 쌓이지 않는다', (tester) async {
+    await tester.pumpWidget(
+      const _HeaderHarness(user: _owner, viewer: _ownerViewer),
+    );
+    final context = tester.element(find.byType(WorkspaceSliverHeader));
+    final container = ProviderScope.containerOf(context, listen: false);
+    final status = container.read(workspaceReadStatusProvider('trip-1').notifier);
+    for (final loaded in [WorkspaceSection.members, WorkspaceSection.metadata]) {
+      status.state = WorkspaceReadStatus(
+        loaded: {loaded},
+        saved: true,
+        failed: const {WorkspaceSection.photos},
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('다시 조회'), findsOneWidget);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    expect(find.text('다시 조회'), findsNothing);
+  });
+
   testWidgets('late-reload saved metadata offers read-only retry', (tester) async {
     final metadata = _Metadata();
     final trips = _OfflineOnce();
@@ -61,6 +114,54 @@ void main() {
     expect((metadata.writes, trips.reads), (1, 2));
     expect(find.textContaining('저장은 완료되었지만'), findsNothing);
     expect(container.read(workspaceReadStatusProvider('trip-1')).failed, isEmpty);
+  });
+
+  testWidgets('첫 재시도도 실패하면 다시 읽을 수 있고 저장은 반복하지 않는다', (tester) async {
+    final metadata = _Metadata();
+    final trips = _OfflineOnce()..failures = 2;
+    final container = ProviderContainer(overrides: [
+      currentUserProvider.overrideWithValue(_owner),
+      currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
+      tripRepositoryProvider.overrideWithValue(trips),
+      tripMetadataRepositoryProvider.overrideWithValue(metadata),
+      workspaceCacheStoreProvider.overrideWithValue(_EmptyWorkspaceCacheStore()),
+    ]);
+    addTearDown(container.dispose);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final provider = currentUserTripWorkspaceProvider('trip-1');
+    await container.read(provider.notifier).ensureWorkspace();
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: CustomScrollView(
+            controller: controller,
+            slivers: [
+              WorkspaceSliverHeader(
+                workspace: _workspace,
+                dDayText: 'D-8',
+                scrollController: controller,
+                selectedIndex: 0,
+                onTabSelected: (_) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await container.read(provider.notifier).patchTripMetadata(
+      const TripTreasurerPatch('editor-1'),
+    );
+    await tester.pumpAndSettle();
+    for (final reads in [1, 2]) {
+      expect((metadata.writes, trips.reads), (1, reads));
+      await tester.tap(find.text('다시 조회'));
+      await tester.pumpAndSettle();
+    }
+    expect((metadata.writes, trips.reads), (1, 3));
+    expect(find.text('다시 조회'), findsNothing);
   });
 
   testWidgets(
@@ -373,6 +474,7 @@ class _SuccessTripRepository implements TripRepository {
 
 class _OfflineOnce extends _SuccessTripRepository {
   int reads = 0;
+  int failures = 1;
 
   @override
   Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
@@ -383,7 +485,7 @@ class _OfflineOnce extends _SuccessTripRepository {
     bool Function()? current,
   }) async {
     expect(sections, {WorkspaceSection.metadata});
-    if (++reads == 1) return Result.failure(Exception('offline'));
+    if (++reads <= failures) return Result.failure(Exception('offline'));
     return const Result.success(_workspace);
   }
 }
