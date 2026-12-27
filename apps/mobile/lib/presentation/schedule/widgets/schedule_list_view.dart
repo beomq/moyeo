@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../data/models/trip_models.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_route_button.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 
@@ -66,6 +67,7 @@ class ScheduleListView extends ConsumerWidget {
     final totals = ref.watch(
       publicExpenseTotalsProvider(memo.workspace.trip.id),
     );
+    final outside = selectedDate == outsideScheduleDateKey;
     return ListView.builder(
       key: PageStorageKey(
         'schedule_list_${memo.workspace.trip.id}_$selectedDate',
@@ -76,33 +78,42 @@ class ScheduleListView extends ConsumerWidget {
         AppSpacing.s16,
         96,
       ),
-      // One more for the day's route after its last schedule.
-      itemCount: selectedSchedules.length + 1,
-      itemBuilder:
-          (context, index) =>
-              index == selectedSchedules.length
-                  ? ScheduleRouteButton(
-                    stops: [
-                      for (final item in selectedSchedules)
-                        (title: item.title, place: memo.placeFor(item.placeId)),
-                    ],
-                  )
-                  : ScheduleTimelineItemCard(
-                    memo: memo,
-                    item: selectedSchedules[index],
-                    expenseSummary:
-                        totals == null
-                            ? '경비는 상세에서 확인'
-                            : totals.principal(selectedSchedules[index].id),
-                    index: index,
-                    total: selectedSchedules.length,
-                    day: selectedDate,
-                    compact: false,
-                    isViewer: isViewer,
-                    allDaySchedules: selectedSchedules,
-                    currentUserId: currentUserId,
-                    onDelete: () => onDeleteSchedule(selectedSchedules[index]),
-                  ),
+      // 기간 밖 목록은 서로 다른 날의 장소를 한 경로로 잇지 않는다.
+      itemCount: selectedSchedules.length + (outside ? 0 : 1),
+      itemBuilder: (context, index) {
+        if (index == selectedSchedules.length) {
+          return ScheduleRouteButton(
+            stops: [
+              for (final item in selectedSchedules)
+                (title: item.title, place: memo.placeFor(item.placeId)),
+            ],
+          );
+        }
+        final item = selectedSchedules[index];
+        final card = ScheduleTimelineItemCard(
+          memo: memo,
+          item: item,
+          expenseSummary:
+              totals == null ? '경비는 상세에서 확인' : totals.principal(item.id),
+          index: outside ? 0 : index,
+          total: outside ? 1 : selectedSchedules.length,
+          day: scheduleDateKey(item),
+          compact: false,
+          isViewer: isViewer,
+          allDaySchedules: outside ? [item] : selectedSchedules,
+          currentUserId: currentUserId,
+          onDelete: () => onDeleteSchedule(item),
+        );
+        if (!outside) return card;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(scheduleFullDateLabel(item), style: AppTextStyles.bodySmall),
+            Gaps.h8,
+            card,
+          ],
+        );
+      },
     );
   }
 }

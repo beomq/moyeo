@@ -68,6 +68,11 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         widget.workspace.trip.endDate,
       );
       final validDates = days.map(dateKey).toSet();
+      if (widget.workspace.schedules.any(
+        (item) => scheduleOutsideTrip(item, widget.workspace.trip),
+      )) {
+        validDates.add(outsideScheduleDateKey);
+      }
       if (_selectedDate != 'wishlist' &&
           _selectedDate != undatedScheduleDateKey &&
           !validDates.contains(_selectedDate)) {
@@ -126,7 +131,9 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           (context) => AddScheduleDialog(
             tripId: widget.workspace.trip.id,
             initialDay:
-                _selectedDate == 'wishlist' ? 'wishlist' : _selectedDate,
+                _selectedDate == outsideScheduleDateKey
+                    ? widget.workspace.trip.startDate
+                    : _selectedDate,
           ),
     );
   }
@@ -261,10 +268,16 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       widget.workspace.trip.startDate,
       widget.workspace.trip.endDate,
     );
+    final outside =
+        widget.workspace.schedules
+            .where((item) => scheduleOutsideTrip(item, widget.workspace.trip))
+            .toList();
     final isWishlistSelected = _selectedDate == 'wishlist';
     final selectedSchedules =
         isWishlistSelected
             ? ref.watch(wishlistSchedulesProvider(widget.workspace.trip.id))
+            : _selectedDate == outsideScheduleDateKey
+            ? (outside..sort(compareSchedules))
             : ref.watch(
               daySchedulesProvider((
                 tripId: widget.workspace.trip.id,
@@ -316,6 +329,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                       ScheduleDateSelector(
                         days: days,
                         selectedDate: _selectedDate,
+                        showOutside: outside.isNotEmpty,
                         showUndated: widget.workspace.schedules.any(
                           (schedule) =>
                               schedule.status == 'confirmed' &&

@@ -35,6 +35,7 @@ import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_co
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
+import 'package:moyeo/presentation/schedule/screens/schedule_reorder_screen.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_detail_screen.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart';
@@ -265,6 +266,23 @@ class _Server {
           'rows': [for (var i = 101; i < 101 + rows; i++) expense(i, i + 300)],
           'next': null,
         };
+      case 'move_trip_schedule':
+        final ordered =
+            jsonDecode(request.body)['p_ordered_days'] as Map<String, dynamic>;
+        scheduleDay = ordered.keys.singleWhere(
+          (key) => (ordered[key] as List).contains(id(19)),
+        );
+        return [
+          {
+            'id': id(19),
+            'trip_id': _trip,
+            'sort_order': 1,
+            'local_start_date': scheduleDay,
+            'local_end_date': null,
+            'start_at': null,
+            'end_at': null,
+          },
+        ];
       case 'schedules':
         if (request.method == 'PATCH') {
           final patch = jsonDecode(request.body) as Map<String, dynamic>;
@@ -279,8 +297,8 @@ class _Server {
               if (linked) ...{
                 'place_id': id(9),
                 'local_start_time': '12:00:00',
-                'timezone': 'Asia/Tokyo',
               },
+              if (scheduleDay != null) 'timezone': 'Asia/Tokyo',
               'id': id(19),
               'title': '산책',
               if (description != null) 'description': description,
@@ -954,6 +972,98 @@ void main() {
       }, () => server.transport);
     });
   }
+
+  testWidgets('기간 밖: 줄인 여행의 일정을 찾고 둘째 날로 옮긴다', (tester) async {
+    final server =
+        _Server()
+          ..schedule = true
+          ..tripEnd = '2026-09-03'
+          ..scheduleDay = '2026-09-03';
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => TripWorkspaceScreen(tripId: _trip),
+        ),
+        GoRoute(
+          path: '/trips/:id/schedule/reorder',
+          builder:
+              (_, state) => ScheduleReorderScreen(
+                tripId: state.pathParameters['id']!,
+                tripStartDate: state.uri.queryParameters['startDate']!,
+                tripEndDate: state.uri.queryParameters['endDate']!,
+              ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await http.runWithClient(() async {
+      final c = await server.mount(
+        tester,
+        router: router,
+        today: DateTime(2026, 9, 3),
+      );
+      await _tab(tester, '일정');
+      await tester.pumpAndSettle();
+      expect(find.text('산책'), findsOneWidget);
+      expect(find.text('기간 밖'), findsNothing);
+      server.tripEnd = '2026-09-02';
+      await c
+          .read(currentUserTripWorkspaceProvider(_trip).notifier)
+          .loadWorkspace(_trip);
+      await tester.pumpAndSettle();
+      expect(find.text('산책'), findsNothing);
+      expect(find.text('기간 밖'), findsOneWidget);
+      await tester.tap(find.text('기간 밖'));
+      await tester.pumpAndSettle();
+      expect(find.text('산책'), findsOneWidget);
+      expect(find.textContaining('2026.09.03'), findsOneWidget);
+      await _snap(tester, 'outside');
+      await tester.tap(find.text('순서 변경'));
+      await tester.pumpAndSettle();
+      tester
+          .widget<ReorderableListView>(find.byType(ReorderableListView))
+          .onReorder(3, 2);
+      await tester.pumpAndSettle();
+      expect(server.count('move_trip_schedule'), 1);
+      expect(server.scheduleDay, '2026-09-02');
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+      expect(find.text('기간 밖'), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ScheduleDateSelector),
+          matching: find.text('2'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('산책'), findsOneWidget);
+    }, () => server.transport);
+  });
+
+  testWidgets('기간 밖: 날짜 미정은 분리하고 여행 전 날짜도 찾는다', (tester) async {
+    final server =
+        _Server()
+          ..schedule = true
+          ..scheduleDay = null;
+    await http.runWithClient(() async {
+      final c = await server.mount(tester);
+      await _tab(tester, '일정');
+      await tester.pumpAndSettle();
+      expect(find.text('기간 밖'), findsNothing);
+      expect(find.text('날짜 미정'), findsOneWidget);
+      server.scheduleDay = '2026-08-31';
+      await c
+          .read(currentUserTripWorkspaceProvider(_trip).notifier)
+          .refreshSections({WorkspaceSection.schedules});
+      await tester.pumpAndSettle();
+      expect(find.text('날짜 미정'), findsNothing);
+      expect(find.text('기간 밖'), findsOneWidget);
+      await tester.tap(find.text('기간 밖'));
+      await tester.pumpAndSettle();
+      expect(find.text('산책'), findsOneWidget);
+    }, () => server.transport);
+  });
 
   testWidgets('cold-warm-tabs', (tester) async {
     final server = _Server();

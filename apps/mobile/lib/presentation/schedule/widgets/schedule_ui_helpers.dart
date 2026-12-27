@@ -109,6 +109,14 @@ String weekdayKo(DateTime date) {
 }
 
 const undatedScheduleDateKey = 'undated';
+const outsideScheduleDateKey = 'outside';
+
+bool scheduleOutsideTrip(ScheduleItem item, Trip trip) {
+  if (item.status != 'confirmed') return false;
+  final day = scheduleDateKey(item);
+  return day != undatedScheduleDateKey &&
+      (day.compareTo(trip.startDate) < 0 || day.compareTo(trip.endDate) > 0);
+}
 
 /// Returns the schedule's canonical civil date without converting it through
 /// the device timezone. [fallbackDate] remains accepted for source

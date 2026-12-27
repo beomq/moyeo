@@ -8,6 +8,7 @@ class ScheduleDateSelector extends StatelessWidget {
   final String selectedDate;
   final ValueChanged<String> onSelect;
   final bool showUndated;
+  final bool showOutside;
 
   const ScheduleDateSelector({
     super.key,
@@ -15,6 +16,7 @@ class ScheduleDateSelector extends StatelessWidget {
     required this.selectedDate,
     required this.onSelect,
     this.showUndated = false,
+    this.showOutside = false,
   });
 
   @override
@@ -83,11 +85,14 @@ class ScheduleDateSelector extends StatelessWidget {
                 ),
               ),
             ),
-            if (showUndated)
+            for (final (key, label) in [
+              if (showUndated) (undatedScheduleDateKey, '날짜 미정'),
+              if (showOutside) (outsideScheduleDateKey, '기간 밖'),
+            ])
               Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.s4),
                 child: GestureDetector(
-                  onTap: () => onSelect(undatedScheduleDateKey),
+                  onTap: () => onSelect(key),
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 70),
                     padding: const EdgeInsets.symmetric(
@@ -96,16 +101,16 @@ class ScheduleDateSelector extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color:
-                          selectedDate == undatedScheduleDateKey
+                          selectedDate == key
                               ? colors.primary
                               : Colors.transparent,
                       borderRadius: AppDecorations.borderMedium,
                     ),
                     child: Text(
-                      '날짜 미정',
+                      label,
                       style: AppTextStyles.caption.copyWith(
                         color:
-                            selectedDate == undatedScheduleDateKey
+                            selectedDate == key
                                 ? Colors.white
                                 : colors.textSecondary,
                         fontWeight: FontWeight.bold,
