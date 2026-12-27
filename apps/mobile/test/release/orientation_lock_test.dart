@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('iOS ships portrait only on both idioms', () {
+  test('iPhone defaults to portrait and iPad supports resizable scenes', () {
     // Given
     final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
 
@@ -13,15 +13,21 @@ void main() {
 
     // Then
     expect(phone, ['UIInterfaceOrientationPortrait']);
-    expect(ipad, ['UIInterfaceOrientationPortrait']);
+    expect(
+      ipad,
+      unorderedEquals([
+        'UIInterfaceOrientationPortrait',
+        'UIInterfaceOrientationPortraitUpsideDown',
+        'UIInterfaceOrientationLandscapeLeft',
+        'UIInterfaceOrientationLandscapeRight',
+      ]),
+    );
   });
 
-  test('iPad opts out of multitasking so portrait-only is accepted', () {
-    // App Store review rejects an iPad app that drops landscape while still
-    // advertising Slide Over and Split View support.
+  test('Duo is not forced into a fixed compatibility window', () {
     final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
 
-    expect(infoPlist, contains('<key>UIRequiresFullScreen</key>'));
+    expect(infoPlist, isNot(contains('<key>UIRequiresFullScreen</key>')));
   });
 
   test('Android locks the launcher activity to portrait', () {
@@ -33,12 +39,20 @@ void main() {
     expect(manifest, contains('android:screenOrientation="portrait"'));
   });
 
-  test('Dart entrypoint locks rotation at startup', () {
+  test('Dart only forces portrait on Android', () {
     // Given
     final entrypoint = File('lib/main.dart').readAsStringSync();
 
     // Then
-    expect(entrypoint, contains('SystemChrome.setPreferredOrientations'));
+    expect(
+      entrypoint,
+      matches(
+        RegExp(
+          r'if \(defaultTargetPlatform == TargetPlatform.android\) \{\s*'
+          r'await SystemChrome.setPreferredOrientations',
+        ),
+      ),
+    );
     expect(entrypoint, contains('DeviceOrientation.portraitUp'));
   });
 }

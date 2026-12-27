@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,9 +11,10 @@ import 'package:moyeo/core/theme/theme_mode_provider.dart';
 
 void main() async {
   final bootstrap = await bootstrapApp();
-  // The layout is designed for a single portrait column on every device, so
-  // rotation is locked here as well as in the platform manifests.
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // iOS는 기기별 방향 설정을 따른다. 펼친 Duo와 iPad를 세로로 고정하지 않는다.
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
   if (bootstrap case final BootstrapFailure failure) {
     runApp(BootstrapFailureApp(failure: failure));
     return;
