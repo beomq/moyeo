@@ -91,6 +91,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
     if (_retryNotice != null) return;
     final messenger = ScaffoldMessenger.of(context);
     final status = workspaceReadStatusProvider(tripId);
+    // 화면 전환 중 같은 안내가 양쪽 Scaffold에 그려져도 다음 안내는 지우지 않는다.
+    var removed = false;
     final notice = messenger.showSnackBar(
       SnackBar(
         // 다른 안내 뒤에 대기하다가 재조회가 끝난 뒤에야 표시될 수도 있다.
@@ -103,7 +105,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
               return const Text('저장은 완료되었지만 새 정보를 불러오지 못했습니다.');
             }
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (noticeContext.mounted && messenger.mounted) {
+              if (!removed && noticeContext.mounted && messenger.mounted) {
+                removed = true;
                 messenger.removeCurrentSnackBar();
               }
             });
@@ -114,6 +117,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           label: '다시 조회',
           onPressed: () {
             // 이 동작은 현재 안내를 닫는다. 다시 실패하면 새 안내를 허용한다.
+            removed = true;
             _retryNotice = null;
             if (mounted &&
                 widget.workspace.trip.id == tripId &&

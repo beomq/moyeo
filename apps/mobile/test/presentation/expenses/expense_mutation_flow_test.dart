@@ -27,6 +27,7 @@ import 'package:moyeo/presentation/expenses/viewmodels/expense_split_viewmodel.d
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/add_expense_bottom_sheet.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
 
 import '../profile/profile_mutation_fixture.dart';
 import '../profile/profile_projection_fixture.dart' show me, uuid;
@@ -810,6 +811,92 @@ void main() {
     });
   }
 
+  for (final path in ['form', 'sheet', 'receipt', 'split']) {
+    testWidgets('저장 후 재조회: 두 번 거절 후 복구 ($path)', (tester) async {
+      final h =
+          (await tester.runAsync(
+            () async =>
+                ExpenseFixture(user: path == 'receipt' ? payer : writer),
+          ))!;
+      await h.open();
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _mount(
+        tester,
+        h,
+        switch (path) {
+          'form' => AddExpenseScreen(tripId: journey),
+          'sheet' => AddExpenseBottomSheet(
+            schedule: schedule,
+            workspace: h.access.workspace,
+          ),
+          _ => ExpenseDetailScreen(tripId: journey, expenseId: mealId),
+        },
+        height: 844,
+        home: CustomScrollView(
+          controller: controller,
+          slivers: [
+            WorkspaceSliverHeader(
+              workspace: h.access.workspace,
+              dDayText: 'D-1',
+              scrollController: controller,
+              selectedIndex: 2,
+              onTabSelected: (_) {},
+            ),
+          ],
+        ),
+      );
+      if (path == 'split') {
+        await _tap(tester, '기준 통화 분담 변경');
+        await _tap(tester, '공평한 1/N');
+        final member = find.byType(Checkbox).first;
+        await tester.ensureVisible(member);
+        await tester.tap(member);
+        await tester.pumpAndSettle();
+      }
+      if (path == 'form' || path == 'sheet') {
+        final fields = find.byType(TextField);
+        if (path == 'form') await tester.enterText(fields.first, '점심');
+        await tester.enterText(fields.at(path == 'form' ? 2 : 1), '10.25');
+      }
+      final reads = h.snapshots;
+      h.offline = true;
+      await _tap(tester, switch (path) {
+        'form' => '등록 완료',
+        'sheet' => '경비 등록',
+        'receipt' => '직접 수납 확인',
+        _ => '설정 변경 저장',
+      });
+      await _capture(tester, 'saved-$path');
+      expect((h.writes.length, h.snapshots - reads), (1, 1));
+      const retry = '저장 후 동기화 실패 · 다시 불러오기';
+      expect(find.text(retry).hitTestable(), findsOneWidget);
+      await _tap(tester, '다시 조회');
+      await _capture(tester, 'refused-$path');
+      expect(find.text('다시 조회').hitTestable(), findsOneWidget);
+      expect((h.writes.length, h.snapshots - reads), (1, 2));
+      if (path == 'sheet') {
+        ScaffoldMessenger.of(
+          tester.element(find.text(retry)),
+        ).showSnackBar(const SnackBar(content: Text('다른 작업 안내')));
+      }
+      h.offline = false;
+      await _tap(tester, path == 'form' ? '다시 조회' : retry);
+      await _capture(tester, 'recovered-$path');
+      expect((h.writes.length, h.snapshots - reads), (1, 3));
+      expect(find.textContaining('동기화 실패'), findsNothing);
+      expect(find.text('다시 조회'), findsNothing);
+      if (path == 'sheet') {
+        expect(find.text('다른 작업 안내'), findsOneWidget);
+      }
+      if (path == 'form' || path == 'sheet') {
+        expect(find.byType(WorkspaceSliverHeader), findsOneWidget);
+      } else if (path == 'receipt') {
+        expect(find.text('수납 취소'), findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('lost-reply-and-exclusion: post-save retry only reads', (
     tester,
   ) async {
@@ -1040,6 +1127,7 @@ Future<void> _mount(
   WidgetTester tester,
   ExpenseFixture h,
   Widget child, {
+  Widget home = const Text('목록'),
   bool settle = true,
   double width = 390,
   double? height,
@@ -1058,7 +1146,7 @@ Future<void> _mount(
           debugShowCheckedModeBanner: false,
           key: UniqueKey(),
           theme: dark ? darkTheme : lightTheme,
-          home: const Scaffold(body: Text('목록')),
+          home: Scaffold(body: home),
         ),
       ),
     ),

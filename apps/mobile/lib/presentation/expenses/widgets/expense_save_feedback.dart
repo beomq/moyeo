@@ -61,14 +61,14 @@ Future<void> submitExpenseForm(
     final message = switch (result) {
       ExpenseSave.draft => '환율 초안으로 저장했습니다.',
       ExpenseSave.confirmed => review ? '이전 기록의 원장을 확정했습니다.' : '경비를 확정했습니다.',
-      ExpenseSave.savedButRefreshFailed => '저장 후 동기화 실패',
+      // 본문의 복구 버튼과 여행의 재조회 안내가 이미 실패 상태를 표시한다.
+      ExpenseSave.savedButRefreshFailed => null,
     };
+    if (message == null) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
-    if (result != ExpenseSave.savedButRefreshFailed) {
-      Navigator.of(context).pop();
-    }
+    Navigator.of(context).pop();
   } on Exception catch (error) {
     if (!context.mounted || !active()) return;
     final message = switch (error) {
@@ -95,7 +95,21 @@ class ExpenseReadRecovery extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final viewer = ref.watch(currentWorkspaceViewerProvider);
-    final status = ref.watch(workspaceReadStatusProvider(tripId));
+    final readStatus = workspaceReadStatusProvider(tripId);
+    final status = ref.watch(readStatus);
+    if (close) {
+      // 본문 대신 공통 안내에서 다시 조회해도 저장된 입력창을 닫는다.
+      ref.listen(readStatus, (previous, next) {
+        if (previous?.failed.isNotEmpty == true &&
+            next.failed.isEmpty &&
+            next.loaded.containsAll(expenseSection) &&
+            viewer != null &&
+            viewer == ref.read(currentWorkspaceViewerProvider) &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.of(context).pop();
+        }
+      });
+    }
     final committed = saved || status.savedButRefreshFailed;
     final data = ref.watch(settlementProvider(tripId));
     if (!committed && data.isLoading && viewer != null) {
@@ -109,10 +123,11 @@ class ExpenseReadRecovery extends ConsumerWidget {
           final vm = ref.read(
             currentUserTripWorkspaceProvider(tripId).notifier,
           );
-          final result =
-              status.failed.isNotEmpty
-                  ? await vm.retryFailedReads()
-                  : await vm.refreshSections(expenseSection);
+          if (status.failed.isNotEmpty) {
+            await vm.retryFailedReads();
+            return;
+          }
+          final result = await vm.refreshSections(expenseSection);
           if (!context.mounted ||
               viewer != ref.read(currentWorkspaceViewerProvider)) {
             return;
