@@ -11,6 +11,8 @@ import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
+    show scheduleClockProvider;
 import 'package:moyeo/presentation/schedule/widgets/add_schedule_dialog.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
@@ -82,8 +84,9 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     List<DateTime> days,
     List<ScheduleItem> schedules,
   ) {
-    final firstDay = days.firstOrNull;
-    if (firstDay != null) return dateKey(firstDay);
+    if (days.isNotEmpty) {
+      return initialTripDateKey(days, ref.read(scheduleClockProvider)());
+    }
     if (schedules.any(
       (schedule) =>
           schedule.status == 'confirmed' && scheduleIsUndated(schedule),

@@ -99,6 +99,8 @@ class _Server {
   bool pricedGift = false;
   bool malformed = false;
   bool schedule = false;
+  String tripEnd = '2026-09-02';
+  String? scheduleDay = '2026-09-01';
   bool linked = false;
   String? description;
   final schedulePatches = <Map<String, dynamic>>[];
@@ -136,7 +138,7 @@ class _Server {
           'id': _trip,
           'title': '여행 $user',
           'start_date': '2026-09-01',
-          'end_date': '2026-09-02',
+          'end_date': tripEnd,
           'base_currency': 'KRW',
         };
       case 'trip_members':
@@ -288,7 +290,7 @@ class _Server {
               'created_at': stamp,
               'updated_at': stamp,
               'status': 'confirmed',
-              'local_start_date': '2026-09-01',
+              'local_start_date': scheduleDay,
             },
         ];
       case 'trip_currency_summary':
@@ -346,6 +348,7 @@ class _Server {
     bool dark = false,
     TargetPlatform? platform,
     bool ended = false,
+    DateTime? today,
     ScheduleSetupStore? setup,
     GoRouter? router,
   }) async {
@@ -391,8 +394,10 @@ class _Server {
         }),
         workspaceCacheStoreProvider.overrideWithValue(cache),
         scheduleSetupStoreProvider.overrideWith((_) async => setup ?? cache),
-        if (ended)
-          scheduleClockProvider.overrideWithValue(() => DateTime(2026, 10)),
+        if (ended || today != null)
+          scheduleClockProvider.overrideWithValue(
+            () => today ?? DateTime(2026, 10),
+          ),
         weatherNowProvider.overrideWithValue(DateTime.utc(2026, 9, 1)),
         weatherHttpClientProvider.overrideWithValue(transport),
       ],
@@ -915,6 +920,37 @@ void main() {
         await tester.pumpAndSettle();
         expect(setup.reads, checks);
         expect(server.count('trip_stops'), reads + (switchUser ? 0 : 1));
+      }, () => server.transport);
+    });
+  }
+
+  for (final day in [0, 3, 4]) {
+    testWidgets('일정 첫날 선택 및 직접 고른 날 유지: 9/$day', (tester) async {
+      final server =
+          _Server()
+            ..schedule = true
+            ..tripEnd = '2026-09-03'
+            ..scheduleDay = '2026-09-03';
+      await http.runWithClient(() async {
+        final c = await server.mount(tester, today: DateTime(2026, 9, day, 12));
+        await _tab(tester, '일정');
+        await tester.pumpAndSettle();
+        final selector = find.byType(ScheduleDateSelector);
+        String selected() =>
+            tester.widget<ScheduleDateSelector>(selector).selectedDate;
+        expect(selected(), day == 3 ? '2026-09-03' : '2026-09-01');
+        expect(find.text('산책'), day == 3 ? findsOneWidget : findsNothing);
+        await tester.tap(
+          find.descendant(of: selector, matching: find.text('2')),
+        );
+        await tester.pumpAndSettle();
+        server.scheduleDay = '2026-09-02';
+        await c
+            .read(currentUserTripWorkspaceProvider(_trip).notifier)
+            .refreshSections({WorkspaceSection.schedules});
+        await tester.pumpAndSettle();
+        expect(selected(), '2026-09-02');
+        expect(find.text('산책'), findsOneWidget);
       }, () => server.transport);
     });
   }
