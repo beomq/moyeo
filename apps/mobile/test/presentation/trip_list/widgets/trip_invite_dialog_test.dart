@@ -1,0 +1,128 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
+import 'package:moyeo/presentation/trip_list/screens/trip_list_screen.dart';
+
+import '../../../support/golden_fonts.dart';
+
+const _code = 'abcdefghijklmnopqrstuv';
+
+class _Trips implements TripRepository {
+  final attempts = <String>[];
+  final refresh = Completer<void>();
+  int reads = 0;
+
+  @override
+  Future<Result<List<Trip>, Exception>> listTrips() async {
+    if (++reads > 1) await refresh.future;
+    return const Result.success([]);
+  }
+
+  @override
+  Future<Result<String, Exception>> acceptTripInvite(String token) async {
+    attempts.add(token);
+    return token == _code
+        ? const Result.success('tokyo')
+        : Result.failure(Exception('만료된 초대'));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _open(WidgetTester tester, _Trips trips) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (context, state) => const TripListScreen()),
+      GoRoute(
+        path: '/trips/:id',
+        builder: (_, state) => Scaffold(body: Text(state.uri.path)),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        tripRepositoryProvider.overrideWithValue(trips),
+        currentWorkspaceViewerProvider.overrideWithValue(
+          const WorkspaceViewerIdentity(userId: 'traveller', generation: 1),
+        ),
+        notificationUnreadCountProvider.overrideWithValue(0),
+      ],
+      child: MaterialApp.router(theme: lightTheme, routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('초대 코드로 참여'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(loadGoldenFonts);
+
+  testWidgets('목록을 새로 읽는 중 같은 위치를 다시 눌러도 초대는 한 번만 수락한다', (tester) async {
+    final trips = _Trips();
+    await _open(tester, trips);
+    await tester.enterText(find.byType(TextField), _code);
+    final join = tester.getCenter(find.text('참가하기'));
+    await tester.tapAt(join);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(trips.reads, 2);
+    await tester.tapAt(join);
+    await tester.pump();
+    expect(trips.attempts, [_code]);
+
+    trips.refresh.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('/trips/tokyo'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('나의 여행'), findsOneWidget);
+  });
+
+  testWidgets('거절되면 다른 초대 코드를 입력해 다시 참가할 수 있다', (tester) async {
+    final trips = _Trips()..refresh.complete();
+    await _open(tester, trips);
+    const expired = 'abcdefghijklmnopqrstuw';
+    await tester.enterText(find.byType(TextField), expired);
+    await tester.tap(find.text('참가하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('참가 실패: 만료된 초대'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '  $_code  ');
+    await tester.tap(find.text('참가하기'));
+    await tester.pumpAndSettle();
+    expect(trips.attempts, [expired, _code]);
+    expect(find.text('/trips/tokyo'), findsOneWidget);
+  });
+
+  testWidgets('참여 후 목록 갱신 중 창을 닫으면 뒤늦게 화면을 열지 않는다', (tester) async {
+    final trips = _Trips();
+    await _open(tester, trips);
+    await tester.enterText(find.byType(TextField), _code);
+    await tester.tap(find.text('참가하기'));
+    await tester.pump();
+    expect(trips.reads, 2);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    trips.refresh.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('나의 여행'), findsOneWidget);
+    expect(find.text('/trips/tokyo'), findsNothing);
+  });
+}
