@@ -22,7 +22,9 @@ void main() {
       );
       final context = tester.element(find.byType(WorkspaceSliverHeader));
       final container = ProviderScope.containerOf(context, listen: false);
-      final status = container.read(workspaceReadStatusProvider('trip-1').notifier);
+      final status = container.read(
+        workspaceReadStatusProvider('trip-1').notifier,
+      );
       final messenger = ScaffoldMessenger.of(context);
       if (queued) {
         messenger.showSnackBar(const SnackBar(content: Text('다른 작업 안내')));
@@ -35,7 +37,9 @@ void main() {
       await tester.pumpAndSettle();
       if (!queued) expect(find.text('다시 조회'), findsOneWidget);
 
-      status.state = const WorkspaceReadStatus(loaded: {WorkspaceSection.photos});
+      status.state = const WorkspaceReadStatus(
+        loaded: {WorkspaceSection.photos},
+      );
       await tester.pumpAndSettle();
       if (queued) {
         expect(find.text('다른 작업 안내'), findsOneWidget);
@@ -53,8 +57,13 @@ void main() {
     );
     final context = tester.element(find.byType(WorkspaceSliverHeader));
     final container = ProviderScope.containerOf(context, listen: false);
-    final status = container.read(workspaceReadStatusProvider('trip-1').notifier);
-    for (final loaded in [WorkspaceSection.members, WorkspaceSection.metadata]) {
+    final status = container.read(
+      workspaceReadStatusProvider('trip-1').notifier,
+    );
+    for (final loaded in [
+      WorkspaceSection.members,
+      WorkspaceSection.metadata,
+    ]) {
       status.state = WorkspaceReadStatus(
         loaded: {loaded},
         saved: true,
@@ -68,44 +77,52 @@ void main() {
     expect(find.text('다시 조회'), findsNothing);
   });
 
-  testWidgets('late-reload saved metadata offers read-only retry', (tester) async {
+  testWidgets('late-reload saved metadata offers read-only retry', (
+    tester,
+  ) async {
     final metadata = _Metadata();
     final trips = _OfflineOnce();
-    final container = ProviderContainer(overrides: [
-      currentUserProvider.overrideWithValue(_owner),
-      currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
-      tripRepositoryProvider.overrideWithValue(trips),
-      tripMetadataRepositoryProvider.overrideWithValue(metadata),
-      workspaceCacheStoreProvider.overrideWithValue(_EmptyWorkspaceCacheStore()),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        currentUserProvider.overrideWithValue(_owner),
+        currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
+        tripRepositoryProvider.overrideWithValue(trips),
+        tripMetadataRepositoryProvider.overrideWithValue(metadata),
+        workspaceCacheStoreProvider.overrideWithValue(
+          _EmptyWorkspaceCacheStore(),
+        ),
+      ],
+    );
     addTearDown(container.dispose);
     final controller = ScrollController();
     addTearDown(controller.dispose);
     final provider = currentUserTripWorkspaceProvider('trip-1');
     await container.read(provider.notifier).ensureWorkspace();
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: lightTheme,
-        home: Scaffold(
-          body: CustomScrollView(
-            controller: controller,
-            slivers: [
-              WorkspaceSliverHeader(
-                workspace: _workspace,
-                dDayText: 'D-8',
-                scrollController: controller,
-                selectedIndex: 0,
-                onTabSelected: (_) {},
-              ),
-            ],
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: lightTheme,
+          home: Scaffold(
+            body: CustomScrollView(
+              controller: controller,
+              slivers: [
+                WorkspaceSliverHeader(
+                  workspace: _workspace,
+                  dDayText: 'D-8',
+                  scrollController: controller,
+                  selectedIndex: 0,
+                  onTabSelected: (_) {},
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
-    await container.read(provider.notifier).patchTripMetadata(
-      const TripTreasurerPatch('editor-1'),
     );
+    await container
+        .read(provider.notifier)
+        .patchTripMetadata(const TripTreasurerPatch('editor-1'));
     await tester.pumpAndSettle();
     expect(find.textContaining('저장은 완료되었지만'), findsOneWidget);
     expect((metadata.writes, trips.reads), (1, 1));
@@ -113,47 +130,56 @@ void main() {
     await tester.pumpAndSettle();
     expect((metadata.writes, trips.reads), (1, 2));
     expect(find.textContaining('저장은 완료되었지만'), findsNothing);
-    expect(container.read(workspaceReadStatusProvider('trip-1')).failed, isEmpty);
+    expect(
+      container.read(workspaceReadStatusProvider('trip-1')).failed,
+      isEmpty,
+    );
   });
 
   testWidgets('첫 재시도도 실패하면 다시 읽을 수 있고 저장은 반복하지 않는다', (tester) async {
     final metadata = _Metadata();
     final trips = _OfflineOnce()..failures = 2;
-    final container = ProviderContainer(overrides: [
-      currentUserProvider.overrideWithValue(_owner),
-      currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
-      tripRepositoryProvider.overrideWithValue(trips),
-      tripMetadataRepositoryProvider.overrideWithValue(metadata),
-      workspaceCacheStoreProvider.overrideWithValue(_EmptyWorkspaceCacheStore()),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        currentUserProvider.overrideWithValue(_owner),
+        currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
+        tripRepositoryProvider.overrideWithValue(trips),
+        tripMetadataRepositoryProvider.overrideWithValue(metadata),
+        workspaceCacheStoreProvider.overrideWithValue(
+          _EmptyWorkspaceCacheStore(),
+        ),
+      ],
+    );
     addTearDown(container.dispose);
     final controller = ScrollController();
     addTearDown(controller.dispose);
     final provider = currentUserTripWorkspaceProvider('trip-1');
     await container.read(provider.notifier).ensureWorkspace();
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: lightTheme,
-        home: Scaffold(
-          body: CustomScrollView(
-            controller: controller,
-            slivers: [
-              WorkspaceSliverHeader(
-                workspace: _workspace,
-                dDayText: 'D-8',
-                scrollController: controller,
-                selectedIndex: 0,
-                onTabSelected: (_) {},
-              ),
-            ],
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: lightTheme,
+          home: Scaffold(
+            body: CustomScrollView(
+              controller: controller,
+              slivers: [
+                WorkspaceSliverHeader(
+                  workspace: _workspace,
+                  dDayText: 'D-8',
+                  scrollController: controller,
+                  selectedIndex: 0,
+                  onTabSelected: (_) {},
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
-    await container.read(provider.notifier).patchTripMetadata(
-      const TripTreasurerPatch('editor-1'),
     );
+    await container
+        .read(provider.notifier)
+        .patchTripMetadata(const TripTreasurerPatch('editor-1'));
     await tester.pumpAndSettle();
     for (final reads in [1, 2]) {
       expect((metadata.writes, trips.reads), (1, reads));
@@ -243,7 +269,21 @@ void main() {
 
     // Then
     expect(backRect.overlaps(dDayRect), isFalse);
-    expect(backRect.right, lessThanOrEqualTo(dDayRect.left));
+    // 배지는 버튼 옆이 아니라 버튼 아래에서 제목과 나란히 시작한다.
+    final badge = tester.getRect(
+      find
+          .ancestor(of: find.text('D-8'), matching: find.byType(Container))
+          .first,
+    );
+    final title = find.byWidgetPredicate(
+      (w) =>
+          w is Text &&
+          w.data == _workspace.trip.title &&
+          w.style?.fontSize == 24,
+    );
+    expect(backRect.overlaps(badge), isFalse);
+    expect(badge.top, greaterThanOrEqualTo(backRect.bottom + 8));
+    expect(badge.left, tester.getTopLeft(title).dx);
   });
 
   testWidgets('workspace actions keep visible labels and enabled buttons', (

@@ -661,6 +661,56 @@ void main() {
     }, () => server.transport);
   });
 
+  for (final (width, height, right) in [
+    (466.0, 678.0, 84.0),
+    (951.0, 669.0, 84.0),
+    (669.0, 951.0, 0.0),
+  ]) {
+    testWidgets('일정 헤더와 탭 선이 화면 양끝까지 이어진다 $width', (tester) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        final inset = FakeViewPadding(right: right, bottom: 34);
+        tester.view.padding = inset;
+        tester.view.viewPadding = inset;
+        await server.mount(
+          tester,
+          size: Size(width, height),
+          dark: true,
+          platform: TargetPlatform.iOS,
+          ended: true,
+        );
+        await _tab(tester, '일정');
+        await tester.pumpAndSettle();
+        await _snap(tester, 'schedule-${width.toInt()}');
+        final tabs = tester.getRect(find.byType(WorkspaceTabBar));
+        final toggle = tester.getRect(
+          find.byKey(const Key('schedule-view-toggle')),
+        );
+        expect(toggle.right, lessThanOrEqualTo(width - right - 16));
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(_surface),
+        );
+        final bytes = await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 2);
+          try {
+            return await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          } finally {
+            image.dispose();
+          }
+        });
+        int pixel(double x, double y) => bytes!.getUint32(
+          ((2 * y).floor() * (2 * width).round() + (2 * x).floor()) * 4,
+        );
+        final rows = [tabs.bottom - 0.5, tabs.bottom + 8, toggle.center.dy];
+        final inside = [for (final y in rows) pixel(tabs.left + 2, y)];
+        expect(inside.first, isNot(inside.last));
+        for (final x in [0.0, width - 1]) {
+          expect([for (final y in rows) pixel(x, y)], inside);
+        }
+      }, () => server.transport);
+    });
+  }
+
   testWidgets('접고 펼쳐도 다섯 탭의 선택과 가로 안전 영역을 유지한다', (tester) async {
     final server = _Server();
     await http.runWithClient(() async {

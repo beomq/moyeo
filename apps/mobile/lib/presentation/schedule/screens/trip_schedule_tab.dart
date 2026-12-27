@@ -17,6 +17,7 @@ import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';
 import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/workspace/screens/workspace_tab_stack.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
@@ -24,7 +25,14 @@ import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_scr
 class TripScheduleTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
 
-  const TripScheduleTab({super.key, required this.workspace});
+  // 단독 화면은 부모가 준 폭을 사용하고, 여행 탭 안에서만 다른 탭과 본문 폭을 맞춘다.
+  final bool embedded;
+
+  const TripScheduleTab({
+    super.key,
+    required this.workspace,
+    this.embedded = false,
+  });
 
   @override
   ConsumerState<TripScheduleTab> createState() => _TripScheduleTabState();
@@ -240,6 +248,9 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     }
   }
 
+  Widget _content({required Widget child}) =>
+      widget.embedded ? WorkspaceContent(child: child) : child;
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
@@ -265,62 +276,75 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScheduleHeader(
-            compact: AdaptiveLayout.of(context).isCompact,
-            onAdd: _isViewer ? null : _showAddScheduleDialog,
-            isViewer: _isViewer,
-            onOpenReorder: _openReorderScreen,
-            onManageTrip: _canManageSharedSchedule ? _openTripManagement : null,
-            onManageParticipation:
-                !_canManageSharedSchedule && _canManageParticipation
-                    ? _openPersonalDates
-                    : null,
-          ),
-          ScheduleViewToggle(
-            showCityView: _showCityView,
-            onChanged: _selectView,
+          ColoredBox(
+            color: colors.surface,
+            child: _content(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ScheduleHeader(
+                    compact: AdaptiveLayout.of(context).isCompact,
+                    onAdd: _isViewer ? null : _showAddScheduleDialog,
+                    isViewer: _isViewer,
+                    onOpenReorder: _openReorderScreen,
+                    onManageTrip:
+                        _canManageSharedSchedule ? _openTripManagement : null,
+                    onManageParticipation:
+                        !_canManageSharedSchedule && _canManageParticipation
+                            ? _openPersonalDates
+                            : null,
+                  ),
+                  ScheduleViewToggle(
+                    showCityView: _showCityView,
+                    onChanged: _selectView,
+                  ),
+                ],
+              ),
+            ),
           ),
           Expanded(
-            child: WorkspaceTabStack(
-              index: _showCityView ? 1 : 0,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ScheduleDateSelector(
-                      days: days,
-                      selectedDate: _selectedDate,
-                      showUndated: widget.workspace.schedules.any(
-                        (schedule) =>
-                            schedule.status == 'confirmed' &&
-                            scheduleIsUndated(schedule),
-                      ),
-                      onSelect: (day) => setState(() => _selectedDate = day),
-                    ),
-                    Expanded(
-                      child: ScheduleListView(
-                        memo: memo,
-                        selectedSchedules: selectedSchedules,
-                        isWishlistSelected: isWishlistSelected,
+            child: _content(
+              child: WorkspaceTabStack(
+                index: _showCityView ? 1 : 0,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ScheduleDateSelector(
+                        days: days,
                         selectedDate: _selectedDate,
-                        isViewer: _isViewer,
-                        currentUserId: _currentUserId,
-                        onAddSchedule: _showAddScheduleDialog,
-                        onDeleteSchedule: _deleteSchedule,
-                        onVoteOnWishlistPlace: _voteOnWishlistPlace,
+                        showUndated: widget.workspace.schedules.any(
+                          (schedule) =>
+                              schedule.status == 'confirmed' &&
+                              scheduleIsUndated(schedule),
+                        ),
+                        onSelect: (day) => setState(() => _selectedDate = day),
                       ),
-                    ),
-                  ],
-                ),
-                if (_visitedCityView)
-                  GlobalItineraryScreen(
-                    tripId: widget.workspace.trip.id,
-                    embedded: true,
-                    onAddRequested: _isViewer ? null : _showAddScheduleDialog,
-                  )
-                else
-                  const SizedBox.shrink(),
-              ],
+                      Expanded(
+                        child: ScheduleListView(
+                          memo: memo,
+                          selectedSchedules: selectedSchedules,
+                          isWishlistSelected: isWishlistSelected,
+                          selectedDate: _selectedDate,
+                          isViewer: _isViewer,
+                          currentUserId: _currentUserId,
+                          onAddSchedule: _showAddScheduleDialog,
+                          onDeleteSchedule: _deleteSchedule,
+                          onVoteOnWishlistPlace: _voteOnWishlistPlace,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_visitedCityView)
+                    GlobalItineraryScreen(
+                      tripId: widget.workspace.trip.id,
+                      embedded: true,
+                      onAddRequested: _isViewer ? null : _showAddScheduleDialog,
+                    )
+                  else
+                    const SizedBox.shrink(),
+                ],
+              ),
             ),
           ),
         ],
