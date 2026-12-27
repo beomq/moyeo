@@ -897,6 +897,30 @@ void main() {
     });
   }
 
+  testWidgets('저장 후 재조회: 응답 대기 중 같은 버튼을 눌러도 한 번만 읽는다', (tester) async {
+    final h = (await tester.runAsync(() async => ExpenseFixture(user: payer)))!;
+    await _mount(
+      tester,
+      h,
+      ExpenseDetailScreen(tripId: journey, expenseId: mealId),
+    );
+    h.offline = true;
+    await _tap(tester, '직접 수납 확인');
+    final reads = h.snapshots;
+    h.offline = false;
+    final delayed = h.page = Completer<void>();
+    final button = find.text('저장 후 동기화 실패 · 다시 불러오기');
+    final point = tester.getCenter(button);
+    await tester.tapAt(point);
+    await tester.pump();
+    await tester.tapAt(point);
+    await tester.pump();
+    delayed.complete();
+    await tester.pumpAndSettle();
+    expect((h.writes.length, h.snapshots - reads), (1, 1));
+    expect(find.text('수납 취소'), findsOneWidget);
+  });
+
   testWidgets('lost-reply-and-exclusion: post-save retry only reads', (
     tester,
   ) async {

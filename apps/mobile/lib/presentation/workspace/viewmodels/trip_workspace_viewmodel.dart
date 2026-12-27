@@ -366,9 +366,11 @@ class _ViewerTripWorkspaceViewModel
     if (generation == null) return _identityChanged();
     _pendingWrites.removeAll(requested);
     const expenses = WorkspaceSection.expenses;
+    // 저장 후 실패한 경비는 본문과 공통 안내에서 같은 복구를 요청할 수 있다.
+    // 일반 조회 실패는 기존대로 새 요청으로 진행 중인 읽기를 대체한다.
     final sameRefresh = _sections.containsKey(expenses) &&
         _tickets[expenses] == _explicitExpenseTicket &&
-        !_failed.contains(expenses);
+        (!_failed.contains(expenses) || _committed.contains(expenses));
     if (afterWrite) {
       _markWritten(requested);
     } else if (!reuse && requested.contains(expenses) && !sameRefresh) {
