@@ -420,6 +420,31 @@ void main() {
     });
   }
 
+  testWidgets('여행 조작은 글자 13 이상, 44 이상 터치와 한 줄 여백을 유지한다', (tester) async {
+    final server = _Server();
+    await http.runWithClient(() async {
+      await server.mount(tester);
+      await _tab(tester, '일정');
+      await tester.pumpAndSettle();
+      for (final label in ['여행 관리', '위시리스트', '순서 변경']) {
+        final text = tester.widget<Text>(find.text(label).first);
+        expect(text.style!.fontSize,greaterThanOrEqualTo(13),reason:label);
+      }
+      final manage = find.byKey(const Key('schedule-trip-management'));
+      final order = find.byKey(const Key('schedule-reorder'));
+      final left = tester.getRect(manage), right = tester.getRect(order);
+      expect(left.height, greaterThanOrEqualTo(44));
+      expect(left.height, right.height);
+      expect(left.top, right.top);
+      final add = tester.getRect(find.byType(FloatingActionButton));
+      expect(add.height, right.height);
+      expect(add.center.dy, left.center.dy);
+      expect(add.left - right.right, right.left - left.right);
+      expect(add.right, 390 - 16);
+      expect(tester.getRect(find.text('위시리스트').first).right,lessThanOrEqualTo(382));
+    }, () => server.transport);
+  });
+
   testWidgets('접고 펼쳐도 다섯 탭의 선택과 가로 안전 영역을 유지한다', (tester) async {
     final server = _Server();
     await http.runWithClient(() async {

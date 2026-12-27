@@ -8,75 +8,113 @@ class ScheduleHeader extends StatelessWidget {
     required this.isViewer,
     required this.onOpenReorder,
     this.onManageTrip,
+    this.onAdd,
+    this.compact = false,
     this.onManageParticipation,
   });
 
   final bool isViewer;
+  final bool compact;
+  final VoidCallback? onAdd;
   final VoidCallback onOpenReorder;
   final VoidCallback? onManageTrip;
   final VoidCallback? onManageParticipation;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.s20,
-        AppSpacing.s14,
-        AppSpacing.s20,
-        AppSpacing.s10,
-      ),
+    final colors = context.colors;
+    final manage = onManageTrip ?? onManageParticipation;
+    final label = onManageTrip != null ? '여행 관리' : '내 참여 날짜';
+    final icon = onManageTrip != null ? Icons.tune : Icons.person_outline;
+    final key = Key(
+      onManageTrip != null
+          ? 'schedule-trip-management'
+          : 'schedule-personal-dates',
+    );
+    return Material(
       color: colors.surface,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '시간별 타임라인',
-              style: AppTextStyles.titleMedium.copyWith(
-                color: colors.textPrimary,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16,
+          vertical: AppSpacing.s4,
+        ),
+        child: Row(
+          spacing: AppSpacing.s8,
+          children: [
+            Expanded(
+              child: Text(
+                compact ? '일별 일정' : '시간별 타임라인',
+                style: AppTextStyles.titleMedium.copyWith(
+                  color: colors.textPrimary,
+                ),
               ),
             ),
-          ),
-          if (onManageTrip != null) ...[
-            TextButton.icon(
-              key: const Key('schedule-trip-management'),
-              onPressed: onManageTrip,
-              icon: const Icon(Icons.tune, size: 18),
-              label: const Text('여행 관리'),
-            ),
-            Gaps.w4,
-          ] else if (onManageParticipation != null) ...[
-            TextButton.icon(
-              key: const Key('schedule-personal-dates'),
-              onPressed: onManageParticipation,
-              icon: const Icon(Icons.person_outline, size: 18),
-              label: const Text('내 참여 날짜'),
-            ),
-            Gaps.w4,
-          ],
-          if (!isViewer)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onOpenReorder,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
-                decoration: BoxDecoration(
-                  color: isDark ? colors.border : colors.primaryLight,
-                  borderRadius: AppDecorations.borderMedium,
+            if (manage != null)
+              if (compact)
+                IconButton(
+                  key: key,
+                  tooltip: label,
+                  style: IconButton.styleFrom(fixedSize: const Size.square(48)),
+                  icon: Icon(icon, size: AppSpacing.s20),
+                  onPressed: manage,
+                )
+              else
+                TextButton.icon(
+                  key: key,
+                  onPressed: manage,
+                  icon: Icon(icon, size: 18),
+                  label: Text(label),
                 ),
-                alignment: Alignment.center,
-                child: Text(
-                  '순서 변경',
-                  style: AppTextStyles.caption.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.bold,
+            if (!isViewer)
+              Semantics(
+                button: true,
+                child: GestureDetector(
+                  key: const Key('schedule-reorder'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onOpenReorder,
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.s6,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s12,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? colors.border
+                                : colors.primaryLight,
+                        borderRadius: AppDecorations.borderMedium,
+                      ),
+                      child: Text(
+                        '순서 변경',
+                        style: AppTextStyles.caption.copyWith(
+                          fontSize: 13,
+                          color: colors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+            if (!isViewer && onAdd != null)
+              SizedBox.square(
+                dimension: 48,
+                child: FloatingActionButton.small(
+                  heroTag: null,
+                  tooltip: '일정 등록',
+                  backgroundColor: colors.primary,
+                  elevation: 0,
+                  onPressed: onAdd,
+                  child: const Icon(Icons.add, color: Colors.white),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
