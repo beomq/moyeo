@@ -60,8 +60,7 @@ class WorkspaceTabBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color:
-                          isSelected ? colors.primary : Colors.transparent,
+                      color: isSelected ? colors.primary : Colors.transparent,
                       width: AppBorders.widthThick,
                     ),
                   ),
@@ -72,8 +71,7 @@ class WorkspaceTabBar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color:
-                        isSelected ? colors.primary : colors.textSecondary,
+                    color: isSelected ? colors.primary : colors.textSecondary,
                   ),
                 ),
               ),

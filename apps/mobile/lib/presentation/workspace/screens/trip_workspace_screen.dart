@@ -53,7 +53,9 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    ref.read(currentUserTripWorkspaceProvider(widget.tripId).notifier).ensureHome();
+    ref
+        .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
+        .ensureHome();
   }
 
   @override
@@ -65,7 +67,8 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
   void _select(int index) {
     if (_selectedIndex == index) return;
     if (index == 4 && !_visited.contains(index)) {
-      ref.read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
+      ref
+          .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
           .ensureSections({WorkspaceSection.shopping});
     }
     setState(() {
@@ -84,22 +87,39 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
           workspace: workspace,
           onViewAllSchedules: () => _select(1),
         ),
-        if (_visited.contains(1)) TripScheduleTab(workspace: workspace)
-        else const SizedBox.shrink(),
-        if (_visited.contains(2)) WorkspaceExpenses(workspace: workspace)
-        else const SizedBox.shrink(),
-        if (_visited.contains(3)) TripPhotosTab(workspace: workspace)
-        else const SizedBox.shrink(),
-        if (!_visited.contains(4)) const SizedBox.shrink()
+        if (_visited.contains(1))
+          TripScheduleTab(workspace: workspace)
+        else
+          const SizedBox.shrink(),
+        if (_visited.contains(2))
+          WorkspaceExpenses(workspace: workspace)
+        else
+          const SizedBox.shrink(),
+        if (_visited.contains(3))
+          TripPhotosTab(workspace: workspace)
+        else
+          const SizedBox.shrink(),
+        if (!_visited.contains(4))
+          const SizedBox.shrink()
         else if (status.failed.contains(WorkspaceSection.shopping))
-          Center(child: TextButton(
-            onPressed: () => ref.read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
-                .retryFailedReads(),
-            child: const Text('위시리스트 다시 조회'),
-          ))
+          Center(
+            child: TextButton(
+              onPressed:
+                  () =>
+                      ref
+                          .read(
+                            currentUserTripWorkspaceProvider(
+                              widget.tripId,
+                            ).notifier,
+                          )
+                          .retryFailedReads(),
+              child: const Text('위시리스트 다시 조회'),
+            ),
+          )
         else if (!status.loaded.contains(WorkspaceSection.shopping))
           const Center(child: LoadingIndicator(message: '위시리스트를 불러오는 중...'))
-        else TripShoppingTab(workspace: workspace),
+        else
+          TripShoppingTab(workspace: workspace),
       ],
     );
   }
@@ -148,17 +168,18 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
           body: NestedScrollView(
             key: PageStorageKey(widget.key),
             controller: _scrollController,
-            headerSliverBuilder: (context, innerBoxIsScrolled) => [
-              _ReservePinnedHeader(
-                child: WorkspaceSliverHeader(
-                  workspace: workspace,
-                  dDayText: dDayText,
-                  scrollController: _scrollController,
-                  selectedIndex: _selectedIndex,
-                  onTabSelected: _select,
-                ),
-              ),
-            ],
+            headerSliverBuilder:
+                (context, innerBoxIsScrolled) => [
+                  _ReservePinnedHeader(
+                    child: WorkspaceSliverHeader(
+                      workspace: workspace,
+                      dDayText: dDayText,
+                      scrollController: _scrollController,
+                      selectedIndex: _selectedIndex,
+                      onTabSelected: _select,
+                    ),
+                  ),
+                ],
             // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
             body: MediaQuery.removePadding(
               context: context,
@@ -167,13 +188,16 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
                 top: false,
                 bottom: false,
                 child: AdaptiveLayoutBuilder(
-                  builder: (context, metrics) => Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: metrics.contentMaxWidth),
-                      child: _buildTabContent(workspace, status),
-                    ),
-                  ),
+                  builder:
+                      (context, metrics) => Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: metrics.contentMaxWidth,
+                          ),
+                          child: _buildTabContent(workspace, status),
+                        ),
+                      ),
                 ),
               ),
             ),
@@ -204,13 +228,14 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
                     Gaps.h24,
                     ElevatedButton.icon(
                       onPressed:
-                          () => ref
-                              .read(
-                                currentUserTripWorkspaceProvider(
-                                  widget.tripId,
-                                ).notifier,
-                              )
-                              .ensureHome(),
+                          () =>
+                              ref
+                                  .read(
+                                    currentUserTripWorkspaceProvider(
+                                      widget.tripId,
+                                    ).notifier,
+                                  )
+                                  .ensureHome(),
                       icon: const Icon(Icons.refresh),
                       label: const Text('다시 시도'),
                       style: ElevatedButton.styleFrom(

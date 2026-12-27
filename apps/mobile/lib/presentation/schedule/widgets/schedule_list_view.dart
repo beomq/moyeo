@@ -63,7 +63,9 @@ class ScheduleListView extends ConsumerWidget {
       );
     }
 
-    final totals = ref.watch(publicExpenseTotalsProvider(memo.workspace.trip.id));
+    final totals = ref.watch(
+      publicExpenseTotalsProvider(memo.workspace.trip.id),
+    );
     return ListView.builder(
       key: PageStorageKey(
         'schedule_list_${memo.workspace.trip.id}_$selectedDate',
@@ -99,8 +101,7 @@ class ScheduleListView extends ConsumerWidget {
                     isViewer: isViewer,
                     allDaySchedules: selectedSchedules,
                     currentUserId: currentUserId,
-                    onDelete:
-                        () => onDeleteSchedule(selectedSchedules[index]),
+                    onDelete: () => onDeleteSchedule(selectedSchedules[index]),
                   ),
     );
   }

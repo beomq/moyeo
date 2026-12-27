@@ -123,7 +123,9 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 widget.workspace.trip.id == tripId &&
                 ref.read(currentWorkspaceViewerProvider) == viewer &&
                 ref.read(status).savedButRefreshFailed) {
-              ref.read(currentUserTripWorkspaceProvider(tripId).notifier).retryFailedReads();
+              ref
+                  .read(currentUserTripWorkspaceProvider(tripId).notifier)
+                  .retryFailedReads();
             }
           },
         ),
@@ -195,8 +197,12 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           (width, action) => width + AppSpacing.s8 + action.width,
         );
         final compactMember = labelsWidth > available;
-        final stackActions = compactMember && labelledActions.isNotEmpty &&
-            2 * (_headerActionHeight + AppSpacing.s8) + labelledActions.last.width > available;
+        final stackActions =
+            compactMember &&
+            labelledActions.isNotEmpty &&
+            2 * (_headerActionHeight + AppSpacing.s8) +
+                    labelledActions.last.width >
+                available;
         final int actionRows = stackActions ? labelledActions.length : 1;
         final double toolbarHeight =
             _headerActionTop +
@@ -257,11 +263,16 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 widget.dDayText.isEmpty ? '' : ' • ${widget.dDayText}';
 
             final double statusBarHeight = MediaQuery.of(context).padding.top;
-            final double collapsedTitleInset = horizontalInset + _headerActionHeight + AppSpacing.s8;
+            final double collapsedTitleInset =
+                horizontalInset + _headerActionHeight + AppSpacing.s8;
             final double collapsedTitleRightInset =
                 isIdentityResolved
-                    ? horizontalInset + AppSpacing.s16 + labelledActions.last.width +
-                        (compactMember ? _headerActionHeight : labelledActions.first.width)
+                    ? horizontalInset +
+                        AppSpacing.s16 +
+                        labelledActions.last.width +
+                        (compactMember
+                            ? _headerActionHeight
+                            : labelledActions.first.width)
                     : collapsedTitleInset;
 
             // 스크롤 오프셋을 기반으로 비율을 직접 도출합니다.
