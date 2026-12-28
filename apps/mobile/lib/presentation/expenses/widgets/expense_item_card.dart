@@ -202,6 +202,9 @@ class ExpenseItemCard extends StatelessWidget {
             );
 
     final splitMemberIds = row?.participants.keys ?? expense.splitMembers;
+    const payerSize = 11.0;
+    final enlargedPayer =
+        MediaQuery.textScalerOf(context).scale(payerSize) > payerSize;
 
     return RepaintBoundary(
       child: GestureDetector(
@@ -266,10 +269,10 @@ class ExpenseItemCard extends StatelessWidget {
                                 Text(
                                   '${expense.expenseDate.split('T').first} · ${access != null ? access.members[expense.paidBy]?.name ?? '알 수 없는 멤버' : _getMemberName(expense.paidBy)}',
                                   style: AppTextStyles.caption.copyWith(
-                                    fontSize: 11,
+                                    fontSize: payerSize,
                                     color: colors.textSecondary,
                                   ),
-                                  maxLines: 1,
+                                  maxLines: enlargedPayer ? 2 : 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ],
