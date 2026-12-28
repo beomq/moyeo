@@ -15,6 +15,19 @@ class ScheduleMeta {
   });
 }
 
+/// 표시용 메모는 표지 정보를 걷어내므로 저장할 때는 원문에서 바꾼 값만 덮어쓴다.
+Map<String, dynamic> editableScheduleDescription(String description) {
+  if (description.trimLeft().startsWith('{')) {
+    try {
+      final decoded = jsonDecode(description);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } on FormatException {
+      // 예전 일정에는 일반 텍스트가 들어 있다.
+    }
+  }
+  return {'memo': description, 'links': []};
+}
+
 ScheduleMeta parseScheduleMeta(String description) {
   try {
     if (description.startsWith('{') && description.endsWith('}')) {
@@ -84,12 +97,26 @@ String dateKey(DateTime date) {
   return '${date.year}-$month-$day';
 }
 
+/// 오늘이 선택 가능한 여행 날짜가 아니면 첫날을 쓴다.
+String initialTripDateKey(List<DateTime> days, DateTime now) {
+  final today = dateKey(now);
+  return days.any((day) => dateKey(day) == today) ? today : dateKey(days.first);
+}
+
 String weekdayKo(DateTime date) {
   const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
   return weekdays[date.weekday - 1];
 }
 
 const undatedScheduleDateKey = 'undated';
+const outsideScheduleDateKey = 'outside';
+
+bool scheduleOutsideTrip(ScheduleItem item, Trip trip) {
+  if (item.status != 'confirmed') return false;
+  final day = scheduleDateKey(item);
+  return day != undatedScheduleDateKey &&
+      (day.compareTo(trip.startDate) < 0 || day.compareTo(trip.endDate) > 0);
+}
 
 /// Returns the schedule's canonical civil date without converting it through
 /// the device timezone. [fallbackDate] remains accepted for source

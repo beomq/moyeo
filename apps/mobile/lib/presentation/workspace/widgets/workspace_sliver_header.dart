@@ -209,17 +209,9 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
             actionRows * actionHeight +
             (actionRows - 1) * AppSpacing.s8;
 
-        final double contentBottom =
-            tabBarHeight +
-            (metrics.isCompact
-                ? AppSpacing.s4
-                : AppSpacing.s32 + AppSpacing.s8);
-        // 좁은 화면은 상단 버튼 줄과 D-Day 배지가 같은 폭을 다투므로, 정보
-        // 블록을 버튼 줄 아래 칸에 걸어 배지가 버튼과 겹치지 않게 한다.
-        final double infoTop =
-            metrics.isCompact
-                ? toolbarHeight + AppSpacing.s8
-                : _headerActionTop;
+        final double contentBottom = tabBarHeight + AppSpacing.s4;
+        // 어느 폭에서도 제목과 같은 시작선에 배지를 놓고 버튼 행은 피한다.
+        final double infoTop = toolbarHeight + AppSpacing.s8;
         final double expandedHeight = math.max(
           metrics.isCompact ? 220.0 : 240.0,
           infoTop +
@@ -231,8 +223,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
               ) +
               contentBottom,
         );
-        final double? compactInfoHeight =
-            metrics.isCompact ? expandedHeight - contentBottom - infoTop : null;
+        final double infoHeight = expandedHeight - contentBottom - infoTop;
 
         return ValueListenableBuilder<double>(
           valueListenable: _scrollNotifier,
@@ -414,18 +405,27 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                     left: 0,
                     right: 0,
                     height: tabBarHeight,
-                    child: ColoredBox(color: colors.background),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.background,
+                        border: Border(
+                          bottom: BorderSide(
+                            color: colors.border,
+                            width: WorkspaceTabBar.dividerWidth,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   // 아래 영역: 사진과 함께 정보 (D-Day 배지, 여행 타이틀, 날짜) - 스크롤에 따라 페이드아웃 (35% 시점에 조기 페이드아웃)
                   Positioned(
                     bottom: contentBottom,
                     left: safe.left + gutter + horizontalInset,
                     right: safe.right + gutter + horizontalInset,
-                    height: compactInfoHeight,
+                    height: infoHeight,
                     child: Opacity(
                       opacity: (1.0 - (scrollRatio / 0.35)).clamp(0.0, 1.0),
                       child: _TripInfoBlock(
-                        compact: metrics.isCompact,
                         status: widget.dDayText,
                         title: trip.title,
                         dates: tripDates,
@@ -601,12 +601,14 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
               ),
               bottom: PreferredSize(
                 preferredSize: Size.fromHeight(tabBarHeight),
-                child: Container(
-                  color: colors.background, // 탭바 배경을 단색으로 채워줌
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: gutter),
-                  child: WorkspaceTabBar(
-                    selectedIndex: widget.selectedIndex,
-                    onTabSelected: widget.onTabSelected,
+                  child: ColoredBox(
+                    color: colors.background,
+                    child: WorkspaceTabBar(
+                      selectedIndex: widget.selectedIndex,
+                      onTabSelected: widget.onTabSelected,
+                    ),
                   ),
                 ),
               ),
@@ -622,14 +624,12 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
 /// 그리며, 헤더가 그만큼 자리를 잡도록 [heightOf]가 같은 높이를 알려 준다.
 class _TripInfoBlock extends StatelessWidget {
   const _TripInfoBlock({
-    required this.compact,
     required this.status,
     required this.title,
     required this.dates,
   });
 
   /// 비어 있으면 배지를 그리지 않는다.
-  final bool compact;
   final String status;
   final String title;
   final String dates;
@@ -677,19 +677,16 @@ class _TripInfoBlock extends StatelessWidget {
       children: [
         // D-Day 배지
         if (status.isNotEmpty) ...[
-          Padding(
-            padding: EdgeInsets.only(left: compact ? 0 : AppSpacing.s24 * 2),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s10,
-                vertical: AppSpacing.s4,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(status, style: _statusStyle),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s10,
+              vertical: AppSpacing.s4,
             ),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(status, style: _statusStyle),
           ),
           Gaps.h10,
         ],

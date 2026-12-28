@@ -12,7 +12,7 @@ import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
-import 'package:moyeo/core/layout/adaptive_layout.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
@@ -82,45 +82,50 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
       index: _selectedIndex,
       // Read above Scaffold, before it consumes the keyboard inset.
       hiddenBottomPadding: MediaQuery.viewPaddingOf(context).bottom,
-      children: [
-        TripDashboardTab(
-          workspace: workspace,
-          onViewAllSchedules: () => _select(1),
-        ),
-        if (_visited.contains(1))
-          TripScheduleTab(workspace: workspace)
-        else
-          const SizedBox.shrink(),
-        if (_visited.contains(2))
-          WorkspaceExpenses(workspace: workspace)
-        else
-          const SizedBox.shrink(),
-        if (_visited.contains(3))
-          TripPhotosTab(workspace: workspace)
-        else
-          const SizedBox.shrink(),
-        if (!_visited.contains(4))
-          const SizedBox.shrink()
-        else if (status.failed.contains(WorkspaceSection.shopping))
-          Center(
-            child: TextButton(
-              onPressed:
-                  () =>
-                      ref
-                          .read(
-                            currentUserTripWorkspaceProvider(
-                              widget.tripId,
-                            ).notifier,
-                          )
-                          .retryFailedReads(),
-              child: const Text('위시리스트 다시 조회'),
+      children:
+          [
+            TripDashboardTab(
+              workspace: workspace,
+              onViewAllSchedules: () => _select(1),
             ),
-          )
-        else if (!status.loaded.contains(WorkspaceSection.shopping))
-          const Center(child: LoadingIndicator(message: '위시리스트를 불러오는 중...'))
-        else
-          TripShoppingTab(workspace: workspace),
-      ],
+            if (_visited.contains(1))
+              TripScheduleTab(workspace: workspace, embedded: true)
+            else
+              const SizedBox.shrink(),
+            if (_visited.contains(2))
+              WorkspaceExpenses(workspace: workspace)
+            else
+              const SizedBox.shrink(),
+            if (_visited.contains(3))
+              TripPhotosTab(workspace: workspace)
+            else
+              const SizedBox.shrink(),
+            if (!_visited.contains(4))
+              const SizedBox.shrink()
+            else if (status.failed.contains(WorkspaceSection.shopping))
+              Center(
+                child: TextButton(
+                  onPressed:
+                      () =>
+                          ref
+                              .read(
+                                currentUserTripWorkspaceProvider(
+                                  widget.tripId,
+                                ).notifier,
+                              )
+                              .retryFailedReads(),
+                  child: const Text('위시리스트 다시 조회'),
+                ),
+              )
+            else if (!status.loaded.contains(WorkspaceSection.shopping))
+              const Center(child: LoadingIndicator(message: '위시리스트를 불러오는 중...'))
+            else
+              TripShoppingTab(workspace: workspace),
+          ].map<Widget>((tab) {
+            // 일정은 배경이 다른 헤더와 목록에 따로 여백을 둔다.
+            if (tab is TripScheduleTab || tab is SizedBox) return tab;
+            return WorkspaceContent(child: tab);
+          }).toList(),
     );
   }
 
@@ -184,22 +189,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
             body: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              child: SafeArea(
-                top: false,
-                bottom: false,
-                child: AdaptiveLayoutBuilder(
-                  builder:
-                      (context, metrics) => Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: metrics.contentMaxWidth,
-                          ),
-                          child: _buildTabContent(workspace, status),
-                        ),
-                      ),
-                ),
-              ),
+              child: _buildTabContent(workspace, status),
             ),
           ),
         );

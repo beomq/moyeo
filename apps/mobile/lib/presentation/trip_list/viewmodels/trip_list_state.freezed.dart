@@ -28,6 +28,7 @@ mixin _$TripListState {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )
     success,
     required TResult Function(String message) error,
@@ -43,6 +44,7 @@ mixin _$TripListState {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult? Function(String message)? error,
@@ -58,6 +60,7 @@ mixin _$TripListState {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult Function(String message)? error,
@@ -161,6 +164,7 @@ class _$InitialImpl implements _Initial {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )
     success,
     required TResult Function(String message) error,
@@ -180,6 +184,7 @@ class _$InitialImpl implements _Initial {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult? Function(String message)? error,
@@ -199,6 +204,7 @@ class _$InitialImpl implements _Initial {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult Function(String message)? error,
@@ -304,6 +310,7 @@ class _$LoadingImpl implements _Loading {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )
     success,
     required TResult Function(String message) error,
@@ -323,6 +330,7 @@ class _$LoadingImpl implements _Loading {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult? Function(String message)? error,
@@ -342,6 +350,7 @@ class _$LoadingImpl implements _Loading {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult Function(String message)? error,
@@ -409,6 +418,7 @@ abstract class _$$SuccessImplCopyWith<$Res> {
     List<Trip> pastList,
     List<String> precacheImageUrls,
     List<Trip> ongoingList,
+    bool fromCache,
   });
 
   $TripCopyWith<$Res> get mainTrip;
@@ -434,6 +444,7 @@ class __$$SuccessImplCopyWithImpl<$Res>
     Object? pastList = null,
     Object? precacheImageUrls = null,
     Object? ongoingList = null,
+    Object? fromCache = null,
   }) {
     return _then(
       _$SuccessImpl(
@@ -462,6 +473,11 @@ class __$$SuccessImplCopyWithImpl<$Res>
                 ? _value._ongoingList
                 : ongoingList // ignore: cast_nullable_to_non_nullable
                     as List<Trip>,
+        fromCache:
+            null == fromCache
+                ? _value.fromCache
+                : fromCache // ignore: cast_nullable_to_non_nullable
+                    as bool,
       ),
     );
   }
@@ -487,6 +503,7 @@ class _$SuccessImpl implements _Success {
     final List<Trip> pastList,
     final List<String> precacheImageUrls, {
     final List<Trip> ongoingList = const <Trip>[],
+    this.fromCache = false,
   }) : _trips = trips,
        _upcomingList = upcomingList,
        _pastList = pastList,
@@ -540,8 +557,12 @@ class _$SuccessImpl implements _Success {
   }
 
   @override
+  @JsonKey()
+  final bool fromCache;
+
+  @override
   String toString() {
-    return 'TripListState.success(trips: $trips, mainTrip: $mainTrip, upcomingList: $upcomingList, pastList: $pastList, precacheImageUrls: $precacheImageUrls, ongoingList: $ongoingList)';
+    return 'TripListState.success(trips: $trips, mainTrip: $mainTrip, upcomingList: $upcomingList, pastList: $pastList, precacheImageUrls: $precacheImageUrls, ongoingList: $ongoingList, fromCache: $fromCache)';
   }
 
   @override
@@ -564,7 +585,9 @@ class _$SuccessImpl implements _Success {
             const DeepCollectionEquality().equals(
               other._ongoingList,
               _ongoingList,
-            ));
+            ) &&
+            (identical(other.fromCache, fromCache) ||
+                other.fromCache == fromCache));
   }
 
   @override
@@ -576,6 +599,7 @@ class _$SuccessImpl implements _Success {
     const DeepCollectionEquality().hash(_pastList),
     const DeepCollectionEquality().hash(_precacheImageUrls),
     const DeepCollectionEquality().hash(_ongoingList),
+    fromCache,
   );
 
   /// Create a copy of TripListState
@@ -598,6 +622,7 @@ class _$SuccessImpl implements _Success {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )
     success,
     required TResult Function(String message) error,
@@ -609,6 +634,7 @@ class _$SuccessImpl implements _Success {
       pastList,
       precacheImageUrls,
       ongoingList,
+      fromCache,
     );
   }
 
@@ -624,6 +650,7 @@ class _$SuccessImpl implements _Success {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult? Function(String message)? error,
@@ -635,6 +662,7 @@ class _$SuccessImpl implements _Success {
       pastList,
       precacheImageUrls,
       ongoingList,
+      fromCache,
     );
   }
 
@@ -650,6 +678,7 @@ class _$SuccessImpl implements _Success {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult Function(String message)? error,
@@ -663,6 +692,7 @@ class _$SuccessImpl implements _Success {
         pastList,
         precacheImageUrls,
         ongoingList,
+        fromCache,
       );
     }
     return orElse();
@@ -714,6 +744,7 @@ abstract class _Success implements TripListState {
     final List<Trip> pastList,
     final List<String> precacheImageUrls, {
     final List<Trip> ongoingList,
+    final bool fromCache,
   }) = _$SuccessImpl;
 
   List<Trip> get trips;
@@ -722,6 +753,7 @@ abstract class _Success implements TripListState {
   List<Trip> get pastList;
   List<String> get precacheImageUrls; // 대표 여행 외에 오늘 진행 중인 여행들. 시작일·ID 순.
   List<Trip> get ongoingList;
+  bool get fromCache;
 
   /// Create a copy of TripListState
   /// with the given fields replaced by the non-null parameter values.
@@ -809,6 +841,7 @@ class _$ErrorImpl implements _Error {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )
     success,
     required TResult Function(String message) error,
@@ -828,6 +861,7 @@ class _$ErrorImpl implements _Error {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult? Function(String message)? error,
@@ -847,6 +881,7 @@ class _$ErrorImpl implements _Error {
       List<Trip> pastList,
       List<String> precacheImageUrls,
       List<Trip> ongoingList,
+      bool fromCache,
     )?
     success,
     TResult Function(String message)? error,

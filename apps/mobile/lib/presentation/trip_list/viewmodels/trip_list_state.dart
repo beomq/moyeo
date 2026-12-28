@@ -15,6 +15,7 @@ sealed class TripListState with _$TripListState {
     List<String> precacheImageUrls, {
     // 대표 여행 외에 오늘 진행 중인 여행들. 시작일·ID 순.
     @Default(<Trip>[]) List<Trip> ongoingList,
+    @Default(false) bool fromCache,
   }) = _Success;
   const factory TripListState.error(String message) = _Error;
 }

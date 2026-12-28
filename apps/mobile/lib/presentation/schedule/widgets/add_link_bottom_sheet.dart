@@ -175,7 +175,7 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
               });
 
               final newPacked = jsonEncode({
-                'memo': meta.memo,
+                ...editableScheduleDescription(widget.schedule.description),
                 'links': newLinks,
               });
 

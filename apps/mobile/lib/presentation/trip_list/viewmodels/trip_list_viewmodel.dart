@@ -1,4 +1,5 @@
 import 'package:moyeo/core/util/trip_pictures.dart';
+import 'package:moyeo/core/util/local_cache_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/util/native_invite_link.dart';
 import '../../../../core/util/result.dart';
@@ -21,6 +22,11 @@ class TripListViewModel extends Notifier<TripListState> {
   late TripRepository _tripRepository;
   late DateTime Function() _now;
   var _requestSequence = 0;
+  List<Trip>? _lastTrips;
+  Future<void>? _pendingCacheWrite;
+
+  // 목록을 받은 뒤 화면 전환은 저장을 기다리지 않는다.
+  Future<void>? get pendingCacheWrite => _pendingCacheWrite;
 
   @override
   TripListState build() {
@@ -31,9 +37,16 @@ class TripListViewModel extends Notifier<TripListState> {
     // 뷰어 정체성을 구독해 세션이 들어오면 자동으로 다시 조회한다.
     ref.watch(currentWorkspaceViewerProvider);
     // 뷰어가 바뀌면 진행 중이던 이전 요청은 모두 무효다.
-    _requestSequence++;
-
-    Future.microtask(() => loadTrips());
+    _lastTrips = null;
+    _pendingCacheWrite = null;
+    final build = ++_requestSequence;
+    ref.onDispose(() {
+      _requestSequence++;
+      _lastTrips = null;
+    });
+    Future.microtask(() {
+      if (_requestSequence == build) loadTrips();
+    });
 
     return const TripListState.initial();
   }
@@ -45,28 +58,54 @@ class TripListViewModel extends Notifier<TripListState> {
     final request = ++_requestSequence;
     state = const TripListState.loading();
 
+    bool current() =>
+        request == _requestSequence &&
+        ref.read(currentWorkspaceViewerProvider) == viewer;
     final result = await _tripRepository.listTrips();
-    if (request != _requestSequence ||
-        ref.read(currentWorkspaceViewerProvider) != viewer) {
-      return;
-    }
-
-    state = result.when(
-      success: (trips) {
-        // A trip that is gone from the list was left, or the viewer removed.
+    if (!current()) return;
+    await result.when<Future<void>>(
+      success: (trips) async {
+        // Only the authoritative list can remove pictures of departed trips.
         TripPictures.shared?.keepOnlyTripsLater({for (final t in trips) t.id});
-        return _buildSuccessState(trips);
+        state = _buildSuccessState(trips);
+        if (viewer == null || !current()) return;
+        _lastTrips = trips;
+        _pendingCacheWrite = LocalCacheHelper.saveTripList(
+          viewer.userId,
+          trips,
+          isCurrent:
+              () =>
+                  identical(_lastTrips, trips) &&
+                  ref.read(currentWorkspaceViewerProvider) == viewer,
+        );
       },
-      failure:
-          (error) => TripListState.error(
-            error.toString().replaceAll('Exception: ', ''),
-          ),
+      failure: (error) async {
+        final previous =
+            viewer == null
+                ? null
+                : _lastTrips ??
+                    await LocalCacheHelper.readTripList(viewer.userId);
+        if (!current()) return;
+        state =
+            previous == null
+                ? TripListState.error(
+                  error.toString().replaceAll('Exception: ', ''),
+                )
+                : _buildSuccessState(previous, fromCache: true);
+      },
     );
   }
 
-  TripListState _buildSuccessState(List<Trip> trips) {
+  TripListState _buildSuccessState(List<Trip> trips, {bool fromCache = false}) {
     if (trips.isEmpty) {
-      return const TripListState.success([], _emptyTrip, [], [], []);
+      return TripListState.success(
+        const [],
+        _emptyTrip,
+        const [],
+        const [],
+        const [],
+        fromCache: fromCache,
+      );
     }
 
     final today = _now();
@@ -124,6 +163,7 @@ class TripListViewModel extends Notifier<TripListState> {
       past,
       precacheImageUrls,
       ongoingList: live,
+      fromCache: fromCache,
     );
   }
 
