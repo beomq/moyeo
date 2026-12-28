@@ -148,7 +148,7 @@ const _ledgerFields = {
 };
 final _currency = RegExp(r'^[A-Z]{3}$');
 
-void _checkProvenance(Map<String, dynamic> data) {
+DateTime _checkProvenance(Map<String, dynamic> data) {
   if (data.keys.any((key) => !_ledgerFields.contains(key))) {
     throw const FormatException('Unexpected ledger fields');
   }
@@ -158,7 +158,7 @@ void _checkProvenance(Map<String, dynamic> data) {
     }
   }
   final kind = FxKind.fromWire(_text(data['fx_kind']));
-  _instant(data['confirmed_at']);
+  final confirmedAt = _instant(data['confirmed_at']);
   // confirmed_by may be null after profile deletion (ON DELETE SET NULL).
   if (data['confirmed_by'] != null) _text(data['confirmed_by']);
   if (kind == FxKind.reference || data['provider'] != null) {
@@ -170,4 +170,5 @@ void _checkProvenance(Map<String, dynamic> data) {
   if (kind == FxKind.reference || data['rate_date'] != null) {
     _civilDate(_text(data['rate_date']));
   }
+  return confirmedAt;
 }

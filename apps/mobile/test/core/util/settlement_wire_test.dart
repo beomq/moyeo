@@ -221,6 +221,41 @@ void main() {
   });
 
   group('wire provenance', () {
+    test('keeps the exact confirmation instant after profile deletion', () {
+      final data = reference();
+      data['ledger']['confirmed_by'] = null;
+      data['ledger']['confirmed_at'] = '2026-12-20T01:02:03.456789+09:00';
+
+      final ledger = parse(data).ledger!;
+      expect(ledger.confirmedBy, isNull);
+      expect(
+        ledger.confirmedAt,
+        DateTime.utc(2026, 12, 19, 16, 2, 3, 456, 789),
+      );
+    });
+
+    for (final (rate, trip, message) in [
+      (0, ' ', 'Invalid numeric FX rate'),
+      ('bad', ' ', 'Expected nonempty string'),
+      ('bad', id(4), 'Missing expense_id'),
+    ]) {
+      test('when both expense IDs are null reports $message first', () {
+        final data =
+            wire()
+              ..['id'] = null
+              ..['trip_id'] = trip;
+        data['ledger']['expense_id'] = null;
+        data['ledger']['fx_to_base'] = rate;
+
+        expect(
+          () => parse(data),
+          throwsA(
+            isA<FormatException>().having((e) => e.message, 'message', message),
+          ),
+        );
+      });
+    }
+
     test('valid reference and leap day preserve provider and exact rate', () {
       final data = reference();
       data['ledger']['rate_date'] = '2024-02-29';

@@ -266,17 +266,30 @@ final class SettlementExpenseRow {
   static ExpenseCurrencyLedger? _ledger(Map<String, dynamic> row) {
     if (row['ledger'] == null) return null;
     final data = _object(row['ledger']);
-    _checkProvenance(data);
-    _unsigned(data['original_amount_minor']);
-    _unsigned(data['base_amount_minor']);
-    if (data['expense_id'] != row['id']) {
+    final confirmedAt = _checkProvenance(data);
+    final original = _unsigned(data['original_amount_minor']);
+    final base = _unsigned(data['base_amount_minor']);
+    final expenseId = data['expense_id'];
+    if (expenseId != row['id']) {
       throw const FormatException('Ledger expense mismatch');
     }
-    return ExpenseCurrencyLedger.fromJson({
-      ...data,
-      'fx_to_base': _rate(data['fx_to_base']),
-      'expenses': {'trip_id': _text(row['trip_id'])},
-    });
+    final rawRate = data['fx_to_base'];
+    final rate = _rate(rawRate);
+    final tripId = _text(row['trip_id']);
+    if (expenseId == null) throw const FormatException('Missing expense_id');
+    return ExpenseCurrencyLedger(
+      expenseId: expenseId.toString(),
+      tripId: tripId,
+      originalAmountMinor: original,
+      originalCurrency: data['original_currency'] as String,
+      baseAmountMinor: base,
+      baseCurrency: data['base_currency'] as String,
+      fx: FxSnapshot.fromJson(
+        rawRate is String ? data : {...data, 'fx_to_base': rate},
+      ),
+      confirmedBy: data['confirmed_by'] as String?,
+      confirmedAt: confirmedAt,
+    );
   }
 
   // Old numeric JSON may stringify as 1.23456e-7. Move the decimal point
