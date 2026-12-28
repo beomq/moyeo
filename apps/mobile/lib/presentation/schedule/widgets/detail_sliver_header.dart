@@ -14,6 +14,7 @@ import 'package:moyeo/presentation/schedule/widgets/edit_schedule_bottom_sheet.d
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 
 class DetailSliverHeader extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -260,40 +261,54 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                 widget.canEditOrDelete &&
                 !widget.isViewer)
               Positioned(
-                right: 14,
+                left: 0,
+                right: 0,
                 bottom: 14,
-                child: TouchArea(
-                  padding: const EdgeInsets.all(AppSpacing.s2),
-                  child: TouchTarget(
-                    child: InkWell(
-                      onTap:
-                          () => _uploadPlaceCoverImage(widget.associatedPlace!),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        padding: EdgeInsets.all(AppSpacing.s10),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(130),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withAlpha(60),
-                            width: 1,
+                child: WorkspaceContent(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    heightFactor: 1,
+                    child: TouchArea(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.s2,
+                        AppSpacing.s2,
+                        AppSpacing.s16,
+                        AppSpacing.s2,
+                      ),
+                      child: TouchTarget(
+                        child: InkWell(
+                          onTap:
+                              () => _uploadPlaceCoverImage(
+                                widget.associatedPlace!,
+                              ),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: EdgeInsets.all(AppSpacing.s10),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withAlpha(130),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withAlpha(60),
+                                width: 1,
+                              ),
+                            ),
+                            child:
+                                _uploadingPhoto
+                                    ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                    : const Icon(
+                                      Icons.camera_alt_rounded,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
                           ),
                         ),
-                        child:
-                            _uploadingPhoto
-                                ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                                : const Icon(
-                                  Icons.camera_alt_rounded,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
                       ),
                     ),
                   ),

@@ -18,6 +18,7 @@ import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
 import 'package:moyeo/presentation/schedule/widgets/place_ratings_section.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 
 // Extracted sheet & widgets imports
 import 'package:moyeo/presentation/schedule/widgets/add_link_bottom_sheet.dart';
@@ -238,7 +239,7 @@ class _TripScheduleDetailScreenState
       error:
           (msg) => Scaffold(
             backgroundColor: colors.background,
-            body: Center(child: Text(msg)),
+            body: WorkspaceContent(child: Center(child: Text(msg))),
           ),
       success: (workspace) {
         if (!status.loaded.contains(WorkspaceSection.schedules)) {
@@ -381,71 +382,73 @@ class _TripScheduleDetailScreenState
               ),
               SliverList(
                 delegate: SliverChildListDelegate([
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s16,
-                      vertical: AppSpacing.s20,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DetailScheduleInfoCard(
-                          schedule: schedule,
-                          workspace: workspace,
-                          dateStr: dateStr,
-                          timeStr: timeStr,
-                          meta: meta,
-                          isWishlist: isWishlist,
-                          canEditOrDelete: canEditOrDelete,
-                          isViewer: isViewer,
-                          currentUserId: _currentUserId,
-                        ),
-                        Gaps.h16,
-                        if (isWishlist) ...[
-                          _buildWishlistVoteCard(
+                  WorkspaceContent(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s16,
+                        vertical: AppSpacing.s20,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DetailScheduleInfoCard(
+                            schedule: schedule,
+                            workspace: workspace,
+                            dateStr: dateStr,
+                            timeStr: timeStr,
+                            meta: meta,
+                            isWishlist: isWishlist,
+                            canEditOrDelete: canEditOrDelete,
+                            isViewer: isViewer,
+                            currentUserId: _currentUserId,
+                          ),
+                          Gaps.h16,
+                          if (isWishlist) ...[
+                            _buildWishlistVoteCard(
+                              colors,
+                              isDark,
+                              yesVotes,
+                              noVotes,
+                              votes,
+                              workspace,
+                              schedule,
+                            ),
+                            Gaps.h16,
+                          ],
+                          if (associatedPlace != null) ...[
+                            _buildAssociatedPlaceCard(
+                              colors,
+                              associatedPlace,
+                              isViewer,
+                              workspace,
+                              isWishlist,
+                            ),
+                            Gaps.h16,
+                          ],
+                          _buildShareLinksCard(
                             colors,
                             isDark,
-                            yesVotes,
-                            noVotes,
-                            votes,
-                            workspace,
+                            meta,
                             schedule,
-                          ),
-                          Gaps.h16,
-                        ],
-                        if (associatedPlace != null) ...[
-                          _buildAssociatedPlaceCard(
-                            colors,
-                            associatedPlace,
                             isViewer,
-                            workspace,
-                            isWishlist,
                           ),
                           Gaps.h16,
-                        ],
-                        _buildShareLinksCard(
-                          colors,
-                          isDark,
-                          meta,
-                          schedule,
-                          isViewer,
-                        ),
-                        Gaps.h16,
-                        if (!isWishlist) ...[
-                          _buildAssociatedExpensesCard(
-                            colors,
-                            totals,
-                            schedule.id,
+                          if (!isWishlist) ...[
+                            _buildAssociatedExpensesCard(
+                              colors,
+                              totals,
+                              schedule.id,
+                            ),
+                            Gaps.h16,
+                          ],
+                          PhotoUploadSection(
+                            tripId: widget.tripId,
+                            schedule: schedule,
+                            associatedPhotos: associatedPhotos,
+                            isViewer: isViewer,
                           ),
-                          Gaps.h16,
                         ],
-                        PhotoUploadSection(
-                          tripId: widget.tripId,
-                          schedule: schedule,
-                          associatedPhotos: associatedPhotos,
-                          isViewer: isViewer,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ]),
