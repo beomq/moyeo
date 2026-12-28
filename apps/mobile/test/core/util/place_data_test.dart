@@ -65,6 +65,7 @@ void main() {
         );
 
         final clean = jpegWithoutPlace(source)!;
+        expect(source, _jpeg(order));
         final tags = await readExifFromBytes(clean);
 
         expect(tags.keys.where((k) => k.startsWith('GPS GPSL')), isEmpty);
@@ -138,6 +139,28 @@ void main() {
       expect(clean.sublist(clean.length - scans.length), scans);
     },
   );
+
+  test('a picture in a larger buffer gets its own independent bytes', () {
+    const frame = [0xFF, 0xD8, 0xFF, 0xDA, 0, 2, 1, 2, 0xFF, 0xD9];
+    final buffer = Uint8List.fromList([9, ...frame, 8]);
+    final source = Uint8List.sublistView(buffer, 1, buffer.length - 1);
+
+    final clean = jpegWithoutPlace(source)!;
+
+    expect(clean, frame);
+    clean[6] = 3;
+    expect(buffer, [9, ...frame, 8]);
+    source[7] = 4;
+    expect(clean[7], 2);
+  });
+
+  test('an end marker outside the view leaves even the GPS intact', () {
+    final buffer = _jpeg(Endian.little);
+    final truncated = Uint8List.sublistView(buffer, 0, buffer.length - 2);
+
+    expect(jpegWithoutPlace(truncated), isNull);
+    expect(buffer, _jpeg(Endian.little));
+  });
 
   test('something that is not a JPEG is not claimed to be clean', () {
     expect(jpegWithoutPlace(Uint8List.fromList([1, 2, 3, 4])), isNull);
