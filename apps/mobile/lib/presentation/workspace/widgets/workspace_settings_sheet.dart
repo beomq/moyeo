@@ -26,6 +26,7 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 void showWorkspaceSettingsDialog(
   BuildContext context,
@@ -171,529 +172,538 @@ void showWorkspaceSettingsDialog(
                 vertical: AppSpacing.s24,
               ),
               child: SingleChildScrollView(
-                padding: AppSpacing.all24,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '여행 관리',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => Navigator.pop(context),
-                          child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.s6),
-                            decoration: BoxDecoration(
-                              color: colors.catBackground,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.close,
-                              size: 18,
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Gaps.h20,
-                    TextField(
-                      controller: titleController,
-                      decoration: inputDeco('여행 제목 *'),
-                    ),
-                    Gaps.h12,
-                    Row(
-                      children: [
-                        buildDateSelector('시작일', startDate, () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: startDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2030),
-                            locale: const Locale('ko', 'KR'),
-                          );
-                          if (picked != null) {
-                            setModalState(() {
-                              startDate = picked;
-                              if (endDate.isBefore(startDate)) {
-                                endDate = startDate;
-                              }
-                            });
-                          }
-                        }),
-                        Gaps.w12,
-                        buildDateSelector('종료일', endDate, () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: endDate,
-                            firstDate: startDate,
-                            lastDate: DateTime(2030),
-                            locale: const Locale('ko', 'KR'),
-                          );
-                          if (picked != null) {
-                            setModalState(() {
-                              endDate = picked;
-                            });
-                          }
-                        }),
-                      ],
-                    ),
-                    Gaps.h12,
-                    Container(
-                      padding: AppSpacing.all16,
-                      decoration: BoxDecoration(
-                        color: colors.catBackground,
-                        borderRadius: AppDecorations.borderLarge,
-                        border: Border.all(color: colors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: TouchArea(
+                  padding: AppSpacing.all24,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '방문 도시와 날짜',
-                            style: AppTextStyles.bodyMedium.copyWith(
+                            '여행 관리',
+                            style: TextStyle(
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
+                              color: colors.textPrimary,
                             ),
                           ),
-                          Gaps.h4,
-                          Text(
-                            '현재 방문 순서와 도시별 체류 날짜예요.',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: colors.textSecondary,
+                          TouchTarget(
+                            child: GestureDetector(
+                              onTap: () => Navigator.pop(context),
+                              child: Container(
+                                padding: const EdgeInsets.all(AppSpacing.s6),
+                                decoration: BoxDecoration(
+                                  color: colors.catBackground,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
                             ),
-                          ),
-                          Gaps.h8,
-                          FutureBuilder<Result<List<TripStop>, Exception>>(
-                            future: stopsFuture,
-                            builder: (context, snapshot) {
-                              final result = snapshot.data;
-                              if (result == null) {
-                                return const LinearProgressIndicator();
-                              }
-                              return result.when(
-                                success: (stops) {
-                                  if (stops.isEmpty) {
-                                    return Text(
-                                      '등록된 방문 도시가 없어요.',
-                                      style: AppTextStyles.bodySmall,
-                                    );
-                                  }
-                                  final ordered = List<TripStop>.of(
-                                    stops,
-                                  )..sort(
-                                    (left, right) =>
-                                        left.position.compareTo(right.position),
-                                  );
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      for (
-                                        var index = 0;
-                                        index < ordered.length;
-                                        index++
-                                      )
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: AppSpacing.s4,
-                                          ),
-                                          child: Text(
-                                            _stopSummary(index, ordered[index]),
-                                            style: AppTextStyles.bodySmall,
-                                          ),
-                                        ),
-                                    ],
-                                  );
-                                },
-                                failure:
-                                    (_) => Text(
-                                      '방문 도시를 불러오지 못했어요.',
-                                      style: AppTextStyles.bodySmall.copyWith(
-                                        color: colors.danger,
-                                      ),
-                                    ),
-                              );
-                            },
-                          ),
-                          Gaps.h8,
-                          OutlinedButton.icon(
-                            key: const Key('workspace-route-editor'),
-                            onPressed: () async {
-                              Navigator.of(context).pop();
-                              if (!hostContext.mounted) return;
-                              await hostContext.push(
-                                '/trips/${Uri.encodeComponent(workspace.trip.id)}/route',
-                              );
-                            },
-                            icon: const Icon(Icons.route_outlined),
-                            label: const Text('방문 도시와 날짜 관리'),
-                          ),
-                          Gaps.h12,
-                          Divider(color: colors.border, height: 1),
-                          Gaps.h12,
-                          Text(
-                            '내 참여 날짜',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Gaps.h4,
-                          Text(
-                            '공유 여행 일정은 그대로 두고 내 출발일과 귀국일만 설정해요.',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          Gaps.h8,
-                          OutlinedButton.icon(
-                            key: const Key('workspace-personal-dates'),
-                            onPressed: () async {
-                              Navigator.of(context).pop();
-                              if (!hostContext.mounted) return;
-                              await hostContext.push(
-                                '/trips/${Uri.encodeComponent(workspace.trip.id)}/attendance',
-                              );
-                            },
-                            icon: const Icon(Icons.person_outline),
-                            label: const Text('내 참여 날짜 관리'),
                           ),
                         ],
                       ),
-                    ),
-                    Gaps.h16,
-                    Text(
-                      '커버 이미지 업로드',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textSecondary,
+                      Gaps.h20,
+                      TextField(
+                        controller: titleController,
+                        decoration: inputDeco('여행 제목 *'),
                       ),
-                    ),
-                    Gaps.h6,
-                    GestureDetector(
-                      onTap: () async {
-                        try {
-                          final img =
-                              await sl<ImagePickerService>().pickFromGallery();
-                          if (img != null) {
-                            setModalState(() {
-                              pickedImageFile = img;
-                              selectedImageName = path.basename(img.path);
-                              isImageDeleted = false;
-                            });
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('이미지 선택 실패: $e')),
+                      Gaps.h12,
+                      Row(
+                        children: [
+                          buildDateSelector('시작일', startDate, () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: startDate,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2030),
+                              locale: const Locale('ko', 'KR'),
                             );
-                          }
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s16,
-                          vertical: AppSpacing.s14,
-                        ),
+                            if (picked != null) {
+                              setModalState(() {
+                                startDate = picked;
+                                if (endDate.isBefore(startDate)) {
+                                  endDate = startDate;
+                                }
+                              });
+                            }
+                          }),
+                          Gaps.w12,
+                          buildDateSelector('종료일', endDate, () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: endDate,
+                              firstDate: startDate,
+                              lastDate: DateTime(2030),
+                              locale: const Locale('ko', 'KR'),
+                            );
+                            if (picked != null) {
+                              setModalState(() {
+                                endDate = picked;
+                              });
+                            }
+                          }),
+                        ],
+                      ),
+                      Gaps.h12,
+                      Container(
+                        padding: AppSpacing.all16,
                         decoration: BoxDecoration(
-                          color: colors.surface,
+                          color: colors.catBackground,
                           borderRadius: AppDecorations.borderLarge,
                           border: Border.all(color: colors.border),
                         ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s10,
-                                vertical: AppSpacing.s6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colors.surface,
-                                borderRadius: AppDecorations.borderSmall,
-                                border: Border.all(color: colors.border),
-                              ),
-                              child: Text(
-                                '파일 선택',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.textPrimary,
-                                ),
+                            Text(
+                              '방문 도시와 날짜',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                            Gaps.w12,
-                            Expanded(
-                              child: Text(
-                                selectedImageName ??
-                                    ((hasCover && !isImageDeleted)
-                                        ? '기존 이미지 사용 중'
-                                        : '선택한 파일 없음'),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colors.textSecondary,
-                                ),
-                                overflow: TextOverflow.ellipsis,
+                            Gaps.h4,
+                            Text(
+                              '현재 방문 순서와 도시별 체류 날짜예요.',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: colors.textSecondary,
                               ),
+                            ),
+                            Gaps.h8,
+                            FutureBuilder<Result<List<TripStop>, Exception>>(
+                              future: stopsFuture,
+                              builder: (context, snapshot) {
+                                final result = snapshot.data;
+                                if (result == null) {
+                                  return const LinearProgressIndicator();
+                                }
+                                return result.when(
+                                  success: (stops) {
+                                    if (stops.isEmpty) {
+                                      return Text(
+                                        '등록된 방문 도시가 없어요.',
+                                        style: AppTextStyles.bodySmall,
+                                      );
+                                    }
+                                    final ordered = List<TripStop>.of(
+                                      stops,
+                                    )..sort(
+                                      (left, right) =>
+                                          left.position.compareTo(right.position),
+                                    );
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        for (
+                                          var index = 0;
+                                          index < ordered.length;
+                                          index++
+                                        )
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: AppSpacing.s4,
+                                            ),
+                                            child: Text(
+                                              _stopSummary(index, ordered[index]),
+                                              style: AppTextStyles.bodySmall,
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                  failure:
+                                      (_) => Text(
+                                        '방문 도시를 불러오지 못했어요.',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: colors.danger,
+                                        ),
+                                      ),
+                                );
+                              },
+                            ),
+                            Gaps.h8,
+                            OutlinedButton.icon(
+                              key: const Key('workspace-route-editor'),
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                                if (!hostContext.mounted) return;
+                                await hostContext.push(
+                                  '/trips/${Uri.encodeComponent(workspace.trip.id)}/route',
+                                );
+                              },
+                              icon: const Icon(Icons.route_outlined),
+                              label: const Text('방문 도시와 날짜 관리'),
+                            ),
+                            Gaps.h12,
+                            Divider(color: colors.border, height: 1),
+                            Gaps.h12,
+                            Text(
+                              '내 참여 날짜',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Gaps.h4,
+                            Text(
+                              '공유 여행 일정은 그대로 두고 내 출발일과 귀국일만 설정해요.',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                            Gaps.h8,
+                            OutlinedButton.icon(
+                              key: const Key('workspace-personal-dates'),
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                                if (!hostContext.mounted) return;
+                                await hostContext.push(
+                                  '/trips/${Uri.encodeComponent(workspace.trip.id)}/attendance',
+                                );
+                              },
+                              icon: const Icon(Icons.person_outline),
+                              label: const Text('내 참여 날짜 관리'),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    if (pickedImageFile != null ||
-                        (hasCover && !isImageDeleted)) ...[
-                      Gaps.h12,
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: AppDecorations.borderMedium,
-                            child: Container(
-                              width: double.infinity,
-                              height: 120,
-                              color: colors.catBackground,
-                              child:
-                                  pickedImageFile != null
-                                      ? PickedPhoto(
-                                        pickedImageFile!,
-                                        errorBuilder:
-                                            (_, __, ___) => Container(
-                                              decoration: BoxDecoration(
-                                                color: colors.catBackground,
-                                              ),
-                                              child: Center(
-                                                child: Icon(
-                                                  Icons.broken_image,
-                                                  color: colors.textSecondary,
+                      Gaps.h16,
+                      Text(
+                        '커버 이미지 업로드',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      Gaps.h6,
+                      GestureDetector(
+                        onTap: () async {
+                          try {
+                            final img =
+                                await sl<ImagePickerService>().pickFromGallery();
+                            if (img != null) {
+                              setModalState(() {
+                                pickedImageFile = img;
+                                selectedImageName = path.basename(img.path);
+                                isImageDeleted = false;
+                              });
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('이미지 선택 실패: $e')),
+                              );
+                            }
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s16,
+                            vertical: AppSpacing.s14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: AppDecorations.borderLarge,
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.s10,
+                                  vertical: AppSpacing.s6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.surface,
+                                  borderRadius: AppDecorations.borderSmall,
+                                  border: Border.all(color: colors.border),
+                                ),
+                                child: Text(
+                                  '파일 선택',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Gaps.w12,
+                              Expanded(
+                                child: Text(
+                                  selectedImageName ??
+                                      ((hasCover && !isImageDeleted)
+                                          ? '기존 이미지 사용 중'
+                                          : '선택한 파일 없음'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.textSecondary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (pickedImageFile != null ||
+                          (hasCover && !isImageDeleted)) ...[
+                        Gaps.h12,
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: AppDecorations.borderMedium,
+                              child: Container(
+                                width: double.infinity,
+                                height: 120,
+                                color: colors.catBackground,
+                                child:
+                                    pickedImageFile != null
+                                        ? PickedPhoto(
+                                          pickedImageFile!,
+                                          errorBuilder:
+                                              (_, __, ___) => Container(
+                                                decoration: BoxDecoration(
+                                                  color: colors.catBackground,
+                                                ),
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.broken_image,
+                                                    color: colors.textSecondary,
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                      )
-                                      : LayoutBuilder(
-                                        builder:
-                                            (context, constraints) =>
-                                                (existingCoverPath ?? '')
-                                                        .startsWith(
-                                                          '/api/places/photo',
-                                                        )
-                                                    ? PlacePhotoImage(
-                                                      coverImage:
-                                                          existingCoverPath,
-                                                      width:
-                                                          constraints.maxWidth,
-                                                      height: 120,
-                                                      fit: BoxFit.cover,
-                                                      fallback: Container(
-                                                        decoration: BoxDecoration(
-                                                          color:
-                                                              colors
-                                                                  .catBackground,
-                                                        ),
-                                                      ),
-                                                    )
-                                                    : TripCoverImage(
-                                                      tripId: workspace.trip.id,
-                                                      imageUrl: existingCoverPath ?? '',
-                                                      width:
-                                                          constraints.maxWidth,
-                                                      height: 120,
-                                                      fit: BoxFit.cover,
-                                                      errorWidget: Container(
-                                                        decoration: BoxDecoration(
-                                                          color:
-                                                              colors
-                                                                  .catBackground,
-                                                        ),
-                                                        child: Center(
-                                                          child: Icon(
-                                                            Icons.broken_image,
+                                        )
+                                        : LayoutBuilder(
+                                          builder:
+                                              (context, constraints) =>
+                                                  (existingCoverPath ?? '')
+                                                          .startsWith(
+                                                            '/api/places/photo',
+                                                          )
+                                                      ? PlacePhotoImage(
+                                                        coverImage:
+                                                            existingCoverPath,
+                                                        width:
+                                                            constraints.maxWidth,
+                                                        height: 120,
+                                                        fit: BoxFit.cover,
+                                                        fallback: Container(
+                                                          decoration: BoxDecoration(
                                                             color:
                                                                 colors
-                                                                    .textSecondary,
+                                                                    .catBackground,
+                                                          ),
+                                                        ),
+                                                      )
+                                                      : TripCoverImage(
+                                                        tripId: workspace.trip.id,
+                                                        imageUrl: existingCoverPath ?? '',
+                                                        width:
+                                                            constraints.maxWidth,
+                                                        height: 120,
+                                                        fit: BoxFit.cover,
+                                                        errorWidget: Container(
+                                                          decoration: BoxDecoration(
+                                                            color:
+                                                                colors
+                                                                    .catBackground,
+                                                          ),
+                                                          child: Center(
+                                                            child: Icon(
+                                                              Icons.broken_image,
+                                                              color:
+                                                                  colors
+                                                                      .textSecondary,
+                                                            ),
                                                           ),
                                                         ),
                                                       ),
-                                                    ),
+                                        ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 0,
+                              right: 0,
+                              child: TouchArea(
+                                padding: const EdgeInsets.all(AppSpacing.s10),
+                                child: TouchTarget(
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      setModalState(() {
+                                        pickedImageFile = null;
+                                        selectedImageName = null;
+                                        if (hasCover) {
+                                          isImageDeleted = true;
+                                        }
+                                      });
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(AppSpacing.s4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black54,
+                                        shape: BoxShape.circle,
                                       ),
+                                      child: const Icon(
+                                        Icons.close,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      Gaps.h24,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(context),
+                              style: OutlinedButton.styleFrom(
+                                padding: AppSpacing.v14,
+
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                side: BorderSide(color: colors.border),
+                              ),
+                              child: Text(
+                                '취소',
+                                style: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: GestureDetector(
-                              onTap: () {
-                                setModalState(() {
-                                  pickedImageFile = null;
-                                  selectedImageName = null;
-                                  if (hasCover) {
-                                    isImageDeleted = true;
-                                  }
-                                });
+                          Gaps.w12,
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () async {
+                                if (titleController.text.trim().isEmpty) return;
+                                final viewer = ref.read(currentWorkspaceViewerProvider);
+                                Navigator.pop(context);
+
+                                final result = await ref
+                                    .read(
+                                      currentUserTripWorkspaceProvider(
+                                        workspace.trip.id,
+                                      ).notifier,
+                                    )
+                                    .patchTripMetadata(
+                                      TripDetailsPatch(
+                                        title: titleController.text.trim(),
+                                        startDate: startDate
+                                            .toIso8601String()
+                                            .substring(0, 10),
+                                        endDate: endDate
+                                            .toIso8601String()
+                                            .substring(0, 10),
+                                        cover: switch (pickedImageFile) {
+                                          final File file => ReplaceTripCover(
+                                            file,
+                                          ),
+                                          null when isImageDeleted =>
+                                            const RemoveTripCover(),
+                                          null => const KeepTripCover(),
+                                        },
+                                      ),
+                                    );
+
+                                if (!hostContext.mounted ||
+                                    viewer != ref.read(currentWorkspaceViewerProvider)) {
+                                  return;
+                                }
+                                result.when(
+                                  success: (_) {
+                                    if (!ref.read(workspaceReadStatusProvider(
+                                      workspace.trip.id,
+                                    )).savedButRefreshFailed) {
+                                      ScaffoldMessenger.of(hostContext).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('여행 정보가 성공적으로 수정되었습니다.'),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  failure: (e) {
+                                    if (hostContext.mounted) {
+                                      ScaffoldMessenger.of(hostContext).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            '여행 정보 수정 실패: ${e.toString().replaceAll('Exception: ', '')}',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                );
                               },
-                              child: Container(
-                                padding: const EdgeInsets.all(AppSpacing.s4),
-                                decoration: BoxDecoration(
-                                  color: Colors.black54,
-                                  shape: BoxShape.circle,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: colors.buttonBackground,
+                                foregroundColor: Colors.white,
+                                padding: AppSpacing.v14,
+
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: const Icon(
-                                  Icons.close,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
+                                elevation: 0,
+                              ),
+                              child: const Text(
+                                '관리 완료',
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
                         ],
                       ),
+                      Gaps.h20,
+                      Divider(color: colors.border, height: 1),
+                      Gaps.h20,
+                      Text(
+                        '여행을 삭제하면 사진, 일정, 장소, 경비 기록이 모두 함께 삭제됩니다. 삭제 후에는 되돌릴 수 없습니다.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colors.textSecondary,
+                          height: 1.5,
+                        ),
+                      ),
+                      Gaps.h12,
+                      ElevatedButton(
+                        onPressed: () async {
+                          await deleteTripWorkspace(
+                            context,
+                            ref,
+                            workspace.trip.id,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colors.dangerLight,
+                          foregroundColor: colors.danger,
+                          side: BorderSide(color: colors.danger),
+                          padding: AppSpacing.v14,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: const Text(
+                          '여행 삭제하기',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
                     ],
-                    Gaps.h24,
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: OutlinedButton.styleFrom(
-                              padding: AppSpacing.v14,
-
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              side: BorderSide(color: colors.border),
-                            ),
-                            child: Text(
-                              '취소',
-                              style: TextStyle(
-                                color: colors.textSecondary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Gaps.w12,
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () async {
-                              if (titleController.text.trim().isEmpty) return;
-                              final viewer = ref.read(currentWorkspaceViewerProvider);
-                              Navigator.pop(context);
-
-                              final result = await ref
-                                  .read(
-                                    currentUserTripWorkspaceProvider(
-                                      workspace.trip.id,
-                                    ).notifier,
-                                  )
-                                  .patchTripMetadata(
-                                    TripDetailsPatch(
-                                      title: titleController.text.trim(),
-                                      startDate: startDate
-                                          .toIso8601String()
-                                          .substring(0, 10),
-                                      endDate: endDate
-                                          .toIso8601String()
-                                          .substring(0, 10),
-                                      cover: switch (pickedImageFile) {
-                                        final File file => ReplaceTripCover(
-                                          file,
-                                        ),
-                                        null when isImageDeleted =>
-                                          const RemoveTripCover(),
-                                        null => const KeepTripCover(),
-                                      },
-                                    ),
-                                  );
-
-                              if (!hostContext.mounted ||
-                                  viewer != ref.read(currentWorkspaceViewerProvider)) {
-                                return;
-                              }
-                              result.when(
-                                success: (_) {
-                                  if (!ref.read(workspaceReadStatusProvider(
-                                    workspace.trip.id,
-                                  )).savedButRefreshFailed) {
-                                    ScaffoldMessenger.of(hostContext).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('여행 정보가 성공적으로 수정되었습니다.'),
-                                      ),
-                                    );
-                                  }
-                                },
-                                failure: (e) {
-                                  if (hostContext.mounted) {
-                                    ScaffoldMessenger.of(hostContext).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          '여행 정보 수정 실패: ${e.toString().replaceAll('Exception: ', '')}',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.buttonBackground,
-                              foregroundColor: Colors.white,
-                              padding: AppSpacing.v14,
-
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: const Text(
-                              '관리 완료',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Gaps.h20,
-                    Divider(color: colors.border, height: 1),
-                    Gaps.h20,
-                    Text(
-                      '여행을 삭제하면 사진, 일정, 장소, 경비 기록이 모두 함께 삭제됩니다. 삭제 후에는 되돌릴 수 없습니다.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colors.textSecondary,
-                        height: 1.5,
-                      ),
-                    ),
-                    Gaps.h12,
-                    ElevatedButton(
-                      onPressed: () async {
-                        await deleteTripWorkspace(
-                          context,
-                          ref,
-                          workspace.trip.id,
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colors.dangerLight,
-                        foregroundColor: colors.danger,
-                        side: BorderSide(color: colors.danger),
-                        padding: AppSpacing.v14,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        '여행 삭제하기',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );

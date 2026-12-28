@@ -11,6 +11,7 @@ import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 class DashboardDdayHeader extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -96,67 +97,31 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
 
     // Members Panel Card
     return Container(
-      padding: AppSpacing.all20,
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: colors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: RichText(
-                  overflow: TextOverflow.ellipsis,
-                  text: TextSpan(
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colors.textPrimary,
-                    ),
-                    children: [
-                      const TextSpan(text: '여행 멤버 '),
-                      TextSpan(
-                        text: '${widget.workspace.members.length}명',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: colors.primary,
-                        ),
+      child: TouchArea(
+        padding: AppSpacing.all20,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: RichText(
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              if (!_isViewer) Gaps.w8,
-              if (!_isViewer)
-                GestureDetector(
-                  onTap: () => _showInviteDialog(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF14202D)
-                              : const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
                       children: [
-                        Icon(
-                          Icons.person_add_alt_1_outlined,
-                          size: 14,
-                          color: colors.primary,
-                        ),
-                        Gaps.w4,
-                        Text(
-                          '멤버 초대',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.bold,
+                        const TextSpan(text: '여행 멤버 '),
+                        TextSpan(
+                          text: '${widget.workspace.members.length}명',
+                          style: AppTextStyles.bodyMedium.copyWith(
                             color: colors.primary,
                           ),
                         ),
@@ -164,112 +129,152 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                     ),
                   ),
                 ),
-            ],
-          ),
-          Gaps.h16,
-          SizedBox(
-            height: 104,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: widget.workspace.members.length,
-              itemBuilder: (context, index) {
-                final member = widget.workspace.members[index];
-                final isTreasurer = member.id == _treasurerId;
-
-                String roleText = member.role == 'owner' ? '여행장' : '메이트';
-                if (isTreasurer) {
-                  roleText = '총무';
-                }
-
-                return Padding(
-                  padding: const EdgeInsets.only(right: 18.0),
-                  child: Column(
-                    children: [
-                      Stack(
-                        children: [
-                          AppAvatar(
-                            avatarUrl: member.avatarUrl,
-                            name: member.name,
-                            radius: 22,
-                          ),
-                          if (isTreasurer)
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: const BoxDecoration(
-                                  color: Colors.amber,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.wallet_rounded,
-                                  size: 10,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            )
-                          else if (member.role == 'owner')
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: const BoxDecoration(
-                                  color: Colors.redAccent,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.stars_rounded,
-                                  size: 10,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      Gaps.h6,
-                      Text(
-                        member.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.caption.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      Gaps.h4,
-                      Container(
+                if (!_isViewer) Gaps.w8,
+                if (!_isViewer)
+                  TouchTarget(
+                    child: GestureDetector(
+                      onTap: () => _showInviteDialog(context),
+                      child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s6,
-                          vertical: 2,
+                          horizontal: AppSpacing.s12,
+                          vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: colors.catBackground,
-                          borderRadius: BorderRadius.circular(6),
+                          color:
+                              isDark
+                                  ? const Color(0xFF14202D)
+                                  : const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text(
-                          roleText,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.person_add_alt_1_outlined,
+                              size: 14,
+                              color: colors.primary,
+                            ),
+                            Gaps.w4,
+                            Text(
+                              '멤버 초대',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.caption.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Gaps.h16,
+            SizedBox(
+              height: 104,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.workspace.members.length,
+                itemBuilder: (context, index) {
+                  final member = widget.workspace.members[index];
+                  final isTreasurer = member.id == _treasurerId;
+
+                  String roleText = member.role == 'owner' ? '여행장' : '메이트';
+                  if (isTreasurer) {
+                    roleText = '총무';
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 18.0),
+                    child: Column(
+                      children: [
+                        Stack(
+                          children: [
+                            AppAvatar(
+                              avatarUrl: member.avatarUrl,
+                              name: member.name,
+                              radius: 22,
+                            ),
+                            if (isTreasurer)
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.amber,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.wallet_rounded,
+                                    size: 10,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              )
+                            else if (member.role == 'owner')
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.redAccent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.stars_rounded,
+                                    size: 10,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        Gaps.h6,
+                        Text(
+                          member.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.caption.copyWith(
                             fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color:
-                                isDark
-                                    ? colors.textSecondary
-                                    : const Color(0xFF6B7280),
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                        Gaps.h4,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.catBackground,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            roleText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.caption.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  isDark
+                                      ? colors.textSecondary
+                                      : const Color(0xFF6B7280),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -368,7 +373,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                 insetPadding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.s24,
                 ),
-                child: Padding(
+                child: TouchArea(
                   padding: AppSpacing.all24,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -391,12 +396,14 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                               ),
                             ],
                           ),
-                          GestureDetector(
-                            onTap: () => Navigator.pop(dialogContext),
-                            child: Icon(
-                              Icons.close,
-                              color: colors.textSecondary,
-                              size: 20,
+                          TouchTarget(
+                            child: GestureDetector(
+                              onTap: () => Navigator.pop(dialogContext),
+                              child: Icon(
+                                Icons.close,
+                                color: colors.textSecondary,
+                                size: 20,
+                              ),
                             ),
                           ),
                         ],
@@ -493,7 +500,7 @@ void showTreasurerSelectDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
-          child: Padding(
+          child: TouchArea(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -510,18 +517,20 @@ void showTreasurerSelectDialog(
                         color: colors.textPrimary,
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () => Navigator.pop(dialogContext),
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: colors.catBackground,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.close,
-                          size: 16,
-                          color: colors.textSecondary,
+                    TouchTarget(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(dialogContext),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: colors.catBackground,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.close,
+                            size: 16,
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                     ),

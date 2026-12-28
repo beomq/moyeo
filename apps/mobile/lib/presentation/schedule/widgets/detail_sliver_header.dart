@@ -13,6 +13,7 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/edit_schedule_bottom_sheet.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 class DetailSliverHeader extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -128,7 +129,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
       actions: [
         if (widget.canEditOrDelete && !widget.isViewer) ...[
           Padding(
-            padding: EdgeInsets.only(right: AppSpacing.s4),
+            padding: EdgeInsets.only(right: AppSpacing.s8),
             child: _HeaderIconButton(
               icon: Icons.edit_rounded,
               onTap:
@@ -141,7 +142,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.only(right: AppSpacing.s12),
+            padding: EdgeInsets.only(right: AppSpacing.s8),
             child: _HeaderIconButton(
               icon: Icons.delete_outline_rounded,
               onTap: () {
@@ -259,36 +260,42 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                 widget.canEditOrDelete &&
                 !widget.isViewer)
               Positioned(
-                right: 16,
-                bottom: 16,
-                child: InkWell(
-                  onTap: () => _uploadPlaceCoverImage(widget.associatedPlace!),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: EdgeInsets.all(AppSpacing.s10),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withAlpha(130),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withAlpha(60),
-                        width: 1,
+                right: 14,
+                bottom: 14,
+                child: TouchArea(
+                  padding: const EdgeInsets.all(AppSpacing.s2),
+                  child: TouchTarget(
+                    child: InkWell(
+                      onTap:
+                          () => _uploadPlaceCoverImage(widget.associatedPlace!),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: EdgeInsets.all(AppSpacing.s10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withAlpha(130),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withAlpha(60),
+                            width: 1,
+                          ),
+                        ),
+                        child:
+                            _uploadingPhoto
+                                ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                : const Icon(
+                                  Icons.camera_alt_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                       ),
                     ),
-                    child:
-                        _uploadingPhoto
-                            ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                            : const Icon(
-                              Icons.camera_alt_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
                   ),
                 ),
               ),
@@ -307,15 +314,20 @@ class _HeaderIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withAlpha(90),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.s8),
-          child: Icon(icon, color: Colors.white, size: 20),
+    return TouchArea(
+      padding: const EdgeInsets.all(AppSpacing.s4),
+      child: TouchTarget(
+        child: Material(
+          color: Colors.black.withAlpha(90),
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.s8),
+              child: Icon(icon, color: Colors.white, size: 20),
+            ),
+          ),
         ),
       ),
     );

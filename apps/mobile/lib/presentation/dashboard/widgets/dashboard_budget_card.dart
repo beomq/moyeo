@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/public_expense_totals.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -87,143 +88,148 @@ class DashboardBudgetCard extends ConsumerWidget {
     final isUnpaid = totals?.deposits == BigInt.zero;
 
     return Container(
-      padding: AppSpacing.all20,
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: colors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: AppSpacing.s8,
-                  runSpacing: AppSpacing.s6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.account_balance_wallet_outlined,
-                      size: 18,
-                      color: colors.textPrimary,
-                    ),
-                    Text(
-                      '공금 예산 현황',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.bold,
+      child: TouchArea(
+        padding: AppSpacing.all20,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: AppSpacing.s8,
+                    runSpacing: AppSpacing.s6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 18,
+                        color: colors.textPrimary,
                       ),
-                    ),
-                    if (isOwner)
-                      GestureDetector(
-                        onTap:
-                            () => showTreasurerSelectDialog(
-                              context,
-                              workspace,
-                              ref,
-                            ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.primary.withAlpha(20),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '총무 설정',
-                            style: AppTextStyles.caption.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colors.primary,
+                      Text(
+                        '공금 예산 현황',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (isOwner)
+                        TouchTarget(
+                          child: GestureDetector(
+                            onTap:
+                                () => showTreasurerSelectDialog(
+                                  context,
+                                  workspace,
+                                  ref,
+                                ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.primary.withAlpha(20),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                '총무 설정',
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.primary,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              Gaps.w8,
-              if (totals != null)
-                Container(
-                  padding: AppSpacing.chip,
-                  decoration: BoxDecoration(
-                    color:
-                        isUnpaid
-                            ? (Theme.of(context).brightness == Brightness.dark
-                                ? const Color(0xFF7F1D1D)
-                                : const Color(0xFFFEE2E2))
-                            : (Theme.of(context).brightness == Brightness.dark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFEFF6FF)),
-                    borderRadius: BorderRadius.circular(6),
+                    ],
                   ),
-                  child: Text(
-                    isUnpaid ? '회비 미입금' : '$usagePercentage% 사용됨',
-                    style: AppTextStyles.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                ),
+                Gaps.w8,
+                if (totals != null)
+                  Container(
+                    padding: AppSpacing.chip,
+                    decoration: BoxDecoration(
                       color:
                           isUnpaid
                               ? (Theme.of(context).brightness == Brightness.dark
-                                  ? const Color(0xFFFCA5A5)
-                                  : const Color(0xFFEF4444))
-                              : colors.primary,
+                                  ? const Color(0xFF7F1D1D)
+                                  : const Color(0xFFFEE2E2))
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFEFF6FF)),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      isUnpaid ? '회비 미입금' : '$usagePercentage% 사용됨',
+                      style: AppTextStyles.caption.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isUnpaid
+                                ? (Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? const Color(0xFFFCA5A5)
+                                    : const Color(0xFFEF4444))
+                                : colors.primary,
+                      ),
                     ),
                   ),
+              ],
+            ),
+            Gaps.h16,
+            if (totals == null)
+              TextButton(
+                onPressed:
+                    () => _readBudget(ref, workspace.trip.id, refresh: true),
+                child: const Text('공금 합계 미확정 · 다시 조회'),
+              )
+            else ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: percent,
+                  minHeight: 8,
+                  backgroundColor: colors.catBackground,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    usagePercentage > 85
+                        ? (Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFFFCA5A5)
+                            : const Color(0xFFEF4444))
+                        : colors.primary,
+                  ),
                 ),
+              ),
+              Gaps.h14,
+              Text.rich(
+                TextSpan(
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: colors.textLight,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: '${totals.base(totals.spent)} ',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontSize: 20,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    TextSpan(
+                      text: '/ 걷은 공금: ${totals.base(totals.deposits)}',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.textLight,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-          ),
-          Gaps.h16,
-          if (totals == null)
-            TextButton(
-              onPressed:
-                  () => _readBudget(ref, workspace.trip.id, refresh: true),
-              child: const Text('공금 합계 미확정 · 다시 조회'),
-            )
-          else ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: percent,
-                minHeight: 8,
-                backgroundColor: colors.catBackground,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  usagePercentage > 85
-                      ? (Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFFFCA5A5)
-                          : const Color(0xFFEF4444))
-                      : colors.primary,
-                ),
-              ),
-            ),
-            Gaps.h14,
-            Text.rich(
-              TextSpan(
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: colors.textLight,
-                ),
-                children: [
-                  TextSpan(
-                    text: '${totals.base(totals.spent)} ',
-                    style: AppTextStyles.titleMedium.copyWith(
-                      fontSize: 20,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  TextSpan(
-                    text: '/ 걷은 공금: ${totals.base(totals.deposits)}',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: colors.textLight,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }

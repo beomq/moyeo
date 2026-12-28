@@ -123,25 +123,31 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(right: AppSpacing.s8),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s14),
-        decoration: BoxDecoration(
-          color:
-              isSelected
-                  ? AppColors.of(context).primary
-                  : AppColors.of(context).catBackground,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: AppTextStyles.caption.copyWith(
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.s8),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: AppSpacing.s6),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s14),
+          decoration: BoxDecoration(
             color:
-                isSelected ? Colors.white : AppColors.of(context).textSecondary,
+                isSelected
+                    ? AppColors.of(context).primary
+                    : AppColors.of(context).catBackground,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: AppTextStyles.caption.copyWith(
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              color:
+                  isSelected
+                      ? Colors.white
+                      : AppColors.of(context).textSecondary,
+            ),
           ),
         ),
       ),
@@ -288,7 +294,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.s16,
-                          vertical: AppSpacing.s8,
+                          vertical: AppSpacing.s2,
                         ),
                         children: [
                           _buildTabChip(

@@ -188,6 +188,8 @@ Future<void> openHome(
   double scale = 1,
   bool dark = false,
   bool settle = true,
+  Widget home = const TripWorkspaceScreen(tripId: profileTrip),
+  List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -223,6 +225,7 @@ Future<void> openHome(
         scheduleClockProvider.overrideWithValue(() => server.now),
         weatherNowProvider.overrideWithValue(server.now),
         weatherHttpClientProvider.overrideWithValue(server),
+        ...overrides,
       ],
       child: RepaintBoundary(
         key: const Key('home-capture'),
@@ -232,7 +235,7 @@ Future<void> openHome(
             platform: TargetPlatform.iOS,
           ),
           builder: (context, child) => applyAppTextScale(context, child!),
-          home: const TripWorkspaceScreen(tripId: profileTrip),
+          home: home,
         ),
       ),
     ),

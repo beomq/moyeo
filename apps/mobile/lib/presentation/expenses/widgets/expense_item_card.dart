@@ -8,6 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/navigation/app_router.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar_stack.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import '../../../../core/util/currency_util.dart';
 
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
@@ -221,7 +222,7 @@ class ExpenseItemCard extends StatelessWidget {
               color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
             ),
           ),
-          child: Padding(
+          child: TouchArea(
             padding: AppSpacing.all16,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,16 +384,18 @@ class ExpenseItemCard extends StatelessWidget {
                           (!connected ||
                               row != null && access?.canEdit(row) == true) &&
                           currencyLedger == null)
-                        IconButton(
-                          onPressed: () => _showSplitEditor(context),
-                          icon: Icon(
-                            Icons.edit_note,
-                            size: 20,
-                            color: AppColors.of(context).primary,
+                        TouchTarget(
+                          child: IconButton(
+                            onPressed: () => _showSplitEditor(context),
+                            icon: Icon(
+                              Icons.edit_note,
+                              size: 20,
+                              color: AppColors.of(context).primary,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            visualDensity: VisualDensity.compact,
                           ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          visualDensity: VisualDensity.compact,
                         ),
                     ],
                   ),

@@ -6,6 +6,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/schedule/widgets/confirm_wishlist_bottom_sheet.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
@@ -136,93 +137,101 @@ class DetailScheduleInfoCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    final query = Uri.encodeComponent(schedule.title);
-                    final url = Uri.parse(
-                      'https://www.youtube.com/results?search_query=$query',
-                    );
-                    if (await canLaunchUrl(url)) {
-                      await launchUrl(
-                        url,
-                        mode: LaunchMode.externalApplication,
+                child: TouchTarget(
+                  child: InkWell(
+                    onTap: () async {
+                      final query = Uri.encodeComponent(schedule.title);
+                      final url = Uri.parse(
+                        'https://www.youtube.com/results?search_query=$query',
                       );
-                    }
-                  },
-                  borderRadius: AppDecorations.borderMedium,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? colors.dangerLight : colors.dangerLight,
-                      border: Border.all(
+                      if (await canLaunchUrl(url)) {
+                        await launchUrl(
+                          url,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
+                    borderRadius: AppDecorations.borderMedium,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
                         color: isDark ? colors.dangerLight : colors.dangerLight,
+                        border: Border.all(
+                          color:
+                              isDark ? colors.dangerLight : colors.dangerLight,
+                        ),
+                        borderRadius: AppDecorations.borderMedium,
                       ),
-                      borderRadius: AppDecorations.borderMedium,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.play_circle_fill_rounded,
-                          color: AppColors.danger,
-                          size: 16,
-                        ),
-                        Gaps.w6,
-                        Text(
-                          '유튜브 검색',
-                          style: AppTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.bold,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.play_circle_fill_rounded,
                             color: AppColors.danger,
+                            size: 16,
                           ),
-                        ),
-                      ],
+                          Gaps.w6,
+                          Text(
+                            '유튜브 검색',
+                            style: AppTextStyles.caption.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
               Gaps.w10,
               Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    final query = Uri.encodeComponent(schedule.title);
-                    final url = Uri.parse(
-                      'https://search.naver.com/search.naver?query=$query',
-                    );
-                    if (await canLaunchUrl(url)) {
-                      await launchUrl(
-                        url,
-                        mode: LaunchMode.externalApplication,
+                child: TouchTarget(
+                  child: InkWell(
+                    onTap: () async {
+                      final query = Uri.encodeComponent(schedule.title);
+                      final url = Uri.parse(
+                        'https://search.naver.com/search.naver?query=$query',
                       );
-                    }
-                  },
-                  borderRadius: AppDecorations.borderMedium,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? colors.successLight : colors.successLight,
-                      border: Border.all(
+                      if (await canLaunchUrl(url)) {
+                        await launchUrl(
+                          url,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
+                    borderRadius: AppDecorations.borderMedium,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
                         color:
                             isDark ? colors.successLight : colors.successLight,
+                        border: Border.all(
+                          color:
+                              isDark
+                                  ? colors.successLight
+                                  : colors.successLight,
+                        ),
+                        borderRadius: AppDecorations.borderMedium,
                       ),
-                      borderRadius: AppDecorations.borderMedium,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.search_rounded,
-                          color: AppColors.success,
-                          size: 16,
-                        ),
-                        Gaps.w6,
-                        Text(
-                          '네이버 검색',
-                          style: AppTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.bold,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.search_rounded,
                             color: AppColors.success,
+                            size: 16,
                           ),
-                        ),
-                      ],
+                          Gaps.w6,
+                          Text(
+                            '네이버 검색',
+                            style: AppTextStyles.caption.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

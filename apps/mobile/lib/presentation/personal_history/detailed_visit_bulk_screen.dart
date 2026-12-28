@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_controller.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_state.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_state.dart';
@@ -252,21 +253,25 @@ class _DetailedJourneyCard extends StatelessWidget {
               ),
             ],
           ),
-          InkWell(
-            onTap: enabled ? onEditDestinations : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
-              child: Row(
-                children: [
-                  Icon(Icons.place_outlined, color: colors.primary),
-                  Gaps.w8,
-                  Expanded(child: Text(row.destinationLabel)),
-                  const Icon(Icons.chevron_right_rounded),
-                ],
+          TouchArea(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+            child: TouchTarget(
+              child: InkWell(
+                onTap: enabled ? onEditDestinations : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.place_outlined, color: colors.primary),
+                      Gaps.w8,
+                      Expanded(child: Text(row.destinationLabel)),
+                      const Icon(Icons.chevron_right_rounded),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-          Gaps.h12,
           PersonalVisitPrecisionSelector(
             value: row.precision,
             keyPrefix: 'detailed-precision-$index',
