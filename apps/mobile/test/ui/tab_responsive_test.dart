@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
@@ -22,6 +22,20 @@ import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
 import 'package:moyeo/core/constants.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+Widget _summary(double width, TripDashboardState state) {
+  final metrics = AdaptiveLayout.fromWidth(width);
+  return Center(
+    child: SizedBox(
+      width: metrics.paddedContentWidth,
+      child: DashboardSummaryCards(
+        state: state,
+        trip: _trip,
+        stacked: metrics.paddedContentWidth < 340,
+      ),
+    ),
+  );
+}
 
 void main() {
   test('navigation copy migration retains category and role terminology', () {
@@ -75,36 +89,30 @@ void main() {
   ) async {
     await tester.pumpResponsive(
       width: 320,
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: DashboardWeatherCard(
-              state: TripDashboardState(
-                weatherLoading: false,
-                cityName: '가고시마',
-                currentTemp: 31,
-                currentWeatherCode: 0,
-                tomorrowWeatherCode: 61,
-              ),
-              trip: _trip,
-            ),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: DashboardFxCalculatorCard(
-              state: TripDashboardState(
-                ratesLoading: false,
-                userBaseCurrency: 'KRW',
-                targetCurrency: 'JPY',
-                rates: {'KRW': 1, 'JPY': 0.11},
-              ),
-            ),
-          ),
-        ],
+      child: _summary(
+        320,
+        const TripDashboardState(
+          weatherLoading: false,
+          cityName: '가고시마',
+          currentTemp: 31,
+          currentWeatherCode: 0,
+          tomorrowWeatherCode: 61,
+          ratesLoading: false,
+          destinationCurrenciesLoading: false,
+          destinationCurrencies: ['JPY'],
+          sourceCurrency: 'JPY',
+          userBaseCurrency: 'KRW',
+          targetCurrency: 'JPY',
+          rates: {'KRW': 1, 'JPY': 0.11},
+        ),
       ),
     );
 
+    expect(
+      tester.getBottomLeft(find.byType(DashboardWeatherCard)).dy,
+      lessThan(tester.getTopLeft(find.byType(DashboardFxCalculatorCard)).dy),
+    );
+    expect(find.text('100엔 = 910원'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -119,24 +127,20 @@ void main() {
         currentWeatherCode: 0,
         tomorrowWeatherCode: 61,
         ratesLoading: false,
+        destinationCurrenciesLoading: false,
+        destinationCurrencies: ['JPY'],
+        sourceCurrency: 'JPY',
         userBaseCurrency: 'KRW',
         targetCurrency: 'JPY',
         rates: {'KRW': 1, 'JPY': 0.11},
       ),
       TripDashboardState(weatherLoading: true, ratesLoading: true),
     ]) {
-      await tester.pumpResponsive(
-        width: 673,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: DashboardWeatherCard(state: state, trip: _trip)),
-            Gaps.w12,
-            Expanded(child: DashboardFxCalculatorCard(state: state)),
-          ],
-        ),
-      );
-
+      await tester.pumpResponsive(width: 673, child: _summary(673, state));
+      final weather = tester.getRect(find.byType(DashboardWeatherCard));
+      final rate = tester.getRect(find.byType(DashboardFxCalculatorCard));
+      expect(weather.right, lessThan(rate.left));
+      expect(weather.height, rate.height);
       expect(tester.takeException(), isNull);
     }
   });
@@ -146,16 +150,18 @@ void main() {
   ) async {
     await tester.pumpResponsive(
       width: 390,
-      child: const DashboardSummaryCards(
-        state: TripDashboardState(
+      child: _summary(
+        390,
+        const TripDashboardState(
           weatherLoading: true,
           ratesLoading: false,
+          destinationCurrenciesLoading: false,
+          destinationCurrencies: ['JPY'],
+          sourceCurrency: 'JPY',
           userBaseCurrency: 'KRW',
           targetCurrency: 'JPY',
           rates: {'KRW': 1, 'JPY': 0.11},
         ),
-        trip: _trip,
-        stacked: false,
       ),
     );
 

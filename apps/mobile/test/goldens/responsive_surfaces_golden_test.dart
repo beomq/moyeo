@@ -10,9 +10,8 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/dashboard/screens/trip_dashboard_tab.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
-import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_card.dart';
-import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_filter_chips.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_item_card.dart';
@@ -155,38 +154,22 @@ class _TabGoldenSurface extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const SizedBox(
-              height: 220,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: DashboardWeatherCard(
-                      state: TripDashboardState(
-                        weatherLoading: false,
-                        cityName: '가고시마',
-                        currentTemp: 31,
-                        currentWeatherCode: 0,
-                        tomorrowWeatherCode: 61,
-                      ),
-                      trip: _trip,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: DashboardFxCalculatorCard(
-                      state: TripDashboardState(
-                        ratesLoading: false,
-                        destinationCurrenciesLoading: false,
-                        destinationCurrencies: ['JPY'],
-                        sourceCurrency: 'JPY',
-                        targetCurrency: 'JPY',
-                        userBaseCurrency: 'KRW',
-                        rates: {'KRW': 1, 'JPY': 0.11},
-                      ),
-                    ),
-                  ),
-                ],
+            DashboardSummaryCards(
+              trip: _trip,
+              stacked: AdaptiveLayout.fromWidth(width).paddedContentWidth < 340,
+              state: const TripDashboardState(
+                weatherLoading: false,
+                cityName: '가고시마',
+                currentTemp: 31,
+                currentWeatherCode: 0,
+                tomorrowWeatherCode: 61,
+                ratesLoading: false,
+                destinationCurrenciesLoading: false,
+                destinationCurrencies: ['JPY'],
+                sourceCurrency: 'JPY',
+                targetCurrency: 'JPY',
+                userBaseCurrency: 'KRW',
+                rates: {'KRW': 1, 'JPY': 0.11},
               ),
             ),
             const SizedBox(height: 16),
