@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/core/util/fx_quote.dart';
 import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
 import 'package:moyeo/presentation/common_widgets/currency_selection_bottom_sheet.dart';
@@ -15,11 +16,13 @@ class DashboardFxCalculatorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.ratesLoading || state.destinationCurrenciesLoading) {
-      return _buildSkeleton(context);
+      return const SizedBox(
+        height: 46,
+        child: Center(child: AppSkeleton(width: 116, height: 16)),
+      );
     }
 
     final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasDestinationError = state.destinationCurrenciesError != null;
     final hasDestinations = state.destinationCurrencies.isNotEmpty;
     final tripCurrency = _selectedTripCurrency(state);
@@ -36,142 +39,97 @@ class DashboardFxCalculatorCard extends StatelessWidget {
             ? '목적지를 추가해 주세요'
             : quote == null
             ? '환율 정보 없음'
-            : '${quote.unit} $tripCurrency = ${quote.value} $profileCurrency';
+            : '${_amount('${quote.unit}', tripCurrency)} = ${_amount(quote.value, profileCurrency)}';
     final subtitle =
         hasDestinationError
             ? '잠시 후 다시 시도해 주세요'
             : !hasDestinations
             ? '선택한 여행 도시가 없습니다'
-            : '$tripCurrency → $profileCurrency';
+            : quote != null
+            ? null
+            : tripCurrency == 'JPY' && profileCurrency == 'KRW'
+            ? '일본 엔을 원으로'
+            : [tripCurrency, profileCurrency]
+                .where((code) => code.isNotEmpty)
+                .map((code) {
+                  return CurrencyUtil.koreanNames[code] ?? code;
+                })
+                .join(' → ');
+    final style = AppTextStyles.bodySmall.copyWith(
+      fontWeight: FontWeight.w600,
+      color: colors.textPrimary,
+    );
+    final noteStyle = AppTextStyles.bodySmall.copyWith(
+      fontSize: 13,
+      color: colors.textSecondary,
+    );
 
-    return GestureDetector(
-      onTap: () => _showCalculatorBottomSheet(context),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 146),
-        padding: AppSpacing.all16,
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
+    return Semantics(
+      container: true,
+      button: true,
+      label: ['환율 계산기', displayText, if (subtitle != null) subtitle].join(', '),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _showCalculatorBottomSheet(context),
+        child: ExcludeSemantics(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s4,
+              vertical: AppSpacing.s6,
+            ),
+            child: Center(
+              heightFactor: 1,
+              child:
+                  subtitle == null
+                      ? Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.s4,
+                        children: [
+                          Icon(
+                            Icons.calculate_outlined,
+                            size: 18,
+                            color: colors.success,
+                          ),
+                          Text(
+                            displayText,
+                            textAlign: TextAlign.center,
+                            style: style,
+                          ),
+                        ],
+                      )
+                      : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('환율', style: noteStyle),
+                          Text(
+                            displayText,
+                            textAlign: TextAlign.center,
+                            style: style,
+                          ),
+                          Padding(
+                            padding: AppSpacing.h16,
+                            child: Text(
+                              subtitle,
+                              textAlign: TextAlign.center,
+                              style: noteStyle,
+                            ),
+                          ),
+                        ],
+                      ),
+            ),
           ),
-          boxShadow:
-              isDark
-                  ? const []
-                  : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color:
-                        isDark
-                            ? const Color(0xFF064E3B)
-                            : const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '환율',
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color:
-                          isDark
-                              ? const Color(0xFF34D399)
-                              : const Color(0xFF059669),
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.calculate_outlined,
-                  size: 20,
-                  color:
-                      isDark
-                          ? const Color(0xFF34D399)
-                          : const Color(0xFF059669),
-                ),
-              ],
-            ),
-            Gaps.h12,
-            Text(
-              displayText,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Gaps.h12,
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-                Gaps.w6,
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 10,
-                  color: colors.textSecondary,
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );
   }
 
-  Widget _buildSkeleton(BuildContext context) {
-    final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 146),
-      padding: AppSpacing.all16,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
-        ),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              AppSkeleton(width: 44, height: 22, borderRadius: 6),
-              AppSkeleton(width: 20, height: 20, borderRadius: 6),
-            ],
-          ),
-          Gaps.h16,
-          AppSkeleton(width: 120, height: 22, borderRadius: 6),
-          Gaps.h12,
-          AppSkeleton(width: 90, height: 12, borderRadius: 6),
-        ],
-      ),
-    );
+  String _amount(String value, String code) {
+    final parts = value.split('.');
+    parts.first = CurrencyUtil.groupIntegerDigits(parts.first);
+    final unit = CurrencyUtil.koreanNames[code] ?? ' $code';
+    return '${parts.join('.')}$unit';
   }
 
   void _showCalculatorBottomSheet(BuildContext context) {

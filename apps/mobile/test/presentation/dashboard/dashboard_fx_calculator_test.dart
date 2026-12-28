@@ -56,7 +56,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('100 JPY = 910 KRW'), findsOneWidget);
+      expect(find.text('100엔 = 910원'), findsOneWidget);
       await tester.tap(find.byType(DashboardFxCalculatorCard));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('fx-source-currency')));
@@ -298,11 +298,11 @@ void main() {
     );
 
     await tester.pumpWidget(app('KRW'));
-    expect(find.text('CNY → KRW'), findsOneWidget);
+    expect(find.text('1위안 = 200원'), findsOneWidget);
     await tester.pumpWidget(app('USD'));
     await tester.pump();
-    expect(find.text('CNY → USD'), findsOneWidget);
-    expect(find.text('CNY → KRW'), findsNothing);
+    expect(find.text('1위안 = 0.1400달러'), findsOneWidget);
+    expect(find.text('1위안 = 200원'), findsNothing);
   });
 
   testWidgets('empty destinations explain unavailability', (tester) async {

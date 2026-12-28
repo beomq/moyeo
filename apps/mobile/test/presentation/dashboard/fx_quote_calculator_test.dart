@@ -49,20 +49,20 @@ void main() {
     ) async {
       for (final (currency, rates, quote)
           in const <(String, Map<String, double>, String)>[
-            ('JPY', {'JPY': 100, 'KRW': 930.01}, '100 JPY = 931 KRW'),
-            ('JPY', {'JPY': 100, 'KRW': 1050.5}, '100 JPY = 1051 KRW'),
-            ('IDR', {'KRW': 1, 'IDR': 11.63}, '100 IDR = 9 KRW'),
-            ('VND', {'KRW': 1, 'VND': 18.2}, '100 VND = 6 KRW'),
-            ('KHR', {'KRW': 1, 'KHR': 2.9}, '100 KHR = 35 KRW'),
-            ('USD', {'USD': 1, 'KRW': 1300.01}, '1 USD = 1301 KRW'),
-            ('USD', {'USD': 1, 'KRW': 9.5}, '1 USD = 10 KRW'),
-            ('EUR', {'EUR': 1, 'KRW': 1500.2}, '1 EUR = 1501 KRW'),
-            ('CNY', {'KRW': 1, 'CNY': 0.0052}, '1 CNY = 193 KRW'),
-            ('THB', {'KRW': 1, 'THB': 0.026}, '1 THB = 39 KRW'),
-            ('KRW', {'KRW': 1}, '1 KRW = 1 KRW'),
+            ('JPY', {'JPY': 100, 'KRW': 930.01}, '100엔 = 931원'),
+            ('JPY', {'JPY': 100, 'KRW': 1050.5}, '100엔 = 1,051원'),
+            ('IDR', {'KRW': 1, 'IDR': 11.63}, '100 IDR = 9원'),
+            ('VND', {'KRW': 1, 'VND': 18.2}, '100 VND = 6원'),
+            ('KHR', {'KRW': 1, 'KHR': 2.9}, '100 KHR = 35원'),
+            ('USD', {'USD': 1, 'KRW': 1300.01}, '1달러 = 1,301원'),
+            ('USD', {'USD': 1, 'KRW': 9.5}, '1달러 = 10원'),
+            ('EUR', {'EUR': 1, 'KRW': 1500.2}, '1유로 = 1,501원'),
+            ('CNY', {'KRW': 1, 'CNY': 0.0052}, '1위안 = 193원'),
+            ('THB', {'KRW': 1, 'THB': 0.026}, '1 THB = 39원'),
+            ('KRW', {'KRW': 1}, '1원 = 1원'),
           ]) {
         await _pumpCard(tester, _state(rates, trip: [currency]));
-        expect(_card(tester), ['환율', quote, '$currency → KRW']);
+        expect(_card(tester), [quote]);
       }
     });
 
@@ -71,17 +71,17 @@ void main() {
     ) async {
       for (final (currency, rates, quote)
           in const <(String, Map<String, double>, String)>[
-            ('JPY', {'JPY': 1, 'KRW': 10}, '100 JPY = 1000 KRW'),
-            ('JPY', {'JPY': 100, 'KRW': 930}, '100 JPY = 930 KRW'),
-            ('JPY', {'JPY': 100, 'KRW': 930.0000001}, '100 JPY = 931 KRW'),
-            ('JPY', {'JPY': 100, 'KRW': 929.9999999}, '100 JPY = 930 KRW'),
-            ('JPY', {'KRW': 1, 'JPY': 100 / 930.01}, '100 JPY = 931 KRW'),
-            ('USD', {'USD': 1, 'KRW': 1300}, '1 USD = 1300 KRW'),
-            ('USD', {'KRW': 1, 'USD': 0.0008}, '1 USD = 1250 KRW'),
-            ('CNY', {'KRW': 1, 'CNY': 0.005}, '1 CNY = 200 KRW'),
+            ('JPY', {'JPY': 1, 'KRW': 10}, '100엔 = 1,000원'),
+            ('JPY', {'JPY': 100, 'KRW': 930}, '100엔 = 930원'),
+            ('JPY', {'JPY': 100, 'KRW': 930.0000001}, '100엔 = 931원'),
+            ('JPY', {'JPY': 100, 'KRW': 929.9999999}, '100엔 = 930원'),
+            ('JPY', {'KRW': 1, 'JPY': 100 / 930.01}, '100엔 = 931원'),
+            ('USD', {'USD': 1, 'KRW': 1300}, '1달러 = 1,300원'),
+            ('USD', {'KRW': 1, 'USD': 0.0008}, '1달러 = 1,250원'),
+            ('CNY', {'KRW': 1, 'CNY': 0.005}, '1위안 = 200원'),
           ]) {
         await _pumpCard(tester, _state(rates, trip: [currency]));
-        expect(_card(tester), ['환율', quote, '$currency → KRW']);
+        expect(_card(tester), [quote]);
       }
     });
 
@@ -90,16 +90,16 @@ void main() {
     ) async {
       for (final (currency, profile, rates, quote)
           in const <(String, String, Map<String, double>, String)>[
-            ('JPY', 'USD', {'USD': 1, 'JPY': 150}, '100 JPY = 0.6667 USD'),
-            ('VND', 'USD', {'USD': 1, 'VND': 25000}, '100 VND = 0.004000 USD'),
-            ('EUR', 'USD', {'USD': 1, 'EUR': 0.8}, '1 EUR = 1.2500 USD'),
-            ('KRW', 'JPY', {'JPY': 1, 'KRW': 9.3001}, '1 KRW = 0.1075 JPY'),
+            ('JPY', 'USD', {'USD': 1, 'JPY': 150}, '100엔 = 0.6667달러'),
+            ('VND', 'USD', {'USD': 1, 'VND': 25000}, '100 VND = 0.004000달러'),
+            ('EUR', 'USD', {'USD': 1, 'EUR': 0.8}, '1유로 = 1.2500달러'),
+            ('KRW', 'JPY', {'JPY': 1, 'KRW': 9.3001}, '1원 = 0.1075엔'),
           ]) {
         await _pumpCard(
           tester,
           _state(rates, trip: [currency], profile: profile),
         );
-        expect(_card(tester), ['환율', quote, '$currency → $profile']);
+        expect(_card(tester), [quote]);
       }
     });
 
@@ -117,7 +117,7 @@ void main() {
         {'JPY': 100, 'KRW': double.infinity},
       ]) {
         await _pumpCard(tester, _state(rates));
-        expect(_card(tester), ['환율', _unavailable, 'JPY → KRW']);
+        expect(_card(tester), ['환율', _unavailable, '일본 엔을 원으로']);
         await _open(tester);
         expect(
           _sheet(tester).where((text) => text == _unavailable),
@@ -260,7 +260,11 @@ void main() {
           tester,
           _state({'JPY': 1, target: 1e308}, profile: target),
         );
-        expect(_card(tester), ['환율', _unavailable, 'JPY → $target']);
+        expect(_card(tester), [
+          '환율',
+          _unavailable,
+          target == 'KRW' ? '일본 엔을 원으로' : '엔 → 달러',
+        ]);
         await _open(tester);
         expect(_sheet(tester).where((t) => t == _unavailable), hasLength(2));
       });

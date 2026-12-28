@@ -17,6 +17,16 @@ class CurrencyUtil {
     'GBP': '£',
   };
 
+  static const Map<String, String> koreanNames = {
+    'KRW': '원',
+    'JPY': '엔',
+    'USD': '달러',
+    'EUR': '유로',
+    'CNY': '위안',
+    'TWD': '대만 달러',
+    'GBP': '파운드',
+  };
+
   static String symbol(String currency) => _symbols[currency] ?? currency;
 
   /// 1 target 을 base 로 환산한 값. 환율 정보가 없으면 null.
@@ -142,6 +152,9 @@ class CurrencyUtil {
     return result.toString();
   }
 
+  static String groupIntegerDigits(String digits) =>
+      digits.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+
   /// Ceiling is a KRW display rule, not a change to stored minor units.
   static String formatAmount(double amount, String currency) {
     if (!amount.isFinite) return '$currency 환산 정보 없음';
@@ -160,9 +173,7 @@ class CurrencyUtil {
             : FxQuote.cents(amount.toString())!;
     final digits = rounded.abs().toString().padLeft(noDecimal ? 1 : 3, '0');
     final point = digits.length - (noDecimal ? 0 : 2);
-    final intPart = digits
-        .substring(0, point)
-        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    final intPart = groupIntegerDigits(digits.substring(0, point));
     final body = noDecimal ? intPart : '$intPart.${digits.substring(point)}';
     final sign = rounded.isNegative ? '-' : '';
     return '$sign${symbol(currency)}$body';

@@ -209,26 +209,79 @@ class DashboardSummaryCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (stacked) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DashboardWeatherCard(state: state, trip: trip),
-          Gaps.h12,
-          DashboardFxCalculatorCard(state: state),
-        ],
-      );
-    }
+    final colors = AppColors.of(context);
+    final weather = DashboardWeatherCard(state: state, trip: trip);
+    final fx = DashboardFxCalculatorCard(state: state);
+    final reason = state.weatherLoading ? null : state.weatherUnavailableReason;
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: DashboardWeatherCard(state: state, trip: trip)),
-          Gaps.w12,
-          Expanded(child: DashboardFxCalculatorCard(state: state)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border.all(color: colors.border),
+            borderRadius: AppDecorations.borderLarge,
+          ),
+          child:
+              stacked
+                  ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      weather,
+                      Divider(height: 1, thickness: 1, color: colors.border),
+                      fx,
+                    ],
+                  )
+                  : IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: weather),
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: colors.border,
+                        ),
+                        Expanded(child: fx),
+                      ],
+                    ),
+                  ),
+        ),
+        if (reason != null) ...[
+          Gaps.h6,
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12,
+              vertical: AppSpacing.s8,
+            ),
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: 0.06),
+              borderRadius: AppDecorations.borderMedium,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  reason,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                Gaps.h2,
+                Text(
+                  '도시와 체류 기간을 확인해 주세요.',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    fontSize: 13,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
