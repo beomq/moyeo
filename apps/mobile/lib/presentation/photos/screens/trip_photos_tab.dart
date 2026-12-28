@@ -10,6 +10,7 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
+import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import '../../../../core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/photos/viewmodels/photo_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -382,10 +383,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                       child: Stack(
                                         fit: StackFit.expand,
                                         children: [
-                                          Image.file(
-                                            _uploadingLocalFile!,
-                                            fit: BoxFit.cover,
-                                          ),
+                                          PickedPhoto(_uploadingLocalFile!),
                                           Container(
                                             color: Colors.black.withValues(
                                               alpha: 0.35,

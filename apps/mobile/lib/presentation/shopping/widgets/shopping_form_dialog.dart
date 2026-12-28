@@ -10,6 +10,7 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
+import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
@@ -152,11 +153,10 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
     if (_selectedImage != null) {
       return ClipRRect(
         borderRadius: AppDecorations.borderLarge,
-        child: Image.file(
-          _selectedImage!,
+        child: SizedBox(
           height: 160,
           width: double.infinity,
-          fit: BoxFit.cover,
+          child: PickedPhoto(_selectedImage!),
         ),
       );
     }
