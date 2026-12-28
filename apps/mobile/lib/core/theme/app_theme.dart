@@ -7,6 +7,9 @@ export 'package:moyeo/core/theme/theme_mode_provider.dart'
 // ThemeExtension 정의
 class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   final Color primary;
+
+  /// 흰 글자를 얹는 채움 버튼의 활성 바탕. 글자·아이콘·선택 표시는 [primary]를 쓴다.
+  final Color buttonBackground;
   final Color secondary;
   final Color background;
   final Color surface;
@@ -34,6 +37,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
 
   const AppColorsExtension({
     required this.primary,
+    required this.buttonBackground,
     required this.secondary,
     required this.background,
     required this.surface,
@@ -61,6 +65,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   @override
   AppColorsExtension copyWith({
     Color? primary,
+    Color? buttonBackground,
     Color? secondary,
     Color? background,
     Color? surface,
@@ -86,6 +91,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   }) {
     return AppColorsExtension(
       primary: primary ?? this.primary,
+      buttonBackground: buttonBackground ?? this.buttonBackground,
       secondary: secondary ?? this.secondary,
       background: background ?? this.background,
       surface: surface ?? this.surface,
@@ -116,6 +122,8 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     if (other is! AppColorsExtension) return this;
     return AppColorsExtension(
       primary: Color.lerp(primary, other.primary, t)!,
+      buttonBackground:
+          Color.lerp(buttonBackground, other.buttonBackground, t)!,
       secondary: Color.lerp(secondary, other.secondary, t)!,
       background: Color.lerp(background, other.background, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
@@ -278,6 +286,7 @@ class AppTextStyles {
 
 const _lightColors = AppColorsExtension(
   primary: Color(0xFF4F46E5),
+  buttonBackground: Color(0xFF4F46E5),
   secondary: Color(0xFF10B981),
   background: Color(0xFFF9FAFB),
   surface: Colors.white,
@@ -304,6 +313,7 @@ const _lightColors = AppColorsExtension(
 
 const _darkColors = AppColorsExtension(
   primary: Color(0xFF6B66CC),
+  buttonBackground: Color(0xFF6051D5),
   secondary: Color(0xFF10B981),
   background: Color(0xFF0D0D0F),
   surface: Color(0xFF161619),
@@ -380,11 +390,13 @@ class AppDecorations {
 // 라이트 테마 정의
 final lightTheme = AppComponentThemes.apply(
   dark: false,
+  buttonBackground: _lightColors.buttonBackground,
   _baseTheme(brightness: Brightness.light, colors: _lightColors),
 );
 
 // 다크 테마 정의 (HTML 시안 반영)
 final darkTheme = AppComponentThemes.apply(
   dark: true,
+  buttonBackground: _darkColors.buttonBackground,
   _baseTheme(brightness: Brightness.dark, colors: _darkColors),
 );

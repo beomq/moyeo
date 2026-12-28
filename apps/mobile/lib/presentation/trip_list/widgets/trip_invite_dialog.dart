@@ -131,7 +131,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.primary,
+                      backgroundColor: colors.buttonBackground,
                       foregroundColor: Colors.white,
                       padding: AppSpacing.v14,
                       shape: RoundedRectangleBorder(

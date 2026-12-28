@@ -229,7 +229,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
                       icon: const Icon(Icons.refresh),
                       label: const Text('다시 시도'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: AppColors.of(context).buttonBackground,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.s24,

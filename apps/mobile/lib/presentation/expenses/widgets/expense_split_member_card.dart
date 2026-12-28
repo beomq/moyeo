@@ -183,7 +183,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                     backgroundColor:
                         settled
                             ? AppColors.of(context).successLight
-                            : AppColors.of(context).primary,
+                            : AppColors.of(context).buttonBackground,
                     foregroundColor:
                         settled ? AppColors.of(context).success : Colors.white,
                     shape: RoundedRectangleBorder(

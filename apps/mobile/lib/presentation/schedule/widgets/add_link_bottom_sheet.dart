@@ -156,7 +156,7 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
           FilledButton(
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 50),
-              backgroundColor: AppColors.primary,
+              backgroundColor: colors.buttonBackground,
               shape: RoundedRectangleBorder(
                 borderRadius: AppDecorations.borderMedium,
               ),

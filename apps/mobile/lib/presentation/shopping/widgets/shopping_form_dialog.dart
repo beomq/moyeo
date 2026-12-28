@@ -454,7 +454,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                       Text(message, style: TextStyle(color: colors.danger)),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: colors.primary,
+                        backgroundColor: colors.buttonBackground,
                         foregroundColor: Colors.white,
                         padding: AppSpacing.v14,
                         shape: RoundedRectangleBorder(

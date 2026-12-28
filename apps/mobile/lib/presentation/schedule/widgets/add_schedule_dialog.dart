@@ -555,7 +555,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 50),
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: colors.buttonBackground,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,
                         ),

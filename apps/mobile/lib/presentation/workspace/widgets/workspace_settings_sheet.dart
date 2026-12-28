@@ -640,7 +640,7 @@ void showWorkspaceSettingsDialog(
                               );
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.primary,
+                              backgroundColor: colors.buttonBackground,
                               foregroundColor: Colors.white,
                               padding: AppSpacing.v14,
 

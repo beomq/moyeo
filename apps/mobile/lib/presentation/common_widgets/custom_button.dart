@@ -127,7 +127,7 @@ class CustomButton extends StatelessWidget {
 
     switch (type) {
       case ButtonType.primary:
-        backgroundColor = colors.primary;
+        backgroundColor = colors.buttonBackground;
         foregroundColor = Colors.white;
         if (icon != null) iconWidget = Icon(icon, size: 20);
         break;

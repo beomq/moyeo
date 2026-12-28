@@ -531,7 +531,7 @@ class _WishlistPlacesContentState extends ConsumerState<WishlistPlacesContent> {
                       Gaps.h24,
                       FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: colors.buttonBackground,
                           foregroundColor: Colors.white,
                           minimumSize: const Size(0, 54),
                           shape: RoundedRectangleBorder(

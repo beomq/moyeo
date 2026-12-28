@@ -65,7 +65,7 @@ class ShoppingItemCard extends StatelessWidget {
           vertical: AppSpacing.s6,
         ),
         decoration: BoxDecoration(
-          color: isPurchased ? colors.catBackground : colors.primary,
+          color: isPurchased ? colors.catBackground : colors.buttonBackground,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
