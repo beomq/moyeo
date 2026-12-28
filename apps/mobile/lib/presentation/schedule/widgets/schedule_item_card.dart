@@ -191,6 +191,9 @@ class ScheduleTimelineItemCard extends StatelessWidget {
     final travelText = _formatTravelText(memo.travelDistanceKm(p1, p2));
     final isNarrow = MediaQuery.sizeOf(context).width < 360;
     final thumbnailExtent = isNarrow ? 64.0 : 80.0;
+    final titleSize = AppTextStyles.bodyMedium.fontSize!;
+    final enlargedTitle =
+        MediaQuery.textScalerOf(context).scale(titleSize) > titleSize;
 
     return RepaintBoundary(
       child: Column(
@@ -336,7 +339,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         item.title,
-                                        maxLines: 2,
+                                        maxLines: enlargedTitle ? 3 : 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: AppTextStyles.bodyMedium
                                             .copyWith(
