@@ -17,6 +17,16 @@ class CurrencyUtil {
     'GBP': '£',
   };
 
+  static const Map<String, String> koreanNames = {
+    'KRW': '원',
+    'JPY': '엔',
+    'USD': '달러',
+    'EUR': '유로',
+    'CNY': '위안',
+    'TWD': '대만 달러',
+    'GBP': '파운드',
+  };
+
   static String symbol(String currency) => _symbols[currency] ?? currency;
 
   /// 1 target 을 base 로 환산한 값. 환율 정보가 없으면 null.

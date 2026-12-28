@@ -208,7 +208,7 @@ void main() {
         ),
       );
 
-      expect(find.text('취리히 외 1곳'), findsOneWidget);
+      expect(find.text('취리히 외 1곳 19° 구름 조금'), findsOneWidget);
       expect(find.byKey(const ValueKey('weather-stop-selector')), findsNothing);
       await tester.tap(find.byType(DashboardWeatherCard));
       await tester.pumpAndSettle();

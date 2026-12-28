@@ -9,10 +9,12 @@ class DashboardWeatherDetailSheet extends StatelessWidget {
     super.key,
     required this.stops,
     required this.forecasts,
+    this.summary,
   });
 
   final List<WeatherStopOption> stops;
   final Map<String, StopWeatherForecast> forecasts;
+  final ({String? stopId, String headline, String advice})? summary;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +69,7 @@ class DashboardWeatherDetailSheet extends StatelessWidget {
                   return _StopForecastPeriod(
                     stop: stop,
                     forecast: forecasts[stop.id],
+                    summary: summary?.stopId == stop.id ? summary : null,
                   );
                 },
               ),
@@ -79,10 +82,15 @@ class DashboardWeatherDetailSheet extends StatelessWidget {
 }
 
 class _StopForecastPeriod extends StatelessWidget {
-  const _StopForecastPeriod({required this.stop, required this.forecast});
+  const _StopForecastPeriod({
+    required this.stop,
+    required this.forecast,
+    required this.summary,
+  });
 
   final WeatherStopOption stop;
   final StopWeatherForecast? forecast;
+  final ({String? stopId, String headline, String advice})? summary;
 
   @override
   Widget build(BuildContext context) {
@@ -111,8 +119,6 @@ class _StopForecastPeriod extends StatelessWidget {
               Expanded(
                 child: Text(
                   stop.cityName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -129,6 +135,39 @@ class _StopForecastPeriod extends StatelessWidget {
             ),
           ),
           Gaps.h10,
+          if (summary case final info?) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s12,
+                vertical: AppSpacing.s8,
+              ),
+              decoration: BoxDecoration(
+                color: colors.primary.withValues(alpha: 0.10),
+                borderRadius: AppDecorations.borderSmall,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    info.headline,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  Gaps.h4,
+                  Text(
+                    info.advice,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Gaps.h8,
+          ],
           if (unavailableReason != null)
             Text(
               unavailableReason,
@@ -143,8 +182,17 @@ class _StopForecastPeriod extends StatelessWidget {
                 color: colors.textSecondary,
               ),
             )
-          else
+          else ...[
+            Text(
+              '최고 / 최저',
+              textAlign: TextAlign.end,
+              style: AppTextStyles.bodySmall.copyWith(
+                fontSize: 13,
+                color: colors.textSecondary,
+              ),
+            ),
             for (final day in weather) _ForecastDay(day: day),
+          ],
         ],
       ),
     );
