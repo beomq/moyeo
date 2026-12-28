@@ -8,7 +8,6 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
-import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
@@ -196,7 +195,6 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
     final avatarUrl = widget.profile.avatarUrl;
-    const radius = 50.0;
     final displayName =
         widget.profile.name ?? widget.profile.email.split('@').first;
 
@@ -221,18 +219,14 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
               children: [
                 _selectedImage != null
                     ? CircleAvatar(
-                      radius: radius,
+                      radius: 50,
                       backgroundColor: colors.background,
-                      backgroundImage: CoverFileImage(
-                        _selectedImage!,
-                        const Size.square(radius * 2),
-                        MediaQuery.devicePixelRatioOf(context),
-                      ),
+                      backgroundImage: FileImage(_selectedImage!),
                     )
                     : AppAvatar(
                       avatarUrl: avatarUrl,
                       name: displayName,
-                      radius: radius,
+                      radius: 50,
                       backgroundColor: colors.background,
                       textStyle: AppTextStyles.titleLarge,
                     ),

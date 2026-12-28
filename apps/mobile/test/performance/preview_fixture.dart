@@ -15,7 +15,6 @@ import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
-import 'package:moyeo/presentation/profile/widgets/profile_info_card.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_form_dialog.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -106,7 +105,7 @@ class _Picker extends ImagePickerService {
   }) async => File(path);
 }
 
-enum Preview { cover, shopping, avatar, grid }
+enum Preview { cover, shopping, grid }
 
 Future<void> openPreview(
   WidgetTester tester,
@@ -140,15 +139,6 @@ Future<void> openPreview(
       tripBaseCurrency: 'KRW',
       categories: const ['기타'],
       onSave: (_, _, _, _, _, _) {},
-    ),
-    Preview.avatar => const ProfileInfoCard(
-      profile: UserProfile(
-        id: 'me',
-        email: 'trip@example.invalid',
-        name: '여행자',
-        createdAt: '2026-11-01',
-      ),
-      activeTripBadge: '여행 중',
     ),
     Preview.grid => const TripPhotosTab(workspace: _trip),
   };
@@ -193,15 +183,10 @@ Future<void> openPreview(
     await tester.tap(find.byIcon(Icons.add_a_photo));
     await tester.pumpAndSettle();
   }
-  if (preview == Preview.avatar) {
-    await tester.tap(find.byIcon(Icons.camera_alt));
-    await tester.pumpAndSettle();
-  }
   await tester.tap(
     find.text(switch (preview) {
       Preview.cover => '파일 선택',
       Preview.shopping => '갤러리',
-      Preview.avatar => '앨범에서 선택',
       Preview.grid => '앨범에서 선택하기',
     }),
   );
@@ -210,12 +195,7 @@ Future<void> openPreview(
 }
 
 Future<Size> decodedSize(WidgetTester tester, Preview preview) async {
-  final provider =
-      preview == Preview.avatar
-          ? tester
-              .widget<CircleAvatar>(find.byType(CircleAvatar))
-              .backgroundImage!
-          : tester.widget<Image>(find.byType(Image)).image;
+  final provider = tester.widget<Image>(find.byType(Image)).image;
   final stream = provider.resolve(ImageConfiguration.empty);
   Size? decoded;
   final listener = ImageStreamListener((info, _) {

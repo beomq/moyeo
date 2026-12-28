@@ -29,10 +29,7 @@ void main() {
           await openPreview(tester, preview, file);
           final decoded = await decodedSize(tester, preview);
           final box =
-              tester.getSize(
-                find.byType(preview == Preview.avatar ? CircleAvatar : Image),
-              ) *
-              tester.view.devicePixelRatio;
+              tester.getSize(find.byType(Image)) * tester.view.devicePixelRatio;
           final source =
               rotate
                   ? Size(height.toDouble(), width.toDouble())
