@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
+import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -459,9 +460,8 @@ void showWorkspaceSettingsDialog(
                               color: colors.catBackground,
                               child:
                                   pickedImageFile != null
-                                      ? Image.file(
+                                      ? PickedPhoto(
                                         pickedImageFile!,
-                                        fit: BoxFit.cover,
                                         errorBuilder:
                                             (_, __, ___) => Container(
                                               decoration: BoxDecoration(

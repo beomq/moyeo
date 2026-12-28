@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/util/place_photo_reference.dart';
 import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:moyeo/data/providers/place_photo_provider.dart';
+import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 
 /// 공통 네트워크 이미지 위젯.
 ///
@@ -61,7 +62,7 @@ class AppNetworkImage extends ConsumerWidget {
   }) {
     final view = PlatformDispatcher.instance.views.firstOrNull;
     final dpr = view?.devicePixelRatio ?? 1.0;
-    final cacheSize = (radius * 2 * dpr).ceil();
+    final cacheSize = imagePixels(radius * 2, dpr);
     return providerFor(imageUrl, maxWidth: cacheSize, maxHeight: cacheSize);
   }
 
@@ -121,11 +122,11 @@ class AppNetworkImage extends ConsumerWidget {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       cacheWidth =
           width != null && width! < double.infinity
-              ? (width! * dpr).ceil()
+              ? imagePixels(width!, dpr)
               : null;
       cacheHeight =
           height != null && height! < double.infinity
-              ? (height! * dpr).ceil()
+              ? imagePixels(height!, dpr)
               : null;
     }
 
