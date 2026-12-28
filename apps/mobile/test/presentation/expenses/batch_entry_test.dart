@@ -100,9 +100,9 @@ void main() {
         const entry = '묶음 정산 · 수령 내역';
         await tap(tester, entry);
         await capture(tester, role);
-        expect(find.text('전체 경비와 멤버를 확인해야 합니다.'), findsNothing);
-        expect(find.text('정산 내역 다시 조회'), findsNothing);
-        expect(find.text('내 수령 확인'), owner ? findsNothing : findsOneWidget);
+        expect(find.text('경비와 동행인 정보를 모두 불러와야 해요.'), findsNothing);
+        expect(find.text('정산 내역 다시 불러오기'), findsNothing);
+        expect(find.text('돈을 받았어요'), owner ? findsNothing : findsOneWidget);
         expect(find.text('묶음 정산 시작'), owner ? findsOneWidget : findsNothing);
         expect(find.text('묶음 취소 요청'), findsNothing);
         expect(h.access.read, same(read));
@@ -111,9 +111,9 @@ void main() {
         if (!owner) {
           await tap(tester, '닫기');
           await tap(tester, entry);
-          expect(find.text('내 수령 확인'), findsOneWidget);
+          expect(find.text('돈을 받았어요'), findsOneWidget);
           expect(h.calls.skip(before), isEmpty);
-          await tap(tester, '내 수령 확인');
+          await tap(tester, '돈을 받았어요');
           expect(find.text('확인하고 기록'), findsOneWidget);
         }
         h.box.read(h.session.notifier).state = WorkspaceViewerIdentity(
