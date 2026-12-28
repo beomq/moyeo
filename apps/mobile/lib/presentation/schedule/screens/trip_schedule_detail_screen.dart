@@ -603,6 +603,7 @@ class _TripScheduleDetailScreenState
             Gaps.h10,
             ListView.builder(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: votes.length,
               itemBuilder: (context, idx) {
@@ -801,6 +802,7 @@ class _TripScheduleDetailScreenState
           else
             ListView.separated(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: meta.links.length,
               separatorBuilder:
@@ -954,6 +956,7 @@ class _TripScheduleDetailScreenState
           else ...[
             ListView.builder(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: associatedExpenses.length,
               itemBuilder: (context, idx) {

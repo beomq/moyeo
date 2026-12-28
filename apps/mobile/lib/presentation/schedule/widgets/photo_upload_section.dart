@@ -202,9 +202,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
             ),
             if (photos.isNotEmpty)
               SliverPadding(
-                padding: AppSpacing.all20.copyWith(
-                  top: MediaQuery.paddingOf(context).top,
-                ),
+                padding: AppSpacing.all20.copyWith(top: 0),
                 sliver: SchedulePhotoGrid(photos: photos),
               ),
           ],

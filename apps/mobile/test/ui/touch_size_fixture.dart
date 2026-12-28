@@ -27,6 +27,10 @@ class TouchServer extends HomeServer {
   final writes = <String>[];
   Completer<void>? holdWrite;
   List<Map<String, Object?>> photos = const [];
+  List<Map<String, Object?>> votes = const [];
+
+  /// 하나뿐인 경비를 붙일 일정.
+  String? expenseSchedule;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -58,6 +62,18 @@ class TouchServer extends HomeServer {
             .take(int.parse(page['limit'] ?? '1000'))
             .toList(),
       );
+    }
+    if (name == 'schedule_votes' && request.method == 'GET') {
+      calls.update(name, (count) => count + 1, ifAbsent: () => 1);
+      return _reply(request, votes);
+    }
+    if (name == 'trip_expense_page' && expenseSchedule != null) {
+      final answer = await super.send(request);
+      final page = jsonDecode(await answer.stream.bytesToString()) as Map;
+      for (final row in page['rows'] as List) {
+        (row as Map)['schedule_id'] = expenseSchedule;
+      }
+      return _reply(request, page);
     }
     if (name == 'currency_catalog') {
       return _reply(request, [
