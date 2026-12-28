@@ -1,6 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:moyeo/data/providers/settlement_provider.dart';
+import '../../core/util/settlement_projection_test.dart' as projection;
 import '../../core/util/settlement_wire_test.dart' show id, stamp, Json;
 import 'expense_mutation_fixture.dart';
 
@@ -196,5 +200,129 @@ class BatchFixture extends ExpenseFixture {
       throw http.ClientException('lost');
     }
     return json(malformed ?? result);
+  }
+}
+
+/// Each bill is (person who owes, person who paid, amount in minor units).
+class PreviewFixture extends BatchFixture {
+  PreviewFixture(
+    List<(String, String, int)> bills, {
+    super.user,
+    this.currency = 'KRW',
+    this.names = const {},
+  }) : rows = [
+         for (final (i, (from, to, amount)) in bills.indexed)
+           {
+             ...projection.row(
+               {from: amount},
+               payer: to,
+               id: id(100 + i),
+               currency: currency,
+             ),
+             'trip_id': journey,
+             'created_by': writer,
+             'title': '식사 ${i + 1}',
+           },
+       ];
+
+  final String currency;
+  final Map<String, String> names;
+  final List<Json> rows;
+  late final book = projection.project(rows, currency);
+  late final members = {writer, ...book.balances.keys};
+
+  Future<void> openLargePage(WidgetTester tester) async {
+    // PostgREST decodes large pages on another isolate.
+    await tester.runAsync(open);
+    final provider = settlementProvider(journey);
+    for (var i = 0; i < 1000 && box.read(provider).isLoading; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+    expect(box.read(provider).requireValue.rows, hasLength(rows.length));
+  }
+
+  @override
+  Future<http.Response> reply(http.Request req) async {
+    final op = req.url.pathSegments.last;
+    http.Response json(Object data) => http.Response.bytes(
+      utf8.encode(jsonEncode(data)),
+      200,
+      request: req,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+    switch (op) {
+      case 'trips':
+        return json({
+          ...jsonDecode((await super.reply(req)).body) as Json,
+          'base_currency': currency,
+        });
+      case 'trip_members':
+        return json([
+          for (final member in members)
+            {
+              'user_id': member,
+              'role': member == writer ? writerRole : 'viewer',
+              'status': 'accepted',
+            },
+        ]);
+      case 'list_trip_member_displays':
+        return json([
+          for (final (i, member) in members.indexed)
+            {'id': member, 'name': names[member] ?? '동행 ${i + 1}'},
+        ]);
+      case 'trip_expense_page':
+        return json({...pair, 'rows': rows, 'next': null});
+      case 'trip_settlement_snapshot':
+      case 'preview_trip_settlement':
+        final pending = {
+          'expense_count': rows.length,
+          'expense_ids': [for (final row in rows) row['id']],
+          'share_count': rows.length,
+          'outstanding_minor': '${book.sharedTotalMinor}',
+          'balances': [
+            for (final b in book.balances.values)
+              {
+                'user_id': b.userId,
+                'paid_minor': '${b.paidMinor}',
+                'owed_minor': '${b.owedMinor}',
+                'net_minor': '${b.netMinor}',
+              },
+          ],
+        };
+        final unit = {'base_currency': currency, 'exponent': book.exponent};
+        if (op == 'trip_settlement_snapshot') {
+          return json({
+            ...jsonDecode((await super.reply(req)).body) as Json,
+            ...unit,
+            'public_count': rows.length,
+            'visible_count': rows.length,
+            'ledger_count': rows.length,
+            'confirmed_total_minor': '${book.sharedTotalMinor}',
+            'shared_total_minor': '${book.sharedTotalMinor}',
+            'balances': pending['balances'],
+            'pending': pending,
+          });
+        }
+        previews++;
+        return json({
+          ...unit,
+          ...pending,
+          'trip_id': journey,
+          'revision': '$revision',
+          'can_open': viewer == writer && writerRole == 'owner',
+          'zero_net': book.transfers!.isEmpty,
+          'transfers': [
+            for (final t in book.transfers!)
+              {
+                'from_user_id': t.fromUserId,
+                'to_user_id': t.toUserId,
+                'amount_minor': '${t.amountMinor}',
+              },
+          ],
+        });
+      default:
+        return super.reply(req);
+    }
   }
 }

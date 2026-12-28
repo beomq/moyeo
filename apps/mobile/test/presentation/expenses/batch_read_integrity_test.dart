@@ -60,10 +60,10 @@ void main() {
       await h.open();
       await mount(tester, h, 402);
       await tap(tester, '묶음 열기');
-      expect(find.textContaining('미수령'), findsNothing);
+      expect(find.textContaining('아직 받은 기록이 없어요'), findsNothing);
       expect(find.textContaining('→'), findsNothing);
-      expect(find.text('내 수령 확인'), findsNothing);
-      expect(find.text('정산 내역 다시 조회'), findsOneWidget);
+      expect(find.text('돈을 받았어요'), findsNothing);
+      expect(find.text('정산 내역 다시 불러오기'), findsOneWidget);
       expect(h.writes, isEmpty);
       expect(tester.takeException(), isNull);
     });

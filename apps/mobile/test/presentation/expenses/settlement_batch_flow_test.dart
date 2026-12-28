@@ -28,6 +28,15 @@ import '../../core/util/settlement_wire_test.dart' show Json, id;
 
 enum _Proof { valid, wrongSource, wrongTransfer, missingSource }
 
+// Exercise the sheet with only the retained request after an unchanged read.
+class _ClearedError extends SettlementBatchController {
+  @override
+  Future<void> reload() async {
+    await super.reload();
+    state = (busy: state.busy, error: null, retryOnly: state.retryOnly);
+  }
+}
+
 class _UnconfirmedFixture extends BatchFixture {
   _UnconfirmedFixture() : super(user: payer, stage: 'cancelling');
   @override
@@ -100,6 +109,240 @@ void main() {
       File(materialIconsFontPath).readAsBytes().then(ByteData.sublistView),
     )).load();
   });
+
+  final fourth = id(7);
+  final mixed = [
+    (payer, writer, 20000),
+    (writer, payer, 8000),
+    (debtor, fourth, 4000),
+  ];
+
+  for (final width in [466, 390]) {
+    for (final scale in [1.0, 1.1, 1.2]) {
+      final size = '$width-$scale';
+      testWidgets('incoming: full names and amounts before expenses $size', (
+        t,
+      ) async {
+        const twin = '함께여행을준비한친구';
+        final h =
+            (await t.runAsync(
+              () async => PreviewFixture(
+                [
+                  (payer, writer, 172500000),
+                  (debtor, writer, 156000000),
+                  (fourth, writer, 160500000),
+                ],
+                names: {payer: twin, debtor: twin, fourth: '서울에서출발한아주긴이름의동행'},
+              ),
+            ))!;
+        await h.open();
+        await mount(t, h, width, scale: scale, dark: width == 390);
+        await tap(t, '묶음 열기');
+        await capture(t, 'incoming-$size');
+        final heading = find.text('나에게 돈을 줄 사람');
+        final total = find.text('내가 받을 돈');
+        expect(heading.hitTestable(), findsOneWidget);
+        expect(total.hitTestable(), findsOneWidget);
+        expect(find.text('내가 보낼 돈'), findsNothing);
+        expect(find.text('다른 사람끼리 주고받을 돈'), findsNothing);
+        for (final (name, value) in [
+          ('$twin (1)', '172,500,000원'),
+          ('$twin (2)', '156,000,000원'),
+          ('서울에서출발한아주긴이름의동행', '160,500,000원'),
+        ]) {
+          final label = find.text(name);
+          final amount = find.text(value);
+          final rect = t.getRect(amount);
+          expect(rect.left, greaterThan(t.getRect(label).right));
+          expect(rect.center.dy, closeTo(t.getCenter(label).dy, 1));
+          expect(rect.top, greaterThan(t.getBottomLeft(heading).dy));
+          expect(rect.bottom, lessThan(t.getTopLeft(total).dy));
+          expect(
+            t.renderObject<RenderParagraph>(label).didExceedMaxLines,
+            isFalse,
+          );
+          expectSingleLineAmount(t, amount);
+        }
+        final sum = find.text('489,000,000원');
+        expect(sum, findsNWidgets(2));
+        expect(t.getCenter(sum.first).dy, closeTo(t.getCenter(total).dy, 1));
+        expect(
+          t.getTopLeft(sum.last).dy,
+          greaterThan(t.getBottomLeft(find.text('이번에 정산할 경비 3건')).dy),
+        );
+        expect(h.writes, isEmpty);
+      });
+    }
+  }
+
+  for (final me in [writer, payer]) {
+    final receiving = me == writer;
+    testWidgets(
+      'offset bills separate my ${receiving ? 'credit' : 'debt'} from others',
+      (t) async {
+        final h =
+            (await t.runAsync(() async => PreviewFixture(mixed, user: me)))!;
+        await h.open();
+        await mount(t, h, 390, scale: 1.2);
+        await tap(t, '묶음 열기');
+        await capture(t, receiving ? 'mixed-in' : 'mixed-out');
+        expect(find.text('다른 사람끼리 주고받을 돈'), findsOneWidget);
+        expect(find.text('동행 3 → 동행 4'), findsOneWidget);
+        expect(find.text('4,000원'), findsOneWidget);
+        expect(find.text('각자 나눠 낼 돈의 합'), findsOneWidget);
+        expect(find.text('32,000원'), findsOneWidget);
+        expect(find.text('16,000원'), findsNothing);
+        if (receiving) {
+          expect(find.text('동행 2'), findsOneWidget);
+          final mine = find.text('내가 받을 돈');
+          final money = find.text('12,000원');
+          expect(money, findsNWidgets(2));
+          expect(t.getCenter(money.last).dy, closeTo(t.getCenter(mine).dy, 1));
+          expect(find.text('내가 보낼 돈'), findsNothing);
+          await tap(t, '묶음 정산 시작');
+          expect(find.text('기록 전'), findsOneWidget);
+          expect(money, findsNWidgets(2));
+          expect(find.text('32,000원'), findsOneWidget);
+        } else {
+          expect(find.text('내가 보낼 돈'), findsOneWidget);
+          expect(find.text('동행 2 (나) → 동행 1'), findsOneWidget);
+          expect(find.text('12,000원'), findsOneWidget);
+          expect(find.text('나에게 돈을 줄 사람'), findsNothing);
+          expect(find.text('내가 받을 돈'), findsNothing);
+          expect(find.text('묶음 정산 시작'), findsNothing);
+        }
+        expect(h.writes, isEmpty);
+      },
+    );
+  }
+
+  testWidgets('paying only: keep both people without a receipt total', (
+    t,
+  ) async {
+    final h = (await t.runAsync(() async => BatchFixture(user: debtor)))!;
+    await h.open();
+    await mount(t, h, 390, dark: true, scale: 1.2);
+    await tap(t, '묶음 열기');
+    await capture(t, 'outgoing');
+    expect(find.text('내가 보낼 돈'), findsOneWidget);
+    expect(find.text('동행인 (나) → 결제자'), findsOneWidget);
+    expect(find.text('1,025원'), findsNWidgets(2));
+    expect(find.text('내가 받을 돈'), findsNothing);
+    expect(find.text('다른 사람끼리 주고받을 돈'), findsNothing);
+    expect(find.text('묶음 정산 시작'), findsNothing);
+    expect(h.writes, isEmpty);
+  });
+
+  testWidgets('others only: no personal total or payment section', (t) async {
+    final h = (await t.runAsync(() async => BatchFixture()))!;
+    await h.open();
+    await mount(t, h, 390);
+    await tap(t, '묶음 열기');
+    await capture(t, 'others');
+    expect(find.text('동행인 → 결제자'), findsOneWidget);
+    expect(find.text('1,025원'), findsNWidgets(2));
+    expect(find.text('내가 받을 돈'), findsNothing);
+    expect(find.text('나에게 돈을 줄 사람'), findsNothing);
+    expect(find.text('내가 보낼 돈'), findsNothing);
+  });
+
+  testWidgets('net zero still shows all unpaid shares', (t) async {
+    final h = (await t.runAsync(() async => BatchFixture(offset: true)))!;
+    await h.open();
+    await mount(t, h, 466, scale: 1.2);
+    await tap(t, '묶음 열기');
+    await capture(t, 'offset');
+    expect(find.text('서로 주고받을 돈이 없어요.'), findsOneWidget);
+    expect(find.text('내가 받을 돈'), findsNothing);
+    expect(find.text('내가 보낼 돈'), findsNothing);
+    expect(find.text('다른 사람끼리 주고받을 돈'), findsNothing);
+    expect(find.text('2,050원'), findsOneWidget);
+    expect(h.writes, isEmpty);
+  });
+
+  testWidgets('USD preserves cents, trailing zeroes and full total', (t) async {
+    final h =
+        (await t.runAsync(
+          () async => PreviewFixture([
+            (payer, writer, 12345678999),
+            (debtor, writer, 145),
+            (fourth, writer, 3600),
+          ], currency: 'USD'),
+        ))!;
+    await h.open();
+    await mount(t, h, 466, scale: 1.2);
+    await tap(t, '묶음 열기');
+    await capture(t, 'usd');
+    for (final value in ['123,456,789.99 USD', '1.45 USD', '36.00 USD']) {
+      expectSingleLineAmount(t, find.text(value));
+    }
+    final total = find.text('123,456,827.44 USD');
+    expect(total, findsNWidgets(2));
+    expectSingleLineAmount(t, total.first);
+    expectSingleLineAmount(t, total.last);
+  });
+
+  testWidgets('45 bills: scroll to last expense and all confirmation actions', (
+    t,
+  ) async {
+    final people = [payer, debtor, fourth];
+    final h =
+        (await t.runAsync(
+          () async => PreviewFixture([
+            for (var i = 0; i < 45; i++)
+              (people[i % 3], writer, 1000 + (i * 17 % 210) * 100),
+          ]),
+        ))!;
+    await h.openLargePage(t);
+    await mount(t, h, 466, scale: 1.2);
+    await tap(t, '묶음 열기');
+    await t.scrollUntilVisible(find.text('묶음 정산 시작'), 280);
+    await tap(t, '묶음 정산 시작');
+    await capture(t, '45-top');
+    await t.scrollUntilVisible(find.text('닫기'), 280);
+    await t.pumpAndSettle();
+    await capture(t, '45-end');
+    var y = 0.0;
+    for (final text in ['식사 45', '확인하고 기록', '돌아가기', '닫기']) {
+      final target = find.text(text).hitTestable();
+      expect(target, findsOneWidget);
+      expect(t.getCenter(target).dy, greaterThan(y));
+      y = t.getCenter(target).dy;
+    }
+    await tap(t, '돌아가기');
+    expect(find.text('확인하고 기록'), findsNothing);
+    await t.scrollUntilVisible(find.text('닫기'), 280);
+    await tap(t, '닫기');
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(h.writes, isEmpty);
+  });
+
+  testWidgets('retry warning survives reload without the error banner', (
+    t,
+  ) async {
+    final h = (await t.runAsync(() async => _UnconfirmedFixture()))!;
+    await h.open();
+    final box = ProviderContainer(
+      parent: h.box,
+      overrides: [settlementBatchProvider.overrideWith(_ClearedError.new)],
+    );
+    addTearDown(box.dispose);
+    await mount(t, h, 390, container: box);
+    await tap(t, '묶음 열기');
+    await tap(t, '돈을 돌려줬어요');
+    await tap(t, '확인하고 기록');
+    expect(find.text(ExpenseWriteError.unknown.message), findsOneWidget);
+    await tap(t, '정산 내역 다시 불러오기');
+    expect(find.text(ExpenseWriteError.unknown.message), findsNothing);
+    expect(find.textContaining('기록됐는지 확인하지 못했어요.'), findsOneWidget);
+    expect(
+      box.read(settlementBatchProvider(journey)).retryOnly?.requestId,
+      h.writes.single.$2['p_request_id'],
+    );
+    await tap(t, '닫기');
+    await t.pump();
+  });
+
   testWidgets('signed-out sheet does not touch a client or show any money', (
     tester,
   ) async {
@@ -107,6 +350,7 @@ void main() {
       ProviderScope(
         overrides: [currentWorkspaceViewerProvider.overrideWithValue(null)],
         child: MaterialApp(
+          theme: lightTheme,
           home: Builder(
             builder:
                 (context) => TextButton(
@@ -121,7 +365,8 @@ void main() {
     await tap(tester, '묶음 열기');
     expect(find.text('현재 계정으로 다시 열어 주세요.'), findsOneWidget);
     expect(find.textContaining('KRW'), findsNothing);
-    expect(find.text('내 수령 확인'), findsNothing);
+    expect(find.textContaining(RegExp(r'\d원')), findsNothing);
+    expect(find.text('돈을 받았어요'), findsNothing);
   });
   testWidgets('visible member labels agree on the board, route and receipt', (
     tester,
@@ -159,9 +404,9 @@ void main() {
     expect(find.text('From. 동행인 (2) (받기)'), findsOneWidget);
     await capture(tester, 'normalized-board');
     await tap(tester, '묶음 정산 · 수령 내역');
-    const route = '동행인 (2) → 동행인 (1) · KRW 1025';
+    const route = '동행인 (2) → 동행인 (1) · 1,025원';
     expect(find.textContaining(route), findsOneWidget);
-    await tap(tester, '내 수령 확인');
+    await tap(tester, '돈을 받았어요');
     expect(find.textContaining(route), findsOneWidget);
     await capture(tester, 'normalized-confirmation');
     expect(find.textContaining(payer), findsNothing);
@@ -225,19 +470,19 @@ void main() {
       await mount(tester, h, size, dark: size == 390 || size == 768);
       expect(h.previews, 0);
       await tap(tester, '묶음 열기');
-      expect(find.text('내 수령 확인'), findsOneWidget);
+      expect(find.text('돈을 받았어요'), findsOneWidget);
       expect(find.text('묶음 취소 요청'), findsNothing);
       await capture(tester, 'receipt-$size');
-      await tap(tester, '내 수령 확인');
+      await tap(tester, '돈을 받았어요');
       expect(h.writes, isEmpty);
       await tap(tester, '확인하고 기록');
       expect(h.writes.single.$1, 'confirm_settlement_transfer');
-      expect(find.text('내 수령 확인'), findsNothing);
-      expect(find.text('이력 · 마감 완료'), findsOneWidget);
+      expect(find.text('돈을 받았어요'), findsNothing);
+      expect(find.text('지난 정산 · 정산 완료'), findsOneWidget);
       if (size == 402) await capture(tester, 'closed-402');
       await tap(tester, '닫기');
       await tap(tester, '묶음 열기');
-      expect(find.text('내 수령 확인'), findsNothing);
+      expect(find.text('돈을 받았어요'), findsNothing);
       expect(h.previews, 0);
       expect(h.writes, hasLength(1));
       expect(tester.takeException(), isNull);
@@ -273,8 +518,8 @@ void main() {
         h.writes.first.$2['p_request_id'],
         isNot(h.writes.last.$2['p_request_id']),
       );
-      expect(find.text('진행 중 · 수령 대기'), findsOneWidget);
-      expect(find.text('내 수령 확인'), findsNothing);
+      expect(find.text('진행 중 · 아직 받은 기록이 없어요'), findsOneWidget);
+      expect(find.text('돈을 받았어요'), findsNothing);
     },
   );
 
@@ -289,7 +534,7 @@ void main() {
         }))!;
     await mount(tester, h, 320);
     await tap(tester, '묶음 열기');
-    await tap(tester, '이체 없이 마감');
+    await tap(tester, '돈을 보내지 않고 정산 마치기');
     await capture(tester, 'zero-consent');
     expect(h.writes, isEmpty);
     await tester.drag(find.byType(ListView), const Offset(0, -320));
@@ -297,11 +542,11 @@ void main() {
     await capture(tester, 'zero-consent-actions');
     await tap(tester, '돌아가기');
     expect(h.writes, isEmpty);
-    await tap(tester, '이체 없이 마감');
+    await tap(tester, '돈을 보내지 않고 정산 마치기');
     await tap(tester, '확인하고 기록');
     expect(h.writes.single.$2['p_confirm_zero_net'], true);
-    expect(find.text('순액 0 · 이체 없이 마감'), findsOneWidget);
-    expect(find.text('내 수령 확인'), findsNothing);
+    expect(find.text('주고받을 돈이 없어 정산을 마쳤어요.'), findsOneWidget);
+    expect(find.text('돈을 받았어요'), findsNothing);
   });
 
   testWidgets('blocked-and-reload: role revoked while dialog open', (
@@ -319,7 +564,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('확인하고 기록'), findsNothing);
     expect(h.access.members[writer]?.role, 'viewer');
-    expect(find.text('정산 내역 변경'), findsOneWidget);
+    expect(find.text('다시 확인해 주세요'), findsOneWidget);
     await tap(tester, '돌아가기');
     expect(find.text('묶음 정산 시작'), findsNothing);
     expect(h.writes, isEmpty);
@@ -349,9 +594,9 @@ void main() {
               }),
         );
         await tester.pumpAndSettle();
-        expect(find.text('내 수령 확인'), findsNothing);
-        expect(find.textContaining('KRW 0'), findsNothing);
-        expect(find.text('정산 내역 다시 조회'), findsOneWidget);
+        expect(find.text('돈을 받았어요'), findsNothing);
+        expect(find.textContaining(RegExp(r'(^|[^\d,])0원')), findsNothing);
+        expect(find.text('정산 내역 다시 불러오기'), findsOneWidget);
         expect(h.writes, isEmpty);
       },
     );
@@ -402,8 +647,8 @@ void main() {
     await tap(tester, '묶음 열기');
     await tap(tester, '묶음 취소 요청');
     await tap(tester, '확인하고 기록');
-    expect(find.text('진행 중 · 취소 동의 대기'), findsOneWidget);
-    expect(find.text('반환 완료 확인'), findsNothing);
+    expect(find.text('진행 중 · 취소 동의를 기다려요'), findsOneWidget);
+    expect(find.text('돈을 돌려줬어요'), findsNothing);
     await tap(tester, '닫기');
     await tester.runAsync(() async {
       h.box.read(h.session.notifier).state = WorkspaceViewerIdentity(
@@ -413,7 +658,7 @@ void main() {
       await h.open();
     });
     await tap(tester, '묶음 열기');
-    await tap(tester, '반환 완료 확인');
+    await tap(tester, '돈을 돌려줬어요');
     await capture(tester, 'reversal-consent');
     await tap(tester, '확인하고 기록');
     expect(h.writes.map((x) => x.$1), [
@@ -421,7 +666,7 @@ void main() {
       'ack_batch_reversal',
     ]);
     expect(h.writes.last.$2['p_reason'], 'returned');
-    expect(find.text('이력 · 취소 완료'), findsOneWidget);
+    expect(find.text('지난 정산 · 취소 완료'), findsOneWidget);
   });
 
   test(
@@ -474,18 +719,18 @@ void main() {
       await h.open();
       await mount(tester, h, 402);
       await tap(tester, '묶음 열기');
-      await tap(tester, '반환 완료 확인');
+      await tap(tester, '돈을 돌려줬어요');
       await tap(tester, '확인하고 기록');
       final p = settlementBatchProvider(journey);
       final key = h.writes.single.$2['p_request_id'];
-      await tap(tester, '정산 내역 다시 조회');
+      await tap(tester, '정산 내역 다시 불러오기');
       expect(h.writes, hasLength(1));
       expect(h.applied, isEmpty);
       expect(h.box.read(p).retryOnly?.requestId, key);
       expect(
         tester
             .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, '수령 기록 착오 확인'),
+              find.widgetWithText(OutlinedButton, '받았다고 잘못 기록했어요'),
             )
             .onPressed,
         isNull,
@@ -493,7 +738,7 @@ void main() {
       expect(
         tester
             .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, '반환 완료 확인'),
+              find.widgetWithText(OutlinedButton, '돈을 돌려줬어요'),
             )
             .onPressed,
         isNotNull,
@@ -506,7 +751,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.box.read(p).retryOnly, isNull);
       expect(find.text('현재 계정으로 다시 열어 주세요.'), findsOneWidget);
-      expect(find.text('반환 완료 확인'), findsNothing);
+      expect(find.text('돈을 돌려줬어요'), findsNothing);
       expect(h.writes, hasLength(1));
     },
   );
@@ -520,7 +765,7 @@ void main() {
       await h.open();
       await mount(tester, h, 402);
       await tap(tester, '묶음 열기');
-      await tap(tester, '수령 기록 착오 확인');
+      await tap(tester, '받았다고 잘못 기록했어요');
       final p = settlementBatchProvider(journey);
       final b = h.access.read.snapshot.batch!;
       h.malformed = {'changed': true};
@@ -540,10 +785,10 @@ void main() {
       );
       expect(h.writes, hasLength(1));
       await tap(tester, '돌아가기');
-      await tap(tester, '정산 내역 다시 조회');
+      await tap(tester, '정산 내역 다시 불러오기');
       expect(h.writes, hasLength(1));
       expect(h.applied, hasLength(1));
-      expect(find.text('이력 · 취소 완료'), findsOneWidget);
+      expect(find.text('지난 정산 · 취소 완료'), findsOneWidget);
       expect(find.text(ExpenseWriteError.unknown.message), findsNothing);
       expect(h.box.read(p).retryOnly, isNull);
     },
@@ -561,7 +806,7 @@ void main() {
         await h.open();
         await mount(tester, h, 402);
         await tap(tester, '묶음 열기');
-        await tap(tester, '내 수령 확인');
+        await tap(tester, '돈을 받았어요');
         expect(find.text('확인하고 기록'), findsOneWidget);
         final shown = h.access;
         final batch = shown.read.snapshot.batch!;
@@ -571,12 +816,12 @@ void main() {
             .refreshSections({WorkspaceSection.expenses});
         await tester.pumpAndSettle();
         expect(find.text('확인하고 기록'), findsNothing);
-        expect(find.text('정산 내역 변경'), findsOneWidget);
+        expect(find.text('다시 확인해 주세요'), findsOneWidget);
         await tap(tester, '돌아가기');
-        expect(find.text('내 수령 확인'), findsNothing);
+        expect(find.text('돈을 받았어요'), findsNothing);
         expect(find.text('묶음 정산 시작'), findsNothing);
-        expect(find.textContaining('미수령'), findsNothing);
-        expect(find.text('정산 내역 다시 조회'), findsOneWidget);
+        expect(find.textContaining('아직 받은 기록이 없어요'), findsNothing);
+        expect(find.text('정산 내역 다시 불러오기'), findsOneWidget);
         final p = settlementBatchProvider(journey);
         await h.box.read(p.notifier).submit(shown, (
           operation: BatchOperation.confirm,
@@ -615,12 +860,12 @@ void main() {
       await mount(tester, h, 402);
       await tap(tester, '묶음 열기');
       h.malformed = {'changed': true};
-      await tap(tester, '반환 완료 확인');
+      await tap(tester, '돈을 돌려줬어요');
       await tap(tester, '확인하고 기록');
       expect(find.text(ExpenseWriteError.unknown.message), findsOneWidget);
       expect(h.writes, hasLength(1));
       final first = h.writes.single.$2;
-      final alternative = find.widgetWithText(OutlinedButton, '수령 기록 착오 확인');
+      final alternative = find.widgetWithText(OutlinedButton, '받았다고 잘못 기록했어요');
       expect(tester.widget<OutlinedButton>(alternative).onPressed, isNull);
       await tester.ensureVisible(alternative);
       await tester.pumpAndSettle();
@@ -634,14 +879,24 @@ void main() {
       expect(tester.widget<OutlinedButton>(alternative).onPressed, isNull);
       expect(h.writes, hasLength(1));
       h.malformed = null;
-      await tap(tester, '반환 완료 확인');
+      await tap(tester, '돈을 돌려줬어요');
       await tap(tester, '확인하고 기록');
       expect(h.writes, hasLength(2));
       expect(h.writes.last.$2, first);
       expect(h.applied, hasLength(1));
-      expect(find.text('이력 · 취소 완료'), findsOneWidget);
+      expect(find.text('지난 정산 · 취소 완료'), findsOneWidget);
     },
   );
+}
+
+void expectSingleLineAmount(WidgetTester t, Finder amount) {
+  final text = t.renderObject<RenderParagraph>(amount);
+  final boxes = text.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: text.text.toPlainText().length),
+  );
+  expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+  expect(boxes.last.right, lessThanOrEqualTo(text.size.width + 0.5));
+  expect(text.didExceedMaxLines, isFalse);
 }
 
 Future<void> mount(
@@ -649,11 +904,17 @@ Future<void> mount(
   ExpenseFixture h,
   int width, {
   bool dark = false,
+  double? scale,
+  ProviderContainer? container,
 }) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(
     width.toDouble(),
-    width == 402
+    width == 466
+        ? 678
+        : width == 390 && scale != null
+        ? 844
+        : width == 402
         ? 874
         : width == 320
         ? 640
@@ -663,7 +924,7 @@ Future<void> mount(
   addTearDown(t.view.resetPhysicalSize);
   await t.pumpWidget(
     UncontrolledProviderScope(
-      container: h.box,
+      container: container ?? h.box,
       child: RepaintBoundary(
         key: const ValueKey('batch-capture'),
         child: MaterialApp(
@@ -672,8 +933,12 @@ Future<void> mount(
           builder:
               (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(
+                  padding:
+                      width == 466
+                          ? const EdgeInsets.only(right: 84, bottom: 34)
+                          : MediaQuery.paddingOf(context),
                   textScaler: TextScaler.linear(
-                    width == 320 || width == 768 ? 1.6 : 1,
+                    scale ?? (width == 320 || width == 768 ? 1.6 : 1),
                   ),
                 ),
                 child: child!,

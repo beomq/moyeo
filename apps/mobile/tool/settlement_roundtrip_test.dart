@@ -392,8 +392,8 @@ class _Journey {
       expect(p!.canOpen, access.members[access.viewer.userId]!.role == 'owner');
       await settle();
     }
-    expect(find.text('전체 경비와 멤버를 확인해야 합니다.'), findsNothing);
-    expect(find.text('정산 내역 다시 조회'), findsNothing);
+    expect(find.text('경비와 동행인 정보를 모두 불러와야 해요.'), findsNothing);
+    expect(find.text('정산 내역 다시 불러오기'), findsNothing);
   }
 
   Future<void> record(String action, String status) async {
@@ -417,9 +417,9 @@ class _Journey {
     final ids = {...sourceIds, waitingId};
     for (final (action, state, version, net) in [
       ('묶음 정산 시작', 'open', 1, 23000),
-      ('내 수령 확인', 'partial', 2, 0),
+      ('돈을 받았어요', 'partial', 2, 0),
       ('묶음 취소 요청', 'cancelling', 3, 0),
-      ('반환 완료 확인', 'cancelled', 4, 23000),
+      ('돈을 돌려줬어요', 'cancelled', 4, 23000),
     ]) {
       await sheet();
       await tap(action);
@@ -555,14 +555,14 @@ class _Journey {
   Future<void> lostReceipt() async {
     final shown = access.read.snapshot.batch!;
     local.loseNext = true;
-    await tap('내 수령 확인');
+    await tap('돈을 받았어요');
     await tap('확인하고 기록');
     expect(local.confirmations, hasLength(1));
     expect(local.loseNext, isFalse);
     expect(box.read(settlementBatchProvider(trip)).error, ExpenseWriteError.unknown);
     expect(find.text(ExpenseWriteError.unknown.message), findsOneWidget);
-    expect(find.text('진행 중 · 일부 수령'), findsNothing);
-    expect(find.textContaining('수령 확인됨'), findsNothing);
+    expect(find.text('진행 중 · 일부는 받았다고 기록했어요'), findsNothing);
+    expect(find.textContaining('받았다고 기록했어요'), findsNothing);
     expect(access.read.snapshot.batch, same(shown));
     final committed = await stored();
     expect(committed.batch!.version, 2);
@@ -571,7 +571,7 @@ class _Journey {
     final first = local.confirmations.single;
     expect(validExpenseId(first['p_request_id']), isTrue);
     expect(first['p_transfer_id'], shown.transfers.first.id);
-    await record('내 수령 확인', '진행 중 · 일부 수령');
+    await record('돈을 받았어요', '진행 중 · 일부는 받았다고 기록했어요');
     expect(local.confirmations, hasLength(2));
     expect(local.confirmations.last, first);
     expect(access.read.snapshot.revision, committed.revision);
@@ -598,7 +598,7 @@ class _Journey {
     await tap('묶음 정산 시작');
     await tap('돌아가기');
     expect(access.read.snapshot.batch, isNull);
-    await record('묶음 정산 시작', '진행 중 · 수령 대기');
+    await record('묶음 정산 시작', '진행 중 · 아직 받은 기록이 없어요');
     await stage(1, extra: false);
 
     final open = access.read.snapshot.batch!;
@@ -606,7 +606,7 @@ class _Journey {
       'p_transfer_id': open.transfers.first.id, 'p_expected_batch_version': '1',
     }, 'transfer_denied');
     await sheet();
-    await tap('내 수령 확인');
+    await tap('돈을 받았어요');
     expect(find.text('확인하고 기록'), findsOneWidget);
     await login('viewer', keepSheet: true);
     expect(find.text('현재 계정으로 다시 열어 주세요.'), findsOneWidget);
@@ -619,7 +619,7 @@ class _Journey {
     expect(find.text('묶음 취소 요청'), findsNothing);
     final editorFirst = id('editor').compareTo(id('viewer')) < 0;
     final from = editorFirst ? 1 : 2;
-    expect(find.textContaining('동명이인 ($from) → 동명이인 (${3 - from}) · KRW 25000'),
+    expect(find.textContaining('동명이인 ($from) → 동명이인 (${3 - from}) · 25,000원'),
         findsOneWidget);
     await denied('request_batch_cancel', {
       'p_batch_id': open.id, 'p_expected_batch_version': '1',
@@ -632,8 +632,8 @@ class _Journey {
     waitingId = await add('owner', {'viewer': 3000});
     await stage(2);
     await sheet();
-    expect(find.text('새 지출 대기 1건 · KRW 3000'), findsOneWidget);
-    expect(find.text('내 수령 확인'), findsNothing);
+    expect(find.text('아직 정산하지 않은 경비 1건 · 각자 나눠 낼 돈의 합 3,000원'), findsOneWidget);
+    expect(find.text('돈을 받았어요'), findsNothing);
     expect(find.text('묶음 취소 요청'), findsNothing);
     await tap('닫기');
 
@@ -646,19 +646,19 @@ class _Journey {
       'p_expected_revision': '${access.read.snapshot.revision}',
     }, 'expense_locked');
     await sheet();
-    await record('내 수령 확인', '이력 · 마감 완료');
+    await record('돈을 받았어요', '지난 정산 · 정산 완료');
     await stage(3);
     await login('viewer');
     await stage(3);
     await sheet();
     expect(find.text('묶음 취소 요청'), findsNothing);
-    expect(find.text('내 수령 확인'), findsNothing);
+    expect(find.text('돈을 받았어요'), findsNothing);
     await tap('닫기');
 
     await login('owner');
     await stage(3);
     await sheet();
-    await record('묶음 취소 요청', '진행 중 · 취소 동의 대기');
+    await record('묶음 취소 요청', '진행 중 · 취소 동의를 기다려요');
     await stage(4);
     await denied('ack_batch_reversal', {
       'p_transfer_id': open.transfers.first.id, 'p_expected_batch_version': '4',
@@ -671,12 +671,12 @@ class _Journey {
       'p_reason': 'invalid',
     }, 'invalid_reversal');
     await sheet();
-    await record('반환 완료 확인', '진행 중 · 취소 동의 대기');
+    await record('돈을 돌려줬어요', '진행 중 · 취소 동의를 기다려요');
     await stage(5);
     await login('owner');
     await stage(5);
     await sheet();
-    await record('수령 기록 착오 확인', '이력 · 취소 완료');
+    await record('받았다고 잘못 기록했어요', '지난 정산 · 취소 완료');
     await stage(6);
     for (final role in ['viewer', 'editor', 'owner']) {
       await login(role);
