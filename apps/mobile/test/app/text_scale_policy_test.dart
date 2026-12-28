@@ -94,6 +94,42 @@ void main() {
       expect(observed.scale(10), 10);
     });
 
+    testWidgets('lets a widget hold its own text at 100% on a device', (
+      tester,
+    ) async {
+      // The scaler of a device, unlike TextScaler.linear, keeps nested ranges.
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final system in [0.8, 1.0, 1.15, 2.4]) {
+        tester.platformDispatcher.textScaleFactorTestValue = system;
+        late TextScaler held;
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => applyAppTextScale(context, child!),
+            home: Scaffold(
+              body: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1,
+                child: Builder(
+                  builder: (context) {
+                    held = MediaQuery.textScalerOf(context);
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+              bottomNavigationBar: BottomNavigationBar(
+                items: const [
+                  BottomNavigationBarItem(icon: Icon(Icons.map), label: '여행'),
+                  BottomNavigationBarItem(icon: Icon(Icons.person), label: '나'),
+                ],
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: '$system');
+        expect(find.text('여행'), findsOneWidget, reason: '$system');
+        expect(held.scale(10), 10, reason: '$system');
+      }
+    });
+
     testWidgets('preserves other media query values', (tester) async {
       // Given
       late MediaQueryData observed;

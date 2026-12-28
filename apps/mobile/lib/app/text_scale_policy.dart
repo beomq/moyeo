@@ -7,12 +7,32 @@ import 'package:flutter/material.dart';
 Widget applyAppTextScale(BuildContext context, Widget child) {
   final data = MediaQuery.of(context);
   return MediaQuery(
-    data: _AppMediaQueryData(
-      data,
-      data.textScaler.clamp(minScaleFactor: 1, maxScaleFactor: 1.2),
-    ),
+    data: _AppMediaQueryData(data, _AppTextScaler(data.textScaler)),
     child: child,
   );
+}
+
+// TextScaler.clamp would give the same sizes. But Flutter 3.41 stops a debug
+// build when a widget such as BottomNavigationBar then holds its own text at
+// 100%, because the two ranges meet in a single point.
+class _AppTextScaler extends TextScaler {
+  const _AppTextScaler(this.system);
+
+  final TextScaler system;
+
+  @override
+  double scale(double fontSize) =>
+      system.scale(fontSize).clamp(fontSize, fontSize * 1.2).toDouble();
+
+  @override
+  double get textScaleFactor => scale(14) / 14;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _AppTextScaler && other.system == system;
+
+  @override
+  int get hashCode => system.hashCode;
 }
 
 // Flutter 3.41 compares only the estimated scale in MediaQueryData. Two
