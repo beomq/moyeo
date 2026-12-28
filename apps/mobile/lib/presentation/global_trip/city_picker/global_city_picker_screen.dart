@@ -8,6 +8,8 @@ import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/global_trip/city_picker/global_city_picker_controller.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_design.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';

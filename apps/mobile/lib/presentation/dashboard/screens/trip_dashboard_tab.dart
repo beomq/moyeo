@@ -272,8 +272,22 @@ class DashboardSummaryCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final weather = DashboardWeatherCard(state: state, trip: trip);
-    final fx = DashboardFxCalculatorCard(state: state);
+    const corner = Radius.circular(AppDecorations.radiusLarge);
+    final weather = DashboardWeatherCard(
+      state: state,
+      trip: trip,
+      corners:
+          stacked
+              ? const BorderRadius.vertical(top: corner)
+              : const BorderRadius.horizontal(left: corner),
+    );
+    final fx = DashboardFxCalculatorCard(
+      state: state,
+      corners:
+          stacked
+              ? const BorderRadius.vertical(bottom: corner)
+              : const BorderRadius.horizontal(right: corner),
+    );
     final reason = state.weatherLoading ? null : state.weatherUnavailableReason;
 
     return Column(

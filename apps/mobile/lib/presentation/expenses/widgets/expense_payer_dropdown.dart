@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
@@ -78,7 +79,14 @@ class _ExpensePayerDropdownState extends ConsumerState<ExpensePayerDropdown> {
     if (decoration == null) {
       return Align(
         alignment: AlignmentDirectional.centerEnd,
-        child: IntrinsicWidth(child: button),
+        child: IntrinsicWidth(
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: AppDecorations.borderSmall,
+            clipBehavior: Clip.antiAlias,
+            child: button,
+          ),
+        ),
       );
     }
     return Focus(
@@ -95,7 +103,17 @@ class _ExpensePayerDropdownState extends ConsumerState<ExpensePayerDropdown> {
                     child: Gaps.h24,
                   ),
                   // The entire outlined field, not just its text, opens the menu.
-                  Positioned.fill(child: button),
+                  Positioned.fill(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      borderRadius: switch (decoration.border) {
+                        OutlineInputBorder(:final borderRadius) => borderRadius,
+                        _ => null,
+                      },
+                      clipBehavior: Clip.antiAlias,
+                      child: button,
+                    ),
+                  ),
                 ],
               ),
             ),

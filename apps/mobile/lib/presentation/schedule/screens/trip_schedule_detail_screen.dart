@@ -26,6 +26,7 @@ import 'package:moyeo/presentation/schedule/widgets/detail_sliver_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/detail_schedule_info_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/detail_bottom_action_bar.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class TripScheduleDetailScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -855,8 +856,7 @@ class _TripScheduleDetailScreenState
                     Gaps.w10,
                     Expanded(
                       child: TouchTarget(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        child: PressInk(
                           onTap: () async {
                             final uri = Uri.parse(url);
                             if (await canLaunchUrl(uri)) {
@@ -866,6 +866,9 @@ class _TripScheduleDetailScreenState
                               );
                             }
                           },
+                          decoration: BoxDecoration(
+                            borderRadius: AppDecorations.borderSmall,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

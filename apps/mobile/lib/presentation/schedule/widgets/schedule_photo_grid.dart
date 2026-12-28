@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 int associatedPhotoGridCrossAxisCountForWidth(double contentWidth) {
@@ -58,8 +59,10 @@ class _PhotoTile extends StatelessWidget {
     final imageUrl =
         photo.thumbnailUrl.isNotEmpty ? photo.thumbnailUrl : photo.displayUrl;
 
-    return GestureDetector(
+    return PressInk(
+      over: true,
       onTap: () => _enlarge(context),
+      decoration: BoxDecoration(borderRadius: AppDecorations.borderMedium),
       child: ClipRRect(
         borderRadius: AppDecorations.borderMedium,
         child: LayoutBuilder(

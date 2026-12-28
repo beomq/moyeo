@@ -187,19 +187,61 @@ class ProfileSettingsCard extends ConsumerWidget {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Semantics(
-            label: '화면 테마, 현재 $themeModeLabel',
-            button: true,
-            child: ListTile(
-              minTileHeight: 48,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: AppDecorations.borderXLarge,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Semantics(
+              label: '화면 테마, 현재 $themeModeLabel',
+              button: true,
+              child: ListTile(
+                minTileHeight: 48,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s20,
+                  vertical: AppSpacing.s4,
+                ),
+                title: Text(
+                  '화면 테마',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      themeModeLabel,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
+                      ),
+                    ),
+                    Gaps.w6,
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      color: colors.textSecondary,
+                      size: 16,
+                    ),
+                  ],
+                ),
+                onTap: () => _showThemeModePicker(context, ref, themeMode),
+              ),
+            ),
+            Divider(
+              height: 1,
+              indent: AppSpacing.s20,
+              endIndent: AppSpacing.s20,
+              color: colors.border,
+            ),
+            ListTile(
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.s20,
                 vertical: AppSpacing.s4,
               ),
               title: Text(
-                '화면 테마',
+                '기준 통화',
                 style: AppTextStyles.bodySmall.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -208,7 +250,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    themeModeLabel,
+                    profile.baseCurrency,
                     style: AppTextStyles.bodySmall.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colors.primary,
@@ -222,219 +264,182 @@ class ProfileSettingsCard extends ConsumerWidget {
                   ),
                 ],
               ),
-              onTap: () => _showThemeModePicker(context, ref, themeMode),
+              onTap:
+                  () => _showCurrencyPicker(context, ref, profile.baseCurrency),
             ),
-          ),
-          Divider(
-            height: 1,
-            indent: AppSpacing.s20,
-            endIndent: AppSpacing.s20,
-            color: colors.border,
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s20,
-              vertical: AppSpacing.s4,
+            Divider(
+              height: 1,
+              indent: AppSpacing.s20,
+              endIndent: AppSpacing.s20,
+              color: colors.border,
             ),
-            title: Text(
-              '기준 통화',
-              style: AppTextStyles.bodySmall.copyWith(
-                fontWeight: FontWeight.bold,
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s4,
               ),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  profile.baseCurrency,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.primary,
-                  ),
+              title: Text(
+                '여행 목록으로 가기',
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.bold,
                 ),
-                Gaps.w6,
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  color: colors.textSecondary,
-                  size: 16,
+              ),
+              trailing: Icon(
+                Icons.arrow_forward_rounded,
+                color: colors.textSecondary,
+                size: 16,
+              ),
+              onTap: onGoToTrips,
+            ),
+            Divider(
+              height: 1,
+              indent: AppSpacing.s20,
+              endIndent: AppSpacing.s20,
+              color: colors.border,
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s4,
+              ),
+              title: Text(
+                '로그아웃',
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.bold,
                 ),
-              ],
-            ),
-            onTap:
-                () => _showCurrencyPicker(context, ref, profile.baseCurrency),
-          ),
-          Divider(
-            height: 1,
-            indent: AppSpacing.s20,
-            endIndent: AppSpacing.s20,
-            color: colors.border,
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s20,
-              vertical: AppSpacing.s4,
-            ),
-            title: Text(
-              '여행 목록으로 가기',
-              style: AppTextStyles.bodySmall.copyWith(
-                fontWeight: FontWeight.bold,
               ),
-            ),
-            trailing: Icon(
-              Icons.arrow_forward_rounded,
-              color: colors.textSecondary,
-              size: 16,
-            ),
-            onTap: onGoToTrips,
-          ),
-          Divider(
-            height: 1,
-            indent: AppSpacing.s20,
-            endIndent: AppSpacing.s20,
-            color: colors.border,
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s20,
-              vertical: AppSpacing.s4,
-            ),
-            title: Text(
-              '로그아웃',
-              style: AppTextStyles.bodySmall.copyWith(
-                fontWeight: FontWeight.bold,
+              trailing: Icon(
+                Icons.logout_rounded,
+                color: colors.textSecondary,
+                size: 16,
               ),
-            ),
-            trailing: Icon(
-              Icons.logout_rounded,
-              color: colors.textSecondary,
-              size: 16,
-            ),
-            onTap: () async {
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) {
-                  final dialogColors = AppColors.of(dialogContext);
-                  return Dialog(
-                    backgroundColor: dialogColors.surface,
-                    elevation: 8,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppDecorations.borderXLarge,
-                    ),
-                    child: Padding(
-                      padding: AppSpacing.all24,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: colors.dangerLight,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Icon(
-                                Icons.logout_rounded,
-                                color: colors.danger,
-                                size: 28,
-                              ),
-                            ),
-                          ),
-                          Gaps.h20,
-                          Text(
-                            '로그아웃 하시겠습니까?',
-                            style: AppTextStyles.titleMedium.copyWith(
-                              color: dialogColors.textPrimary,
-                            ),
-                          ),
-                          Gaps.h8,
-                          Text(
-                            '로그아웃하시면 현재 계정의 여행 정보 동기화가 중단되며 로그인 화면으로 이동합니다.',
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.bodySmall.copyWith(
-                              height: 1.5,
-                              color: dialogColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 28),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed:
-                                      () => Navigator.pop(dialogContext, false),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: AppSpacing.v14,
-                                    side: BorderSide(
-                                      color: dialogColors.border,
-                                      width: AppBorders.widthRegular,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: AppDecorations.borderLarge,
-                                    ),
-                                    foregroundColor: dialogColors.textSecondary,
-                                  ),
-                                  child: Text(
-                                    '취소',
-                                    style: AppTextStyles.bodySmall.copyWith(
-                                      color: dialogColors.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Gaps.w12,
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed:
-                                      () => Navigator.pop(dialogContext, true),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.danger,
-                                    foregroundColor: Colors.white,
-                                    padding: AppSpacing.v14,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: AppDecorations.borderLarge,
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    '로그아웃',
-                                    style: AppTextStyles.bodySmall,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+              onTap: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) {
+                    final dialogColors = AppColors.of(dialogContext);
+                    return Dialog(
+                      backgroundColor: dialogColors.surface,
+                      elevation: 8,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppDecorations.borderXLarge,
                       ),
-                    ),
-                  );
-                },
-              );
-              if (confirm == true) {
-                final result = await ref.read(authRepositoryProvider).signOut();
-
-                result.when(
-                  success: (_) {
-                    if (context.mounted) {
-                      context.go('/login');
-                    }
-                  },
-                  failure: (error) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            error.toString().replaceAll('Exception: ', ''),
-                          ),
+                      child: Padding(
+                        padding: AppSpacing.all24,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: colors.dangerLight,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  Icons.logout_rounded,
+                                  color: colors.danger,
+                                  size: 28,
+                                ),
+                              ),
+                            ),
+                            Gaps.h20,
+                            Text(
+                              '로그아웃 하시겠습니까?',
+                              style: AppTextStyles.titleMedium.copyWith(
+                                color: dialogColors.textPrimary,
+                              ),
+                            ),
+                            Gaps.h8,
+                            Text(
+                              '로그아웃하시면 현재 계정의 여행 정보 동기화가 중단되며 로그인 화면으로 이동합니다.',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                height: 1.5,
+                                color: dialogColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed:
+                                        () => Navigator.pop(dialogContext, false),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: AppSpacing.v14,
+                                      side: BorderSide(
+                                        color: dialogColors.border,
+                                        width: AppBorders.widthRegular,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: AppDecorations.borderLarge,
+                                      ),
+                                      foregroundColor: dialogColors.textSecondary,
+                                    ),
+                                    child: Text(
+                                      '취소',
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: dialogColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Gaps.w12,
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed:
+                                        () => Navigator.pop(dialogContext, true),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.danger,
+                                      foregroundColor: Colors.white,
+                                      padding: AppSpacing.v14,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: AppDecorations.borderLarge,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      '로그아웃',
+                                      style: AppTextStyles.bodySmall,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      );
-                    }
+                      ),
+                    );
                   },
                 );
-              }
-            },
-          ),
-        ],
+                if (confirm == true) {
+                  final result = await ref.read(authRepositoryProvider).signOut();
+
+                  result.when(
+                    success: (_) {
+                      if (context.mounted) {
+                        context.go('/login');
+                      }
+                    },
+                    failure: (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              error.toString().replaceAll('Exception: ', ''),
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  );
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

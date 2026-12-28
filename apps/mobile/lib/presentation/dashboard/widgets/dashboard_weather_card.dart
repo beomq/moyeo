@@ -3,6 +3,7 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_detail_sheet.dart';
 
@@ -10,10 +11,14 @@ class DashboardWeatherCard extends StatelessWidget {
   final TripDashboardState state;
   final Trip trip;
 
+  /// 이 칸이 맡은 카드의 모서리.
+  final BorderRadius corners;
+
   const DashboardWeatherCard({
     super.key,
     required this.state,
     required this.trip,
+    this.corners = BorderRadius.zero,
   });
 
   @override
@@ -50,12 +55,12 @@ class DashboardWeatherCard extends StatelessWidget {
       container: true,
       button: count > 0,
       label: count > 0 ? '날씨 자세히, $title' : '날씨, $title',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: PressInk(
         onTap:
             count == 0
                 ? null
                 : () => _showWeatherDetail(context, reading, current.advice),
+        decoration: BoxDecoration(borderRadius: corners),
         child: ExcludeSemantics(
           child: Container(
             constraints: const BoxConstraints(minHeight: 46),

@@ -18,6 +18,7 @@ import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dar
 import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 // Revoke the subscription synchronously with the old shell's identity. A
 // widget is unmounted only after providers scheduled this frame have flushed.
@@ -125,19 +126,18 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
   }) {
     return Padding(
       padding: const EdgeInsets.only(right: AppSpacing.s8),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: PressInk(
         onTap: onTap,
+        margin: const EdgeInsets.symmetric(vertical: AppSpacing.s6),
+        decoration: BoxDecoration(
+          color:
+              isSelected
+                  ? AppColors.of(context).primary
+                  : AppColors.of(context).catBackground,
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: Container(
-          margin: const EdgeInsets.symmetric(vertical: AppSpacing.s6),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s14),
-          decoration: BoxDecoration(
-            color:
-                isSelected
-                    ? AppColors.of(context).primary
-                    : AppColors.of(context).catBackground,
-            borderRadius: BorderRadius.circular(20),
-          ),
           alignment: Alignment.center,
           child: Text(
             label,

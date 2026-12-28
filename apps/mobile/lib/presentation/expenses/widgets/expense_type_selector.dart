@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class ExpenseTypeSelector extends StatelessWidget {
   final String selectedType;
@@ -30,89 +31,84 @@ class ExpenseTypeSelector extends StatelessWidget {
       button: true,
       selected: isSelected,
       label: title,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: AppDecorations.borderLarge,
-        child: InkWell(
-          onTap: () => onTypeChanged(value),
+      child: PressInk(
+        onTap: () => onTypeChanged(value),
+        margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+        decoration: BoxDecoration(
+          color: colors.surface,
           borderRadius: AppDecorations.borderLarge,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.s12),
-            padding: AppSpacing.all16,
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: AppDecorations.borderLarge,
-              border: Border.all(
-                color: isSelected ? colors.primary : colors.border,
-                width: isSelected ? 2 : 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: AppDecorations.borderMedium,
-                  ),
-                  child: Icon(icon, color: iconColor, size: 24),
+          border: Border.all(
+            color: isSelected ? colors.primary : colors.border,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        canRequestFocus: true,
+        enableFeedback: true,
+        child: Padding(
+          padding: AppSpacing.all16,
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: AppDecorations.borderMedium,
                 ),
-                Gaps.w14,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            title,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
+                child: Icon(icon, color: iconColor, size: 24),
+              ),
+              Gaps.w14,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          title,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        if (badgeText != null) ...[
+                          Gaps.w8,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s6,
+                              vertical: AppSpacing.s2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.primaryLight,
+                              borderRadius: AppDecorations.borderSmall,
+                            ),
+                            child: Text(
+                              badgeText,
+                              style: AppTextStyles.caption.copyWith(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: colors.primary,
+                              ),
                             ),
                           ),
-                          if (badgeText != null) ...[
-                            Gaps.w8,
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s6,
-                                vertical: AppSpacing.s2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colors.primaryLight,
-                                borderRadius: AppDecorations.borderSmall,
-                              ),
-                              child: Text(
-                                badgeText,
-                                style: AppTextStyles.caption.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.primary,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
+                      ],
+                    ),
+                    Gaps.h4,
+                    Text(
+                      subtitle,
+                      style: AppTextStyles.caption.copyWith(
+                        color: colors.textSecondary,
                       ),
-                      Gaps.h4,
-                      Text(
-                        subtitle,
-                        style: AppTextStyles.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                Icon(
-                  isSelected
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: isSelected ? colors.primary : colors.border,
-                ),
-              ],
-            ),
+              ),
+              Icon(
+                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: isSelected ? colors.primary : colors.border,
+              ),
+            ],
           ),
         ),
       ),

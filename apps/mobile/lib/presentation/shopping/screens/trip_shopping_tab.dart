@@ -19,6 +19,7 @@ import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_form_dialog.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class TripShoppingTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -371,20 +372,19 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                     final isSelected = cat == _selectedCategory;
                     return Padding(
                       padding: const EdgeInsets.only(right: AppSpacing.s8),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      child: PressInk(
                         onTap: () => _selectCategory(cat),
+                        margin: const EdgeInsets.symmetric(vertical: 5),
+                        decoration: BoxDecoration(
+                          color:
+                              isSelected
+                                  ? colors.primary
+                                  : colors.catBackground,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 5),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.s12,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                isSelected
-                                    ? colors.primary
-                                    : colors.catBackground,
-                            borderRadius: BorderRadius.circular(20),
                           ),
                           alignment: Alignment.center,
                           child: Text(

@@ -10,6 +10,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class ConfirmWishlistBottomSheet extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -201,7 +202,7 @@ class _ConfirmWishlistBottomSheetState
               },
             ),
             Gaps.h14,
-            InkWell(
+            PressInk(
               onTap: () async {
                 final time = await showTimePicker(
                   context: context,
@@ -228,19 +229,20 @@ class _ConfirmWishlistBottomSheetState
                   });
                 }
               },
-              borderRadius: AppDecorations.borderLarge,
-              child: Container(
+              decoration: BoxDecoration(
+                color: isDark ? colors.border : colors.background,
+                border: Border.all(
+                  color: isDark ? colors.borderDark : colors.border,
+                  width: AppBorders.widthRegular,
+                ),
+                borderRadius: AppDecorations.borderLarge,
+              ),
+              canRequestFocus: true,
+              enableFeedback: true,
+              child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 16,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark ? colors.border : colors.background,
-                  border: Border.all(
-                    color: isDark ? colors.borderDark : colors.border,
-                    width: AppBorders.widthRegular,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

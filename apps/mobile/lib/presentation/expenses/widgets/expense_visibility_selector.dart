@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class ExpenseVisibilitySelector extends StatelessWidget {
   const ExpenseVisibilitySelector({
@@ -104,19 +105,19 @@ class _VisibilityCard extends StatelessWidget {
       button: true,
       selected: selected,
       label: option.title,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 88),
+        child: PressInk(
           onTap: onTap,
-          borderRadius: AppDecorations.borderLarge,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 88),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: AppDecorations.borderLarge,
+            border: Border.all(color: borderColor),
+          ),
+          canRequestFocus: true,
+          enableFeedback: true,
+          child: Padding(
             padding: AppSpacing.all12,
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: AppDecorations.borderLarge,
-              border: Border.all(color: borderColor),
-            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

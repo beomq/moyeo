@@ -76,32 +76,46 @@ class _SelectionBar extends StatelessWidget {
                         for (final (i, s) in selections.indexed)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: InkWell(
+                            child: Semantics(
                               onTap: () => remove(i),
-                              borderRadius: BorderRadius.circular(32),
-                              child: SizedBox(
-                                height: 44,
-                                child: Center(
-                                  child: Container(
-                                    alignment: Alignment.center,
-                                    height: 32,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(32),
-                                      border: Border.all(
-                                        color: colors.borderDark,
-                                      ),
-                                      color: colors.catBackground,
-                                    ),
-                                    child: Text(
-                                      '${s.displayName} · ${s.countryIso2} ×',
-                                      semanticsLabel:
-                                          '${s.displayName} ${s.countryName} 제거',
-                                      style: AppTextStyles.caption.copyWith(
-                                        fontSize: 13,
-                                        color: colors.textPrimary,
+                              child: TouchArea(
+                                child: SizedBox(
+                                  height: 44,
+                                  child: Center(
+                                    child: TouchTarget(
+                                      child: SizedBox(
+                                        height: 32,
+                                        child: PressInk(
+                                          onTap: () => remove(i),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              32,
+                                            ),
+                                            border: Border.all(
+                                              color: colors.borderDark,
+                                            ),
+                                            color: colors.catBackground,
+                                          ),
+                                          canRequestFocus: true,
+                                          enableFeedback: true,
+                                          excludeFromSemantics: true,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10.5,
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              '${s.displayName} · ${s.countryIso2} ×',
+                                              semanticsLabel:
+                                                  '${s.displayName} ${s.countryName} 제거',
+                                              style: AppTextStyles.caption
+                                                  .copyWith(
+                                                    fontSize: 13,
+                                                    color: colors.textPrimary,
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),

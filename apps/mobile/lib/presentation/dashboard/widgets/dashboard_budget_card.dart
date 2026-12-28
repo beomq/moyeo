@@ -11,6 +11,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 Future<void> _readBudget(
   WidgetRef ref,
@@ -119,21 +120,21 @@ class DashboardBudgetCard extends ConsumerWidget {
                       ),
                       if (isOwner)
                         TouchTarget(
-                          child: GestureDetector(
+                          child: PressInk(
                             onTap:
                                 () => showTreasurerSelectDialog(
                                   context,
                                   workspace,
                                   ref,
                                 ),
-                            child: Container(
+                            decoration: BoxDecoration(
+                              color: colors.primary.withAlpha(20),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
                                 vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colors.primary.withAlpha(20),
-                                borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 '총무 설정',

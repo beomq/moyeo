@@ -327,9 +327,10 @@ void touchTest(
   String name,
   Future<void> Function(WidgetTester tester, TouchApp app) body, {
   List<Size> sizes = const [Size(320, 568), Size(390, 844), duo],
+  List<double> scales = const [1.0, 1.2],
 }) {
   for (final size in sizes) {
-    for (final scale in [1.0, 1.2]) {
+    for (final scale in scales) {
       testWidgets('$name · 폭 ${size.width.toInt()} 글자 $scale', (tester) async {
         final server = (await tester.runAsync(() async => TouchServer()))!;
         addTearDown(server.dispose);

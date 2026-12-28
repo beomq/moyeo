@@ -8,6 +8,7 @@ import 'package:moyeo/presentation/schedule/viewmodels/place_ratings_viewmodel.d
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_text_extent.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class PlaceRatingsSection extends ConsumerWidget {
   final Place place;
@@ -134,8 +135,7 @@ class PlaceRatingsSection extends ConsumerWidget {
           children: List.generate(5, (index) {
             final starIndex = index + 1;
             final isFilled = starIndex <= myRating;
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            return PressInk(
               onTap: () async {
                 final notifier = ref.read(
                   placeRatingsViewModelProvider(place.id).notifier,
@@ -172,6 +172,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                   );
                 }
               },
+              decoration: const BoxDecoration(shape: BoxShape.circle),
               child: SizedBox.square(
                 dimension: AppIconButton.minTouchTarget,
                 child: Center(

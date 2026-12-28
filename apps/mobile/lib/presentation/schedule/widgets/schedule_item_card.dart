@@ -11,6 +11,8 @@ import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 class ScheduleTimelineItemCard extends StatelessWidget {
   final WorkspaceMemo memo;
@@ -236,8 +238,7 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                 ),
                 Gaps.w10,
                 Expanded(
-                  child: InkWell(
-                    borderRadius: AppDecorations.borderLarge,
+                  child: PressInk(
                     onTap:
                         compact
                             ? null
@@ -245,14 +246,16 @@ class ScheduleTimelineItemCard extends StatelessWidget {
                               memo.workspace.trip.id,
                               item.id,
                             ),
-                    child: Container(
-                      margin: EdgeInsets.only(bottom: AppSpacing.s12),
+                    margin: EdgeInsets.only(bottom: AppSpacing.s12),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: AppDecorations.borderLarge,
+                      border: Border.all(color: colors.border),
+                    ),
+                    canRequestFocus: true,
+                    enableFeedback: true,
+                    child: Padding(
                       padding: isNarrow ? AppSpacing.all12 : AppSpacing.all16,
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: AppDecorations.borderLarge,
-                        border: Border.all(color: colors.border),
-                      ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -534,18 +537,19 @@ class ScheduleWishlistItemCard extends StatelessWidget {
 
     final colors = AppColors.of(context);
     return RepaintBoundary(
-      child: InkWell(
-        borderRadius: AppDecorations.borderLarge,
+      child: PressInk(
         onTap:
             () => context.pushScheduleDetail(memo.workspace.trip.id, item.id),
-        child: Container(
-          margin: EdgeInsets.only(bottom: AppSpacing.s12),
+        margin: EdgeInsets.only(bottom: AppSpacing.s12),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: AppDecorations.borderLarge,
+          border: Border.all(color: colors.border),
+        ),
+        canRequestFocus: true,
+        enableFeedback: true,
+        child: Padding(
           padding: AppSpacing.all16,
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: AppDecorations.borderLarge,
-            border: Border.all(color: colors.border),
-          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -679,50 +683,54 @@ class _WishlistVoteChip extends StatelessWidget {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final foreground = isSelected ? selectedColor : colors.textSecondary;
-    // 안쪽도 InkWell이어야 누르는 동안 카드에 눌림 표시가 번지지 않는다.
-    return InkWell(
+    return Semantics(
       onTap: onTap,
-      splashFactory: NoSplash.splashFactory,
-      highlightColor: Colors.transparent,
-      hoverColor: Colors.transparent,
-      enableFeedback: false,
-      canRequestFocus: false,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: AppIconButton.minTouchTarget,
-        ),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 32),
-            padding: AppSpacing.chip,
-            decoration: BoxDecoration(
-              color:
-                  isSelected
-                      ? selectedColor.withAlpha(22)
-                      : (isDark ? colors.border : colors.background),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color:
-                    isSelected
-                        ? selectedColor
-                        : (isDark ? colors.borderDark : colors.border),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 13, color: foreground),
-                Gaps.w4,
-                Text(
-                  '$count',
-                  style: AppTextStyles.caption.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: foreground,
+      child: TouchArea(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppIconButton.minTouchTarget,
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: TouchTarget(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 32),
+                child: PressInk(
+                  onTap: onTap,
+                  decoration: BoxDecoration(
+                    color:
+                        isSelected
+                            ? selectedColor.withAlpha(22)
+                            : (isDark ? colors.border : colors.background),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color:
+                          isSelected
+                              ? selectedColor
+                              : (isDark ? colors.borderDark : colors.border),
+                    ),
+                  ),
+                  excludeFromSemantics: true,
+                  child: Padding(
+                    padding: AppSpacing.chip,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 13, color: foreground),
+                        Gaps.w4,
+                        Text(
+                          '$count',
+                          style: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: foreground,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),

@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
 class ScheduleDateSelector extends StatefulWidget {
@@ -104,20 +106,20 @@ class _ScheduleDateSelectorState extends State<ScheduleDateSelector> {
                     Padding(
                       key: isWishlistSelected ? _selected : null,
                       padding: const EdgeInsets.only(right: AppSpacing.s4),
-                      child: GestureDetector(
+                      child: PressInk(
                         onTap: () => _select('wishlist'),
+                        decoration: BoxDecoration(
+                          color:
+                              isWishlistSelected
+                                  ? colors.primary
+                                  : Colors.transparent,
+                          borderRadius: AppDecorations.borderMedium,
+                        ),
                         child: Container(
                           constraints: const BoxConstraints(minWidth: 78),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.s10,
                             vertical: AppSpacing.s8,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                isWishlistSelected
-                                    ? colors.primary
-                                    : Colors.transparent,
-                            borderRadius: AppDecorations.borderMedium,
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -155,37 +157,46 @@ class _ScheduleDateSelectorState extends State<ScheduleDateSelector> {
                       Padding(
                         key: selectedDate == key ? _selected : null,
                         padding: const EdgeInsets.only(right: AppSpacing.s4),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        child: Semantics(
                           onTap: () => _select(key),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minHeight: AppIconButton.minTouchTarget,
-                            ),
-                            child: Center(
-                              widthFactor: 1,
-                              heightFactor: 1,
-                              child: Container(
-                                constraints: const BoxConstraints(minWidth: 70),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.s10,
-                                  vertical: AppSpacing.s8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color:
-                                      selectedDate == key
-                                          ? colors.primary
-                                          : Colors.transparent,
-                                  borderRadius: AppDecorations.borderMedium,
-                                ),
-                                child: Text(
-                                  label,
-                                  style: AppTextStyles.caption.copyWith(
-                                    color:
-                                        selectedDate == key
-                                            ? Colors.white
-                                            : colors.textSecondary,
-                                    fontWeight: FontWeight.bold,
+                          child: TouchArea(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: AppIconButton.minTouchTarget,
+                              ),
+                              child: Center(
+                                widthFactor: 1,
+                                heightFactor: 1,
+                                child: TouchTarget(
+                                  child: PressInk(
+                                    onTap: () => _select(key),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          selectedDate == key
+                                              ? colors.primary
+                                              : Colors.transparent,
+                                      borderRadius: AppDecorations.borderMedium,
+                                    ),
+                                    excludeFromSemantics: true,
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 70,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.s10,
+                                        vertical: AppSpacing.s8,
+                                      ),
+                                      child: Text(
+                                        label,
+                                        style: AppTextStyles.caption.copyWith(
+                                          color:
+                                              selectedDate == key
+                                                  ? Colors.white
+                                                  : colors.textSecondary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -200,20 +211,18 @@ class _ScheduleDateSelectorState extends State<ScheduleDateSelector> {
                       return Padding(
                         key: selected ? _selected : null,
                         padding: const EdgeInsets.only(right: AppSpacing.s4),
-                        child: GestureDetector(
+                        child: PressInk(
                           onTap: () => _select(key),
+                          decoration: BoxDecoration(
+                            color:
+                                selected ? colors.primary : Colors.transparent,
+                            borderRadius: AppDecorations.borderMedium,
+                          ),
                           child: Container(
                             constraints: const BoxConstraints(minWidth: 54),
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.s10,
                               vertical: AppSpacing.s8,
-                            ),
-                            decoration: BoxDecoration(
-                              color:
-                                  selected
-                                      ? colors.primary
-                                      : Colors.transparent,
-                              borderRadius: AppDecorations.borderMedium,
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,

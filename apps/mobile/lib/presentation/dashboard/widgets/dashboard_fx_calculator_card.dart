@@ -5,13 +5,21 @@ import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/core/util/fx_quote.dart';
 import 'package:moyeo/presentation/common_widgets/app_skeleton.dart';
 import 'package:moyeo/presentation/common_widgets/currency_selection_bottom_sheet.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 
 class DashboardFxCalculatorCard extends StatelessWidget {
-  const DashboardFxCalculatorCard({super.key, required this.state});
+  const DashboardFxCalculatorCard({
+    super.key,
+    required this.state,
+    this.corners = BorderRadius.zero,
+  });
 
   final TripDashboardState state;
+
+  /// 이 칸이 맡은 카드의 모서리.
+  final BorderRadius corners;
 
   @override
   Widget build(BuildContext context) {
@@ -68,9 +76,9 @@ class DashboardFxCalculatorCard extends StatelessWidget {
       container: true,
       button: true,
       label: ['환율 계산기', displayText, if (subtitle != null) subtitle].join(', '),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: PressInk(
         onTap: () => _showCalculatorBottomSheet(context),
+        decoration: BoxDecoration(borderRadius: corners),
         child: ExcludeSemantics(
           child: Container(
             constraints: const BoxConstraints(minHeight: 46),
@@ -408,19 +416,20 @@ class _CurrencyAmountBox extends StatelessWidget {
       ),
       child: Row(
         children: [
-          InkWell(
+          PressInk(
             key: currencyKey,
-            borderRadius: BorderRadius.circular(12),
             onTap: onCurrencyTap,
-            child: Container(
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.border),
+            ),
+            canRequestFocus: true,
+            enableFeedback: true,
+            child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.s12,
                 vertical: 10,
-              ),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.border),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

@@ -12,6 +12,7 @@ import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class EditScheduleBottomSheet extends ConsumerStatefulWidget {
   final String tripId;
@@ -271,7 +272,7 @@ class _EditScheduleBottomSheetState
                 },
               ),
               Gaps.h14,
-              InkWell(
+              PressInk(
                 onTap:
                     widget.schedule.localStartDate != null || _dayStr == null
                         ? null
@@ -309,19 +310,20 @@ class _EditScheduleBottomSheetState
                             });
                           }
                         },
-                borderRadius: AppDecorations.borderLarge,
-                child: Container(
+                decoration: BoxDecoration(
+                  color: isDark ? colors.border : colors.background,
+                  border: Border.all(
+                    color: isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
+                  ),
+                  borderRadius: AppDecorations.borderLarge,
+                ),
+                canRequestFocus: true,
+                enableFeedback: true,
+                child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.s16,
                     vertical: AppSpacing.s16,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark ? colors.border : colors.background,
-                    border: Border.all(
-                      color: isDark ? colors.borderDark : colors.border,
-                      width: AppBorders.widthRegular,
-                    ),
-                    borderRadius: AppDecorations.borderLarge,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

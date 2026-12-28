@@ -12,6 +12,7 @@ import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
@@ -266,14 +267,14 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                           ),
                         ),
                         TouchTarget(
-                          child: GestureDetector(
+                          child: PressInk(
                             onTap: () => Navigator.pop(context),
-                            child: Container(
+                            decoration: BoxDecoration(
+                              color: colors.catBackground,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
                               padding: const EdgeInsets.all(AppSpacing.s4),
-                              decoration: BoxDecoration(
-                                color: colors.catBackground,
-                                shape: BoxShape.circle,
-                              ),
                               child: Icon(
                                 Icons.close,
                                 size: 16,

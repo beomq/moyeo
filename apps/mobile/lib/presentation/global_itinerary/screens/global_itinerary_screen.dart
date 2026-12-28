@@ -12,6 +12,7 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_search_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/itinerary_selection_sheet.dart';
@@ -383,42 +384,45 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
       button: true,
       label: '장소 종류 필터, 현재 $label',
       excludeSemantics: true,
-      child: InkWell(
-        key: const Key('global-itinerary-category-filter'),
-        borderRadius: AppDecorations.borderMedium,
-        onTap: () => _selectCategory(state.category, categories),
-        child: Container(
-          constraints: const BoxConstraints(
-            minHeight: AppChip.minInteractiveSize,
-            maxWidth: AppSpacing.s24 * 5,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppChip.minInteractiveSize,
+          maxWidth: AppSpacing.s24 * 5,
+        ),
+        child: PressInk(
+          key: const Key('global-itinerary-category-filter'),
+          onTap: () => _selectCategory(state.category, categories),
           decoration: BoxDecoration(
             color: context.colors.surface,
             borderRadius: AppDecorations.borderMedium,
             border: Border.all(color: context.colors.border),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.tune,
-                size: AppSpacing.s16,
-                color: context.colors.textSecondary,
-              ),
-              Gaps.w6,
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.caption.copyWith(
-                    color: context.colors.textSecondary,
-                    fontWeight: FontWeight.w600,
+          canRequestFocus: true,
+          enableFeedback: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.tune,
+                  size: AppSpacing.s16,
+                  color: context.colors.textSecondary,
+                ),
+                Gaps.w6,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      color: context.colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
