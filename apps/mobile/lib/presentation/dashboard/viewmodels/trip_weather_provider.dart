@@ -84,6 +84,9 @@ final tripWeatherStopsLoaderProvider = Provider<TripWeatherStopsLoader>((ref) {
   return (id) => ref.read(tripStopsProvider(id));
 });
 
+/// 오늘부터 며칠 뒤까지 예보를 받을 수 있는지.
+const weatherForecastDays = 15;
+
 final weatherNowProvider = Provider<DateTime>((_) => DateTime.now().toUtc());
 
 /// Weather boundary for the dashboard summary and all-stop detail sheet.
@@ -200,7 +203,7 @@ Future<StopWeatherForecast> fetchOpenMeteoStopForecast(
 
   requestedStart ??= today;
   requestedEnd ??= today.add(const Duration(days: 1));
-  final forecastEnd = today.add(const Duration(days: 15));
+  final forecastEnd = today.add(const Duration(days: weatherForecastDays));
   if (requestedEnd.isBefore(today)) {
     return StopWeatherForecast.unavailable('지난 체류 기간의 예보는 제공하지 않아요.');
   }

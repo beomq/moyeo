@@ -10,33 +10,21 @@ final scheduleClockProvider = Provider<DateTime Function()>(
   (_) => DateTime.now,
 );
 
-bool tripHasEnded({required String endDate, required DateTime now}) {
-  final parsed = DateTime.tryParse(endDate);
-  if (parsed == null) return false;
-  final today = DateTime(now.year, now.month, now.day);
-  final finalDay = DateTime(parsed.year, parsed.month, parsed.day);
-  return finalDay.isBefore(today);
-}
-
 class ScheduleTripActions extends ConsumerWidget {
   const ScheduleTripActions({
     super.key,
     required this.tripId,
-    required this.endDate,
+    required this.hasEnded,
     this.onManageTrip,
   });
 
   final String tripId;
-  final String endDate;
+  final bool hasEnded;
   final VoidCallback? onManageTrip;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(scheduleSetupControllerProvider(tripId));
-    final hasEnded = tripHasEnded(
-      endDate: endDate,
-      now: ref.watch(scheduleClockProvider)(),
-    );
     final showSetup =
         onManageTrip != null &&
         (state.showCityPeriodPrompt || state.showPersonalPrompt);

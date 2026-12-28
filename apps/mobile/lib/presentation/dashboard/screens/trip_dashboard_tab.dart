@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/layout/adaptive_layout.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/util/trip_timing.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../data/repositories/trip_repository.dart';
@@ -10,23 +11,34 @@ import '../../profile/viewmodels/profile_viewmodel.dart';
 import '../../schedule/schedule_setup_controller.dart';
 import '../../schedule/widgets/schedule_trip_actions.dart';
 import '../../workspace/widgets/workspace_settings_sheet.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_weather_provider.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_budget_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart';
+import 'package:moyeo/presentation/dashboard/widgets/dashboard_departure_card.dart';
+import 'package:moyeo/presentation/dashboard/widgets/dashboard_finished_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_card.dart';
+import 'package:moyeo/presentation/dashboard/widgets/dashboard_next_schedule_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_today_schedules_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
 
 class TripDashboardTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
+  final TripTiming timing;
   final VoidCallback? onViewAllSchedules;
+  final VoidCallback? onViewExpenses;
+  final VoidCallback? onViewPhotos;
 
   const TripDashboardTab({
     super.key,
     required this.workspace,
+    required this.timing,
     this.onViewAllSchedules,
+    this.onViewExpenses,
+    this.onViewPhotos,
   });
 
   @override
@@ -91,6 +103,46 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     await ref.read(scheduleSetupControllerProvider(id).notifier).load();
   }
 
+  /// 시기마다 맨 위에 오는 카드. 여행 중이라도 오늘 일정이 없거나 시기를 모르면
+  /// 없고, 그때는 오늘 일정 카드가 맨 아래에 남는다.
+  Widget? _phaseCard() {
+    final timing = widget.timing;
+    switch (timing.phase) {
+      case TripPhase.before:
+        return DashboardDepartureCard(
+          workspace: widget.workspace,
+          daysUntilStart: timing.daysUntilStart,
+          onViewAllSchedules: widget.onViewAllSchedules,
+        );
+      case TripPhase.during:
+        final today = projectTodaySchedules(widget.workspace, now: timing.now);
+        if (today.isEmpty) return null;
+        return DashboardNextScheduleCard(
+          workspace: widget.workspace,
+          today: today,
+          now: timing.now,
+          onViewAllSchedules: widget.onViewAllSchedules,
+        );
+      case TripPhase.after:
+        return DashboardFinishedCard(
+          workspace: widget.workspace,
+          onViewExpenses: widget.onViewExpenses,
+          onViewPhotos: widget.onViewPhotos,
+          onViewAllSchedules: widget.onViewAllSchedules,
+        );
+      case TripPhase.unknown:
+        return null;
+    }
+  }
+
+  /// 예보를 받을 수 있는 시기인지. 날짜로만 정해서 날씨 답이 와도 자리가 바뀌지
+  /// 않는다.
+  bool get _canHaveForecast => switch (widget.timing.phase) {
+    TripPhase.before => widget.timing.daysUntilStart <= weatherForecastDays,
+    TripPhase.during || TripPhase.unknown => true,
+    TripPhase.after => false,
+  };
+
   @override
   Widget build(BuildContext context) {
     final id = widget.workspace.trip.id;
@@ -120,6 +172,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
       tripDashboardViewModelProvider(widget.workspace.trip.id),
     );
     final colors = AppColors.of(context);
+    final phaseCard = _phaseCard();
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -138,6 +191,11 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                 metrics.isCompact &&
                 MediaQuery.sizeOf(context).aspectRatio >= 9 / 16;
             final gap = dense ? Gaps.h8 : Gaps.h16;
+            final summary = DashboardSummaryCards(
+              state: dashboardState,
+              trip: widget.workspace.trip,
+              stacked: stackSummaryCards,
+            );
 
             return SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -155,14 +213,14 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        DashboardSummaryCards(
-                          state: dashboardState,
-                          trip: widget.workspace.trip,
-                          stacked: stackSummaryCards,
-                        ),
+                        if (_canHaveForecast) summary,
+                        if (phaseCard != null) ...[
+                          if (_canHaveForecast) gap,
+                          phaseCard,
+                        ],
                         ScheduleTripActions(
                           tripId: id,
-                          endDate: widget.workspace.trip.endDate,
+                          hasEnded: widget.timing.phase == TripPhase.after,
                           onManageTrip:
                               canManage
                                   ? () => showWorkspaceSettingsDialog(
@@ -177,11 +235,15 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                         DashboardDdayHeader(workspace: widget.workspace),
                         gap,
                         DashboardBudgetCard(workspace: widget.workspace),
-                        gap,
-                        DashboardTodaySchedulesCard(
-                          workspace: widget.workspace,
-                          onViewAllSchedules: widget.onViewAllSchedules,
-                        ),
+                        if (phaseCard == null) ...[
+                          gap,
+                          DashboardTodaySchedulesCard(
+                            workspace: widget.workspace,
+                            now: widget.timing.now,
+                            onViewAllSchedules: widget.onViewAllSchedules,
+                          ),
+                        ],
+                        if (!_canHaveForecast) ...[gap, summary],
                       ],
                     ),
                   ),

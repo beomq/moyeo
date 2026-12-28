@@ -49,6 +49,27 @@ void main() {
     expect(result.map((entry) => entry.timeLabel), ['07:00', '시간 미정']);
     expect(result.map((entry) => entry.dayNumber), [2, 2]);
   });
+
+  test('a trip whose start cannot be read keeps its visits without a day number', () {
+    final workspace = _workspace([
+      _schedule('today', date: '2026-09-12', time: '10:00:00', zone: 'Asia/Seoul'),
+    ]);
+    final result = projectTodaySchedules(
+      workspace.copyWith(trip: workspace.trip.copyWith(startDate: 'not-a-date')),
+      now: DateTime.utc(2026, 9, 12, 3),
+    );
+    expect(result.single.dayNumber, isNull);
+  });
+
+  test('a visit in a zone nobody knows follows the phone instead of failing', () {
+    final result = projectTodaySchedules(
+      _workspace([
+        _schedule('visit', date: '2026-09-12', time: '10:00:00', zone: 'Moon/Base'),
+      ]),
+      now: DateTime(2026, 9, 12, 9),
+    );
+    expect(result.single.timeLabel, '10:00');
+  });
 }
 
 ScheduleItem _schedule(String id, {String? date, String? time, String? zone}) =>

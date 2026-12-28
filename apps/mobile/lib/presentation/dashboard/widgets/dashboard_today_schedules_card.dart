@@ -2,97 +2,27 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
-import '../../common_widgets/place_photo_image.dart';
 import '../viewmodels/today_schedule_projection.dart';
+import 'today_schedule_rows.dart';
 
 class DashboardTodaySchedulesCard extends StatelessWidget {
   final TripWorkspace workspace;
+  final DateTime now;
   final VoidCallback? onViewAllSchedules;
 
   const DashboardTodaySchedulesCard({
     super.key,
     required this.workspace,
+    required this.now,
     this.onViewAllSchedules,
   });
 
-  Place? _placeFor(ScheduleItem item) {
-    if (item.placeId == null) return null;
-    for (final place in workspace.places) {
-      if (place.id == item.placeId) return place;
-    }
-    return null;
-  }
-
-  String _categoryLabelKo(String category) {
-    switch (category.toLowerCase()) {
-      case 'airport':
-        return '공항';
-      case 'accommodation':
-      case 'hotel':
-        return '숙소';
-      case 'restaurant':
-      case 'food':
-        return '음식점';
-      case 'cafe':
-        return '카페';
-      case 'landmark':
-      case 'sightseeing':
-        return '관광지';
-      case 'shopping':
-        return '쇼핑';
-      case 'transport':
-        return '교통';
-      default:
-        return '기타';
-    }
-  }
-
-  Widget _buildPlaceIconPlaceholder(BuildContext context, String? category) {
-    IconData iconData = Icons.place_outlined;
-    if (category != null) {
-      switch (category.toLowerCase()) {
-        case 'food':
-        case 'restaurant':
-          iconData = Icons.restaurant_outlined;
-          break;
-        case 'cafe':
-          iconData = Icons.local_cafe_outlined;
-          break;
-        case 'sightseeing':
-        case 'landmark':
-          iconData = Icons.camera_alt_outlined;
-          break;
-        case 'hotel':
-        case 'accommodation':
-          iconData = Icons.hotel_outlined;
-          break;
-        case 'transport':
-          iconData = Icons.directions_bus_filled_outlined;
-          break;
-        default:
-          iconData = Icons.place_outlined;
-      }
-    }
-    return Center(
-      child: Icon(
-        iconData,
-        color: AppColors.of(context).textSecondary.withValues(alpha: 0.5),
-        size: 20,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
-    final todayStr =
-        "${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}";
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
 
-    final todaySchedules = projectTodaySchedules(workspace, now: today);
-
-    final bool isBeforeTrip = todayStr.compareTo(workspace.trip.startDate) < 0;
+    final todaySchedules = projectTodaySchedules(workspace, now: now);
 
     return Container(
       padding: AppSpacing.all20,
@@ -165,15 +95,13 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
               child: Column(
                 children: [
                   Icon(
-                    isBeforeTrip
-                        ? Icons.flight_takeoff
-                        : Icons.calendar_today_outlined,
+                    Icons.calendar_today_outlined,
                     size: 32,
                     color: Colors.grey.shade400,
                   ),
                   Gaps.h8,
                   Text(
-                    isBeforeTrip ? '여행 시작 전입니다.' : '오늘 등록된 일정이 없습니다.',
+                    '오늘 등록된 일정이 없습니다.',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.bold,
@@ -182,9 +110,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                   ),
                   Gaps.h4,
                   Text(
-                    isBeforeTrip
-                        ? '설레는 첫 일정을 기대해 주세요!'
-                        : '일정 탭에서 새로운 경로를 추가해 보세요!',
+                    '일정 탭에서 새로운 경로를 추가해 보세요!',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.caption.copyWith(
                       fontSize: 11,
@@ -195,120 +121,10 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
               ),
             )
           else
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: todaySchedules.length > 5 ? 5 : todaySchedules.length,
-              itemBuilder: (context, index) {
-                final entry = todaySchedules[index];
-                final item = entry.schedule;
-                final timeStr = entry.timeLabel;
-
-                final place = _placeFor(item);
-                String placeCoverRef = '';
-                if (place != null) {
-                  final memo = place.memo;
-                  if (memo.startsWith('[coverImage:')) {
-                    final match = RegExp(
-                      r'^\[coverImage:\s*([^\]]+)\]',
-                    ).firstMatch(memo);
-                    if (match != null && match.groupCount >= 1) {
-                      placeCoverRef = match.group(1) ?? '';
-                    }
-                  }
-                }
-
-                final dayNum = entry.dayNumber;
-
-                final categorySuffix =
-                    place != null
-                        ? ' (${_categoryLabelKo(place.category)})'
-                        : '';
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: AppSpacing.all12,
-                  decoration: BoxDecoration(
-                    color:
-                        isDark
-                            ? const Color(0xFF1E1E24)
-                            : const Color(0xFFF9FAFB),
-                    borderRadius: AppDecorations.borderLarge,
-                    border: Border.all(
-                      color:
-                          isDark
-                              ? const Color(0xFF2A2A38)
-                              : const Color(0xFFF3F4F6),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: AppDecorations.borderMedium,
-                        child: Container(
-                          width: 60,
-                          height: 60,
-                          color: colors.surface,
-                          child:
-                              placeCoverRef.isNotEmpty
-                                  ? PlacePhotoImage(
-                                    coverImage: placeCoverRef,
-                                    width: 60,
-                                    height: 60,
-                                    fit: BoxFit.cover,
-                                    fallback: _buildPlaceIconPlaceholder(
-                                      context,
-                                      place?.category,
-                                    ),
-                                  )
-                                  : _buildPlaceIconPlaceholder(
-                                    context,
-                                    place?.category,
-                                  ),
-                        ),
-                      ),
-                      Gaps.w14,
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'DAY $dayNum • $timeStr',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.caption.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colors.primary,
-                              ),
-                            ),
-                            Gaps.h4,
-                            Text(
-                              '${item.title}$categorySuffix',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.bodySmall.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                            if (item.timezone case final timezone?) ...[
-                              Gaps.h4,
-                              Text(
-                                timezone,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.caption.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+            TodayScheduleRows(
+              workspace: workspace,
+              entries: todaySchedules.take(5),
+              dayLabel: (day) => 'DAY $day',
             ),
         ],
       ),

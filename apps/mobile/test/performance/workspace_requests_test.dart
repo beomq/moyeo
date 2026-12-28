@@ -497,6 +497,7 @@ void main() {
               size: size,
               dark: dark,
               platform: TargetPlatform.iOS,
+              today: DateTime(2026, 9, 1),
             );
             final nested = tester.state<NestedScrollViewState>(
               find.byType(NestedScrollView),

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/trip_timing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
@@ -53,8 +54,9 @@ void main() {
   });
 
   group('tripStatusLabel', () {
-    String? label(String start, String end, DateTime today) =>
-        tripStatusLabel(startDate: start, endDate: end, today: today);
+    String? label(String start, String end, DateTime today) => tripStatusLabel(
+      TripTiming.of(startDate: start, endDate: end, now: today),
+    );
 
     test('counts calendar days before the trip', () {
       expect(label('2026-09-01', '2026-09-02', DateTime(2026, 8, 24)), 'D-8');

@@ -13,9 +13,11 @@ import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
+import 'package:moyeo/core/util/trip_timing.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/workspace/widgets/trip_clock.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
 import 'package:moyeo/presentation/workspace/screens/workspace_tab_stack.dart';
 
@@ -77,7 +79,11 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
     });
   }
 
-  Widget _buildTabContent(TripWorkspace workspace, WorkspaceReadStatus status) {
+  Widget _buildTabContent(
+    TripWorkspace workspace,
+    WorkspaceReadStatus status,
+    TripTiming timing,
+  ) {
     return WorkspaceTabStack(
       index: _selectedIndex,
       // Read above Scaffold, before it consumes the keyboard inset.
@@ -86,7 +92,10 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
           [
             TripDashboardTab(
               workspace: workspace,
+              timing: timing,
               onViewAllSchedules: () => _select(1),
+              onViewExpenses: () => _select(2),
+              onViewPhotos: () => _select(3),
             ),
             if (_visited.contains(1))
               TripScheduleTab(workspace: workspace, embedded: true)
@@ -158,42 +167,36 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
           () => const Scaffold(
             body: Center(child: LoadingIndicator(message: '여행 정보를 불러오는 중...')),
           ),
-      success: (workspace) {
-        final colors = AppColors.of(context);
-        final dDayText =
-            tripStatusLabel(
-              startDate: workspace.trip.startDate,
-              endDate: workspace.trip.endDate,
-              today: DateTime.now(),
-            ) ??
-            '';
-
-        return Scaffold(
-          backgroundColor: colors.background,
-          body: NestedScrollView(
-            key: PageStorageKey(widget.key),
-            controller: _scrollController,
-            headerSliverBuilder:
-                (context, innerBoxIsScrolled) => [
-                  _ReservePinnedHeader(
-                    child: WorkspaceSliverHeader(
-                      workspace: workspace,
-                      dDayText: dDayText,
-                      scrollController: _scrollController,
-                      selectedIndex: _selectedIndex,
-                      onTabSelected: _select,
+      success:
+          (workspace) => TripClock(
+            workspace: workspace,
+            builder:
+                (context, timing) => Scaffold(
+                  backgroundColor: AppColors.of(context).background,
+                  body: NestedScrollView(
+                    key: PageStorageKey(widget.key),
+                    controller: _scrollController,
+                    headerSliverBuilder:
+                        (context, innerBoxIsScrolled) => [
+                          _ReservePinnedHeader(
+                            child: WorkspaceSliverHeader(
+                              workspace: workspace,
+                              dDayText: tripStatusLabel(timing) ?? '',
+                              scrollController: _scrollController,
+                              selectedIndex: _selectedIndex,
+                              onTabSelected: _select,
+                            ),
+                          ),
+                        ],
+                    // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
+                    body: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: _buildTabContent(workspace, status, timing),
                     ),
                   ),
-                ],
-            // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
-            body: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: _buildTabContent(workspace, status),
-            ),
+                ),
           ),
-        );
-      },
       error:
           (message) => Scaffold(
             appBar: AppBar(title: const Text('오류')),
@@ -270,31 +273,12 @@ class _RenderReservedHeader extends RenderProxySliver {
   }
 }
 
-/// 헤더 배지에 쓰는 여행 상태. 출발 전은 달력 일수로 센 `D-N`, 첫날부터
-/// 마지막 날까지는 `여행 중`, 그 뒤는 `여행 종료`다. 날짜를 읽을 수 없으면
-/// 상태를 지어내지 않고 `null`을 돌려준다.
+/// 헤더 배지에 쓰는 여행 상태. 시기를 모르면 상태를 지어내지 않고 `null`을
+/// 돌려준다.
 @visibleForTesting
-String? tripStatusLabel({
-  required String startDate,
-  required String endDate,
-  required DateTime today,
-}) {
-  final start = _calendarDay(startDate);
-  final end = _calendarDay(endDate);
-  if (start == null || end == null) return null;
-
-  // 시각과 서머타임이 일수에 섞이지 않도록 달력 날짜만 UTC 자정으로 센다.
-  final day = DateTime.utc(today.year, today.month, today.day);
-  if (day.isBefore(start)) return 'D-${start.difference(day).inDays}';
-  if (day.isAfter(end)) return '여행 종료';
-  return '여행 중';
-}
-
-/// `YYYY-MM-DD`로 시작하는 실제 달력 날짜만 읽는다. `DateTime.tryParse`는
-/// 2026-02-30을 3월 2일로 넘겨 읽으므로 원문과 다시 맞춰 본다.
-DateTime? _calendarDay(String value) {
-  final parsed = DateTime.tryParse(value);
-  if (parsed == null) return null;
-  final day = DateTime.utc(parsed.year, parsed.month, parsed.day);
-  return value.startsWith(day.toIso8601String().substring(0, 10)) ? day : null;
-}
+String? tripStatusLabel(TripTiming timing) => switch (timing.phase) {
+  TripPhase.before => 'D-${timing.daysUntilStart}',
+  TripPhase.during => '여행 중',
+  TripPhase.after => '여행 종료',
+  TripPhase.unknown => null,
+};
