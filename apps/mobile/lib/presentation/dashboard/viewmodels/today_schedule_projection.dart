@@ -35,7 +35,7 @@ List<TodayScheduleEntry> projectTodaySchedules(
     if (slot == null || slot.day != slot.today) continue;
     entries.add(TodayScheduleEntry(
       schedule: item,
-      timeLabel: slot.time ?? '시간 미정',
+      timeLabel: slot.time?.substring(0, 5) ?? '시간 미정',
       dayNumber: tripStart == null
           ? null
           : slot.day.difference(tripStart).inDays + 1,
@@ -86,8 +86,8 @@ DateTime? nextScheduleChange(TripWorkspace workspace, {required DateTime now}) {
   return next;
 }
 
-/// 일정에 적힌 날짜와 시각, 그것을 읽을 시간대와 그 시간대의 오늘. 시간대가 없거나
-/// 모르는 이름이면 휴대폰 시계로 읽는다.
+/// 일정에 적힌 날짜와 시각(초가 있으면 초까지), 그것을 읽을 시간대와 그 시간대의
+/// 오늘. 시간대가 없거나 모르는 이름이면 휴대폰 시계로 읽는다.
 typedef _Slot = ({DateTime day, String? time, String? zone, DateTime today});
 
 _Slot? _slotOf(ScheduleItem item, DateTime now) {
@@ -103,10 +103,10 @@ _Slot? _slotOf(ScheduleItem item, DateTime now) {
 
   String? time;
   if (item.localStartDate != null) {
-    time = item.localStartTime?.substring(0, 5);
+    time = item.localStartTime;
   } else if (instant!.length >= 16 && DateTime.tryParse(instant) != null) {
-    final legacyTime = instant.substring(11, 16);
-    if (legacyTime != '00:00') time = legacyTime;
+    final legacyTime = instant.substring(11).split('+').first;
+    if (!legacyTime.startsWith('00:00')) time = legacyTime;
   }
 
   var zone = item.localStartDate == null ? legacyScheduleZone : item.timezone;

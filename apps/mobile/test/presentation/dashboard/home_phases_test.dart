@@ -155,6 +155,17 @@ void main() {
         expect(_selectedTab(tester), 1);
       });
     }
+
+    homeTest('일 년이 넘는 여행도 빈 날을 끝까지 센다', (tester, server) async {
+      server
+        ..now = tokyo(15, 9)
+        ..start = '2027-01-01'
+        ..end = '2028-01-02'
+        ..schedules = [visit(1, '09:30', '첫날', day: '2027-01-01')];
+      await openHome(tester, server);
+
+      expect(_text('일정 1곳, 366일은 비어 있어요'), findsOneWidget);
+    });
   });
 
   group('여행 중', () {

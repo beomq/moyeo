@@ -36,6 +36,7 @@ class DashboardDepartureCard extends StatelessWidget {
         getTripDays(
           workspace.trip.startDate,
           workspace.trip.endDate,
+          limit: null,
         ).where((day) => !dates.contains(dateKey(day))).length;
     return switch (emptyDays) {
       0 => '일정 ${dates.length}곳 보기',
