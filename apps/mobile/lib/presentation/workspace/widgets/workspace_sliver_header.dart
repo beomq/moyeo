@@ -22,9 +22,9 @@ const double kHeaderBlurCollapseThreshold = 0.6;
 
 /// 상단 버튼 줄의 위 여백, 버튼 하나의 최소 높이(뒤로가기는 한 변), 탭바 칸의
 /// 최소 높이. 글자가 커지면 실제 높이는 내용에 맞춰 이 값에서 늘어난다.
-const double _headerActionTop = AppSpacing.s8;
+const double _headerActionTop = AppSpacing.s12;
 const double _headerActionHeight = 48.0;
-const double _headerTabBarHeight = 48.0;
+const double _headerTabBarHeight = 44.0;
 
 const String _memberActionLabel = '멤버 권한 관리';
 const String _manageActionLabel = '여행 관리';
@@ -123,7 +123,9 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 widget.workspace.trip.id == tripId &&
                 ref.read(currentWorkspaceViewerProvider) == viewer &&
                 ref.read(status).savedButRefreshFailed) {
-              ref.read(currentUserTripWorkspaceProvider(tripId).notifier).retryFailedReads();
+              ref
+                  .read(currentUserTripWorkspaceProvider(tripId).notifier)
+                  .retryFailedReads();
             }
           },
         ),
@@ -155,18 +157,26 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
 
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final metrics = AdaptiveLayout.fromWidth(constraints.crossAxisExtent);
+        final safe = MediaQuery.paddingOf(context);
+        final metrics = AdaptiveLayout.fromWidth(
+          constraints.crossAxisExtent - safe.horizontal,
+        );
+        final contentWidth = math.min(
+          metrics.width,
+          AdaptiveLayout.of(context).contentMaxWidth,
+        );
+        final gutter = (metrics.width - contentWidth) / 2;
         final trip = widget.workspace.trip;
         final String tripDates = '${trip.startDate} — ${trip.endDate}';
         final double horizontalInset =
-            metrics.isCompact ? AppSpacing.s20 : metrics.horizontalPadding;
+            metrics.isCompact ? AppSpacing.s16 : metrics.horizontalPadding;
 
         // 헤더의 높이는 고정값이 아니라 지금 글자 배율로 잰 내용에서 나온다.
         // 글자가 커지면 탭바·버튼 줄·정보 블록이 차지하는 만큼 헤더가 자라고,
         // 기본 배율에서는 디자인 높이(220/240)가 그대로 남는다.
         final double tabBarHeight = math.max(
           _headerTabBarHeight,
-          WorkspaceTabBar.heightFor(context, metrics.width),
+          WorkspaceTabBar.heightFor(context, contentWidth),
         );
         final List<Size> labelledActions = [
           if (isIdentityResolved)
@@ -180,19 +190,24 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           _headerActionHeight,
           (height, action) => math.max(height, action.height),
         );
-        // 라벨 버튼이 뒤로가기 옆 한 줄에 다 들어가지 않으면 줄이거나 자르지
-        // 않고 세로로 쌓는다.
-        final bool stackActions =
-            labelledActions.fold(
-              _headerActionHeight,
-              (width, action) => width + AppSpacing.s4 + action.width,
-            ) >
-            metrics.width - 2 * horizontalInset;
+        // 좁은 폭에서는 멤버 관리를 이름이 있는 아이콘으로 남긴다.
+        final available = contentWidth - 2 * horizontalInset;
+        final labelsWidth = labelledActions.fold<double>(
+          _headerActionHeight,
+          (width, action) => width + AppSpacing.s8 + action.width,
+        );
+        final compactMember = labelsWidth > available;
+        final stackActions =
+            compactMember &&
+            labelledActions.isNotEmpty &&
+            2 * (_headerActionHeight + AppSpacing.s8) +
+                    labelledActions.last.width >
+                available;
         final int actionRows = stackActions ? labelledActions.length : 1;
         final double toolbarHeight =
             _headerActionTop +
             actionRows * actionHeight +
-            (actionRows - 1) * AppSpacing.s4;
+            (actionRows - 1) * AppSpacing.s8;
 
         final double contentBottom =
             tabBarHeight +
@@ -248,9 +263,17 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 widget.dDayText.isEmpty ? '' : ' • ${widget.dDayText}';
 
             final double statusBarHeight = MediaQuery.of(context).padding.top;
-            final double collapsedTitleInset = metrics.isCompact ? 64.0 : 96.0;
+            final double collapsedTitleInset =
+                horizontalInset + _headerActionHeight + AppSpacing.s8;
             final double collapsedTitleRightInset =
-                isIdentityResolved ? 272.0 : collapsedTitleInset;
+                isIdentityResolved
+                    ? horizontalInset +
+                        AppSpacing.s16 +
+                        labelledActions.last.width +
+                        (compactMember
+                            ? _headerActionHeight
+                            : labelledActions.first.width)
+                    : collapsedTitleInset;
 
             // 스크롤 오프셋을 기반으로 비율을 직접 도출합니다.
             final double collapseDistance = expandedHeight - toolbarHeight;
@@ -302,7 +325,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                       opacity: imageOpacity,
                       child: PlacePhotoImage(
                         coverImage: coverRef,
-                        width: metrics.width,
+                        width: constraints.crossAxisExtent,
                         height: expandedHeight,
                         fit: BoxFit.cover,
                         fallback: Container(
@@ -322,7 +345,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                       child: TripCoverImage(
                         tripId: trip.id,
                         imageUrl: coverUrl,
-                        width: metrics.width,
+                        width: constraints.crossAxisExtent,
                         height: expandedHeight,
                         fit: BoxFit.cover,
                         errorWidget: Container(
@@ -385,15 +408,24 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                         ),
                       ),
                     ),
+                  // SliverAppBar의 bottom은 이미 가로 안전 여백을 소비한다.
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: tabBarHeight,
+                    child: ColoredBox(color: colors.background),
+                  ),
                   // 아래 영역: 사진과 함께 정보 (D-Day 배지, 여행 타이틀, 날짜) - 스크롤에 따라 페이드아웃 (35% 시점에 조기 페이드아웃)
                   Positioned(
                     bottom: contentBottom,
-                    left: horizontalInset,
-                    right: horizontalInset,
+                    left: safe.left + gutter + horizontalInset,
+                    right: safe.right + gutter + horizontalInset,
                     height: compactInfoHeight,
                     child: Opacity(
                       opacity: (1.0 - (scrollRatio / 0.35)).clamp(0.0, 1.0),
                       child: _TripInfoBlock(
+                        compact: metrics.isCompact,
                         status: widget.dDayText,
                         title: trip.title,
                         dates: tripDates,
@@ -403,8 +435,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                   // 상단 컨트롤 바 영역: 뒤로가기 및 우측 설정/권한/수정 버튼들 배치 (Y축 상태바 아래에 정밀 정렬)
                   Positioned(
                     top: actualStatusBarHeight + _headerActionTop,
-                    left: horizontalInset,
-                    right: horizontalInset,
+                    left: safe.left + gutter + horizontalInset,
+                    right: safe.right + gutter + horizontalInset,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,11 +460,12 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                                   stackActions
                                       ? CrossAxisAlignment.end
                                       : CrossAxisAlignment.center,
-                              spacing: AppSpacing.s4,
+                              spacing: AppSpacing.s8,
                               children: [
                                 if (isIdentityResolved) ...[
                                   _HeaderActionButton(
                                     label: _memberActionLabel,
+                                    showLabel: !compactMember,
                                     icon: Icons.manage_accounts_outlined,
                                     onPressed:
                                         () => Navigator.push(
@@ -485,8 +518,8 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                   // 접혔을 때 상단 고급 매거진풍 타이틀 (2줄 서브메타+메인 레이어 구조, 스무스 페이드인 - 65% 이상에서 페이드인 시작)
                   Positioned(
                     top: actualStatusBarHeight,
-                    left: collapsedTitleInset,
-                    right: collapsedTitleRightInset,
+                    left: safe.left + gutter + collapsedTitleInset,
+                    right: safe.right + gutter + collapsedTitleRightInset,
                     height: kToolbarHeight,
                     child: IgnorePointer(
                       child: Opacity(
@@ -570,6 +603,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 preferredSize: Size.fromHeight(tabBarHeight),
                 child: Container(
                   color: colors.background, // 탭바 배경을 단색으로 채워줌
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
                   child: WorkspaceTabBar(
                     selectedIndex: widget.selectedIndex,
                     onTabSelected: widget.onTabSelected,
@@ -588,12 +622,14 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
 /// 그리며, 헤더가 그만큼 자리를 잡도록 [heightOf]가 같은 높이를 알려 준다.
 class _TripInfoBlock extends StatelessWidget {
   const _TripInfoBlock({
+    required this.compact,
     required this.status,
     required this.title,
     required this.dates,
   });
 
   /// 비어 있으면 배지를 그리지 않는다.
+  final bool compact;
   final String status;
   final String title;
   final String dates;
@@ -642,7 +678,7 @@ class _TripInfoBlock extends StatelessWidget {
         // D-Day 배지
         if (status.isNotEmpty) ...[
           Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.s24 * 2),
+            padding: EdgeInsets.only(left: compact ? 0 : AppSpacing.s24 * 2),
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.s10,
@@ -698,7 +734,7 @@ class _HeaderActionButton extends StatelessWidget {
   final bool showLabel;
 
   static const TextStyle _labelStyle = TextStyle(
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: FontWeight.w700,
   );
   static const double _iconSize = 16;
@@ -739,7 +775,8 @@ class _HeaderActionButton extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.white,
                     backgroundColor: backgroundColor,
-                    minimumSize: const Size(44, 48),
+                    minimumSize: const Size(44, 36),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.s10,
                     ),
@@ -751,14 +788,13 @@ class _HeaderActionButton extends StatelessWidget {
                 : SizedBox(
                   width: _headerActionHeight,
                   height: _headerActionHeight,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: backgroundColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      onPressed: onPressed,
-                      icon: Icon(icon, size: 20, color: Colors.white),
+                  child: IconButton(
+                    onPressed: onPressed,
+                    padding: EdgeInsets.zero,
+                    icon: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: backgroundColor,
+                      child: Icon(icon, size: 18, color: Colors.white),
                     ),
                   ),
                 ),

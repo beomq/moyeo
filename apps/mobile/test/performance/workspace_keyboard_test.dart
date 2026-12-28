@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_list_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
@@ -91,6 +92,7 @@ void main() {
           currentWorkspaceViewerProvider.overrideWith((_) =>
               const WorkspaceViewerIdentity(userId: profileViewer, generation: 1)),
           workspaceCacheStoreProvider.overrideWithValue(server.cache),
+          scheduleSetupStoreProvider.overrideWith((_) async => server.cache),
         ]);
         addTearDown(container.dispose);
         await tester.pumpWidget(UncontrolledProviderScope(

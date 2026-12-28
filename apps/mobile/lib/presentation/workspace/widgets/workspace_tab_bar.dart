@@ -27,8 +27,8 @@ class WorkspaceTabBar extends StatelessWidget {
         textExtent(
           context,
           tab,
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          maxWidth: width / _tabs.length,
+          const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          maxWidth: (width - AppSpacing.s16) / _tabs.length,
         ).height,
     ].reduce(math.max);
     return AppSpacing.v12.vertical +
@@ -42,6 +42,7 @@ class WorkspaceTabBar extends StatelessWidget {
     final colors = AppColors.of(context);
 
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: colors.border, width: _dividerWidth),
@@ -59,8 +60,7 @@ class WorkspaceTabBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color:
-                          isSelected ? colors.primary : Colors.transparent,
+                      color: isSelected ? colors.primary : Colors.transparent,
                       width: AppBorders.widthThick,
                     ),
                   ),
@@ -69,10 +69,9 @@ class WorkspaceTabBar extends StatelessWidget {
                 child: Text(
                   _tabs[index],
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color:
-                        isSelected ? colors.primary : colors.textSecondary,
+                    color: isSelected ? colors.primary : colors.textSecondary,
                   ),
                 ),
               ),

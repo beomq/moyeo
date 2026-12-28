@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/schedule/schedule_setup_controller.dart';
 import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/public_expense_totals.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -60,6 +61,7 @@ void main() {
             ),
           ),
           workspaceCacheStoreProvider.overrideWithValue(server.cache),
+          scheduleSetupStoreProvider.overrideWith((_) async => server.cache),
         ],
       );
       addTearDown(box.dispose);

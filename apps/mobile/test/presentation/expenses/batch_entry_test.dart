@@ -11,6 +11,8 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
 import 'package:moyeo/data/repositories/itinerary_repository.dart';
+import 'package:moyeo/data/repositories/destination_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -31,7 +33,7 @@ class _Entry extends BatchFixture {
   Future<http.Response> reply(http.Request req) async {
     final op = req.url.pathSegments.last;
     calls.add(op);
-    if (op == 'trip_stops' || op == 'trip_currency_summary') {
+    if (op == 'trip_stops' || op == 'trip_currency_summary' || op == 'personal_itinerary_preferences') {
       return http.Response('[]', 200, request: req, headers: {
         'content-type': 'application/json',
       });
@@ -58,6 +60,9 @@ void main() {
       tester,
     ) async {
       final h = (await tester.runAsync(() async => _Entry(owner)))!;
+      SharedPreferences.setMockInitialValues({});
+      sl.registerSingleton(DestinationRepository(client: h.client));
+      addTearDown(() => sl.unregister<DestinationRepository>());
       sl.registerSingleton(ItineraryRepository(client: h.client));
       addTearDown(() => sl.unregister<ItineraryRepository>());
       tester.view.devicePixelRatio = 1;

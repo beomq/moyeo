@@ -63,7 +63,9 @@ class ScheduleListView extends ConsumerWidget {
       );
     }
 
-    final totals = ref.watch(publicExpenseTotalsProvider(memo.workspace.trip.id));
+    final totals = ref.watch(
+      publicExpenseTotalsProvider(memo.workspace.trip.id),
+    );
     return ListView.builder(
       key: PageStorageKey(
         'schedule_list_${memo.workspace.trip.id}_$selectedDate',
@@ -99,8 +101,7 @@ class ScheduleListView extends ConsumerWidget {
                     isViewer: isViewer,
                     allDaySchedules: selectedSchedules,
                     currentUserId: currentUserId,
-                    onDelete:
-                        () => onDeleteSchedule(selectedSchedules[index]),
+                    onDelete: () => onDeleteSchedule(selectedSchedules[index]),
                   ),
     );
   }
@@ -122,7 +123,7 @@ class _EmptyScheduleState extends StatelessWidget {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

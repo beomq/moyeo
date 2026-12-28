@@ -7,6 +7,9 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../data/repositories/trip_repository.dart';
 import '../../profile/viewmodels/profile_viewmodel.dart';
+import '../../schedule/schedule_setup_controller.dart';
+import '../../schedule/widgets/schedule_trip_actions.dart';
+import '../../workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -43,8 +46,10 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.workspace.trip;
     final trip = widget.workspace.trip;
-    if (_refreshing == null && (old.id != trip.id ||
-        old.startDate != trip.startDate || old.endDate != trip.endDate)) {
+    if (_refreshing == null &&
+        (old.id != trip.id ||
+            old.startDate != trip.startDate ||
+            old.endDate != trip.endDate)) {
       _triggerInit();
     }
   }
@@ -52,7 +57,9 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
   void _triggerInit() {
     final viewer = ref.read(currentWorkspaceViewerProvider);
     Future.microtask(() {
-      if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
+      if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) {
+        return;
+      }
       ref
           .read(
             tripDashboardViewModelProvider(widget.workspace.trip.id).notifier,
@@ -66,25 +73,49 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     final id = widget.workspace.trip.id;
     final vm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
     final result = await vm.refreshSections({
-      WorkspaceSection.metadata, WorkspaceSection.members, WorkspaceSection.places,
-      WorkspaceSection.schedules, WorkspaceSection.votes,
+      WorkspaceSection.metadata,
+      WorkspaceSection.members,
+      WorkspaceSection.places,
+      WorkspaceSection.schedules,
+      WorkspaceSection.votes,
     });
     if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
-    final workspace = result.when(success: (w) => w, failure: (_) => widget.workspace);
-    await ref.read(tripDashboardViewModelProvider(id).notifier).refresh(workspace);
+    final workspace = result.when(
+      success: (w) => w,
+      failure: (_) => widget.workspace,
+    );
+    await ref
+        .read(tripDashboardViewModelProvider(id).notifier)
+        .refresh(workspace);
+    if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
+    await ref.read(scheduleSetupControllerProvider(id).notifier).load();
   }
 
   @override
   Widget build(BuildContext context) {
     final id = widget.workspace.trip.id;
     final viewer = ref.watch(currentWorkspaceViewerProvider);
-    ref.listen(profileViewModelProvider.select((state) =>
-        state.whenOrNull(success: (p) => p.id == viewer?.userId ? p.baseCurrency : null)),
-        (_, base) {
-      if (base != null) {
-        ref.read(tripDashboardViewModelProvider(id).notifier).profileCurrencyChanged(base);
-      }
-    });
+    ref.listen(
+      profileViewModelProvider.select(
+        (state) => state.whenOrNull(
+          success: (p) => p.id == viewer?.userId ? p.baseCurrency : null,
+        ),
+      ),
+      (_, base) {
+        if (base != null) {
+          ref
+              .read(tripDashboardViewModelProvider(id).notifier)
+              .profileCurrencyChanged(base);
+        }
+      },
+    );
+    final canManage =
+        viewer != null &&
+        widget.workspace.members.any(
+          (member) =>
+              member.id == viewer.userId &&
+              (member.role == 'owner' || member.role == 'editor'),
+        );
     final dashboardState = ref.watch(
       tripDashboardViewModelProvider(widget.workspace.trip.id),
     );
@@ -93,14 +124,18 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     return Scaffold(
       backgroundColor: colors.background,
       body: RefreshIndicator(
-        onRefresh: () => _refreshing ??=
-            _reload().whenComplete(() => _refreshing = null),
+        onRefresh:
+            () =>
+                _refreshing ??= _reload().whenComplete(
+                  () => _refreshing = null,
+                ),
         child: AdaptiveLayoutBuilder(
           builder: (context, metrics) {
             final stackSummaryCards = metrics.paddedContentWidth < 340;
             // Use tighter gutters on 16:9 and shorter phones: the pinned
             // header now occupies part of the viewport even when collapsed.
-            final dense = metrics.isCompact &&
+            final dense =
+                metrics.isCompact &&
                 MediaQuery.sizeOf(context).aspectRatio >= 9 / 16;
             final gap = dense ? Gaps.h8 : Gaps.h16;
 
@@ -114,7 +149,8 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: metrics.horizontalPadding,
-                      vertical: dense ? AppSpacing.s8 : metrics.horizontalPadding,
+                      vertical:
+                          dense ? AppSpacing.s8 : metrics.horizontalPadding,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,6 +159,19 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                           state: dashboardState,
                           trip: widget.workspace.trip,
                           stacked: stackSummaryCards,
+                        ),
+                        ScheduleTripActions(
+                          tripId: id,
+                          endDate: widget.workspace.trip.endDate,
+                          onManageTrip:
+                              canManage
+                                  ? () => showWorkspaceSettingsDialog(
+                                    context,
+                                    ref,
+                                    widget.workspace,
+                                    true,
+                                  )
+                                  : null,
                         ),
                         gap,
                         DashboardDdayHeader(workspace: widget.workspace),
@@ -175,9 +224,7 @@ class DashboardSummaryCards extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: DashboardWeatherCard(state: state, trip: trip),
-          ),
+          Expanded(child: DashboardWeatherCard(state: state, trip: trip)),
           Gaps.w12,
           Expanded(child: DashboardFxCalculatorCard(state: state)),
         ],

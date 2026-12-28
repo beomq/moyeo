@@ -3,7 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_screen.dart';
+import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
+import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,17 +59,33 @@ const _surface = Key('workspace-capture');
 
 Future<void> _snap(WidgetTester tester, String name) async {
   if (_capture.isEmpty) return;
-  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_surface));
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_surface),
+  );
   await tester.runAsync(() async {
     final image = await boundary.toImage();
     try {
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final folder = await Directory(_capture).create(recursive: true);
-      await File('${folder.path}/$name.png').writeAsBytes(data!.buffer.asUint8List());
+      await File(
+        '${folder.path}/$name.png',
+      ).writeAsBytes(data!.buffer.asUint8List());
     } finally {
       image.dispose();
     }
   });
+}
+
+class _PersonalDone extends ProfileCache {
+  int reads = 0;
+  @override
+  Future<bool> isPersonalSetupComplete({
+    required String userId,
+    required String tripId,
+  }) async {
+    reads++;
+    return true;
+  }
 }
 
 class _Server {
@@ -77,7 +99,8 @@ class _Server {
   bool pricedGift = false;
   bool malformed = false;
   bool schedule = false;
-  String end = '2026-09-02';
+  bool linked = false;
+  String? end = '2026-09-02';
   final calls = <String, int>{};
   final fail = <String>{};
   final hold = <String, Completer<void>>{};
@@ -108,42 +131,77 @@ class _Server {
     switch (key) {
       case 'trips':
         return {
-          'id': _trip, 'title': '여행 $user', 'start_date': '2026-09-01',
-          'end_date': '2026-09-02', 'base_currency': 'KRW',
+          'id': _trip,
+          'title': '여행 $user',
+          'start_date': '2026-09-01',
+          'end_date': '2026-09-02',
+          'base_currency': 'KRW',
         };
       case 'trip_members':
-        return [{'user_id': id(user), 'role': role, 'status': 'accepted'}];
+        return [
+          {'user_id': id(user), 'role': role, 'status': 'accepted'},
+        ];
       case 'list_trip_member_displays':
-        return [{'id': id(user), 'name': '동행 $user'}];
+        return [
+          {'id': id(user), 'name': '동행 $user'},
+        ];
       case 'profiles':
-        return {'id': id(user), 'email': 'test@test.invalid', 'created_at': stamp, 'base_currency': base};
+        return {
+          'id': id(user),
+          'email': 'test@test.invalid',
+          'created_at': stamp,
+          'base_currency': base,
+        };
       case 'list_curated_destination_countries':
-        return [{'iso2': 'JP', 'name_en': 'Japan', 'default_currency': 'JPY'}];
+        return [
+          {'iso2': 'JP', 'name_en': 'Japan', 'default_currency': 'JPY'},
+        ];
       case 'upsert_trip_stop':
-        end = jsonDecode(request.body)['p_local_end_date'] as String;
+        if (!fail.contains(key)) {
+          end = jsonDecode(request.body)['p_local_end_date'] as String?;
+        }
         return (payload('trip_stops', request) as List).first;
       case 'trip_stops':
         return [
           for (var i = 1; i <= stops; i++)
             {
-              'id': id(10 + i), 'trip_id': _trip, 'destination_id': id(7),
-              'position': i, 'visit_kind': 'planned', 'created_at': stamp,
-              'updated_at': stamp, 'local_start_date': '2026-09-01',
+              'id': id(10 + i),
+              'trip_id': _trip,
+              'destination_id': id(7),
+              'position': i,
+              'visit_kind': 'planned',
+              'created_at': stamp,
+              'updated_at': stamp,
+              'local_start_date': end == null ? null : '2026-09-01',
               'local_end_date': end,
               'destination': {
-                'id': id(7), 'scope': 'city', 'country_iso2': 'JP',
-                'city_name': city, 'latitude': 35.68, 'longitude': 139.69,
-                'timezone': 'Asia/Tokyo', 'resolution_source': 'catalog',
+                'id': id(7),
+                'scope': 'city',
+                'country_iso2': 'JP',
+                'city_name': city,
+                'latitude': 35.68,
+                'longitude': 139.69,
+                'timezone': 'Asia/Tokyo',
+                'resolution_source': 'catalog',
                 'confirmed_at': stamp,
               },
             },
         ];
       case 'fx':
-        if (malformed) return {'rates': {base: 1, 'JPY': -3}};
-        return {'base_code': base, 'rates': {base: 1, 'JPY': 0.1}};
+        if (malformed) {
+          return {
+            'rates': {base: 1, 'JPY': -3},
+          };
+        }
+        return {
+          'base_code': base,
+          'rates': {base: 1, 'JPY': 0.1},
+        };
       case 'forecast':
         if (malformed) return {'daily': 'wrong'};
-        return {'current_weather': {'temperature': 22, 'weathercode': 0}};
+        return {
+          'current_weather': {'temperature': 22, 'weathercode': 0},
+        };
       case 'currency_catalog':
         return [
           {'code': 'KRW', 'exponent': 0, 'active': true},
@@ -151,13 +209,32 @@ class _Server {
         ];
       case 'trip_settlement_snapshot':
         return {
-          'revision': '1', 'viewer_revision': '1', 'base_currency': 'KRW',
-          'exponent': 0, 'public_count': rows, 'visible_count': rows, 'ledger_count': rows,
-          'confirmed_total_minor': '$rows', 'shared_total_minor': '$rows',
-          'complete': true, 'reasons': [], 'active_batch': null, 'balances': [
+          'revision': '1',
+          'viewer_revision': '1',
+          'base_currency': 'KRW',
+          'exponent': 0,
+          'public_count': rows,
+          'visible_count': rows,
+          'ledger_count': rows,
+          'confirmed_total_minor': '$rows',
+          'shared_total_minor': '$rows',
+          'complete': true,
+          'reasons': [],
+          'active_batch': null,
+          'balances': [
             if (rows > 0) ...[
-              {'user_id': id(1), 'paid_minor': '$rows', 'owed_minor': '0', 'net_minor': '$rows'},
-              {'user_id': id(2), 'paid_minor': '0', 'owed_minor': '$rows', 'net_minor': '-$rows'},
+              {
+                'user_id': id(1),
+                'paid_minor': '$rows',
+                'owed_minor': '0',
+                'net_minor': '$rows',
+              },
+              {
+                'user_id': id(2),
+                'paid_minor': '0',
+                'owed_minor': '$rows',
+                'net_minor': '-$rows',
+              },
             ],
           ],
         };
@@ -169,38 +246,83 @@ class _Server {
               expense(i, i + 300),
           ];
           return {
-            'revision': '1', 'viewer_revision': '1', 'rows': page,
-            'next': first ? {'expense_date': page.last['expense_date'], 'id': id(200)} : null,
+            'revision': '1',
+            'viewer_revision': '1',
+            'rows': page,
+            'next':
+                first
+                    ? {'expense_date': page.last['expense_date'], 'id': id(200)}
+                    : null,
           };
         }
         return {
-          'revision': '1', 'viewer_revision': '1',
+          'revision': '1',
+          'viewer_revision': '1',
           'rows': [for (var i = 101; i < 101 + rows; i++) expense(i, i + 300)],
           'next': null,
         };
       case 'schedules':
         return [
-          if (schedule) {
-            'id': id(19), 'title': '산책', 'sort_order': 1, 'trip_id': _trip,
-            'created_by': id(user), 'created_at': stamp, 'updated_at': stamp,
-            'status': 'confirmed', 'local_start_date': '2026-09-01',
-          },
+          if (schedule)
+            {
+              if (linked) ...{
+                'place_id': id(9),
+                'local_start_time': '12:00:00',
+                'timezone': 'Asia/Tokyo',
+              },
+              'id': id(19),
+              'title': '산책',
+              'sort_order': 1,
+              'trip_id': _trip,
+              'created_by': id(user),
+              'created_at': stamp,
+              'updated_at': stamp,
+              'status': 'confirmed',
+              'local_start_date': '2026-09-01',
+            },
         ];
       case 'trip_currency_summary':
-        return [{'base_currency': 'KRW', 'confirmed_total_minor': '0', 'draft_count': '0', 'is_complete': true}];
+        return [
+          {
+            'base_currency': 'KRW',
+            'confirmed_total_minor': '0',
+            'draft_count': '0',
+            'is_complete': true,
+          },
+        ];
       case 'shopping_items':
         return [
           for (var i = 0; i < gifts; i++)
             {
-              'id': id(500 + i), 'trip_id': _trip, 'name': '선물 $i',
-              'category': 'gift', 'created_by': id(user),
+              'id': id(500 + i),
+              'trip_id': _trip,
+              'name': '선물 $i',
+              'category': 'gift',
+              'created_by': id(user),
               if (pricedGift) ...{'currency': 'USD', 'target_price': '10.25'},
-              'created_at': stamp, 'updated_at': stamp,
+              'created_at': stamp,
+              'updated_at': stamp,
             },
         ];
-      case 'schedule_votes' || 'places' || 'photos' ||
-          'expenses' || 'expense_currency_drafts' ||
-          'expense_currency_ledger' || 'personal_itinerary_preferences':
+      case 'places':
+        return [
+          if (linked)
+            {
+              'id': id(9),
+              'trip_id': _trip,
+              'name': '우에노 공원',
+              'category': 'park',
+              'is_wishlist': false,
+              'lat': 35.7,
+              'lng': 139.7,
+            },
+        ];
+      case 'schedule_votes' ||
+          'photos' ||
+          'expenses' ||
+          'expense_currency_drafts' ||
+          'expense_currency_ledger' ||
+          'personal_itinerary_preferences':
         return [];
       default:
         unexpected.add(key);
@@ -208,20 +330,32 @@ class _Server {
     }
   }
 
-  Future<ProviderContainer> mount(WidgetTester tester, {
-    Size size = const Size(390, 844), bool dark = false,
+  Future<ProviderContainer> mount(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+    bool dark = false,
     TargetPlatform? platform,
+    bool ended = false,
+    ScheduleSetupStore? setup,
+    GoRouter? router,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
-    final client = (await tester.runAsync(() async => SupabaseClient(
-      'https://test.invalid', 'test', accessToken: () async => 'fixture',
-      httpClient: transport,
-    )))!;
+    final client =
+        (await tester.runAsync(
+          () async => SupabaseClient(
+            'https://test.invalid',
+            'test',
+            accessToken: () async => 'fixture',
+            httpClient: transport,
+          ),
+        ))!;
     sl.pushNewScope();
     sl.registerSingleton(client);
-    sl.registerSingleton(TripRepository(client: client, currentUserIdReader: () => id(user)));
+    sl.registerSingleton(
+      TripRepository(client: client, currentUserIdReader: () => id(user)),
+    );
     sl.registerSingleton(CurrencyRepository(client: client));
     sl.registerSingleton(DestinationRepository(client: client));
     sl.registerSingleton(ItineraryRepository(client: client));
@@ -230,29 +364,52 @@ class _Server {
       await client.dispose();
     });
     final cache = ProfileCache();
-    final c = ProviderContainer(overrides: [
-      currentUserProvider.overrideWith((ref) => User(
-        id: id(ref.watch(_viewer)), appMetadata: const {}, userMetadata: const {},
-        aud: 'authenticated', createdAt: '2026-01-01',
-      )),
-      currentWorkspaceViewerProvider.overrideWith((ref) {
-        final n = ref.watch(_viewer);
-        return WorkspaceViewerIdentity(userId: id(n), generation: n);
-      }),
-      workspaceCacheStoreProvider.overrideWithValue(cache),
-      scheduleSetupStoreProvider.overrideWith((_) async => cache),
-      weatherNowProvider.overrideWithValue(DateTime.utc(2026, 9, 1)),
-      weatherHttpClientProvider.overrideWithValue(transport),
-    ]);
+    final c = ProviderContainer(
+      overrides: [
+        currentUserProvider.overrideWith(
+          (ref) => User(
+            id: id(ref.watch(_viewer)),
+            appMetadata: const {},
+            userMetadata: const {},
+            aud: 'authenticated',
+            createdAt: '2026-01-01',
+          ),
+        ),
+        currentWorkspaceViewerProvider.overrideWith((ref) {
+          final n = ref.watch(_viewer);
+          return WorkspaceViewerIdentity(userId: id(n), generation: n);
+        }),
+        workspaceCacheStoreProvider.overrideWithValue(cache),
+        scheduleSetupStoreProvider.overrideWith((_) async => setup ?? cache),
+        if (ended)
+          scheduleClockProvider.overrideWithValue(() => DateTime(2026, 10)),
+        weatherNowProvider.overrideWithValue(DateTime.utc(2026, 9, 1)),
+        weatherHttpClientProvider.overrideWithValue(transport),
+      ],
+    );
     addTearDown(c.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: c,
-      child: RepaintBoundary(key: _surface, child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: (dark ? darkTheme : lightTheme).copyWith(platform: platform),
-        home: TripWorkspaceScreen(tripId: _trip),
-      )),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: RepaintBoundary(
+          key: _surface,
+          child:
+              router != null
+                  ? MaterialApp.router(
+                    theme: lightTheme,
+                    routerConfig: router,
+                    debugShowCheckedModeBanner: false,
+                  )
+                  : MaterialApp(
+                    debugShowCheckedModeBanner: false,
+                    theme: (dark ? darkTheme : lightTheme).copyWith(
+                      platform: platform,
+                    ),
+                    home: TripWorkspaceScreen(tripId: _trip),
+                  ),
+        ),
+      ),
+    );
     await tester.pump();
     await tester.pump();
     return c;
@@ -260,9 +417,12 @@ class _Server {
 }
 
 Future<void> _tab(WidgetTester tester, String name) async {
-  await tester.tap(find.descendant(
-    of: find.byType(WorkspaceTabBar), matching: find.text(name),
-  ));
+  await tester.tap(
+    find.descendant(
+      of: find.byType(WorkspaceTabBar),
+      matching: find.text(name),
+    ),
+  );
   await tester.pump();
   await tester.pump();
 }
@@ -274,9 +434,11 @@ void main() {
       suit.addFont(rootBundle.load('assets/fonts/SUIT-$weight.ttf'));
     }
     await suit.load();
-    await (FontLoader('MaterialIcons')..addFont(Future.value(
-      ByteData.sublistView(File(materialIconsFontPath).readAsBytesSync()),
-    ))).load();
+    await (FontLoader('MaterialIcons')..addFont(
+      Future.value(
+        ByteData.sublistView(File(materialIconsFontPath).readAsBytesSync()),
+      ),
+    )).load();
   });
   for (final (size, inset) in const [
     (Size(402, 874), FakeViewPadding(top: 62, bottom: 34)),
@@ -285,98 +447,416 @@ void main() {
   ]) {
     for (final dark in [false, true]) {
       final name = '${size.width.toInt()}-${dark ? "dark" : "light"}';
-      testWidgets('F3 pinned workspace reaches single gift $name', (tester) async {
-        final server = _Server()
-          ..rows = 5
-          ..stops = 1
-          ..gifts = 1
-          ..pricedGift = true;
-        await http.runWithClient(() async {
-          tester.view.padding = inset;
-          tester.view.viewPadding = inset;
-          await server.mount(tester, size: size, dark: dark, platform: TargetPlatform.iOS);
-          final nested = tester.state<NestedScrollViewState>(find.byType(NestedScrollView));
-          final outer = nested.outerController.position;
-          final tabs = find.byType(WorkspaceTabBar);
-          final screen = tester.element(find.byType(TripWorkspaceScreen));
-          expect(MediaQuery.paddingOf(screen).top, inset.top);
-          expect(MediaQuery.paddingOf(screen).bottom, inset.bottom);
-          expect(Theme.of(screen).platform, TargetPlatform.iOS);
-          await _tab(tester, '경비');
-          await tester.pumpAndSettle();
-          await tester.dragFrom(
-            Offset(size.width / 2, size.height * .85),
-            Offset(0, -size.height * .5),
-          );
-          await tester.pumpAndSettle();
-          expect(outer.pixels, greaterThan(0));
-          expect(outer.pixels, outer.maxScrollExtent);
-          final pinned = tester.getBottomLeft(tabs).dy;
-          final expenses = nested.innerController.positions.single;
-          final offset = expenses.pixels;
-          void belowHeader(Finder target) {
-            expect(tester.getTopLeft(target).dy, greaterThanOrEqualTo(pinned));
-            expect(target.hitTestable(), findsOneWidget);
-          }
-
-          belowHeader(find.byType(TripExpensesTab));
-
-          Future<void> openGift(String phase) async {
-            await _tab(tester, '위시리스트');
+      testWidgets(
+        'F3 pinned workspace reaches single gift $name',
+        (tester) async {
+          final server =
+              _Server()
+                ..rows = 5
+                ..stops = 1
+                ..gifts = 1
+                ..pricedGift = true;
+          await http.runWithClient(() async {
+            tester.view.padding = inset;
+            tester.view.viewPadding = inset;
+            await server.mount(
+              tester,
+              size: size,
+              dark: dark,
+              platform: TargetPlatform.iOS,
+            );
+            final nested = tester.state<NestedScrollViewState>(
+              find.byType(NestedScrollView),
+            );
+            final outer = nested.outerController.position;
+            final tabs = find.byType(WorkspaceTabBar);
+            final screen = tester.element(find.byType(TripWorkspaceScreen));
+            expect(MediaQuery.paddingOf(screen).top, inset.top);
+            expect(MediaQuery.paddingOf(screen).bottom, inset.bottom);
+            expect(Theme.of(screen).platform, TargetPlatform.iOS);
+            await _tab(tester, '경비');
             await tester.pumpAndSettle();
+            await tester.dragFrom(
+              Offset(size.width / 2, size.height * .85),
+              Offset(0, -size.height * .5),
+            );
+            await tester.pumpAndSettle();
+            expect(outer.pixels, greaterThan(0));
             expect(outer.pixels, outer.maxScrollExtent);
-            expect(tester.getBottomLeft(tabs).dy, pinned);
-            final card = find.byType(ShoppingItemCard);
-            final buy = find.text('구매하기');
-            final filter = find.text('선물');
-            await _snap(tester, '$name-$phase');
-            debugPrint('F3 $name $phase pinned=$pinned filter=${tester.getRect(filter)} '
-                'card=${tester.getRect(card)} buy=${tester.getRect(buy)} '
-                'hit=${buy.hitTestable().evaluate().length} expense=$offset');
-            for (final target in [filter, find.text('전체'), find.text('살 것 (1)'),
-              card, find.text('선물 0'), buy]) {
-              final rect = tester.getRect(target);
-              expect(rect.top, greaterThanOrEqualTo(pinned), reason: '$target');
-              expect(rect.bottom, lessThanOrEqualTo(size.height - inset.bottom));
+            final pinned = tester.getBottomLeft(tabs).dy;
+            final expenses = nested.innerController.positions.single;
+            final offset = expenses.pixels;
+            void belowHeader(Finder target) {
+              expect(
+                tester.getTopLeft(target).dy,
+                greaterThanOrEqualTo(pinned),
+              );
               expect(target.hitTestable(), findsOneWidget);
             }
-            await tester.tap(buy);
-            await tester.pumpAndSettle();
-            expect(find.byType(ShoppingPurchaseDialog), findsOneWidget);
-            expect(find.text('10.25'), findsOneWidget);
-            if (phase == 'first') await _snap(tester, '$name-dialog');
-            await tester.tap(find.text('취소'));
-            await tester.pumpAndSettle();
-            expect(find.byType(ShoppingPurchaseDialog), findsNothing);
-          }
 
-          await openGift('first');
-          await tester.tap(find.text('선물'));
-          await tester.pumpAndSettle();
-          final shopping = nested.innerController.positions.single;
-          await _tab(tester, '사진');
-          belowHeader(find.text('공유된 사진 (0장)'));
-          await _tab(tester, '일정');
-          belowHeader(find.text('도시별 보기'));
-          await _tab(tester, '홈');
-          await tester.pumpAndSettle();
-          final summary = find.byType(DashboardSummaryCards);
-          expect(tester.getTopLeft(summary).dy, greaterThanOrEqualTo(pinned));
-          belowHeader(find.descendant(of: summary, matching: find.text('도쿄')));
-          await _snap(tester, '$name-pinned-home');
-          final calls = Map.of(server.calls);
-          await _tab(tester, '경비');
-          expect(nested.innerController.positions.single, same(expenses));
-          expect(expenses.pixels, offset);
-          await openGift('return');
-          expect(nested.innerController.positions.single, same(shopping));
-          expect(tester.widget<Text>(find.text('선물')).style!.fontWeight, FontWeight.bold);
-          expect(server.count('shopping_items'), 1);
-          expect(server.calls, calls);
-          expect(server.unexpected, isEmpty);
-        }, () => server.transport);
-      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+            belowHeader(find.byType(TripExpensesTab));
+
+            Future<void> openGift(String phase) async {
+              await _tab(tester, '위시리스트');
+              await tester.pumpAndSettle();
+              expect(outer.pixels, outer.maxScrollExtent);
+              expect(tester.getBottomLeft(tabs).dy, pinned);
+              final card = find.byType(ShoppingItemCard);
+              final buy = find.text('구매하기');
+              final filter = find.text('선물');
+              await _snap(tester, '$name-$phase');
+              debugPrint(
+                'F3 $name $phase pinned=$pinned filter=${tester.getRect(filter)} '
+                'card=${tester.getRect(card)} buy=${tester.getRect(buy)} '
+                'hit=${buy.hitTestable().evaluate().length} expense=$offset',
+              );
+              for (final target in [
+                filter,
+                find.text('전체'),
+                find.text('살 것 (1)'),
+                card,
+                find.text('선물 0'),
+                buy,
+              ]) {
+                final rect = tester.getRect(target);
+                expect(
+                  rect.top,
+                  greaterThanOrEqualTo(pinned),
+                  reason: '$target',
+                );
+                expect(
+                  rect.bottom,
+                  lessThanOrEqualTo(size.height - inset.bottom),
+                );
+                expect(target.hitTestable(), findsOneWidget);
+              }
+              await tester.tap(buy);
+              await tester.pumpAndSettle();
+              expect(find.byType(ShoppingPurchaseDialog), findsOneWidget);
+              expect(find.text('10.25'), findsOneWidget);
+              if (phase == 'first') await _snap(tester, '$name-dialog');
+              await tester.tap(find.text('취소'));
+              await tester.pumpAndSettle();
+              expect(find.byType(ShoppingPurchaseDialog), findsNothing);
+            }
+
+            await openGift('first');
+            await tester.tap(find.text('선물'));
+            await tester.pumpAndSettle();
+            final shopping = nested.innerController.positions.single;
+            await _tab(tester, '사진');
+            belowHeader(find.text('공유된 사진 (0장)'));
+            await _tab(tester, '일정');
+            belowHeader(find.text('도시별 보기'));
+            await _tab(tester, '홈');
+            await tester.pumpAndSettle();
+            final summary = find.byType(DashboardSummaryCards);
+            expect(tester.getTopLeft(summary).dy, greaterThanOrEqualTo(pinned));
+            belowHeader(
+              find.descendant(of: summary, matching: find.text('도쿄')),
+            );
+            await _snap(tester, '$name-pinned-home');
+            final calls = Map.of(server.calls);
+            await _tab(tester, '경비');
+            expect(nested.innerController.positions.single, same(expenses));
+            expect(expenses.pixels, offset);
+            await openGift('return');
+            expect(nested.innerController.positions.single, same(shopping));
+            expect(
+              tester.widget<Text>(find.text('선물')).style!.fontWeight,
+              FontWeight.bold,
+            );
+            expect(server.count('shopping_items'), 1);
+            expect(server.calls, calls);
+            expect(server.unexpected, isEmpty);
+          }, () => server.transport);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
     }
+  }
+
+  for (final size in [const Size(466, 678), const Size(402, 874)]) {
+    testWidgets('첫 일정 전체와 조작을 스크롤 없이 표시한다 $size', (tester) async {
+      final server =
+          _Server()
+            ..schedule = true
+            ..linked = true;
+      await http.runWithClient(() async {
+        final inset = FakeViewPadding(
+          right: size.width == 466 ? 84 : 0,
+          top: size.width == 466 ? 0 : 62,
+          bottom: 34,
+        );
+        tester.view.padding = inset;
+        tester.view.viewPadding = inset;
+        await server.mount(tester, platform: TargetPlatform.iOS, size: size);
+        await _tab(tester, '일정');
+        await tester.pumpAndSettle();
+        final add = find.byType(FloatingActionButton);
+        final card = find.byType(ScheduleTimelineItemCard).first;
+        final bin = find.descendant(
+          of: card,
+          matching: find.byType(AppIconButton),
+        );
+        expect(
+          find.descendant(of: card, matching: find.text('우에노 공원')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: card, matching: find.textContaining('12:00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: card, matching: find.text('산책')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getBottomLeft(card).dy,
+          lessThanOrEqualTo(size.height - inset.bottom),
+        );
+        for (final other in [bin, find.byType(ScheduleDateSelector)]) {
+          expect(tester.getRect(add).overlaps(tester.getRect(other)), isFalse);
+        }
+        expect(
+          tester.widget<AppIconButton>(bin).variant,
+          AppIconButtonVariant.neutral,
+        );
+        expect(tester.getSize(bin).shortestSide, greaterThanOrEqualTo(44));
+        await tester.tap(bin);
+        await tester.pumpAndSettle();
+        expect(find.byType(DeleteScheduleDialog), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(card, findsOneWidget);
+      }, () => server.transport);
+    });
+  }
+
+  testWidgets('여행 조작은 글자 13 이상, 44 이상 터치와 한 줄 여백을 유지한다', (tester) async {
+    final server = _Server();
+    await http.runWithClient(() async {
+      await server.mount(tester);
+      await _tab(tester, '일정');
+      await tester.pumpAndSettle();
+      for (final label in ['여행 관리', '위시리스트', '순서 변경']) {
+        final text = tester.widget<Text>(find.text(label).first);
+        expect(text.style!.fontSize, greaterThanOrEqualTo(13), reason: label);
+      }
+      final manage = find.byKey(const Key('schedule-trip-management'));
+      final order = find.byKey(const Key('schedule-reorder'));
+      final left = tester.getRect(manage), right = tester.getRect(order);
+      expect(left.height, greaterThanOrEqualTo(44));
+      expect(left.height, right.height);
+      expect(left.top, right.top);
+      final add = tester.getRect(find.byType(FloatingActionButton));
+      expect(add.height, right.height);
+      expect(add.center.dy, left.center.dy);
+      expect(add.left - right.right, right.left - left.right);
+      expect(add.right, 390 - 16);
+      expect(
+        tester.getRect(find.text('위시리스트').first).right,
+        lessThanOrEqualTo(382),
+      );
+    }, () => server.transport);
+  });
+
+  testWidgets('접고 펼쳐도 다섯 탭의 선택과 가로 안전 영역을 유지한다', (tester) async {
+    final server = _Server();
+    await http.runWithClient(() async {
+      await server.mount(tester, platform: TargetPlatform.iOS);
+      final tabs = find.byType(WorkspaceTabBar);
+      const names = ['홈', '일정', '경비', '사진', '위시리스트'];
+      for (final (i, name) in names.indexed) {
+        await _tab(tester, name);
+        await tester.pumpAndSettle();
+        final calls = Map.of(server.calls);
+        for (final (width, height, right) in [
+          (466.0, 678.0, 84.0),
+          (951.0, 669.0, 84.0),
+          (669.0, 951.0, 0.0),
+          (466.0, 678.0, 84.0),
+        ]) {
+          tester.view.physicalSize = Size(width, height);
+          final inset = FakeViewPadding(right: right, bottom: 34);
+          tester.view.padding = inset;
+          tester.view.viewPadding = inset;
+          await tester.pumpAndSettle();
+          expect(tester.widget<WorkspaceTabBar>(tabs).selectedIndex, i);
+          expect(server.calls, calls);
+          expect(tester.getSize(find.byType(Scaffold).first).width, width);
+          for (final element in [
+            find.text('여행 관리').first,
+            tabs,
+            find.byType(FloatingActionButton),
+          ]) {
+            for (final hit in element.evaluate()) {
+              final rect = tester.getRect(
+                find.byElementPredicate((e) => e == hit),
+              );
+              expect(
+                rect.right,
+                lessThanOrEqualTo(width - right),
+                reason: '$name $width $element',
+              );
+            }
+          }
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }, () => server.transport);
+  });
+
+  testWidgets('여행 설정을 읽는 동안과 실패했을 때도 일정은 사용할 수 있다', (tester) async {
+    const key = 'personal_itinerary_preferences';
+    final server = _Server()..fail.add(key);
+    final pending = server.hold[key] = Completer<void>();
+    await http.runWithClient(() async {
+      await server.mount(tester);
+      final loading = find.byKey(const Key('schedule-setup-loading'));
+      final error = find.byKey(const Key('schedule-setup-error'));
+      expect(loading, findsOneWidget);
+      await _tab(tester, '일정');
+      expect(loading, findsNothing);
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
+      expect(find.byType(ScheduleDateSelector), findsOneWidget);
+      await _tab(tester, '홈');
+      expect(error, findsOneWidget);
+      server.fail.clear();
+      await tester.tap(
+        find.descendant(of: error, matching: find.text('다시 시도')),
+      );
+      await tester.pumpAndSettle();
+      expect(server.count(key), 2);
+      expect(error, findsNothing);
+    }, () => server.transport);
+  });
+
+  testWidgets('종료 여행과 미설정 날짜의 안내는 일정 대신 홈에만 보인다', (tester) async {
+    final server = _Server()..stops = 0;
+    await http.runWithClient(() async {
+      await server.mount(tester, ended: true);
+      await tester.pumpAndSettle();
+      final manage = find.byKey(const Key('schedule-trip-management-prompt'));
+      final record = find.byKey(const Key('schedule-visit-map-import'));
+      expect(manage, findsOneWidget);
+      expect(record, findsOneWidget);
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      expect(find.text('방문 도시와 날짜 관리'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await _tab(tester, '일정');
+      expect(manage, findsNothing);
+      expect(record, findsNothing);
+    }, () => server.transport);
+  });
+
+  for (final failure in [null, 'upsert_trip_stop', 'trip_stops']) {
+    testWidgets('홈에서 도시 날짜 저장 후 복귀: ${failure ?? '성공'}', (tester) async {
+      final server =
+          _Server()
+            ..stops = 1
+            ..end = null;
+      final setup = _PersonalDone();
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => TripWorkspaceScreen(tripId: _trip),
+          ),
+          GoRoute(
+            path: '/trips/:id/route',
+            builder:
+                (_, state) =>
+                    TripRouteEditorScreen(tripId: state.pathParameters['id']!),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await http.runWithClient(() async {
+        await server.mount(tester, router: router, setup: setup, ended: true);
+        await tester.pumpAndSettle();
+        final prompt = find.text('여행 날짜 설정');
+        expect(prompt, findsOneWidget);
+        await _snap(tester, 'before-$failure');
+        Future<void> tap(Finder target) async {
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(prompt);
+        await tap(find.byKey(const Key('workspace-route-editor')));
+        await tap(find.byTooltip('구간 수정'));
+        await tap(find.byKey(const Key('stop-date-range')));
+        await tap(find.text('Save'));
+        if (failure != null) server.fail.add(failure);
+        final reads = server.count('trip_stops');
+        final checks = setup.reads;
+        await tap(find.byKey(const Key('save-stop-edit')));
+        expect(server.count('upsert_trip_stop'), 1);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(TripWorkspaceScreen), findsOneWidget);
+        await _snap(tester, 'back-$failure');
+        final rejected = failure == 'upsert_trip_stop';
+        expect(server.end, rejected ? isNull : '2026-09-01');
+        expect(prompt, rejected ? findsOneWidget : findsNothing);
+        expect(
+          find.byKey(const Key('schedule-setup-error')),
+          failure == 'trip_stops' ? findsOneWidget : findsNothing,
+        );
+        expect(server.count('trip_stops'), reads + (rejected ? 0 : 1));
+        expect(setup.reads, checks + (rejected ? 0 : 1));
+      }, () => server.transport);
+    });
+  }
+
+  for (final switchUser in [false, true]) {
+    testWidgets('도시 날짜 저장 대기 중 ${switchUser ? '계정 변경' : '홈 닫기'}', (
+      tester,
+    ) async {
+      final server = _Server();
+      final setup = _PersonalDone();
+      await http.runWithClient(() async {
+        final c = await server.mount(tester, setup: setup);
+        await tester.pumpAndSettle();
+        final route = tripRouteEditorControllerProvider(_trip);
+        final sub = c.listen(route, (_, _) {});
+        addTearDown(sub.close);
+        await tester.pump();
+        final held = server.hold['upsert_trip_stop'] = Completer<void>();
+        final edit = c
+            .read(route.notifier)
+            .edit(
+              stop: c.read(route).stops.first,
+              startDate: '2026-09-01',
+              endDate: '2026-09-01',
+              timezone: 'Asia/Tokyo',
+              tripBounds: TripDateBounds.parse('2026-09-01', '2026-09-02'),
+            );
+        await tester.pump();
+        expect(server.hold, isEmpty);
+        if (switchUser) {
+          server.user = 2;
+          c.read(_viewer.notifier).state = 2;
+        } else {
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+        await tester.pumpAndSettle();
+        final checks = setup.reads;
+        final reads = server.count('trip_stops');
+        held.complete();
+        expect(await edit, !switchUser);
+        await tester.pumpAndSettle();
+        expect(setup.reads, checks);
+        expect(server.count('trip_stops'), reads + (switchUser ? 0 : 1));
+      }, () => server.transport);
+    });
   }
 
   testWidgets('cold-warm-tabs', (tester) async {
@@ -390,19 +870,37 @@ void main() {
       expect(find.text('회비 미입금'), findsNothing);
       expect(server.calls, {
         for (final key in [
-          'trips', 'trip_members', 'list_trip_member_displays', 'places',
-          'schedules', 'schedule_votes', 'profiles', 'trip_stops',
-          'list_curated_destination_countries', 'forecast', 'fx',
-        ]) key: 1,
+          'trips',
+          'trip_members',
+          'list_trip_member_displays',
+          'places',
+          'schedules',
+          'schedule_votes',
+          'profiles',
+          'trip_stops',
+          'list_curated_destination_countries',
+          'forecast',
+          'fx',
+          'personal_itinerary_preferences',
+        ])
+          key: 1,
       });
       expect(c.read(_dashboard).weatherForecasts, hasLength(2));
       await _tab(tester, '일정');
       debugPrint('schedule ${server.calls}');
-      expect(find.byType(GlobalItineraryScreen, skipOffstage: false), findsNothing);
+      expect(
+        find.byType(GlobalItineraryScreen, skipOffstage: false),
+        findsNothing,
+      );
       expect(server.count('photos'), 0);
       expect(server.count('schedules'), 1);
       expect(server.count('trip_stops'), 1);
-      await tester.tap(find.descendant(of: find.byType(ScheduleDateSelector), matching: find.text('2')));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ScheduleDateSelector),
+          matching: find.text('2'),
+        ),
+      );
       await tester.pump();
       await _tab(tester, '경비');
       debugPrint('expenses ${server.calls}');
@@ -420,7 +918,12 @@ void main() {
       expect(server.count('shopping_items'), 1);
       final first = Map.of(server.calls);
       await _tab(tester, '일정');
-      expect(tester.widget<ScheduleDateSelector>(find.byType(ScheduleDateSelector)).selectedDate, '2026-09-02');
+      expect(
+        tester
+            .widget<ScheduleDateSelector>(find.byType(ScheduleDateSelector))
+            .selectedDate,
+        '2026-09-02',
+      );
       await _tab(tester, '홈');
       await _tab(tester, '사진');
       await _tab(tester, '위시리스트');
@@ -430,13 +933,26 @@ void main() {
       expect(server.calls, first);
       expect(first, {
         for (final key in [
-          'trips', 'trip_members', 'list_trip_member_displays', 'places',
-          'schedules', 'schedule_votes', 'profiles', 'trip_stops',
-          'list_curated_destination_countries', 'forecast', 'fx',
-          'personal_itinerary_preferences', 'trip_settlement_snapshot',
-          'currency_catalog', 'expense_currency_drafts', 'trip_expense_page',
-          'photos', 'shopping_items',
-        ]) key: 1,
+          'trips',
+          'trip_members',
+          'list_trip_member_displays',
+          'places',
+          'schedules',
+          'schedule_votes',
+          'profiles',
+          'trip_stops',
+          'list_curated_destination_countries',
+          'forecast',
+          'fx',
+          'personal_itinerary_preferences',
+          'trip_settlement_snapshot',
+          'currency_catalog',
+          'expense_currency_drafts',
+          'trip_expense_page',
+          'photos',
+          'shopping_items',
+        ])
+          key: 1,
       });
       expect(server.unexpected, isEmpty);
     }, () => server.transport);
@@ -485,34 +1001,47 @@ void main() {
     }, () => server.transport);
   });
 
-  testWidgets('switch after visits never opens hidden sections for next viewer', (tester) async {
-    final server = _Server();
-    await http.runWithClient(() async {
-      final c = await server.mount(tester);
-      await _tab(tester, '일정');
-      await _tab(tester, '경비');
-      await _tab(tester, '사진');
-      final before = Map.of(server.calls);
-      server.user = 2;
-      c.read(_viewer.notifier).state = 2;
-      await tester.pumpAndSettle();
-      debugPrint('switched after visits ${server.calls}');
-      expect(find.byType(TripScheduleTab, skipOffstage: false), findsNothing);
-      expect(find.byType(TripExpensesTab, skipOffstage: false), findsNothing);
-      for (final key in ['expenses', 'photos', 'shopping_items',
-          'trip_settlement_snapshot', 'personal_itinerary_preferences']) {
-        expect(server.calls[key], before[key], reason: key);
-      }
-      expect(server.count('trip_stops'), 2);
-    }, () => server.transport);
-  });
+  testWidgets(
+    'switch after visits never opens hidden sections for next viewer',
+    (tester) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        final c = await server.mount(tester);
+        await _tab(tester, '일정');
+        await _tab(tester, '경비');
+        await _tab(tester, '사진');
+        final before = Map.of(server.calls);
+        server.user = 2;
+        c.read(_viewer.notifier).state = 2;
+        await tester.pumpAndSettle();
+        debugPrint('switched after visits ${server.calls}');
+        expect(find.byType(TripScheduleTab, skipOffstage: false), findsNothing);
+        expect(find.byType(TripExpensesTab, skipOffstage: false), findsNothing);
+        for (final key in [
+          'expenses',
+          'photos',
+          'shopping_items',
+          'trip_settlement_snapshot',
+        ]) {
+          expect(server.calls[key], before[key], reason: key);
+        }
+        expect(server.count('personal_itinerary_preferences'), 2);
+        expect(server.count('trip_stops'), 2);
+      }, () => server.transport);
+    },
+  );
 
-  testWidgets('explicit refresh coalesces; route, profile and lost replies', (tester) async {
+  testWidgets('explicit refresh coalesces; route, profile and lost replies', (
+    tester,
+  ) async {
     final server = _Server();
     final held = server.hold['fx'] = Completer<void>();
     await http.runWithClient(() async {
       final c = await server.mount(tester);
-      final refresh = tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh;
+      final refresh =
+          tester
+              .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+              .onRefresh;
       server.malformed = true;
       await Future.wait([refresh(), refresh()]);
       held.complete();
@@ -551,69 +1080,91 @@ void main() {
     }, () => server.transport);
   });
 
-  testWidgets('period edit publishes one shared readback; vote refreshes votes only', (tester) async {
-    final server = _Server();
-    await http.runWithClient(() async {
-      final c = await server.mount(tester);
-      final route = tripRouteEditorControllerProvider(_trip);
-      final sub = c.listen(route, (_, _) {});
-      await tester.pump();
-      final before = server.count('trip_stops');
-      final edited = await c.read(route.notifier).edit(
-        stop: c.read(route).stops.first,
-        startDate: '2026-09-01', endDate: '2026-09-01',
-        timezone: 'Asia/Tokyo',
-        tripBounds: TripDateBounds.parse('2026-09-01', '2026-09-02'),
-      );
-      await tester.pumpAndSettle();
-      expect(edited, isTrue);
-      expect(server.count('trip_stops'), before + 1);
-      expect(server.count('forecast'), 2);
-      expect(c.read(_dashboard).weatherStops.first.localEndDate, '2026-09-01');
-      sub.close();
-      final initial = Map.of(server.calls);
-      final vm = c.read(tripScheduleViewModelProvider(_trip).notifier);
-      await vm.setWishlistVote(scheduleId: id(19), userId: id(1), vote: true);
-      await tester.pump();
-      expect(server.calls, {...initial, 'schedule_votes': 4});
-      final pending = server.hold['schedules'] = Completer<void>();
-      final deletion = vm.deleteSchedule(id(19));
-      await tester.pump();
-      expect(server.hold, isEmpty);
-      server.user = 2;
-      c.read(_viewer.notifier).state = 2;
-      await tester.pumpAndSettle();
-      final next = Map.of(server.calls);
-      pending.complete();
-      await deletion;
-      await tester.pump();
-      expect(server.calls, next);
-      expect(server.count('photos'), 0);
-      expect(server.count('trip_expense_page'), 0);
-    }, () => server.transport);
-  });
+  testWidgets(
+    'period edit publishes one shared readback; vote refreshes votes only',
+    (tester) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        final c = await server.mount(tester);
+        final route = tripRouteEditorControllerProvider(_trip);
+        final sub = c.listen(route, (_, _) {});
+        await tester.pump();
+        final before = server.count('trip_stops');
+        final edited = await c
+            .read(route.notifier)
+            .edit(
+              stop: c.read(route).stops.first,
+              startDate: '2026-09-01',
+              endDate: '2026-09-01',
+              timezone: 'Asia/Tokyo',
+              tripBounds: TripDateBounds.parse('2026-09-01', '2026-09-02'),
+            );
+        await tester.pumpAndSettle();
+        expect(edited, isTrue);
+        expect(server.count('trip_stops'), before + 1);
+        expect(server.count('forecast'), 2);
+        expect(
+          c.read(_dashboard).weatherStops.first.localEndDate,
+          '2026-09-01',
+        );
+        sub.close();
+        final initial = Map.of(server.calls);
+        final vm = c.read(tripScheduleViewModelProvider(_trip).notifier);
+        await vm.setWishlistVote(scheduleId: id(19), userId: id(1), vote: true);
+        await tester.pump();
+        expect(server.calls, {...initial, 'schedule_votes': 4});
+        final pending = server.hold['schedules'] = Completer<void>();
+        final deletion = vm.deleteSchedule(id(19));
+        await tester.pump();
+        expect(server.hold, isEmpty);
+        server.user = 2;
+        c.read(_viewer.notifier).state = 2;
+        await tester.pumpAndSettle();
+        final next = Map.of(server.calls);
+        pending.complete();
+        await deletion;
+        await tester.pump();
+        expect(server.calls, next);
+        expect(server.count('photos'), 0);
+        expect(server.count('trip_expense_page'), 0);
+      }, () => server.transport);
+    },
+  );
 
-  testWidgets('G13 drag isolates mounted tabs in both directions', (tester) async {
-    final server = _Server()
-      ..rows = 5
-      ..stops = 1;
+  testWidgets('G13 drag isolates mounted tabs in both directions', (
+    tester,
+  ) async {
+    final server =
+        _Server()
+          ..rows = 5
+          ..stops = 1;
     await http.runWithClient(() async {
       final container = await server.mount(tester, size: const Size(390, 650));
-      final nested = tester.state<NestedScrollViewState>(find.byType(NestedScrollView));
-      ScrollPosition position(Type tab) => tester.state<ScrollableState>(
-        find.descendant(
-          of: find.byType(tab, skipOffstage: false),
-          matching: find.byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            skipOffstage: false,
-          ),
-          skipOffstage: false,
-        ).first,
-      ).position;
+      final nested = tester.state<NestedScrollViewState>(
+        find.byType(NestedScrollView),
+      );
+      ScrollPosition position(Type tab) =>
+          tester
+              .state<ScrollableState>(
+                find
+                    .descendant(
+                      of: find.byType(tab, skipOffstage: false),
+                      matching: find.byWidgetPredicate(
+                        (w) =>
+                            w is Scrollable &&
+                            w.axisDirection == AxisDirection.down,
+                        skipOffstage: false,
+                      ),
+                      skipOffstage: false,
+                    )
+                    .first,
+              )
+              .position;
       Future<void> visit(String name) async {
         await _tab(tester, name);
         await tester.pump();
       }
+
       Future<void> drag(Offset from, double delta) async {
         await tester.dragFrom(from, Offset(0, delta));
         await tester.pumpAndSettle();
@@ -643,8 +1194,10 @@ void main() {
       await drag(const Offset(165, 480), -130);
       final homeEnd = home.pixels;
       await _snap(tester, '390-short-scrolled-home');
-      debugPrint('G13 home $homeStart->$homeEnd; expenses $initial->'
-          '${position(TripExpensesTab).pixels}; attached ${nested.innerController.positions.length}');
+      debugPrint(
+        'G13 home $homeStart->$homeEnd; expenses $initial->'
+        '${position(TripExpensesTab).pixels}; attached ${nested.innerController.positions.length}',
+      );
       await visit('경비');
       expect(position(TripExpensesTab).pixels, initial);
       expect(homeEnd, greaterThan(homeStart));
@@ -659,7 +1212,8 @@ void main() {
       await visit('홈');
       expect(nested.innerController.positions.single, same(home));
       expect(home.pixels, homeEnd);
-      await drag(const Offset(165, 375), 120);
+      // 홈으로 옮긴 설정 행을 포함해 안쪽을 되감고 헤더를 조금 펼친다.
+      await drag(const Offset(165, 375), homeEnd + 40);
       expect(outer.pixels, lessThan(outer.maxScrollExtent));
       expect(home.pixels, 0);
       expect(expense.pixels, moved);
@@ -671,7 +1225,10 @@ void main() {
       await tester.pumpAndSettle();
       final filters = expensesListViewModelProvider(_trip);
       expect(container.read(filters).filter, ExpensesListFilter.outstanding);
-      expect(nested.innerController.positions.single, same(position(TripExpensesTab)));
+      expect(
+        nested.innerController.positions.single,
+        same(position(TripExpensesTab)),
+      );
       await visit('홈');
       await visit('경비');
       expect(container.read(filters).filter, ExpensesListFilter.outstanding);
@@ -679,60 +1236,69 @@ void main() {
       await tester.pumpAndSettle();
       expect(container.read(filters).filter, ExpensesListFilter.all);
       expect(position(TripExpensesTab).pixels, moved);
-      debugPrint('G13 expenses $initial->$moved; hidden home $homeEnd; '
-          'header ${outer.pixels}; requests ${server.calls}');
+      debugPrint(
+        'G13 expenses $initial->$moved; hidden home $homeEnd; '
+        'header ${outer.pixels}; requests ${server.calls}',
+      );
       expect(server.calls, calls);
       expect(server.unexpected, isEmpty);
     }, () => server.transport);
   });
 
-  testWidgets('G13 only the selected schedule, shopping or photo list owns the header',
-      (tester) async {
-    final server = _Server()
-      ..schedule = true
-      ..gifts = 20;
-    await http.runWithClient(() async {
-      await server.mount(tester);
-      final nested = tester.state<NestedScrollViewState>(find.byType(NestedScrollView));
-      ScrollPosition active() => nested.innerController.positions.single;
-      await _tab(tester, '일정');
-      await tester.pumpAndSettle();
-      expect(find.text('산책'), findsOneWidget);
-      final daily = active();
-      await tester.tap(find.text('도시별 보기'));
-      await tester.pumpAndSettle();
-      expect(find.text('여행 전체 흐름'), findsOneWidget);
-      final city = active();
-      expect(city, isNot(same(daily)));
-      await _tab(tester, '위시리스트');
-      await tester.pumpAndSettle();
-      expect(find.text('선물 0'), findsOneWidget);
-      final shopping = active();
-      await tester.dragFrom(const Offset(170, 610), const Offset(0, -400));
-      await tester.pumpAndSettle();
-      final offset = shopping.pixels;
-      expect(offset, greaterThan(0));
-      await _tab(tester, '사진');
-      await tester.pumpAndSettle();
-      expect(find.text('공유된 사진 (0장)'), findsOneWidget);
-      expect(active(), isNot(same(shopping)));
-      final calls = Map.of(server.calls);
-      await tester.dragFrom(const Offset(160, 480), const Offset(0, 100));
-      await tester.pumpAndSettle();
-      expect(shopping.pixels, offset);
-      await _tab(tester, '일정');
-      expect(active(), same(city));
-      await _tab(tester, '위시리스트');
-      expect(active(), same(shopping));
-      expect(shopping.pixels, offset);
-      expect(server.calls, calls);
-      expect(server.count('photos'), 1);
-      expect(server.count('shopping_items'), 1);
-      expect(server.unexpected, isEmpty);
-    }, () => server.transport);
-  });
+  testWidgets(
+    'G13 only the selected schedule, shopping or photo list owns the header',
+    (tester) async {
+      final server =
+          _Server()
+            ..schedule = true
+            ..gifts = 20;
+      await http.runWithClient(() async {
+        await server.mount(tester);
+        final nested = tester.state<NestedScrollViewState>(
+          find.byType(NestedScrollView),
+        );
+        ScrollPosition active() => nested.innerController.positions.single;
+        await _tab(tester, '일정');
+        await tester.pumpAndSettle();
+        expect(find.text('산책'), findsOneWidget);
+        final daily = active();
+        await tester.tap(find.text('도시별 보기'));
+        await tester.pumpAndSettle();
+        expect(find.text('여행 전체 흐름'), findsOneWidget);
+        final city = active();
+        expect(city, isNot(same(daily)));
+        await _tab(tester, '위시리스트');
+        await tester.pumpAndSettle();
+        expect(find.text('선물 0'), findsOneWidget);
+        final shopping = active();
+        await tester.dragFrom(const Offset(170, 610), const Offset(0, -400));
+        await tester.pumpAndSettle();
+        final offset = shopping.pixels;
+        expect(offset, greaterThan(0));
+        await _tab(tester, '사진');
+        await tester.pumpAndSettle();
+        expect(find.text('공유된 사진 (0장)'), findsOneWidget);
+        expect(active(), isNot(same(shopping)));
+        final calls = Map.of(server.calls);
+        await tester.dragFrom(const Offset(160, 480), const Offset(0, 100));
+        await tester.pumpAndSettle();
+        expect(shopping.pixels, offset);
+        await _tab(tester, '일정');
+        expect(active(), same(city));
+        await _tab(tester, '위시리스트');
+        expect(active(), same(shopping));
+        expect(shopping.pixels, offset);
+        expect(server.calls, calls);
+        expect(server.count('photos'), 1);
+        expect(server.count('shopping_items'), 1);
+        expect(server.unexpected, isEmpty);
+      }, () => server.transport);
+    },
+  );
 
-  testWidgets('first page is not the whole trip; filter and refresh read all', (tester) async {
+  testWidgets('first page is not the whole trip; filter and refresh read all', (
+    tester,
+  ) async {
     final server = _Server()..rows = 101;
     await http.runWithClient(() async {
       final c = await server.mount(tester);
@@ -751,14 +1317,15 @@ void main() {
         }
         await tester.pump();
       }
+
       await published();
       expect(c.read(provider).requireValue.rows, hasLength(100));
       expect(find.text('전체 (101)'), findsOneWidget);
       expect(find.text('정산 전 (100)'), findsNothing);
       expect(server.count('trip_expense_page'), 1);
-      await tester.tap(find.descendant(
-        of: find.byType(ListView), matching: find.text('정산 전'),
-      ));
+      await tester.tap(
+        find.descendant(of: find.byType(ListView), matching: find.text('정산 전')),
+      );
       await tester.pump();
       await tester.pump();
       final read = c.read(provider).requireValue;
@@ -766,12 +1333,16 @@ void main() {
       expect(read.byExpenseId[id(201)], isNotNull);
       expect(read.current, isTrue);
       expect(server.count('trip_expense_page'), 2);
-      final scroll = find.descendant(
-        of: find.byType(TripExpensesTab),
-        matching: find.byWidgetPredicate(
-          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-        ),
-      ).first;
+      final scroll =
+          find
+              .descendant(
+                of: find.byType(TripExpensesTab),
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                ),
+              )
+              .first;
       final position = tester.state<ScrollableState>(scroll).position;
       position.jumpTo(310);
       await tester.pumpAndSettle();
@@ -782,7 +1353,9 @@ void main() {
       expect(tester.state<ScrollableState>(scroll).position.pixels, offset);
       expect(server.count('trip_expense_page'), 2);
       final vm = c.read(currentUserTripWorkspaceProvider(_trip).notifier);
-      final updated = vm.refreshSections({WorkspaceSection.expenses}, afterWrite: true);
+      final updated = vm.refreshSections({
+        WorkspaceSection.expenses,
+      }, afterWrite: true);
       await tester.pump();
       await published();
       await updated;
@@ -803,8 +1376,13 @@ void main() {
     await http.runWithClient(() async {
       await server.mount(tester);
       final nav = tester.state<NavigatorState>(find.byType(Navigator));
-      nav.push(MaterialPageRoute<void>(builder: (_) =>
-          TripScheduleDetailScreen(tripId: _trip, scheduleId: id(19))));
+      nav.push(
+        MaterialPageRoute<void>(
+          builder:
+              (_) =>
+                  TripScheduleDetailScreen(tripId: _trip, scheduleId: id(19)),
+        ),
+      );
       await tester.pump();
       await tester.pump();
       expect(server.count('photos'), 1);
@@ -829,8 +1407,11 @@ void main() {
       testWidgets('Korean workspace $name', (tester) async {
         final server = _Server();
         await http.runWithClient(() async {
-          await server.mount(tester, dark: dark,
-              size: width == 320 ? const Size(320, 640) : const Size(768, 1024));
+          await server.mount(
+            tester,
+            dark: dark,
+            size: width == 320 ? const Size(320, 640) : const Size(768, 1024),
+          );
           await tester.pumpAndSettle();
           expect(find.text('여행 1'), findsWidgets);
           await _snap(tester, '$name-home');

@@ -365,6 +365,17 @@ List<String> _controlProblems(
       of: _action(label),
       matching: find.text(label),
     );
+    if (label == '멤버 권한 관리' && text.evaluate().isEmpty) {
+      final icon = find.descendant(
+        of: _action(label),
+        matching: find.byIcon(Icons.manage_accounts_outlined),
+      );
+      if (icon.hitTestable().evaluate().length != 1 ||
+          find.byTooltip(label).evaluate().length != 1) {
+        problems.add('$label icon or accessible name is missing');
+      }
+      continue;
+    }
     if (!_isWhole(tester, text)) problems.add('$label label is cut');
     if (text.hitTestable().evaluate().isEmpty) {
       problems.add('$label label is covered');
@@ -416,6 +427,15 @@ Future<List<String>> _expandedProblems(
   final actions = _actionRects(tester, identity);
 
   final pill = tester.getRect(_statusPill());
+  if (tester.view.physicalSize.width / tester.view.devicePixelRatio < 600) {
+    final title = find.byWidgetPredicate(
+      (w) => w is Text && w.data == '여행 1' && w.style?.fontSize == 24,
+    );
+    final left = tester.getTopLeft(title).dx;
+    if ((pill.left - left).abs() > 0.01) {
+      problems.add('badge ${pill.left} is not aligned to title $left');
+    }
+  }
   for (final MapEntry(key: label, value: action) in actions.entries) {
     // The badge sits flush beside the round back button by design; the
     // labelled actions need visible air around them.

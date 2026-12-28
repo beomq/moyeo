@@ -118,6 +118,7 @@ class ProfileFixture extends http.BaseClient {
     },
     'fx' => {'rates': {'KRW': 1, 'JPY': 0.1}},
     'places' || 'photos' || 'schedule_votes' || 'trip_stops' ||
+    'personal_itinerary_preferences' ||
     'expense_currency_drafts' => [],
     'schedules' => [
       {
