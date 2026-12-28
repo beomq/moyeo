@@ -7,6 +7,10 @@ import 'dart:typed_data';
 /// anything that is not a whole JPEG.
 Uint8List? jpegWithoutPlace(Uint8List bytes) {
   if (bytes.length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return null;
+  // The builder copies each range on add. Only EXIF needs editing first.
+  Uint8List range(int start, int end) =>
+      Uint8List.sublistView(bytes, start, end).asUnmodifiableView();
+
   final out = BytesBuilder()..add([0xFF, 0xD8]);
   var at = 2;
   while (at + 2 <= bytes.length && bytes[at] == 0xFF) {
@@ -20,14 +24,15 @@ Uint8List? jpegWithoutPlace(Uint8List bytes) {
     final length = (bytes[at + 2] << 8) + bytes[at + 3];
     final end = at + 2 + length;
     if (length < 2 || end > bytes.length) return null;
-    final segment = Uint8List.fromList(bytes.sublist(at, end));
+    final segment = range(at, end);
     at = end;
     switch (marker) {
       case 0xE1:
         // The other APP1 is XMP, which repeats the place.
         if (_startsWith(segment, 4, 'Exif')) {
-          if (!_clearGps(segment, 10)) return null;
-          out.add(segment);
+          final exif = Uint8List.fromList(segment);
+          if (!_clearGps(exif, 10)) return null;
+          out.add(exif);
         }
       case 0xE2:
         if (_startsWith(segment, 4, 'ICC_PROFILE')) out.add(segment);
@@ -47,7 +52,7 @@ Uint8List? jpegWithoutPlace(Uint8List bytes) {
         next++;
       }
       if (next + 1 >= bytes.length) return null;
-      out.add(bytes.sublist(at, next));
+      out.add(range(at, next));
       at = next;
     }
   }
