@@ -87,6 +87,7 @@ class TouchServer extends HomeServer {
 class TouchPicker extends Fake implements ImagePickerService {
   int opened = 0;
   File? file;
+  List<File> files = const [];
 
   @override
   Future<File?> pickFromGallery({
@@ -101,7 +102,7 @@ class TouchPicker extends Fake implements ImagePickerService {
   @override
   Future<List<File>> pickMultiImage({int? imageQuality}) async {
     opened++;
-    return const [];
+    return files;
   }
 }
 
@@ -174,12 +175,14 @@ class TouchApp {
   Future<void> open({
     Widget home = const TripWorkspaceScreen(tripId: profileTrip),
     List<Override> overrides = const [],
+    bool settle = true,
   }) => openHome(
     tester,
     server,
     size: size,
     scale: scale,
     dark: dark,
+    settle: settle,
     home: InheritedGoRouter(goRouter: _router, child: home),
     overrides: overrides,
   );

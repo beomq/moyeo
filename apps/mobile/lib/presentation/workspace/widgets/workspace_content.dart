@@ -24,3 +24,28 @@ class WorkspaceContent extends StatelessWidget {
     ),
   );
 }
+
+/// [WorkspaceContent]와 같은 자리에 놓이는, 스크롤에 바로 들어가는 본문.
+class WorkspaceSliverContent extends StatelessWidget {
+  const WorkspaceSliverContent({super.key, required this.sliver});
+
+  final Widget sliver;
+
+  @override
+  Widget build(BuildContext context) => SliverSafeArea(
+    top: false,
+    bottom: false,
+    sliver: SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.crossAxisExtent;
+        final metrics = AdaptiveLayout.fromWidth(width);
+        return SliverPadding(
+          padding: EdgeInsets.symmetric(
+            horizontal: (width - metrics.constrainedContentWidth) / 2,
+          ),
+          sliver: sliver,
+        );
+      },
+    ),
+  );
+}

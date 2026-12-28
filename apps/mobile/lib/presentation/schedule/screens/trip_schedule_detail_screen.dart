@@ -380,78 +380,94 @@ class _TripScheduleDetailScreenState
                 isViewer: isViewer,
                 associatedPlace: associatedPlace,
               ),
-              SliverList(
-                delegate: SliverChildListDelegate([
-                  WorkspaceContent(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s16,
-                        vertical: AppSpacing.s20,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          DetailScheduleInfoCard(
-                            schedule: schedule,
-                            workspace: workspace,
-                            dateStr: dateStr,
-                            timeStr: timeStr,
-                            meta: meta,
-                            isWishlist: isWishlist,
-                            canEditOrDelete: canEditOrDelete,
-                            isViewer: isViewer,
-                            currentUserId: _currentUserId,
-                          ),
-                          Gaps.h16,
-                          if (isWishlist) ...[
-                            _buildWishlistVoteCard(
+              SliverToBoxAdapter(
+                // 목록 안에 있을 때처럼 위쪽 글을 한 덩어리로 읽어 준다.
+                child: IndexedSemantics(
+                  index: 0,
+                  child: RepaintBoundary(
+                    child: WorkspaceContent(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s16,
+                          AppSpacing.s20,
+                          AppSpacing.s16,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            DetailScheduleInfoCard(
+                              schedule: schedule,
+                              workspace: workspace,
+                              dateStr: dateStr,
+                              timeStr: timeStr,
+                              meta: meta,
+                              isWishlist: isWishlist,
+                              canEditOrDelete: canEditOrDelete,
+                              isViewer: isViewer,
+                              currentUserId: _currentUserId,
+                            ),
+                            Gaps.h16,
+                            if (isWishlist) ...[
+                              _buildWishlistVoteCard(
+                                colors,
+                                isDark,
+                                yesVotes,
+                                noVotes,
+                                votes,
+                                workspace,
+                                schedule,
+                              ),
+                              Gaps.h16,
+                            ],
+                            if (associatedPlace != null) ...[
+                              _buildAssociatedPlaceCard(
+                                colors,
+                                associatedPlace,
+                                isViewer,
+                                workspace,
+                                isWishlist,
+                              ),
+                              Gaps.h16,
+                            ],
+                            _buildShareLinksCard(
                               colors,
                               isDark,
-                              yesVotes,
-                              noVotes,
-                              votes,
-                              workspace,
+                              meta,
                               schedule,
-                            ),
-                            Gaps.h16,
-                          ],
-                          if (associatedPlace != null) ...[
-                            _buildAssociatedPlaceCard(
-                              colors,
-                              associatedPlace,
                               isViewer,
-                              workspace,
-                              isWishlist,
                             ),
                             Gaps.h16,
+                            if (!isWishlist) ...[
+                              _buildAssociatedExpensesCard(
+                                colors,
+                                totals,
+                                schedule.id,
+                              ),
+                              Gaps.h16,
+                            ],
                           ],
-                          _buildShareLinksCard(
-                            colors,
-                            isDark,
-                            meta,
-                            schedule,
-                            isViewer,
-                          ),
-                          Gaps.h16,
-                          if (!isWishlist) ...[
-                            _buildAssociatedExpensesCard(
-                              colors,
-                              totals,
-                              schedule.id,
-                            ),
-                            Gaps.h16,
-                          ],
-                          PhotoUploadSection(
-                            tripId: widget.tripId,
-                            schedule: schedule,
-                            associatedPhotos: associatedPhotos,
-                            isViewer: isViewer,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ]),
+                ),
+              ),
+              WorkspaceSliverContent(
+                sliver: SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16,
+                    0,
+                    AppSpacing.s16,
+                    AppSpacing.s20,
+                  ),
+                  sliver: PhotoUploadSection(
+                    tripId: widget.tripId,
+                    schedule: schedule,
+                    associatedPhotos: associatedPhotos,
+                    isViewer: isViewer,
+                  ),
+                ),
               ),
             ],
           ),
