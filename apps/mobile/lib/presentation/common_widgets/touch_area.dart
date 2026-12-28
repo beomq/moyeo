@@ -11,13 +11,28 @@ import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 /// 벗어나면 안쪽으로 옮긴다. 그 자리의 다른 버튼이나 입력칸이 스스로 받는
 /// 손은 넘기지 않고, 가운데를 눌러도 반응하지 않는 버튼에는 넘기지 않는다.
 class TouchArea extends Padding {
-  const TouchArea({super.key, super.padding = EdgeInsets.zero, super.child});
+  const TouchArea({
+    super.key,
+    super.padding = EdgeInsets.zero,
+    this.whole = false,
+    super.child,
+  });
+
+  /// 44×44를 넘더라도 이 칸 어디에 닿든 버튼에 넘긴다.
+  final bool whole;
 
   @override
   RenderPadding createRenderObject(BuildContext context) => _RenderTouchArea(
     padding: padding,
     textDirection: Directionality.maybeOf(context),
+    whole: whole,
   );
+
+  @override
+  void updateRenderObject(BuildContext context, RenderPadding renderObject) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _RenderTouchArea).whole = whole;
+  }
 }
 
 /// 보이는 크기는 그대로 두고 [TouchArea] 안에서 44×44까지 눌리는 버튼.
@@ -29,11 +44,18 @@ class TouchTarget extends SingleChildRenderObjectWidget {
 }
 
 class _RenderTouchArea extends RenderPadding {
-  _RenderTouchArea({required super.padding, super.textDirection});
+  _RenderTouchArea({
+    required super.padding,
+    super.textDirection,
+    required this.whole,
+  });
+
+  bool whole;
 
   final _targets = <_RenderTouchTarget>{};
 
   Rect _reach(Rect box) {
+    if (whole) return Offset.zero & size;
     const side = AppIconButton.minTouchTarget;
     final reach = Rect.fromCenter(
       center: box.center,

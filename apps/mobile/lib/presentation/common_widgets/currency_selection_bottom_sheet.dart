@@ -126,43 +126,49 @@ class _CurrencySelectionSheetState extends State<_CurrencySelectionSheet> {
                                 ),
                               ),
                             )
-                            : ListView.separated(
-                              itemCount: filtered.length,
-                              separatorBuilder:
-                                  (_, __) =>
-                                      Divider(height: 1, color: colors.border),
-                              itemBuilder: (context, index) {
-                                final currency = filtered[index];
-                                final selected =
-                                    currency == widget.selectedCurrency;
-                                return ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.s4,
-                                    vertical: AppSpacing.s4,
-                                  ),
-                                  title: Text(
-                                    currency,
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      fontWeight:
-                                          selected
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                      color:
-                                          selected
-                                              ? colors.primary
-                                              : colors.textPrimary,
+                            : Material(
+                              type: MaterialType.transparency,
+                              child: ListView.separated(
+                                itemCount: filtered.length,
+                                separatorBuilder:
+                                    (_, __) => Divider(
+                                      height: 1,
+                                      color: colors.border,
                                     ),
-                                  ),
-                                  trailing:
-                                      selected
-                                          ? Icon(
-                                            Icons.check_circle_rounded,
-                                            color: colors.primary,
-                                          )
-                                          : const Icon(Icons.circle_outlined),
-                                  onTap: () => Navigator.pop(context, currency),
-                                );
-                              },
+                                itemBuilder: (context, index) {
+                                  final currency = filtered[index];
+                                  final selected =
+                                      currency == widget.selectedCurrency;
+                                  return ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.s4,
+                                      vertical: AppSpacing.s4,
+                                    ),
+                                    title: Text(
+                                      currency,
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        fontWeight:
+                                            selected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                        color:
+                                            selected
+                                                ? colors.primary
+                                                : colors.textPrimary,
+                                      ),
+                                    ),
+                                    trailing:
+                                        selected
+                                            ? Icon(
+                                              Icons.check_circle_rounded,
+                                              color: colors.primary,
+                                            )
+                                            : const Icon(Icons.circle_outlined),
+                                    onTap:
+                                        () => Navigator.pop(context, currency),
+                                  );
+                                },
+                              ),
                             ),
                   ),
                 ],

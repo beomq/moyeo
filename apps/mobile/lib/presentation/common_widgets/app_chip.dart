@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 enum AppChipVariant { neutral, primary, destructive }
 
@@ -75,37 +77,45 @@ class AppChip extends StatelessWidget {
       ),
     );
 
-    content = Container(
+    content = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? AppSpacing.s10 : AppSpacing.s12,
         vertical: verticalPadding,
       ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border, width: AppBorders.widthThin),
-      ),
       child: content,
     );
+    final decoration = BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: border, width: AppBorders.widthThin),
+    );
 
-    if (_isInteractive) {
-      content = ConstrainedBox(
-        constraints: const BoxConstraints(
-          minWidth: minInteractiveSize,
-          minHeight: minInteractiveSize,
-        ),
-        child: Center(child: content),
-      );
+    if (!_isInteractive) {
+      return Container(decoration: decoration, child: content);
     }
 
-    if (!_isInteractive) return content;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: effectiveOnTap,
-        child: content,
+    return Semantics(
+      onTap: effectiveOnTap,
+      child: TouchArea(
+        whole: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: minInteractiveSize,
+            minHeight: minInteractiveSize,
+          ),
+          child: Center(
+            child: TouchTarget(
+              child: PressInk(
+                onTap: effectiveOnTap,
+                decoration: decoration,
+                canRequestFocus: true,
+                enableFeedback: true,
+                excludeFromSemantics: true,
+                child: content,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
