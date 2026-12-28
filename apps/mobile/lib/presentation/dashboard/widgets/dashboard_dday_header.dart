@@ -449,7 +449,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                                 _handleInviteShare(selectedRole);
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: colors.primary,
+                                backgroundColor: colors.buttonBackground,
                                 foregroundColor: Colors.white,
                                 padding: AppSpacing.v14,
                                 shape: RoundedRectangleBorder(

@@ -41,7 +41,11 @@ class AppComponentThemes {
     outline: const Color(0xFF2A2A38),
   );
 
-  static ThemeData apply(ThemeData base, {required bool dark}) {
+  static ThemeData apply(
+    ThemeData base, {
+    required bool dark,
+    required Color buttonBackground,
+  }) {
     final scheme = dark ? darkColorScheme : lightColorScheme;
     final p = dark ? _darkPalette : _lightPalette;
 
@@ -58,7 +62,7 @@ class AppComponentThemes {
       colorScheme: scheme,
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: scheme.primary,
+          backgroundColor: buttonBackground,
           foregroundColor: scheme.onPrimary,
           disabledBackgroundColor: p.disabledBg,
           disabledForegroundColor: p.disabledFg,
@@ -72,7 +76,7 @@ class AppComponentThemes {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: scheme.primary,
+          backgroundColor: buttonBackground,
           foregroundColor: scheme.onPrimary,
           disabledBackgroundColor: p.disabledBg,
           disabledForegroundColor: p.disabledFg,

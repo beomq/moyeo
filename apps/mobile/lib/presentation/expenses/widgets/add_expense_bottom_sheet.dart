@@ -610,7 +610,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 50),
-                    backgroundColor: AppColors.of(context).primary,
+                    backgroundColor: AppColors.of(context).buttonBackground,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: AppDecorations.borderMedium,

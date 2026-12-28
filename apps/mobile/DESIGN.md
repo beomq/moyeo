@@ -8,7 +8,8 @@ Global-trip implementation uses a new confirmed-personal-history map and history
 
 ## 2. Color system
 
-- Primary actions and focal accents use the themed `primary` token (`#4F46E5` light, `#6B66CC` dark).
+- Focal accents (text, icons, selection, progress, links) use the themed `primary` token (`#4F46E5` light, `#6B66CC` dark).
+- Filled action buttons with a white label use `buttonBackground` (`#4F46E5` light, `#6051D5` dark). The Filled and Elevated button themes already apply it; name the token only where a button sets its own background. Icon-only buttons keep `primary`.
 - Positive or secondary accents use `secondary`/`success` (`#10B981`). Information uses `info` (`#3B82F6`); warnings and errors use their semantic tokens.
 - Page backgrounds use `background` (`#F9FAFB` light, `#0D0D0F` dark). Cards use `surface` (white light, `#161619` dark).
 - App appearance defaults to the operating-system setting and also offers explicit light/dark overrides. Android 12+ persists the selected override through `UiModeManager` so the system splash resolves the same `-night` resources.

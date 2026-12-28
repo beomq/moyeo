@@ -280,7 +280,7 @@ class _WishlistShoppingContentState
                       Gaps.h24,
                       FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: colors.buttonBackground,
                           foregroundColor: Colors.white,
                           minimumSize: const Size(0, 54),
                           shape: RoundedRectangleBorder(
@@ -437,7 +437,7 @@ class _WishlistShoppingContentState
                       },
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
-                        backgroundColor: colors.primary,
+                        backgroundColor: colors.buttonBackground,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,

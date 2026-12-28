@@ -166,7 +166,7 @@ class _GooglePlaceSearchSectionState
                           }
                         },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: colors.buttonBackground,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.s14,

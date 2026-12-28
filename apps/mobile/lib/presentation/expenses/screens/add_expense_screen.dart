@@ -892,7 +892,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         FilledButton(
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(0, 56),
-                            backgroundColor: AppColors.of(context).primary,
+                            backgroundColor:
+                                AppColors.of(context).buttonBackground,
                             shape: RoundedRectangleBorder(
                               borderRadius: AppDecorations.borderLarge,
                             ),

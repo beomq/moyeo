@@ -54,7 +54,7 @@ class DetailBottomActionBar extends ConsumerWidget {
       child: FilledButton(
         style: FilledButton.styleFrom(
           minimumSize: const Size(double.infinity, 50),
-          backgroundColor: AppColors.primary,
+          backgroundColor: colors.buttonBackground,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: AppDecorations.borderMedium,

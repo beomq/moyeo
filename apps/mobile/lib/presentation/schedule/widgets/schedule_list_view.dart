@@ -176,7 +176,7 @@ class _EmptyScheduleState extends StatelessWidget {
                 label: Text(isWishlist ? '가고 싶은 곳 추가' : '일정 추가'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(140, 48),
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: colors.buttonBackground,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: AppDecorations.borderMedium,

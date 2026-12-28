@@ -306,7 +306,7 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                     final confirmButton = ElevatedButton(
                       onPressed: _saving ? null : _confirm,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: colors.primary,
+                        backgroundColor: colors.buttonBackground,
                         foregroundColor: Colors.white,
                         padding: AppSpacing.v14,
                         shape: RoundedRectangleBorder(
