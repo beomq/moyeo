@@ -21,21 +21,6 @@ import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart'
 import 'package:moyeo/presentation/schedule/screens/schedule_reorder_screen.dart';
 import 'package:moyeo/presentation/invites/screens/invite_acceptance_screen.dart';
 
-/// Builds a short fade [CustomTransitionPage] for detail/add/edit routes.
-CustomTransitionPage<void> _buildFadePage({
-  required LocalKey key,
-  required Widget child,
-}) {
-  return CustomTransitionPage<void>(
-    key: key,
-    child: child,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      return FadeTransition(opacity: animation, child: child);
-    },
-    transitionDuration: const Duration(milliseconds: 200),
-  );
-}
-
 String? _validatedInviteNext(Uri loginUri) {
   final next = loginUri.queryParameters['next'];
   if (next == null) return null;
@@ -181,87 +166,69 @@ GoRouter buildAppRouter(
               ...tripGlobalFeatureRoutes(),
               GoRoute(
                 path: 'schedule/add',
-                pageBuilder: (context, state) {
+                builder: (context, state) {
                   final tripId = state.pathParameters['tripId']!;
                   final day = state.uri.queryParameters['day'] ?? '';
-                  return _buildFadePage(
-                    key: state.pageKey,
-                    child: AddScheduleScreen(tripId: tripId, initialDay: day),
-                  );
+                  return AddScheduleScreen(tripId: tripId, initialDay: day);
                 },
               ),
               GoRoute(
                 path: 'schedule/reorder',
-                pageBuilder: (context, state) {
+                builder: (context, state) {
                   final tripId = state.pathParameters['tripId']!;
                   final startDate =
                       state.uri.queryParameters['startDate'] ?? '';
                   final endDate = state.uri.queryParameters['endDate'] ?? '';
-                  return _buildFadePage(
-                    key: state.pageKey,
-                    child: ScheduleReorderScreen(
-                      tripId: tripId,
-                      tripStartDate: startDate,
-                      tripEndDate: endDate,
-                    ),
+                  return ScheduleReorderScreen(
+                    tripId: tripId,
+                    tripStartDate: startDate,
+                    tripEndDate: endDate,
                   );
                 },
               ),
               GoRoute(
                 path: 'schedule/:scheduleId',
-                pageBuilder: (context, state) {
+                builder: (context, state) {
                   final tripId = state.pathParameters['tripId']!;
                   final scheduleId = state.pathParameters['scheduleId']!;
-                  return _buildFadePage(
-                    key: state.pageKey,
-                    child: TripScheduleDetailScreen(
-                      tripId: tripId,
-                      scheduleId: scheduleId,
-                    ),
+                  return TripScheduleDetailScreen(
+                    tripId: tripId,
+                    scheduleId: scheduleId,
                   );
                 },
               ),
               GoRoute(
                 path: 'expense/add',
-                pageBuilder: (context, state) {
+                builder: (context, state) {
                   final tripId = state.pathParameters['tripId']!;
                   final scheduleId = state.uri.queryParameters['scheduleId'];
                   final expenseId = state.uri.queryParameters['expenseId'];
-                  return _buildFadePage(
-                    key: state.pageKey,
-                    child: AddExpenseScreen(
-                      tripId: tripId,
-                      scheduleId: scheduleId,
-                      expenseId: expenseId,
-                    ),
+                  return AddExpenseScreen(
+                    tripId: tripId,
+                    scheduleId: scheduleId,
+                    expenseId: expenseId,
                   );
                 },
               ),
               GoRoute(
                 path: 'expense/:expenseId',
-                pageBuilder: (context, state) {
+                builder: (context, state) {
                   final tripId = state.pathParameters['tripId']!;
                   final expenseId = state.pathParameters['expenseId']!;
-                  return _buildFadePage(
-                    key: state.pageKey,
-                    child: ExpenseDetailScreen(
-                      tripId: tripId,
-                      expenseId: expenseId,
-                    ),
+                  return ExpenseDetailScreen(
+                    tripId: tripId,
+                    expenseId: expenseId,
                   );
                 },
                 routes: [
                   GoRoute(
                     path: 'edit',
-                    pageBuilder: (context, state) {
+                    builder: (context, state) {
                       final tripId = state.pathParameters['tripId']!;
                       final expenseId = state.pathParameters['expenseId']!;
-                      return _buildFadePage(
-                        key: state.pageKey,
-                        child: AddExpenseScreen(
-                          tripId: tripId,
-                          expenseId: expenseId,
-                        ),
+                      return AddExpenseScreen(
+                        tripId: tripId,
+                        expenseId: expenseId,
                       );
                     },
                   ),
