@@ -438,15 +438,19 @@ void main() {
   );
 
   touchTest(
-    '멤버의 두 버튼은 따로 반응하고 먼저 묻는다',
+    '멤버를 누르면 두 버튼이 따로 반응하고 먼저 묻는다',
     (tester, app) async {
       await app.open(home: const MemberManagementScreen(tripId: profileTrip));
       for (final (icon, title) in [
         (Icons.swap_horiz, '여행장 넘기기'),
         (Icons.person_remove_outlined, '멤버 내보내기'),
       ]) {
+        final member = button(find.byIcon(Icons.chevron_right).first);
+        await app.reacts(member, radius: 20);
+        await app.tap(member);
+        expect(find.byType(BottomSheet), findsOneWidget);
         final control = button(find.byIcon(icon).first);
-        await app.reacts(control, radius: 12);
+        await app.reacts(control);
         await app.tap(control);
         expect(find.byType(AlertDialog), findsOneWidget, reason: title);
         await app.back();

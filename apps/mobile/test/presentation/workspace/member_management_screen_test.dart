@@ -10,7 +10,6 @@ import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -44,18 +43,24 @@ void main() {
       // Then
       expect(find.text('여행 홈'), findsOneWidget);
       expect(find.text('멤버 권한 관리'), findsOneWidget);
-      expect(find.text('권한 안내'), findsOneWidget);
-      final roleDropdown = find.byType(CustomDropdownFormField<String>);
-      expect(roleDropdown, findsOneWidget);
-      expect(tester.getSize(roleDropdown).height, greaterThanOrEqualTo(44));
+      expect(find.text('역할 안내'), findsOneWidget);
+      final manage = find.byKey(const Key('manage-mate-1'));
+      expect(manage, findsOneWidget);
+      expect(tester.getSize(manage).height, greaterThanOrEqualTo(44));
 
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
       // When
       container.read(userProvider.notifier).state = null;
       await tester.pump();
 
       // Then
+      await tester.tap(find.text('여행장 넘기기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('현재 권한을 확인하고 있습니다.'), findsOneWidget);
-      expect(find.byType(CustomDropdownFormField<String>), findsNothing);
+      expect(find.byKey(const Key('manage-mate-1')), findsNothing);
 
       // When
       container.read(userProvider.notifier).state = _mate;
@@ -64,10 +69,10 @@ void main() {
 
       // Then
       expect(find.text('현재 권한을 확인하고 있습니다.'), findsNothing);
-      expect(find.text('여행장'), findsNWidgets(3));
-      expect(find.text('메이트'), findsNWidgets(2));
+      expect(find.text('여행장'), findsNWidgets(2));
+      expect(find.text('메이트'), findsOneWidget);
       expect(find.text('게스트'), findsNothing);
-      expect(find.byType(CustomDropdownFormField<String>), findsNothing);
+      expect(find.byKey(const Key('manage-mate-1')), findsNothing);
     },
   );
 
@@ -81,8 +86,8 @@ void main() {
 
       expect(find.text('여행 홈'), findsOneWidget);
       expect(find.text('멤버 권한 관리'), findsOneWidget);
-      expect(find.text('권한 안내'), findsOneWidget);
-      expect(find.byType(CustomDropdownFormField<String>), findsOneWidget);
+      expect(find.text('역할 안내'), findsOneWidget);
+      expect(find.byKey(const Key('manage-mate-1')), findsOneWidget);
     },
   );
 
@@ -108,10 +113,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('transfer-owner-mate-1')));
+      await tester.tap(find.byKey(const Key('manage-mate-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('여행장 넘기기'));
       await tester.pumpAndSettle();
       expect(find.text('여행장 넘기기'), findsOneWidget);
-      expect(find.textContaining('완료 후에는 메이트 권한으로 변경됩니다.'), findsOneWidget);
+      expect(find.textContaining('넘기면 나는 메이트가 돼요.'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('confirm-transfer-owner')));
       await tester.pumpAndSettle();
@@ -141,7 +148,7 @@ void main() {
         memberName.style?.color,
         lightTheme.extension<AppColorsExtension>()!.textPrimary,
       );
-      expect(find.text('메이트'), findsNWidgets(3));
+      expect(find.text('메이트'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     },
   );

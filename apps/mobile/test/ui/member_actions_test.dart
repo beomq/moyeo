@@ -1,0 +1,240 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
+import '../../tool/profile_support/fixture.dart';
+import '../presentation/dashboard/home_phase_fixture.dart';
+import '../support/golden_fonts.dart';
+
+class _Members extends Fake implements TripRepository {
+  _Members(this.members);
+  final List<TripMember> members;
+  final calls = <String>[];
+  Completer<void>? pending;
+  Result<TripWorkspace, Exception> get _all => Result.success(
+    TripWorkspace(
+      trip: const Trip(
+        id: profileTrip,
+        title: '도쿄와 요코하마 겨울 여행',
+        startDate: '2026-12-27',
+        endDate: '2026-12-29',
+        description: '',
+        baseCurrency: 'KRW',
+      ),
+      members: members,
+      places: const [],
+      schedules: const [],
+      expenses: const [],
+      photos: const [],
+      scheduleVotes: const [],
+      shoppingItems: const [],
+    ),
+  );
+  @override
+  Future<Result<TripWorkspace, Exception>> getWorkspaceSections(
+    String tripId,
+    Set<WorkspaceSection> sections, {
+    TripWorkspace? base,
+    Future<List<Expense>> Function()? completeExpenses,
+    bool Function()? current,
+  }) async {
+    calls.add('read');
+    return _all;
+  }
+
+  @override
+  Future<Result<TripWorkspace, Exception>> getTripWorkspace(
+    String tripId, {
+    bool includePhotos = true,
+  }) async {
+    calls.add('read');
+    return _all;
+  }
+
+  @override
+  Future<Result<void, Exception>> transferTripOwnership({
+    required String tripId,
+    required String newOwnerId,
+  }) async {
+    calls.add('transfer $newOwnerId');
+    await pending?.future;
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void, Exception>> removeMember({
+    required String tripId,
+    required String userId,
+  }) async {
+    calls.add('remove $userId');
+    await pending?.future;
+    return const Result.success(null);
+  }
+
+  @override
+  Future<MemberRoleCasResult> compareAndSetMemberRole({
+    required String tripId,
+    required String userId,
+    required String role,
+  }) async {
+    calls.add('role $userId $role');
+    await pending?.future;
+    return const MemberRoleCasResult.applied();
+  }
+}
+
+TripMember _m(String id, String name, String role) =>
+    TripMember(id: id, name: name, role: role, status: 'accepted');
+final cases = <String, List<TripMember>>{
+  'several': [
+    _m(profileViewer, '하늘', 'owner'),
+    _m('m1', '바다', 'editor'),
+    _m('m2', '유리', 'viewer'),
+    _m('m3', '민준', 'editor'),
+  ],
+  'alone': [_m(profileViewer, '하늘', 'owner')],
+  'long': [
+    _m(profileViewer, '제갈하늘바다별구름', 'owner'),
+    _m('m1', '김수한무거북이와두루미삼천갑자', 'editor'),
+    _m('m2', 'Alexandria Montgomery', 'viewer'),
+    _m('m3', '남궁민준서연유리바다', 'editor'),
+  ],
+  'mate': [
+    _m('m0', '하늘', 'owner'),
+    _m(profileViewer, '바다', 'editor'),
+    _m('m2', '유리', 'viewer'),
+    _m('m3', '민준', 'editor'),
+  ],
+};
+
+void main() {
+  setUpAll(loadGoldenFonts);
+  Future<_Members> open(
+    WidgetTester t,
+    List<TripMember> members, {
+    Size size = duo,
+    double scale = 1,
+    bool dark = false,
+  }) async {
+    final server = (await t.runAsync(() async => HomeServer()))!;
+    addTearDown(server.dispose);
+    final repository = _Members(members);
+    await http.runWithClient(
+      () => openHome(
+        t,
+        server,
+        size: size,
+        scale: scale,
+        dark: dark,
+        home: const MemberManagementScreen(tripId: profileTrip),
+        overrides: [tripRepositoryProvider.overrideWithValue(repository)],
+      ),
+      () => server,
+    );
+    return repository;
+  }
+
+  for (final item in cases.entries) {
+    for (final size in const [
+      duo,
+      Size(320, 568),
+      Size(390, 844),
+      Size(669, 951),
+    ]) {
+      testWidgets('${item.key} $size 역할과 사람 이름은 안전한 폭 안에 남는다', (t) async {
+        final repo = await open(t, item.value, size: size, scale: 1.2);
+        expect(repo.calls, ['read']);
+        expect(find.text('역할 안내'), findsOneWidget);
+        final alone = item.key == 'alone';
+        final owner = item.key != 'mate';
+        expect(
+          find.textContaining('바로 적용돼요'),
+          owner && !alone ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.textContaining('여행장만 바꿀 수 있어요'),
+          owner ? findsNothing : findsOneWidget,
+        );
+        for (final person in item.value) {
+          final name = find.text(
+            person.name + (person.id == profileViewer ? ' (나)' : ''),
+          );
+          await t.ensureVisible(name);
+          await t.pumpAndSettle();
+          expect(
+            t.getTopRight(name).dx,
+            lessThanOrEqualTo(size == duo ? 382 : size.width),
+          );
+          await t.tap(name);
+          await t.pumpAndSettle();
+          if (owner && person.role != 'owner') {
+            expect(find.byType(BottomSheet), findsOneWidget);
+            for (final tile in t.elementList(find.byType(ListTile))) {
+              expect(
+                t.getTopRight(find.byWidget(tile.widget)).dx,
+                lessThanOrEqualTo(size == duo ? 382 : size.width),
+              );
+            }
+            await t.binding.handlePopRoute();
+            await t.pumpAndSettle();
+          } else {
+            expect(find.byType(BottomSheet), findsNothing);
+          }
+        }
+        expect(repo.calls, ['read']);
+      });
+    }
+  }
+  for (final (action, request) in [
+    ('메이트', ''),
+    ('게스트', 'role m1 viewer'),
+    ('내보내기', 'remove m1'),
+    ('여행장 넘기기', 'transfer m1'),
+  ]) {
+    final confirm = action == '내보내기' || action == '여행장 넘기기';
+    for (final cancel in [false, if (confirm) true]) {
+      testWidgets('$action 취소=$cancel 확인과 요청 순서를 지키고 중복을 막는다', (t) async {
+        final repo = await open(t, cases['several']!);
+        final point = t.getCenter(find.text('바다'));
+        await t.tapAt(point);
+        await t.tapAt(point);
+        await t.pumpAndSettle();
+        expect(find.byType(BottomSheet, skipOffstage: false), findsOneWidget);
+        repo.pending = Completer<void>();
+        final tile = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(action),
+        );
+        await t.tap(tile);
+        await t.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        if (confirm) {
+          expect(repo.calls, ['read']);
+          expect(find.textContaining('바다 님'), findsOneWidget);
+          final buttons = find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          );
+          await t.tap(buttons.at(cancel ? 0 : 1));
+          await t.pumpAndSettle();
+        }
+        if (cancel || request.isEmpty) {
+          expect(repo.calls, ['read']);
+          return;
+        }
+        expect(repo.calls, ['read', request]);
+        await t.tapAt(point);
+        await t.pump();
+        expect(find.byType(BottomSheet), findsNothing);
+        repo.pending!.complete();
+        await t.pumpAndSettle();
+        expect(repo.calls, ['read', request, 'read']);
+      });
+    }
+  }
+}
