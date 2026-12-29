@@ -29,6 +29,7 @@ class TouchServer extends HomeServer {
   /// 마지막으로 보낸 내용.
   Object? lastWrite;
   Completer<void>? holdWrite;
+  Completer<void>? holdPhotos;
   List<Map<String, Object?>> photos = const [];
   List<Map<String, Object?>> votes = const [];
 
@@ -57,6 +58,7 @@ class TouchServer extends HomeServer {
     }
     if (name == 'photos' && request.method == 'GET' && photos.isNotEmpty) {
       calls.update(name, (count) => count + 1, ifAbsent: () => 1);
+      await holdPhotos?.future;
       final page = request.url.queryParameters;
       return _reply(
         request,

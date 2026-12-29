@@ -227,8 +227,16 @@ void main() {
     expect(progress, findsOneWidget);
     expect(app.server.picker.opened, 1);
 
-    app.server.photos = schedulePhotos(25);
+    final asked = app.server.calls['photos']!;
+    app.server
+      ..photos = schedulePhotos(25)
+      ..holdPhotos = Completer<void>();
     uploads.done.complete();
+    await app.until(() => app.server.calls['photos']! > asked, settle: false);
+    // 새 목록을 읽는 동안에도 보던 사진과 진행 표시가 그대로 있다.
+    expect(progress, findsOneWidget);
+    expect(_tile(0), findsOneWidget);
+    app.server.holdPhotos!.complete();
     await app.until(() => progress.evaluate().isEmpty);
     expect(find.text('사진이 성공적으로 업로드되었습니다.'), findsOneWidget);
     await app.bottom();

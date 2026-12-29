@@ -47,6 +47,9 @@ class _TripScheduleDetailScreenState
   String? get _currentUserId => ref.read(currentUserProvider)?.id;
 
   (WorkspaceViewerIdentity?, String, String)? _requested;
+
+  /// 사진을 한 번 보여 준 뒤에는 새 목록을 읽는 동안에도 화면을 비우지 않는다.
+  bool _photosShown = false;
   ProviderSubscription<SettlementController>? _ledgerLease;
 
   Future<void> _load(WorkspaceViewerIdentity? viewer) async {
@@ -195,6 +198,7 @@ class _TripScheduleDetailScreenState
       _ledgerLease?.close();
       _ledgerLease = null;
       _requested = key;
+      _photosShown = false;
       _load(viewer);
     }
     if (viewer == null) {
@@ -289,7 +293,8 @@ class _TripScheduleDetailScreenState
             ),
           );
         }
-        if (!status.photosLoaded ||
+        _photosShown |= status.photosLoaded;
+        if (!_photosShown ||
             (!isWishlist &&
                 !status.loaded.contains(WorkspaceSection.expenses))) {
           return const Scaffold(
