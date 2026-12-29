@@ -27,7 +27,7 @@ void main() {
     await _pumpDaySchedule(tester, const Size(320, 568), ThemeMode.light);
 
     final label = tester.widget<RichText>(
-      find.descendant(of: find.text('날짜별 보기'), matching: find.byType(RichText)),
+      find.descendant(of: find.text('날짜별'), matching: find.byType(RichText)),
     );
     expect(label.text.style?.color, const Color(0xFF1A1A2C));
   });
@@ -38,8 +38,8 @@ void main() {
       await _pumpOpenedItinerary(tester, const Size(320, 568), ThemeMode.light);
 
       expect(find.text('여행 전체 흐름'), findsOneWidget);
-      expect(find.text('날짜별 보기'), findsOneWidget);
-      expect(find.text('도시별 보기'), findsOneWidget);
+      expect(find.text('날짜별'), findsOneWidget);
+      expect(find.text('도시별'), findsOneWidget);
       expect(find.byTooltip('일별 일정으로 돌아가기'), findsNothing);
       expect(find.byTooltip('일정 설정'), findsNothing);
       expect(find.byTooltip('장소 검색'), findsOneWidget);
@@ -75,7 +75,8 @@ void main() {
     );
     expect(find.byKey(const Key('schedule-route-editor')), findsNothing);
     expect(find.byKey(const Key('schedule-personal-itinerary')), findsNothing);
-    expect(find.text('일별 일정'), findsOneWidget);
+    expect(find.text('일별 일정'), findsNothing);
+    expect(find.text('날짜별'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await expectLater(
       find.byType(TripScheduleTab),
@@ -106,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(requestedStops, isEmpty);
 
-    await tester.tap(find.text('도시별 보기'));
+    await tester.tap(find.text('도시별'));
     await tester.pumpAndSettle();
     expect(requestedStops, isEmpty);
     expect(find.byKey(const Key('schedule-day-weather')), findsNothing);
@@ -141,7 +142,7 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const Key('schedule-personal-dates')), findsOneWidget);
-      expect(find.byTooltip('내 참여 날짜'), findsOneWidget);
+      expect(find.text('내 참여 날짜'), findsOneWidget);
       expect(find.byKey(const Key('schedule-trip-management')), findsNothing);
 
       tester.view.physicalSize = const Size(768, 1024);
@@ -198,7 +199,9 @@ void main() {
       (tester) async {
         await _pumpDaySchedule(tester, fixture.$1, fixture.$2);
         final title = fixture.$1.width == 768 ? '시간별 타임라인' : '일별 일정';
-        expect(find.text(title), findsOneWidget);
+        expect(find.text(title), findsNothing);
+        expect(find.text('날짜별'), findsOneWidget);
+        expect(find.text('도시별'), findsOneWidget);
         expect(find.byIcon(Icons.add), findsOneWidget);
         expect(tester.takeException(), isNull, reason: fixture.$3);
         await expectLater(
@@ -239,7 +242,7 @@ Future<void> _pumpOpenedItinerary(
   ThemeMode themeMode,
 ) async {
   await _pumpDaySchedule(tester, size, themeMode);
-  await tester.tap(find.text('도시별 보기'));
+  await tester.tap(find.text('도시별'));
   await tester.pump();
 }
 
@@ -258,6 +261,7 @@ Future<void> _pumpDaySchedule(
   StopWeatherForecastLoader? weatherLoader,
 }) async {
   _setViewport(tester, size);
+  final schedule = GlobalKey<TripScheduleTabState>();
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpWidget(
     ProviderScope(
@@ -283,7 +287,14 @@ Future<void> _pumpDaySchedule(
             size: size,
             padding: const EdgeInsets.only(top: 24),
           ),
-          child: Scaffold(body: TripScheduleTab(workspace: _workspace)),
+          child: Scaffold(
+            bottomNavigationBar: ScheduleAddRow.forWorkspace(
+              _workspace,
+              _owner.id,
+              schedule,
+            ),
+            body: TripScheduleTab(key: schedule, workspace: _workspace),
+          ),
         ),
       ),
     ),

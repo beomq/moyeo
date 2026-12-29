@@ -49,6 +49,7 @@ class _WorkspaceShell extends ConsumerStatefulWidget {
 class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
   int _selectedIndex = 0;
   final _visited = {0};
+  final _schedule = GlobalKey<TripScheduleTabState>();
   late ScrollController _scrollController;
 
   @override
@@ -83,6 +84,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
     TripWorkspace workspace,
     WorkspaceReadStatus status,
     TripTiming timing,
+    bool canAdd,
   ) {
     return WorkspaceTabStack(
       index: _selectedIndex,
@@ -98,7 +100,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
               onViewPhotos: () => _select(3),
             ),
             if (_visited.contains(1))
-              TripScheduleTab(workspace: workspace, embedded: true)
+              TripScheduleTab(key: _schedule, workspace: workspace)
             else
               const SizedBox.shrink(),
             if (_visited.contains(2))
@@ -132,7 +134,20 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
               TripShoppingTab(workspace: workspace),
           ].map<Widget>((tab) {
             // 일정은 배경이 다른 헤더와 목록에 따로 여백을 둔다.
-            if (tab is TripScheduleTab || tab is SizedBox) return tab;
+            if (tab is TripScheduleTab) {
+              // 다른 탭에서는 하단 행이 빠져도 일정 목록의 끝 위치가 바뀌지 않아야 한다.
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom:
+                      _selectedIndex != 1 && canAdd
+                          ? ScheduleAddRow.extent +
+                              MediaQuery.viewPaddingOf(context).bottom
+                          : 0,
+                ),
+                child: tab,
+              );
+            }
+            if (tab is SizedBox) return tab;
             return WorkspaceContent(child: tab);
           }).toList(),
     );
@@ -140,6 +155,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
 
   @override
   Widget build(BuildContext context) {
+    final userId = ref.watch(currentUserProvider.select((user) => user?.id));
     final status = ref.watch(workspaceReadStatusProvider(widget.tripId));
     final workspaceState = ref.watch(
       currentUserTripWorkspaceProvider(widget.tripId),
@@ -167,36 +183,50 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
           () => const Scaffold(
             body: Center(child: LoadingIndicator(message: '여행 정보를 불러오는 중...')),
           ),
-      success:
-          (workspace) => TripClock(
-            workspace: workspace,
-            builder:
-                (context, timing) => Scaffold(
-                  backgroundColor: AppColors.of(context).background,
-                  body: NestedScrollView(
-                    key: PageStorageKey(widget.key),
-                    controller: _scrollController,
-                    headerSliverBuilder:
-                        (context, innerBoxIsScrolled) => [
-                          _ReservePinnedHeader(
-                            child: WorkspaceSliverHeader(
-                              workspace: workspace,
-                              dDayText: tripStatusLabel(timing) ?? '',
-                              scrollController: _scrollController,
-                              selectedIndex: _selectedIndex,
-                              onTabSelected: _select,
-                            ),
+      success: (workspace) {
+        final addRow =
+            _visited.contains(1)
+                ? ScheduleAddRow.forWorkspace(workspace, userId, _schedule)
+                : null;
+        return TripClock(
+          workspace: workspace,
+          builder:
+              (context, timing) => Scaffold(
+                backgroundColor: AppColors.of(context).background,
+                // 등록 창은 자체적으로 키보드를 피한다. 뒤의 일정 목록은 줄이지 않는다.
+                resizeToAvoidBottomInset: _selectedIndex != 1,
+                // 여행 전체의 알림도 추가 행 위에 뜨도록 Scaffold가 자리를 맡는다.
+                bottomNavigationBar: _selectedIndex == 1 ? addRow : null,
+                body: NestedScrollView(
+                  key: PageStorageKey(widget.key),
+                  controller: _scrollController,
+                  headerSliverBuilder:
+                      (context, innerBoxIsScrolled) => [
+                        _ReservePinnedHeader(
+                          child: WorkspaceSliverHeader(
+                            workspace: workspace,
+                            dDayText: tripStatusLabel(timing) ?? '',
+                            scrollController: _scrollController,
+                            selectedIndex: _selectedIndex,
+                            onTabSelected: _select,
                           ),
-                        ],
-                    // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
-                    body: MediaQuery.removePadding(
-                      context: context,
-                      removeTop: true,
-                      child: _buildTabContent(workspace, status, timing),
+                        ),
+                      ],
+                  // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
+                  body: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: _buildTabContent(
+                      workspace,
+                      status,
+                      timing,
+                      addRow != null,
                     ),
                   ),
                 ),
-          ),
+              ),
+        );
+      },
       error:
           (message) => Scaffold(
             appBar: AppBar(title: const Text('오류')),

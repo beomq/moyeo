@@ -179,7 +179,7 @@ void main() {
       });
     }
     await app.closeEdges(
-      () => app.press(tester.getCenter(find.byTooltip('일정 등록'))),
+      () => app.press(tester.getCenter(find.byTooltip('일정 추가'))),
     );
   });
 

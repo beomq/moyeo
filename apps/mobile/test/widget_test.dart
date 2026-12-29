@@ -334,7 +334,15 @@ void main() {
     await tester.pump();
 
     // Then: the tab header stays in timeline mode and has no inline edit affordance.
-    expect(find.text('시간별 타임라인'), findsOneWidget);
+    expect(find.text('시간별 타임라인'), findsNothing);
+    expect(
+      tester
+          .widget<SegmentedButton<bool>>(
+            find.byKey(const Key('schedule-view-toggle')),
+          )
+          .selected,
+      {false},
+    );
     expect(find.text('순서 변경'), findsOneWidget);
     expect(find.text('일정 순서 변경'), findsNothing);
     expect(find.text('완료'), findsNothing);

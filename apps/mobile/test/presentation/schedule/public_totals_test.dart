@@ -393,7 +393,6 @@ void main() {
             selectedDate: '2026-12-20',
             isViewer: false,
             currentUserId: writer,
-            onAddSchedule: () {},
             onDeleteSchedule: (_) async {},
             onVoteOnWishlistPlace: (_, __) async {},
           );

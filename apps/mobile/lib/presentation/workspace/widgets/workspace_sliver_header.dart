@@ -138,6 +138,25 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
     });
   }
 
+  bool _canManageTrip(String? id) {
+    if (id == null) return false;
+    final member =
+        widget.workspace.members.reversed.where((m) => m.id == id).firstOrNull;
+    return member?.role == 'owner' || member?.role == 'editor';
+  }
+
+  void _openManagement() {
+    if (!mounted) return;
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    final id = ref.read(currentUserProvider)?.id;
+    showWorkspaceSettingsDialog(
+      context,
+      ref,
+      widget.workspace,
+      viewer?.userId == id && _canManageTrip(id),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewer = ref.watch(currentWorkspaceViewerProvider);
@@ -148,13 +167,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
     });
     final currentUserId = ref.watch(currentUserProvider)?.id;
     final isIdentityResolved = viewer != null && viewer.userId == currentUserId;
-    final canManageTrip =
-        isIdentityResolved &&
-        widget.workspace.members.any(
-          (member) =>
-              member.id == viewer.userId &&
-              (member.role == 'owner' || member.role == 'editor'),
-        );
+    final canManageTrip = isIdentityResolved && _canManageTrip(currentUserId);
 
     return SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -488,13 +501,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                                     _HeaderActionButton(
                                       label: _manageActionLabel,
                                       icon: Icons.edit_outlined,
-                                      onPressed:
-                                          () => showWorkspaceSettingsDialog(
-                                            context,
-                                            ref,
-                                            widget.workspace,
-                                            true,
-                                          ),
+                                      onPressed: _openManagement,
                                     )
                                   else
                                     _HeaderActionButton(
