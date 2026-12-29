@@ -185,8 +185,7 @@ function command(code: string, argv: string[], input: {
 		stdin: input.sql === undefined ? "ignore" : Buffer.from(input.sql),
 	});
 	if (code === "database_test" && result.exitCode !== 0) {
-		const reason = result.stderr.toString().match(/^ERROR:.*$/m)?.[0] ?? "psql failed";
-		return `Bail out! ${reason}`;
+		return `${result.stdout.toString()}\nBail out! SQL test aborted`;
 	}
 	requireQa(result.exitCode === 0, code);
 	return result.stdout.toString().trim();

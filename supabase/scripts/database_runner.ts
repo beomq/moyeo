@@ -1,27 +1,46 @@
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-// psql also prints results of setup queries such as set_config(). Only the
-// numbered pgTAP lines count, and an exit code of zero alone is insufficient.
+// Only allow small counters, booleans and the catalog policy arrays. Never
+// echo arbitrary SQL values, row contents or psql errors into a public log.
+function comparison(value: string): string {
+	if (/^(?:-?\d{1,5}|true|false|NULL|\{\})$/.test(value)) return value;
+	if (/^\{"?(?:profiles?_|trips?_|claim_|command_|metadata_|settlement_|schedule_|shopping_)/.test(value)
+		&& /:(?:SELECT|INSERT|UPDATE|DELETE):/.test(value)
+		&& /^[a-zA-Z_0-9{}",. :()='<>*\[\]]+$/.test(value)
+		&& !/(?:secret|token|password|email|key|\d{9})/i.test(value)) return value;
+	return "[redacted]";
+}
+
+// psql also prints setup results. Count only numbered TAP assertions, including
+// failures, so a bad assertion cannot hide a later failure or a short plan.
 export function tapFailure(output: string): string | undefined {
+	const errors: string[] = [];
 	let planned = 0;
-	let passed = 0;
+	let ran = 0;
+	let failed = false;
 	for (const raw of output.split("\n")) {
 		const line = raw.trim();
-		if (/^(?:not ok\b|Bail out!)/i.test(line)) return line;
-		if (line.startsWith("1..")) {
-			if (planned || !/^1\.\.[1-9]\d*$/.test(line)) return `invalid plan: ${line}`;
-			planned = Number(line.slice(3));
-		}
-		if (/^ok\b/.test(line)) {
-			const match = /^ok (\d+)(?:\s|$)/.exec(line);
-			if (!match || Number(match[1]) !== passed + 1 || /#\s*(?:skip|todo)\b/i.test(line)) {
-				return `unexpected result: ${line}`;
+		if (/^Bail out!/i.test(line)) {
+			errors.push("Bail out! SQL test aborted");
+		} else if (line.startsWith("1..")) {
+			if (planned || !/^1\.\.[1-9]\d*$/.test(line)) errors.push("invalid plan");
+			else planned = Number(line.slice(3));
+		} else if (/^(?:not )?ok\b/i.test(line)) {
+			const match = /^(not )?ok (\d+)(?:\s|$)/i.exec(line);
+			ran++;
+			if (!match || Number(match[2]) !== ran || /#\s*(?:skip|todo)\b/i.test(line)) {
+				errors.push(`unexpected result at ${ran}`);
 			}
-			passed++;
+			failed = /^not ok/i.test(line);
+			if (failed) errors.push(/^not ok \d+ - [a-zA-Z0-9 ,.()_-]+$/.test(line) ? line : `not ok ${ran}`);
+		} else if (failed) {
+			const diagnostic = /^#\s*(have|want|got|expected):\s*(.*)$/i.exec(line);
+			if (diagnostic) errors.push(`# ${diagnostic[1]}: ${comparison(diagnostic[2] ?? "")}`);
 		}
 	}
-	if (!planned || passed !== planned) return `planned ${planned}, ran ${passed}`;
+	if (!planned || ran !== planned) errors.push(`planned ${planned}, ran ${ran}`);
+	return errors.length ? errors.join("\n") : undefined;
 }
 
 export function databaseFailures(
@@ -49,16 +68,13 @@ const baseline = [
 	"lifecycle_service_ports_test.sql",
 	"release_authorization_rls_test.sql",
 	"send_push_security_test.sql",
+	"trip_invite_preview_test.sql",
 ];
 
 export function runDatabaseTests(repo: string, query: (sql: string) => string) {
 	const dir = join(repo, "supabase/tests/database");
-	const required = [...baseline];
-	if (existsSync(join(repo, "supabase/migrations/202612290001_trip_invite_preview.sql"))) {
-		required.push("trip_invite_preview_test.sql");
-	}
 	const files = readdirSync(dir, { recursive: true }).filter((file) => file.endsWith(".sql")).sort();
-	return databaseFailures(required, files, (file) => {
+	return databaseFailures(baseline, files, (file) => {
 		const path = join(dir, file);
 		if (!lstatSync(path).isFile()) return "Bail out! expected a regular file";
 		const sql = readFileSync(path, "utf8").trim();
@@ -70,6 +86,8 @@ export function runDatabaseTests(repo: string, query: (sql: string) => string) {
 			create extension if not exists pgtap with schema extensions;
 			set local search_path = public, extensions;`));
 		console.error(`pgTAP ${file}: ${output.match(/^1\.\.\d+$/m)?.[0] ?? "no plan"}`);
-		return output;
+		// A description must be a literal in the checked-in SQL file, not row data.
+		return output.replace(/^(not ok \d+) - (.*)$/gim, (line, id, label) =>
+			sql.includes(`'${label}'`) ? line : id);
 	});
 }
