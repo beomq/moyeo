@@ -8,6 +8,7 @@ import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/personal_history/legacy_quick_visit_organizer_controller.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class LegacyQuickVisitOrganizerScreen extends ConsumerWidget {
   const LegacyQuickVisitOrganizerScreen({super.key, this.onSaved});
@@ -91,6 +92,7 @@ class LegacyQuickVisitOrganizerScreen extends ConsumerWidget {
                         child: Row(
                           children: [
                             Checkbox(
+                              overlayColor: PressMark.none,
                               value: selected,
                               onChanged:
                                   state.isSubmitting

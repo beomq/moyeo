@@ -8,6 +8,7 @@ import 'package:moyeo/data/providers/currency_provider.dart';
 import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart';
 import 'package:moyeo/presentation/global_currency/viewmodels/global_currency_actions.dart';
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 /// Shows the manual review surface using only currencies derived from cities
 /// currently selected for this trip.
@@ -269,6 +270,7 @@ class _CurrencySelector extends StatelessWidget {
                         Gaps.h8,
                         for (final currency in choices)
                           CheckboxListTile(
+                            overlayColor: PressMark.none,
                             key: ValueKey('base-currency-choice-$currency'),
                             value: currency == selected,
                             title: Text(currency),

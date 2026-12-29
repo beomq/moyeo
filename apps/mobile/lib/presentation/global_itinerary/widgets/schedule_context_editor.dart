@@ -9,6 +9,7 @@ import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/schedule_context_editor_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/itinerary_selection_sheet.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 export 'package:moyeo/presentation/global_itinerary/schedule_context_editor_controller.dart'
     show ScheduleScopeKind;
@@ -157,6 +158,7 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
           ],
           Gaps.h12,
           SwitchListTile.adaptive(
+            overlayColor: PressMark.none,
             contentPadding: EdgeInsets.zero,
             title: Text('날짜 미정', style: fieldStyle),
             subtitle: Text(
@@ -170,6 +172,7 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
           ),
           if (!state.undated) ...[
             SwitchListTile.adaptive(
+              overlayColor: PressMark.none,
               contentPadding: EdgeInsets.zero,
               title: Text('종일 일정', style: fieldStyle),
               subtitle: Text(

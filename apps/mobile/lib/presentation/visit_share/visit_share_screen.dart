@@ -12,6 +12,7 @@ import 'package:moyeo/presentation/visit_map/country_visit_map.dart';
 import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
 import 'package:moyeo/presentation/visit_share/visit_share_controller.dart';
 import 'package:moyeo/presentation/visit_share/visit_share_service.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class VisitShareScreen extends ConsumerStatefulWidget {
   const VisitShareScreen({
@@ -247,12 +248,14 @@ class _ScopeControls extends ConsumerWidget {
               child: Text('공유 범위', style: AppTextStyles.titleMedium),
             ),
             const RadioListTile<VisitShareScope>(
+              overlayColor: PressMark.none,
               key: ValueKey('share-countries-only'),
               value: VisitShareScope.countriesOnly,
               title: Text('국가만 공유 (기본)'),
               subtitle: Text('도시 핀과 도시 이름을 포함하지 않아요.'),
             ),
             const RadioListTile<VisitShareScope>(
+              overlayColor: PressMark.none,
               key: ValueKey('share-countries-cities'),
               value: VisitShareScope.countriesAndCities,
               title: Text('국가와 도시 공유'),
@@ -311,6 +314,7 @@ class _InclusionControls extends ConsumerWidget {
   }) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 44),
     child: SwitchListTile(
+      overlayColor: PressMark.none,
       key: key,
       title: Text(title),
       value: value,

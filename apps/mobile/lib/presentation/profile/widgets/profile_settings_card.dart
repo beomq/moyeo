@@ -143,6 +143,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                             (mode) => ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 48),
                               child: RadioListTile<ThemeMode>(
+                                overlayColor: PressMark.none,
                                 value: mode,
                                 activeColor: colors.primary,
                                 title: Text(

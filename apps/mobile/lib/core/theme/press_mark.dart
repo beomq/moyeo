@@ -9,6 +9,9 @@ abstract final class PressMark {
   static final Color onStrong = Colors.white.withValues(alpha: .22);
   static final Color onPhoto = Colors.black.withValues(alpha: .22);
 
+  /// 줄이 대신 반응하는 네모, 동그라미, 스위치.
+  static const none = WidgetStatePropertyAll<Color>(Colors.transparent);
+
   /// 화면과 카드의 바탕 위.
   static Color plain(Brightness brightness) =>
       brightness == Brightness.dark ? onDark : onLight;
