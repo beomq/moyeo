@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
@@ -59,7 +60,8 @@ class NotificationScreen extends ConsumerWidget {
           ),
         },
       ),
-      body: RefreshIndicator(
+      body: WorkspaceContent(
+        child: RefreshIndicator(
         onRefresh: () => viewModel.loadNotifications(),
         child:
             notifications.isEmpty
@@ -241,6 +243,7 @@ class NotificationScreen extends ConsumerWidget {
                     );
                   },
                 ),
+        ),
       ),
     );
   }

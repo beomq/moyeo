@@ -298,6 +298,29 @@ void main() {
     expect(container.read(inbox).single.id, '0001');
   });
 
+  testWidgets('접은 화면에서 알림을 밀어 지우는 줄이 가려지지 않는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final push = PushNotificationHelper(_Unconfigured(), null);
+    sl.registerSingleton<PushNotificationHelper>(push);
+    try {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: lightTheme, home: const NotificationScreen()),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.getTopRight(find.byType(Dismissible)).dx, lessThanOrEqualTo(382));
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await sl.unregister<PushNotificationHelper>();
+      await push.dispose();
+    }
+  });
+
   testWidgets('switch-users: retry then remove visible badge with no SDK', (tester) async {
     final push = PushNotificationHelper(_Unconfigured(), null);
     sl.registerSingleton<PushNotificationHelper>(push);

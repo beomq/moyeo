@@ -91,6 +91,23 @@ void main() {
     );
   }
 
+  testWidgets('접은 화면에서 전체 일정 목록이 시계 아래까지 뻗지 않는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(ProviderScope(overrides:[
+      globalItineraryGatewayProvider.overrideWithValue(goldenGateway()),
+      currentUserProvider.overrideWithValue(null),
+    ],child:MaterialApp(theme:lightTheme,home:const GlobalItineraryScreen(tripId:'trip'))));
+    await tester.pumpAndSettle();
+    expect(find.text('두오모와 오래 걷는 일정 이름'), findsOneWidget);
+    final list=find.ancestor(of:find.text('두오모와 오래 걷는 일정 이름'),matching:find.byType(ListView));
+    expect(tester.getTopRight(list).dx,lessThanOrEqualTo(382));
+  });
+
   for (final variant in const [
     (320.0, Brightness.light, '320_light'),
     (390.0, Brightness.dark, '390_dark'),

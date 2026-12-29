@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
@@ -57,7 +58,7 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(title: const Text('공유 미리보기')),
-      body: switch (state.loadStatus) {
+      body: WorkspaceContent(child: switch (state.loadStatus) {
         VisitShareLoadStatus.loading => const Center(
           child: CircularProgressIndicator(),
         ),
@@ -72,7 +73,7 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
           title: '공유할 방문 국가가 아직 없어요.',
         ),
         VisitShareLoadStatus.ready => _readyBody(state),
-      },
+      }),
     );
   }
 

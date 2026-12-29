@@ -2,6 +2,7 @@ import 'package:moyeo/core/theme/press_mark.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -104,7 +105,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
           ),
         ],
       ),
-      body: body,
+      body: WorkspaceContent(child: body),
     );
   }
 

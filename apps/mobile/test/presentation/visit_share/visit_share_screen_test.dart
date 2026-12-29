@@ -18,6 +18,20 @@ import 'package:moyeo/presentation/visit_share/visit_share_service.dart';
 void main() {
   setUpAll(_loadSuitFonts);
 
+  testWidgets('접은 화면에서 공유할 그림과 공유 버튼이 가려지지 않는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester, service: _FakeShareService(), physicalSize: const Size(466,678));
+    expect(tester.getTopRight(find.byKey(const ValueKey('visit-share-export'))).dx,lessThanOrEqualTo(382));
+    final share = find.widgetWithText(ElevatedButton,'공유 이미지 만들기');
+    await tester.scrollUntilVisible(share,300,scrollable:find.byType(Scrollable).first);
+    expect(tester.getTopRight(share).dx,lessThanOrEqualTo(382));
+  });
+
   testWidgets(
     'safe defaults expose controls and whitelist country-only pixels',
     (tester) async {
