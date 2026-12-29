@@ -49,19 +49,29 @@ class AppCard extends StatelessWidget {
             ),
           ];
 
+  /// 카드의 배경, 모서리, 테두리, 그림자.
+  static BoxDecoration decorationOf(
+    BuildContext context, {
+    double radius = defaultRadius,
+    Color? color,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      color: color ?? (isDark ? darkElevatedSurface : context.colors.surface),
+      borderRadius: BorderRadius.circular(radius),
+      border: isDark ? Border.all(color: _darkBorder) : null,
+      boxShadow: shadows(isDark),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderRadius = BorderRadius.circular(radius);
-    final background =
-        color ?? (isDark ? darkElevatedSurface : context.colors.surface);
-
     Widget content = TouchArea(padding: padding, child: child);
     if (onTap != null || onLongPress != null) {
       content = Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: borderRadius,
+          borderRadius: BorderRadius.circular(radius),
           onTap: onTap,
           onLongPress: onLongPress,
           child: content,
@@ -71,12 +81,7 @@ class AppCard extends StatelessWidget {
 
     return Container(
       margin: margin,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: borderRadius,
-        border: isDark ? Border.all(color: _darkBorder) : null,
-        boxShadow: shadows(isDark),
-      ),
+      decoration: decorationOf(context, radius: radius, color: color),
       child: content,
     );
   }

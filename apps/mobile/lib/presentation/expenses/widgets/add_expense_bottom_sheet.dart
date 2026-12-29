@@ -18,6 +18,7 @@ import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.da
 import 'package:moyeo/presentation/expenses/widgets/expense_visibility_selector.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_payer_dropdown.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 
 class AddExpenseBottomSheet extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -208,442 +209,458 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
             bottomInset + AppSpacing.s20,
           ),
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color:
-                          isDark
-                              ? const Color(0xFF3E3E4A)
-                              : const Color(0xFFD1D5DB),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                Gaps.h16,
-                Text(
-                  '연동 경비 추가',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-                ),
-                Gaps.h20,
-                TextField(
-                  controller: _titleController,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colors.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: '지출 내용 *',
-                    labelStyle: AppTextStyles.caption.copyWith(
-                      fontSize: 13,
-                      color: colors.textSecondary,
-                    ),
-                    filled: true,
-                    fillColor:
-                        isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s16,
-                      vertical: AppSpacing.s16,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
+            child: WorkspaceContent(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
                         color:
                             isDark
-                                ? const Color(0xFF2E2E38)
-                                : Colors.grey.shade200,
-                        width: AppBorders.widthRegular,
+                                ? const Color(0xFF3E3E4A)
+                                : const Color(0xFFD1D5DB),
+                        borderRadius: BorderRadius.circular(99),
                       ),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: AppColors.of(context).primary,
-                        width: 1.8,
-                      ),
-                      borderRadius: AppDecorations.borderLarge,
                     ),
                   ),
-                ),
-                Gaps.h14,
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stackFields = constraints.maxWidth < 330;
-                    final amountField = TextField(
-                      controller: _amountController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                  Gaps.h16,
+                  Text(
+                    '연동 경비 추가',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  Gaps.h20,
+                  TextField(
+                    controller: _titleController,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: '지출 내용 *',
+                      labelStyle: AppTextStyles.caption.copyWith(
+                        fontSize: 13,
+                        color: colors.textSecondary,
                       ),
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
+                      filled: true,
+                      fillColor:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : Colors.grey.shade50,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s16,
+                        vertical: AppSpacing.s16,
                       ),
-                      decoration: InputDecoration(
-                        labelText: '금액 *',
-                        labelStyle: AppTextStyles.caption.copyWith(
-                          fontSize: 13,
-                          color: colors.textSecondary,
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color:
+                              isDark
+                                  ? const Color(0xFF2E2E38)
+                                  : Colors.grey.shade200,
+                          width: AppBorders.widthRegular,
                         ),
-                        filled: true,
-                        fillColor:
-                            isDark
-                                ? const Color(0xFF1E1E24)
-                                : Colors.grey.shade50,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s16,
-                          vertical: AppSpacing.s16,
+                        borderRadius: AppDecorations.borderLarge,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color: AppColors.of(context).primary,
+                          width: 1.8,
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(
-                            color:
-                                isDark
-                                    ? const Color(0xFF2E2E38)
-                                    : Colors.grey.shade200,
-                            width: AppBorders.widthRegular,
+                        borderRadius: AppDecorations.borderLarge,
+                      ),
+                    ),
+                  ),
+                  Gaps.h14,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final stackFields = constraints.maxWidth < 330;
+                      final amountField = TextField(
+                        controller: _amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: '금액 *',
+                          labelStyle: AppTextStyles.caption.copyWith(
+                            fontSize: 13,
+                            color: colors.textSecondary,
                           ),
-                          borderRadius: AppDecorations.borderLarge,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderSide: BorderSide(
-                            color: AppColors.of(context).primary,
-                            width: 1.8,
+                          filled: true,
+                          fillColor:
+                              isDark
+                                  ? const Color(0xFF1E1E24)
+                                  : Colors.grey.shade50,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s16,
+                            vertical: AppSpacing.s16,
                           ),
-                          borderRadius: AppDecorations.borderLarge,
-                        ),
-                      ),
-                    );
-                    final currencyField = CustomDropdownFormField<String>(
-                      value: formState.currency,
-                      decoration: InputDecoration(
-                        labelText: '통화',
-                        labelStyle: AppTextStyles.caption.copyWith(
-                          fontSize: 13,
-                          color: colors.textSecondary,
-                        ),
-                        filled: true,
-                        fillColor:
-                            isDark
-                                ? const Color(0xFF1E1E24)
-                                : Colors.grey.shade50,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s12,
-                          vertical: AppSpacing.s8,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(
-                            color:
-                                isDark
-                                    ? const Color(0xFF2E2E38)
-                                    : Colors.grey.shade200,
-                            width: AppBorders.widthRegular,
+                          enabledBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color:
+                                  isDark
+                                      ? const Color(0xFF2E2E38)
+                                      : Colors.grey.shade200,
+                              width: AppBorders.widthRegular,
+                            ),
+                            borderRadius: AppDecorations.borderLarge,
                           ),
-                          borderRadius: AppDecorations.borderLarge,
+                          focusedBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color: AppColors.of(context).primary,
+                              width: 1.8,
+                            ),
+                            borderRadius: AppDecorations.borderLarge,
+                          ),
                         ),
-                      ),
-                      items:
-                          catalog
-                              .where((entry) => entry.active)
-                              .map((entry) => entry.code)
-                              .map(
-                                (c) => DropdownMenuItem(
-                                  value: c,
-                                  child: Text(
-                                    c,
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      color: AppColors.of(context).textPrimary,
+                      );
+                      final currencyField = CustomDropdownFormField<String>(
+                        value: formState.currency,
+                        decoration: InputDecoration(
+                          labelText: '통화',
+                          labelStyle: AppTextStyles.caption.copyWith(
+                            fontSize: 13,
+                            color: colors.textSecondary,
+                          ),
+                          filled: true,
+                          fillColor:
+                              isDark
+                                  ? const Color(0xFF1E1E24)
+                                  : Colors.grey.shade50,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s12,
+                            vertical: AppSpacing.s8,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color:
+                                  isDark
+                                      ? const Color(0xFF2E2E38)
+                                      : Colors.grey.shade200,
+                              width: AppBorders.widthRegular,
+                            ),
+                            borderRadius: AppDecorations.borderLarge,
+                          ),
+                        ),
+                        items:
+                            catalog
+                                .where((entry) => entry.active)
+                                .map((entry) => entry.code)
+                                .map(
+                                  (c) => DropdownMenuItem(
+                                    value: c,
+                                    child: Text(
+                                      c,
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        color:
+                                            AppColors.of(context).textPrimary,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              )
-                              .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          form.selectCurrency(
-                            val,
-                            baseCurrency: widget.workspace.trip.baseCurrency,
-                          );
-                          if (val != formState.currency) {
-                            _fxRateController.text = val == base ? '1' : '';
+                                )
+                                .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            form.selectCurrency(
+                              val,
+                              baseCurrency: widget.workspace.trip.baseCurrency,
+                            );
+                            if (val != formState.currency) {
+                              _fxRateController.text = val == base ? '1' : '';
+                            }
                           }
-                        }
-                      },
-                    );
-
-                    if (stackFields) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [amountField, Gaps.h14, currencyField],
+                        },
                       );
-                    }
 
-                    return Row(
-                      children: [
-                        Expanded(flex: 3, child: amountField),
-                        Gaps.w10,
-                        Expanded(flex: 2, child: currencyField),
-                      ],
-                    );
-                  },
-                ),
-                Gaps.h14,
-                ExpensePayerDropdown(
-                  access: access,
-                  members: members,
-                  labels: labels,
-                  value:
-                      formState.visibility == ExpenseVisibility.private
-                          ? _viewer?.userId ?? formState.paidBy
-                          : formState.paidBy,
-                  decoration: InputDecoration(
-                    labelText: '결제자',
-                    border: OutlineInputBorder(
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                  ),
-                  onChanged:
-                      formState.visibility == ExpenseVisibility.private
-                          ? null
-                          : form.selectPayer,
-                ),
-                Gaps.h14,
-                TextField(
-                  controller: _fxRateController,
-                  readOnly:
-                      formState.currency == widget.workspace.trip.baseCurrency,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: AppTextStyles.caption.copyWith(
-                    fontSize: 13,
-                    color: colors.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    labelText:
-                        formState.currency == widget.workspace.trip.baseCurrency
-                            ? '직접 환산율 (동일 통화 1)'
-                            : formState.visibility == ExpenseVisibility.private
-                            ? '$quote 환율 (필수)'
-                            : '$quote 환율 (비우면 초안 저장)',
-                    labelStyle: AppTextStyles.caption.copyWith(
-                      fontSize: 13,
-                      color: colors.textSecondary,
-                    ),
-                    filled: true,
-                    fillColor:
-                        isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s16,
-                      vertical: AppSpacing.s16,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color:
-                            isDark
-                                ? const Color(0xFF2E2E38)
-                                : Colors.grey.shade200,
-                        width: AppBorders.widthRegular,
-                      ),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: AppColors.of(context).primary,
-                        width: 1.8,
-                      ),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                  ),
-                ),
-                Gaps.h14,
-                Gaps.h14,
-                TextField(
-                  controller: _noteController,
-                  style: AppTextStyles.caption.copyWith(
-                    fontSize: 13,
-                    color: colors.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: '메모',
-                    labelStyle: AppTextStyles.caption.copyWith(
-                      fontSize: 13,
-                      color: colors.textSecondary,
-                    ),
-                    filled: true,
-                    fillColor:
-                        isDark ? const Color(0xFF1E1E24) : Colors.grey.shade50,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s16,
-                      vertical: AppSpacing.s16,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color:
-                            isDark
-                                ? const Color(0xFF2E2E38)
-                                : Colors.grey.shade200,
-                        width: AppBorders.widthRegular,
-                      ),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: AppColors.of(context).primary,
-                        width: 1.8,
-                      ),
-                      borderRadius: AppDecorations.borderLarge,
-                    ),
-                  ),
-                ),
-                Gaps.h16,
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      formState.usage == ExpenseUsage.shared
-                          ? '공동 지출 (정산 대상)'
-                          : '개인 지출 (정산 제외)',
-                      style: AppTextStyles.caption.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: formState.usage == ExpenseUsage.shared,
-                      activeThumbColor: colors.primary,
-                      onChanged: (shared) {
-                        form.selectUsage(
-                          shared ? ExpenseUsage.shared : ExpenseUsage.private,
+                      if (stackFields) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [amountField, Gaps.h14, currencyField],
                         );
-                      },
+                      }
+
+                      return Row(
+                        children: [
+                          Expanded(flex: 3, child: amountField),
+                          Gaps.w10,
+                          Expanded(flex: 2, child: currencyField),
+                        ],
+                      );
+                    },
+                  ),
+                  Gaps.h14,
+                  ExpensePayerDropdown(
+                    access: access,
+                    members: members,
+                    labels: labels,
+                    value:
+                        formState.visibility == ExpenseVisibility.private
+                            ? _viewer?.userId ?? formState.paidBy
+                            : formState.paidBy,
+                    decoration: InputDecoration(
+                      labelText: '결제자',
+                      border: OutlineInputBorder(
+                        borderRadius: AppDecorations.borderLarge,
+                      ),
+                    ),
+                    onChanged:
+                        formState.visibility == ExpenseVisibility.private
+                            ? null
+                            : form.selectPayer,
+                  ),
+                  Gaps.h14,
+                  TextField(
+                    controller: _fxRateController,
+                    readOnly:
+                        formState.currency ==
+                        widget.workspace.trip.baseCurrency,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: AppTextStyles.caption.copyWith(
+                      fontSize: 13,
+                      color: colors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      labelText:
+                          formState.currency ==
+                                  widget.workspace.trip.baseCurrency
+                              ? '직접 환산율 (동일 통화 1)'
+                              : formState.visibility ==
+                                  ExpenseVisibility.private
+                              ? '$quote 환율 (필수)'
+                              : '$quote 환율 (비우면 초안 저장)',
+                      labelStyle: AppTextStyles.caption.copyWith(
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                      ),
+                      filled: true,
+                      fillColor:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : Colors.grey.shade50,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s16,
+                        vertical: AppSpacing.s16,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color:
+                              isDark
+                                  ? const Color(0xFF2E2E38)
+                                  : Colors.grey.shade200,
+                          width: AppBorders.widthRegular,
+                        ),
+                        borderRadius: AppDecorations.borderLarge,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color: AppColors.of(context).primary,
+                          width: 1.8,
+                        ),
+                        borderRadius: AppDecorations.borderLarge,
+                      ),
+                    ),
+                  ),
+                  Gaps.h14,
+                  Gaps.h14,
+                  TextField(
+                    controller: _noteController,
+                    style: AppTextStyles.caption.copyWith(
+                      fontSize: 13,
+                      color: colors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: '메모',
+                      labelStyle: AppTextStyles.caption.copyWith(
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                      ),
+                      filled: true,
+                      fillColor:
+                          isDark
+                              ? const Color(0xFF1E1E24)
+                              : Colors.grey.shade50,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s16,
+                        vertical: AppSpacing.s16,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color:
+                              isDark
+                                  ? const Color(0xFF2E2E38)
+                                  : Colors.grey.shade200,
+                          width: AppBorders.widthRegular,
+                        ),
+                        borderRadius: AppDecorations.borderLarge,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color: AppColors.of(context).primary,
+                          width: 1.8,
+                        ),
+                        borderRadius: AppDecorations.borderLarge,
+                      ),
+                    ),
+                  ),
+                  Gaps.h16,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        formState.usage == ExpenseUsage.shared
+                            ? '공동 지출 (정산 대상)'
+                            : '개인 지출 (정산 제외)',
+                        style: AppTextStyles.caption.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: formState.usage == ExpenseUsage.shared,
+                        activeThumbColor: colors.primary,
+                        onChanged: (shared) {
+                          form.selectUsage(
+                            shared ? ExpenseUsage.shared : ExpenseUsage.private,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  Gaps.h12,
+                  Text(
+                    '공개 범위',
+                    style: AppTextStyles.caption.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  Gaps.h8,
+                  ExpenseVisibilitySelector(
+                    visibility: formState.visibility,
+                    onChanged: (visibility) {
+                      if (visibility == ExpenseVisibility.private) {
+                        form.replaceSplitMemberIds(const []);
+                      }
+                      form.selectVisibility(visibility);
+                    },
+                  ),
+                  Gaps.h12,
+                  if (formState.visibility == ExpenseVisibility.trip) ...[
+                    Gaps.h8,
+                    Text(
+                      '정산 수혜자 선택 (결제자와 별도)',
+                      style: AppTextStyles.caption.copyWith(
+                        fontSize: 11,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    Gaps.h6,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children:
+                          members.map((m) {
+                            final isSelected = formState.splitMemberIds
+                                .contains(m.id);
+                            return FilterChip(
+                              selected: isSelected,
+                              label: ExpenseMemberLabel(
+                                labels.label(m.id),
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight:
+                                      isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                  color:
+                                      isSelected
+                                          ? colors.primary
+                                          : colors.textPrimary,
+                                ),
+                              ),
+                              selectedColor: colors.primary.withValues(
+                                alpha: 0.1,
+                              ),
+                              checkmarkColor: colors.primary,
+                              onSelected:
+                                  access?.editor == false
+                                      ? null
+                                      : (selected) => form.toggleSplitMember(
+                                        m.id,
+                                        selected,
+                                      ),
+                            );
+                          }).toList(),
                     ),
                   ],
-                ),
-                Gaps.h12,
-                Text(
-                  '공개 범위',
-                  style: AppTextStyles.caption.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: colors.textPrimary,
-                  ),
-                ),
-                Gaps.h8,
-                ExpenseVisibilitySelector(
-                  visibility: formState.visibility,
-                  onChanged: (visibility) {
-                    if (visibility == ExpenseVisibility.private) {
-                      form.replaceSplitMemberIds(const []);
-                    }
-                    form.selectVisibility(visibility);
-                  },
-                ),
-                Gaps.h12,
-                if (formState.visibility == ExpenseVisibility.trip) ...[
-                  Gaps.h8,
-                  Text(
-                    '정산 수혜자 선택 (결제자와 별도)',
-                    style: AppTextStyles.caption.copyWith(
-                      fontSize: 11,
-                      color: colors.textSecondary,
+                  Gaps.h24,
+                  if (formState.memberNotice case final notice?) ...[
+                    Text(
+                      notice,
+                      style: TextStyle(color: context.colors.danger),
                     ),
-                  ),
-                  Gaps.h6,
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children:
-                        members.map((m) {
-                          final isSelected = formState.splitMemberIds.contains(
-                            m.id,
-                          );
-                          return FilterChip(
-                            selected: isSelected,
-                            label: ExpenseMemberLabel(
-                              labels.label(m.id),
-                              style: AppTextStyles.caption.copyWith(
-                                fontWeight:
-                                    isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                color:
-                                    isSelected
-                                        ? colors.primary
-                                        : colors.textPrimary,
-                              ),
+                    Gaps.h12,
+                  ],
+                  if (formState.saveNotice case final message?) ...[
+                    Text(
+                      message,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: context.colors.danger,
+                      ),
+                    ),
+                    Gaps.h12,
+                  ],
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                      backgroundColor: AppColors.of(context).buttonBackground,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppDecorations.borderMedium,
+                      ),
+                    ),
+                    onPressed:
+                        formState.isSaving ||
+                                formState.memberNotice != null ||
+                                access == null ||
+                                !access.editor
+                            ? null
+                            : () => submitExpenseForm(
+                              ref,
+                              _formKey,
+                              access,
+                              title: _titleController.text,
+                              amount: _amountController.text,
+                              rate: _fxRateController.text,
+                              note: _noteController.text,
                             ),
-                            selectedColor: colors.primary.withValues(
-                              alpha: 0.1,
-                            ),
-                            checkmarkColor: colors.primary,
-                            onSelected:
-                                access?.editor == false
-                                    ? null
-                                    : (selected) =>
-                                        form.toggleSplitMember(m.id, selected),
-                          );
-                        }).toList(),
-                  ),
-                ],
-                Gaps.h24,
-                if (formState.memberNotice case final notice?) ...[
-                  Text(notice, style: TextStyle(color: context.colors.danger)),
-                  Gaps.h12,
-                ],
-                if (formState.saveNotice case final message?) ...[
-                  Text(
-                    message,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: context.colors.danger,
+                    child: Text(
+                      formState.isSaving
+                          ? '저장 중...'
+                          : access?.editor == true
+                          ? '경비 등록'
+                          : '읽기 전용',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   Gaps.h12,
                 ],
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 50),
-                    backgroundColor: AppColors.of(context).buttonBackground,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppDecorations.borderMedium,
-                    ),
-                  ),
-                  onPressed:
-                      formState.isSaving ||
-                              formState.memberNotice != null ||
-                              access == null ||
-                              !access.editor
-                          ? null
-                          : () => submitExpenseForm(
-                            ref,
-                            _formKey,
-                            access,
-                            title: _titleController.text,
-                            amount: _amountController.text,
-                            rate: _fxRateController.text,
-                            note: _noteController.text,
-                          ),
-                  child: Text(
-                    formState.isSaving
-                        ? '저장 중...'
-                        : access?.editor == true
-                        ? '경비 등록'
-                        : '읽기 전용',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Gaps.h12,
-              ],
+              ),
             ),
           ),
         ),

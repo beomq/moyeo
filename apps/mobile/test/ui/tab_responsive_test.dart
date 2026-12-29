@@ -12,7 +12,7 @@ import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart'
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
-import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_photo_grid.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_filter_chips.dart';
 import 'package:moyeo/presentation/schedule/widgets/wishlist_item_card.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
@@ -179,9 +179,7 @@ void main() {
     await tester.pumpResponsive(
       width: 320,
       child: ProviderScope(
-        overrides: [
-          currentUserProvider.overrideWith((ref) => _dashboardOwner),
-        ],
+        overrides: [currentUserProvider.overrideWith((ref) => _dashboardOwner)],
         child: DashboardDdayHeader(
           workspace: _workspace(scheduleVotes: const []),
         ),

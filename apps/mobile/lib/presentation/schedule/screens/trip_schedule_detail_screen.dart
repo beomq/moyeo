@@ -18,6 +18,7 @@ import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
 import 'package:moyeo/presentation/schedule/widgets/place_ratings_section.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 
 // Extracted sheet & widgets imports
 import 'package:moyeo/presentation/schedule/widgets/add_link_bottom_sheet.dart';
@@ -46,6 +47,9 @@ class _TripScheduleDetailScreenState
   String? get _currentUserId => ref.read(currentUserProvider)?.id;
 
   (WorkspaceViewerIdentity?, String, String)? _requested;
+
+  /// 사진을 한 번 보여 준 뒤에는 새 목록을 읽는 동안에도 화면을 비우지 않는다.
+  bool _photosShown = false;
   ProviderSubscription<SettlementController>? _ledgerLease;
 
   Future<void> _load(WorkspaceViewerIdentity? viewer) async {
@@ -194,6 +198,7 @@ class _TripScheduleDetailScreenState
       _ledgerLease?.close();
       _ledgerLease = null;
       _requested = key;
+      _photosShown = false;
       _load(viewer);
     }
     if (viewer == null) {
@@ -238,7 +243,7 @@ class _TripScheduleDetailScreenState
       error:
           (msg) => Scaffold(
             backgroundColor: colors.background,
-            body: Center(child: Text(msg)),
+            body: WorkspaceContent(child: Center(child: Text(msg))),
           ),
       success: (workspace) {
         if (!status.loaded.contains(WorkspaceSection.schedules)) {
@@ -288,7 +293,8 @@ class _TripScheduleDetailScreenState
             ),
           );
         }
-        if (!status.photosLoaded ||
+        _photosShown |= status.photosLoaded;
+        if (!_photosShown ||
             (!isWishlist &&
                 !status.loaded.contains(WorkspaceSection.expenses))) {
           return const Scaffold(
@@ -379,76 +385,94 @@ class _TripScheduleDetailScreenState
                 isViewer: isViewer,
                 associatedPlace: associatedPlace,
               ),
-              SliverList(
-                delegate: SliverChildListDelegate([
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s16,
-                      vertical: AppSpacing.s20,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DetailScheduleInfoCard(
-                          schedule: schedule,
-                          workspace: workspace,
-                          dateStr: dateStr,
-                          timeStr: timeStr,
-                          meta: meta,
-                          isWishlist: isWishlist,
-                          canEditOrDelete: canEditOrDelete,
-                          isViewer: isViewer,
-                          currentUserId: _currentUserId,
+              SliverToBoxAdapter(
+                // 목록 안에 있을 때처럼 위쪽 글을 한 덩어리로 읽어 준다.
+                child: IndexedSemantics(
+                  index: 0,
+                  child: RepaintBoundary(
+                    child: WorkspaceContent(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s16,
+                          AppSpacing.s20,
+                          AppSpacing.s16,
+                          0,
                         ),
-                        Gaps.h16,
-                        if (isWishlist) ...[
-                          _buildWishlistVoteCard(
-                            colors,
-                            isDark,
-                            yesVotes,
-                            noVotes,
-                            votes,
-                            workspace,
-                            schedule,
-                          ),
-                          Gaps.h16,
-                        ],
-                        if (associatedPlace != null) ...[
-                          _buildAssociatedPlaceCard(
-                            colors,
-                            associatedPlace,
-                            isViewer,
-                            workspace,
-                            isWishlist,
-                          ),
-                          Gaps.h16,
-                        ],
-                        _buildShareLinksCard(
-                          colors,
-                          isDark,
-                          meta,
-                          schedule,
-                          isViewer,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            DetailScheduleInfoCard(
+                              schedule: schedule,
+                              workspace: workspace,
+                              dateStr: dateStr,
+                              timeStr: timeStr,
+                              meta: meta,
+                              isWishlist: isWishlist,
+                              canEditOrDelete: canEditOrDelete,
+                              isViewer: isViewer,
+                              currentUserId: _currentUserId,
+                            ),
+                            Gaps.h16,
+                            if (isWishlist) ...[
+                              _buildWishlistVoteCard(
+                                colors,
+                                isDark,
+                                yesVotes,
+                                noVotes,
+                                votes,
+                                workspace,
+                                schedule,
+                              ),
+                              Gaps.h16,
+                            ],
+                            if (associatedPlace != null) ...[
+                              _buildAssociatedPlaceCard(
+                                colors,
+                                associatedPlace,
+                                isViewer,
+                                workspace,
+                                isWishlist,
+                              ),
+                              Gaps.h16,
+                            ],
+                            _buildShareLinksCard(
+                              colors,
+                              isDark,
+                              meta,
+                              schedule,
+                              isViewer,
+                            ),
+                            Gaps.h16,
+                            if (!isWishlist) ...[
+                              _buildAssociatedExpensesCard(
+                                colors,
+                                totals,
+                                schedule.id,
+                              ),
+                              Gaps.h16,
+                            ],
+                          ],
                         ),
-                        Gaps.h16,
-                        if (!isWishlist) ...[
-                          _buildAssociatedExpensesCard(
-                            colors,
-                            totals,
-                            schedule.id,
-                          ),
-                          Gaps.h16,
-                        ],
-                        PhotoUploadSection(
-                          tripId: widget.tripId,
-                          schedule: schedule,
-                          associatedPhotos: associatedPhotos,
-                          isViewer: isViewer,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ]),
+                ),
+              ),
+              WorkspaceSliverContent(
+                sliver: SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16,
+                    0,
+                    AppSpacing.s16,
+                    AppSpacing.s20,
+                  ),
+                  sliver: PhotoUploadSection(
+                    tripId: widget.tripId,
+                    schedule: schedule,
+                    associatedPhotos: associatedPhotos,
+                    isViewer: isViewer,
+                  ),
+                ),
               ),
             ],
           ),
@@ -584,6 +608,7 @@ class _TripScheduleDetailScreenState
             Gaps.h10,
             ListView.builder(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: votes.length,
               itemBuilder: (context, idx) {
@@ -782,6 +807,7 @@ class _TripScheduleDetailScreenState
           else
             ListView.separated(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: meta.links.length,
               separatorBuilder:
@@ -935,6 +961,7 @@ class _TripScheduleDetailScreenState
           else ...[
             ListView.builder(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: associatedExpenses.length,
               itemBuilder: (context, idx) {

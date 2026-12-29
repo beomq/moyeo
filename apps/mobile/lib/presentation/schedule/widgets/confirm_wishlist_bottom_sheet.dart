@@ -7,6 +7,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
@@ -139,155 +140,160 @@ class _ConfirmWishlistBottomSheetState
         AppSpacing.s20,
         MediaQuery.of(context).viewInsets.bottom + 20,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colors.borderDark,
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-          ),
-          Gaps.h16,
-          Text(
-            '일정으로 확정하기 📅',
-            style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          Gaps.h20,
-          CustomDropdownFormField<String>(
-            value: _selectedDate,
-            decoration: InputDecoration(
-              labelText: '확정할 날짜 선택',
-              labelStyle: AppTextStyles.caption.copyWith(
-                color: colors.textSecondary,
-              ),
-              filled: true,
-              fillColor: isDark ? colors.border : colors.background,
-              enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(
-                  color: isDark ? colors.borderDark : colors.border,
-                  width: AppBorders.widthRegular,
+      child: WorkspaceContent(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colors.borderDark,
+                  borderRadius: BorderRadius.circular(99),
                 ),
-                borderRadius: AppDecorations.borderLarge,
               ),
             ),
-            items:
-                _dates
-                    .map(
-                      (d) => DropdownMenuItem(
-                        value: d,
-                        child: Text(
-                          d,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: colors.textPrimary,
+            Gaps.h16,
+            Text(
+              '일정으로 확정하기 📅',
+              style: AppTextStyles.titleMedium.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Gaps.h20,
+            CustomDropdownFormField<String>(
+              value: _selectedDate,
+              decoration: InputDecoration(
+                labelText: '확정할 날짜 선택',
+                labelStyle: AppTextStyles.caption.copyWith(
+                  color: colors.textSecondary,
+                ),
+                filled: true,
+                fillColor: isDark ? colors.border : colors.background,
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
+                  ),
+                  borderRadius: AppDecorations.borderLarge,
+                ),
+              ),
+              items:
+                  _dates
+                      .map(
+                        (d) => DropdownMenuItem(
+                          value: d,
+                          child: Text(
+                            d,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: colors.textPrimary,
+                            ),
                           ),
                         ),
+                      )
+                      .toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() => _selectedDate = val);
+                }
+              },
+            ),
+            Gaps.h14,
+            InkWell(
+              onTap: () async {
+                final time = await showTimePicker(
+                  context: context,
+                  initialTime: TimeOfDay.now(),
+                  builder: (context, child) {
+                    return Theme(
+                      data: Theme.of(context).copyWith(
+                        colorScheme: ColorScheme.light(
+                          primary: AppColors.primary,
+                          onPrimary: Colors.white,
+                          onSurface: colors.textPrimary,
+                          surface: colors.surface,
+                        ),
                       ),
-                    )
-                    .toList(),
-            onChanged: (val) {
-              if (val != null) {
-                setState(() => _selectedDate = val);
-              }
-            },
-          ),
-          Gaps.h14,
-          InkWell(
-            onTap: () async {
-              final time = await showTimePicker(
-                context: context,
-                initialTime: TimeOfDay.now(),
-                builder: (context, child) {
-                  return Theme(
-                    data: Theme.of(context).copyWith(
-                      colorScheme: ColorScheme.light(
-                        primary: AppColors.primary,
-                        onPrimary: Colors.white,
-                        onSurface: colors.textPrimary,
-                        surface: colors.surface,
-                      ),
-                    ),
-                    child: child!,
-                  );
-                },
-              );
-              if (time != null) {
-                setState(() {
-                  _pickedTime = time;
-                  _timeDisplay =
-                      "${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}";
-                });
-              }
-            },
-            borderRadius: AppDecorations.borderLarge,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              decoration: BoxDecoration(
-                color: isDark ? colors.border : colors.background,
-                border: Border.all(
-                  color: isDark ? colors.borderDark : colors.border,
-                  width: AppBorders.widthRegular,
+                      child: child!,
+                    );
+                  },
+                );
+                if (time != null) {
+                  setState(() {
+                    _pickedTime = time;
+                    _timeDisplay =
+                        "${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}";
+                  });
+                }
+              },
+              borderRadius: AppDecorations.borderLarge,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
                 ),
-                borderRadius: AppDecorations.borderLarge,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    _timeDisplay,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                decoration: BoxDecoration(
+                  color: isDark ? colors.border : colors.background,
+                  border: Border.all(
+                    color: isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
+                  ),
+                  borderRadius: AppDecorations.borderLarge,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _timeDisplay,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
-                  const Icon(
-                    Icons.access_time_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                ],
+                    const Icon(
+                      Icons.access_time_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Gaps.h24,
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 50),
-              backgroundColor: colors.buttonBackground,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppDecorations.borderMedium,
+            Gaps.h24,
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 50),
+                backgroundColor: colors.buttonBackground,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppDecorations.borderMedium,
+                ),
+              ),
+              onPressed: () async {
+                Navigator.pop(context);
+                final timeStr =
+                    _pickedTime != null
+                        ? "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}"
+                        : "";
+                await _confirmWishlistToSchedule(
+                  widget.schedule.id,
+                  _selectedDate,
+                  timeStr,
+                );
+              },
+              child: Text(
+                '확정 완료',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
             ),
-            onPressed: () async {
-              Navigator.pop(context);
-              final timeStr =
-                  _pickedTime != null
-                      ? "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}"
-                      : "";
-              await _confirmWishlistToSchedule(
-                widget.schedule.id,
-                _selectedDate,
-                timeStr,
-              );
-            },
-            child: Text(
-              '확정 완료',
-              style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          Gaps.h12,
-        ],
+            Gaps.h12,
+          ],
+        ),
       ),
     );
   }

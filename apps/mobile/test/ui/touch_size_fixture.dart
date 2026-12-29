@@ -14,6 +14,7 @@ import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart'
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
 
 import '../../tool/profile_support/fixture.dart';
+import '../performance/preview_fixture.dart' show stripedJpeg;
 import '../presentation/dashboard/home_phase_fixture.dart';
 
 /// 보내는 요청을 모아 두고 답은 비워 주는 여행 서버.
@@ -24,7 +25,16 @@ class TouchServer extends HomeServer {
 
   final picker = TouchPicker();
   final writes = <String>[];
+
+  /// 마지막으로 보낸 내용.
+  Object? lastWrite;
   Completer<void>? holdWrite;
+  Completer<void>? holdPhotos;
+  List<Map<String, Object?>> photos = const [];
+  List<Map<String, Object?>> votes = const [];
+
+  /// 하나뿐인 경비를 붙일 일정.
+  String? expenseSchedule;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -46,6 +56,30 @@ class TouchServer extends HomeServer {
           },
       ]);
     }
+    if (name == 'photos' && request.method == 'GET' && photos.isNotEmpty) {
+      calls.update(name, (count) => count + 1, ifAbsent: () => 1);
+      await holdPhotos?.future;
+      final page = request.url.queryParameters;
+      return _reply(
+        request,
+        photos
+            .skip(int.parse(page['offset'] ?? '0'))
+            .take(int.parse(page['limit'] ?? '1000'))
+            .toList(),
+      );
+    }
+    if (name == 'schedule_votes' && request.method == 'GET') {
+      calls.update(name, (count) => count + 1, ifAbsent: () => 1);
+      return _reply(request, votes);
+    }
+    if (name == 'trip_expense_page' && expenseSchedule != null) {
+      final answer = await super.send(request);
+      final page = jsonDecode(await answer.stream.bytesToString()) as Map;
+      for (final row in page['rows'] as List) {
+        (row as Map)['schedule_id'] = expenseSchedule;
+      }
+      return _reply(request, page);
+    }
     if (name == 'currency_catalog') {
       return _reply(request, [
         for (final code in ['KRW', 'JPY'])
@@ -58,6 +92,9 @@ class TouchServer extends HomeServer {
             : request.method != 'GET' && request.url.host == 'profile.invalid';
     if (!write) return super.send(request);
     writes.add(name);
+    if (request case http.Request(:final body) when body.isNotEmpty) {
+      lastWrite = jsonDecode(body);
+    }
     await holdWrite?.future;
     return _reply(request, const []);
   }
@@ -74,6 +111,7 @@ class TouchServer extends HomeServer {
 class TouchPicker extends Fake implements ImagePickerService {
   int opened = 0;
   File? file;
+  List<File> files = const [];
 
   @override
   Future<File?> pickFromGallery({
@@ -88,7 +126,7 @@ class TouchPicker extends Fake implements ImagePickerService {
   @override
   Future<List<File>> pickMultiImage({int? imageQuality}) async {
     opened++;
-    return const [];
+    return files;
   }
 }
 
@@ -100,6 +138,39 @@ class _Router extends Fake implements GoRouter {
     opened.add(location);
     return null;
   }
+}
+
+/// [scheduleId]에 붙은 사진 [count]장. 작은 그림은 small-0.jpg부터, 큰 그림은
+/// large-0.jpg부터 이름으로 가린다.
+List<Map<String, Object?>> schedulePhotos(
+  int count, {
+  String scheduleId = 'visit-1',
+}) {
+  final folder = Directory.systemTemp.createTempSync('schedule-photos');
+  addTearDown(() => folder.deleteSync(recursive: true));
+  String picture(String name) {
+    final file = File('${folder.path}/$name.jpg')
+      ..writeAsBytesSync(stripedJpeg(64, 48));
+    return 'file://${file.path}';
+  }
+
+  return [
+    for (var index = 0; index < count; index++)
+      {
+        'id': 'photo-$index',
+        'trip_id': profileTrip,
+        'schedule_id': scheduleId,
+        'original_url': '',
+        'compressed_url': picture('large-$index'),
+        'thumbnail_url': picture('small-$index'),
+        'uploaded_by': profileViewer,
+        'uploaded_at': stamp,
+        'created_at': stamp,
+        'taken_at': stamp,
+        'lat': null,
+        'lng': null,
+      },
+  ];
 }
 
 /// 보이는 버튼 [box]의 가운데를 지키는, 눌려야 하는 최소 범위.
@@ -128,12 +199,14 @@ class TouchApp {
   Future<void> open({
     Widget home = const TripWorkspaceScreen(tripId: profileTrip),
     List<Override> overrides = const [],
+    bool settle = true,
   }) => openHome(
     tester,
     server,
     size: size,
     scale: scale,
     dark: dark,
+    settle: settle,
     home: InheritedGoRouter(goRouter: _router, child: home),
     overrides: overrides,
   );

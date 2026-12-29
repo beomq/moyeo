@@ -8,6 +8,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
@@ -70,150 +71,152 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
         AppSpacing.s20,
         MediaQuery.of(context).viewInsets.bottom + 20,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colors.borderDark,
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-          ),
-          Gaps.h16,
-          Text(
-            '🔗 관련 공유 링크 추가',
-            style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          Gaps.h20,
-          TextField(
-            controller: _urlController,
-            style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
-            decoration: InputDecoration(
-              labelText: '링크 URL *',
-              labelStyle: AppTextStyles.caption.copyWith(
-                color: colors.textSecondary,
-              ),
-              filled: true,
-              fillColor: isDark ? colors.border : colors.background,
-              enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(
-                  color: isDark ? colors.borderDark : colors.border,
-                  width: AppBorders.widthRegular,
+      child: WorkspaceContent(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colors.borderDark,
+                  borderRadius: BorderRadius.circular(99),
                 ),
-                borderRadius: AppDecorations.borderLarge,
               ),
             ),
-          ),
-          Gaps.h14,
-          TextField(
-            controller: _commentController,
-            style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
-            decoration: InputDecoration(
-              labelText: '설명 또는 메모',
-              labelStyle: AppTextStyles.caption.copyWith(
-                color: colors.textSecondary,
+            Gaps.h16,
+            Text(
+              '🔗 관련 공유 링크 추가',
+              style: AppTextStyles.titleMedium.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              filled: true,
-              fillColor: isDark ? colors.border : colors.background,
-              enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(
-                  color: isDark ? colors.borderDark : colors.border,
-                  width: AppBorders.widthRegular,
+            ),
+            Gaps.h20,
+            TextField(
+              controller: _urlController,
+              style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
+              decoration: InputDecoration(
+                labelText: '링크 URL *',
+                labelStyle: AppTextStyles.caption.copyWith(
+                  color: colors.textSecondary,
                 ),
-                borderRadius: AppDecorations.borderLarge,
+                filled: true,
+                fillColor: isDark ? colors.border : colors.background,
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
+                  ),
+                  borderRadius: AppDecorations.borderLarge,
+                ),
               ),
             ),
-          ),
-          Gaps.h14,
-          CustomDropdownFormField<String>(
-            value: _selectedType,
-            decoration: InputDecoration(
-              labelText: '링크 타입',
-              labelStyle: AppTextStyles.caption.copyWith(
-                color: colors.textSecondary,
-              ),
-              filled: true,
-              fillColor: isDark ? colors.border : colors.background,
-            ),
-            items: const [
-              DropdownMenuItem(value: 'youtube', child: Text('유튜브 영상')),
-              DropdownMenuItem(value: 'blog', child: Text('블로그 / 리뷰')),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                setState(() => _selectedType = val);
-              }
-            },
-          ),
-          Gaps.h24,
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 50),
-              backgroundColor: colors.buttonBackground,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppDecorations.borderMedium,
+            Gaps.h14,
+            TextField(
+              controller: _commentController,
+              style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
+              decoration: InputDecoration(
+                labelText: '설명 또는 메모',
+                labelStyle: AppTextStyles.caption.copyWith(
+                  color: colors.textSecondary,
+                ),
+                filled: true,
+                fillColor: isDark ? colors.border : colors.background,
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: isDark ? colors.borderDark : colors.border,
+                    width: AppBorders.widthRegular,
+                  ),
+                  borderRadius: AppDecorations.borderLarge,
+                ),
               ),
             ),
-            onPressed: () async {
-              final url = _urlController.text.trim();
-              if (url.isEmpty) return;
-              Navigator.pop(context);
+            Gaps.h14,
+            CustomDropdownFormField<String>(
+              value: _selectedType,
+              decoration: InputDecoration(
+                labelText: '링크 타입',
+                labelStyle: AppTextStyles.caption.copyWith(
+                  color: colors.textSecondary,
+                ),
+                filled: true,
+                fillColor: isDark ? colors.border : colors.background,
+              ),
+              items: const [
+                DropdownMenuItem(value: 'youtube', child: Text('유튜브 영상')),
+                DropdownMenuItem(value: 'blog', child: Text('블로그 / 리뷰')),
+              ],
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() => _selectedType = val);
+                }
+              },
+            ),
+            Gaps.h24,
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 50),
+                backgroundColor: colors.buttonBackground,
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppDecorations.borderMedium,
+                ),
+              ),
+              onPressed: () async {
+                final url = _urlController.text.trim();
+                if (url.isEmpty) return;
+                Navigator.pop(context);
 
-              final meta = parseScheduleMeta(widget.schedule.description);
-              final newLinks = List<Map<String, dynamic>>.from(meta.links);
-              newLinks.add({
-                'type': _selectedType,
-                'url': url,
-                'comment': _commentController.text.trim(),
-              });
+                final meta = parseScheduleMeta(widget.schedule.description);
+                final newLinks = List<Map<String, dynamic>>.from(meta.links);
+                newLinks.add({
+                  'type': _selectedType,
+                  'url': url,
+                  'comment': _commentController.text.trim(),
+                });
 
-              final newPacked = jsonEncode({
-                ...editableScheduleDescription(widget.schedule.description),
-                'links': newLinks,
-              });
+                final newPacked = jsonEncode({
+                  ...editableScheduleDescription(widget.schedule.description),
+                  'links': newLinks,
+                });
 
-              final tripRepo = sl<TripRepository>();
-              final result = await tripRepo.updateSchedule(
-                id: widget.schedule.id,
-                description: newPacked,
-              );
+                final tripRepo = sl<TripRepository>();
+                final result = await tripRepo.updateSchedule(
+                  id: widget.schedule.id,
+                  description: newPacked,
+                );
 
-              result.when(
-                success: (_) async {
-                  await ref
-                      .read(
-                        currentUserTripWorkspaceProvider(
-                          widget.tripId,
-                        ).notifier,
-                      )
-                      .loadWorkspace(widget.tripId);
-                },
-                failure: (error) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text('링크 추가 실패: $error')));
-                  }
-                },
-              );
-            },
-            child: Text(
-              '추가 완료',
-              style: AppTextStyles.bodySmall.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+                result.when(
+                  success: (_) async {
+                    await ref
+                        .read(
+                          currentUserTripWorkspaceProvider(
+                            widget.tripId,
+                          ).notifier,
+                        )
+                        .loadWorkspace(widget.tripId);
+                  },
+                  failure: (error) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('링크 추가 실패: $error')),
+                      );
+                    }
+                  },
+                );
+              },
+              child: Text(
+                '추가 완료',
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
             ),
-          ),
-          Gaps.h12,
-        ],
+            Gaps.h12,
+          ],
+        ),
       ),
     );
   }

@@ -10,6 +10,7 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
 class EditScheduleBottomSheet extends ConsumerStatefulWidget {
@@ -185,205 +186,209 @@ class _EditScheduleBottomSheetState
         MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.borderDark,
-                  borderRadius: BorderRadius.circular(99),
+        child: WorkspaceContent(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.borderDark,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
-            ),
-            Gaps.h16,
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '일정 정보 수정',
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.close_rounded, color: colors.textLight),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            Gaps.h20,
-            TextField(
-              controller: _titleController,
-              style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colors.textPrimary,
-              ),
-              decoration: _fieldDeco(label: '일정 제목 *'),
-            ),
-            Gaps.h14,
-            TextField(
-              controller: _descController,
-              style: AppTextStyles.caption.copyWith(color: colors.textPrimary),
-              decoration: _fieldDeco(label: '설명'),
-            ),
-            Gaps.h14,
-            CustomDropdownFormField<String?>(
-              value: _selectedPlaceId,
-              decoration: _fieldDeco(label: '연동할 장소 선택'),
-              items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text(
-                    '선택 안 함',
-                    style: TextStyle(fontWeight: FontWeight.normal),
-                  ),
-                ),
-                ...widget.places.map(
-                  (p) => DropdownMenuItem<String?>(
-                    value: p.id,
-                    child: Text(
-                      p.name,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              onChanged: (val) {
-                setState(() {
-                  _selectedPlaceId = val;
-                  if (val != null && _titleController.text.trim().isEmpty) {
-                    final matched = widget.places.firstWhere(
-                      (p) => p.id == val,
-                    );
-                    _titleController.text = matched.name;
-                  }
-                });
-              },
-            ),
-            Gaps.h14,
-            InkWell(
-              onTap:
-                  widget.schedule.localStartDate != null || _dayStr == null
-                      ? null
-                      : () async {
-                        final parts = _originalTime?.split(':');
-                        final initialHour =
-                            parts == null ? null : int.tryParse(parts.first);
-                        final initialMinute =
-                            parts == null ? null : int.tryParse(parts.last);
-                        final time = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay(
-                            hour: initialHour ?? 12,
-                            minute: initialMinute ?? 0,
-                          ),
-                          builder: (context, child) {
-                            return Theme(
-                              data: Theme.of(context).copyWith(
-                                colorScheme: ColorScheme.light(
-                                  primary: AppColors.primary,
-                                  onPrimary: Colors.white,
-                                  onSurface: colors.textPrimary,
-                                  surface: colors.surface,
-                                ),
-                              ),
-                              child: child!,
-                            );
-                          },
-                        );
-                        if (time != null) {
-                          setState(() {
-                            _pickedTime = time;
-                            _timeDisplay =
-                                "${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}";
-                          });
-                        }
-                      },
-              borderRadius: AppDecorations.borderLarge,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s16,
-                  vertical: AppSpacing.s16,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark ? colors.border : colors.background,
-                  border: Border.all(
-                    color: isDark ? colors.borderDark : colors.border,
-                    width: AppBorders.widthRegular,
-                  ),
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _timeDisplay,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.access_time_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Gaps.h24,
-            _isSubmitting
-                ? const Center(child: CircularProgressIndicator())
-                : FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 50),
-                    backgroundColor: colors.buttonBackground,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppDecorations.borderMedium,
-                    ),
-                  ),
-                  onPressed: () async {
-                    if (_titleController.text.trim().isEmpty) return;
-                    String? formattedTime = _originalTime;
-                    if (_pickedTime != null) {
-                      formattedTime =
-                          "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}";
-                    }
-
-                    final newPackedDesc = jsonEncode({
-                      ...editableScheduleDescription(
-                        widget.schedule.description,
-                      ),
-                      'memo': _descController.text.trim(),
-                    });
-
-                    await _updateSchedule(
-                      id: widget.schedule.id,
-                      title: _titleController.text.trim(),
-                      timeStr: formattedTime,
-                      description: newPackedDesc,
-                      dayStr: _dayStr,
-                      placeId: _selectedPlaceId,
-                    );
-                  },
-                  child: Text(
-                    '저장하기',
-                    style: AppTextStyles.bodyMedium.copyWith(
+              Gaps.h16,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '일정 정보 수정',
+                    style: AppTextStyles.titleMedium.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
                     ),
                   ),
+                  IconButton(
+                    icon: Icon(Icons.close_rounded, color: colors.textLight),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              Gaps.h20,
+              TextField(
+                controller: _titleController,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colors.textPrimary,
                 ),
-            Gaps.h12,
-          ],
+                decoration: _fieldDeco(label: '일정 제목 *'),
+              ),
+              Gaps.h14,
+              TextField(
+                controller: _descController,
+                style: AppTextStyles.caption.copyWith(
+                  color: colors.textPrimary,
+                ),
+                decoration: _fieldDeco(label: '설명'),
+              ),
+              Gaps.h14,
+              CustomDropdownFormField<String?>(
+                value: _selectedPlaceId,
+                decoration: _fieldDeco(label: '연동할 장소 선택'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(
+                      '선택 안 함',
+                      style: TextStyle(fontWeight: FontWeight.normal),
+                    ),
+                  ),
+                  ...widget.places.map(
+                    (p) => DropdownMenuItem<String?>(
+                      value: p.id,
+                      child: Text(
+                        p.name,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (val) {
+                  setState(() {
+                    _selectedPlaceId = val;
+                    if (val != null && _titleController.text.trim().isEmpty) {
+                      final matched = widget.places.firstWhere(
+                        (p) => p.id == val,
+                      );
+                      _titleController.text = matched.name;
+                    }
+                  });
+                },
+              ),
+              Gaps.h14,
+              InkWell(
+                onTap:
+                    widget.schedule.localStartDate != null || _dayStr == null
+                        ? null
+                        : () async {
+                          final parts = _originalTime?.split(':');
+                          final initialHour =
+                              parts == null ? null : int.tryParse(parts.first);
+                          final initialMinute =
+                              parts == null ? null : int.tryParse(parts.last);
+                          final time = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay(
+                              hour: initialHour ?? 12,
+                              minute: initialMinute ?? 0,
+                            ),
+                            builder: (context, child) {
+                              return Theme(
+                                data: Theme.of(context).copyWith(
+                                  colorScheme: ColorScheme.light(
+                                    primary: AppColors.primary,
+                                    onPrimary: Colors.white,
+                                    onSurface: colors.textPrimary,
+                                    surface: colors.surface,
+                                  ),
+                                ),
+                                child: child!,
+                              );
+                            },
+                          );
+                          if (time != null) {
+                            setState(() {
+                              _pickedTime = time;
+                              _timeDisplay =
+                                  "${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}";
+                            });
+                          }
+                        },
+                borderRadius: AppDecorations.borderLarge,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s16,
+                    vertical: AppSpacing.s16,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? colors.border : colors.background,
+                    border: Border.all(
+                      color: isDark ? colors.borderDark : colors.border,
+                      width: AppBorders.widthRegular,
+                    ),
+                    borderRadius: AppDecorations.borderLarge,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _timeDisplay,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.access_time_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Gaps.h24,
+              _isSubmitting
+                  ? const Center(child: CircularProgressIndicator())
+                  : FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                      backgroundColor: colors.buttonBackground,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppDecorations.borderMedium,
+                      ),
+                    ),
+                    onPressed: () async {
+                      if (_titleController.text.trim().isEmpty) return;
+                      String? formattedTime = _originalTime;
+                      if (_pickedTime != null) {
+                        formattedTime =
+                            "${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}";
+                      }
+
+                      final newPackedDesc = jsonEncode({
+                        ...editableScheduleDescription(
+                          widget.schedule.description,
+                        ),
+                        'memo': _descController.text.trim(),
+                      });
+
+                      await _updateSchedule(
+                        id: widget.schedule.id,
+                        title: _titleController.text.trim(),
+                        timeStr: formattedTime,
+                        description: newPackedDesc,
+                        dayStr: _dayStr,
+                        placeId: _selectedPlaceId,
+                      );
+                    },
+                    child: Text(
+                      '저장하기',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              Gaps.h12,
+            ],
+          ),
         ),
       ),
     );

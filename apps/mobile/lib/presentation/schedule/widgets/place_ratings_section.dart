@@ -220,6 +220,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                           Gaps.h10,
                           ListView.separated(
                             shrinkWrap: true,
+                            padding: EdgeInsets.zero,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: ratings.length,
                             separatorBuilder: (context, idx) => Gaps.h10,

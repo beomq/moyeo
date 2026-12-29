@@ -89,6 +89,22 @@ void main() {
       isTrue,
     );
   });
+
+  test('visits of one minute stand in the order of their seconds', () {
+    final today = projectTodaySchedules(
+      _workspace([
+        _schedule('later', date: '2026-09-12', time: '18:30:45', zone: 'Asia/Seoul'),
+        _schedule('sooner', date: '2026-09-12', time: '18:30:10', zone: 'Asia/Seoul')
+            .copyWith(sortOrder: 1),
+      ]),
+      now: DateTime.utc(2026, 9, 12, 9),
+    );
+    expect(today.map((entry) => entry.schedule.id), ['later', 'sooner']);
+    expect(
+      inStartOrder(today).map((entry) => entry.schedule.id),
+      ['sooner', 'later'],
+    );
+  });
 }
 
 ScheduleItem _schedule(String id, {String? date, String? time, String? zone}) =>

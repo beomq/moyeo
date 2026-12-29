@@ -9,17 +9,10 @@ import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
-import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_photo_grid.dart';
 
-int associatedPhotoGridCrossAxisCountForWidth(double contentWidth) {
-  const minTileWidth = 112.0;
-  const spacing = 8.0;
-  final rawCount =
-      ((contentWidth + spacing) / (minTileWidth + spacing)).floor();
-  return rawCount.clamp(3, 6).toInt();
-}
-
+/// 스크롤에 바로 들어가는 일정 사진 카드.
 class PhotoUploadSection extends ConsumerStatefulWidget {
   final String tripId;
   final ScheduleItem schedule;
@@ -109,198 +102,111 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final card = AppCard.decorationOf(context);
+    final photos = widget.associatedPhotos;
 
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '일정 사진첩',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontWeight: FontWeight.bold,
+    return DecoratedSliver(
+      decoration: card,
+      sliver: SliverPadding(
+        padding: card.padding,
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: TouchArea(
+                padding: AppSpacing.all20.copyWith(
+                  bottom: photos.isEmpty ? null : 0,
                 ),
-              ),
-              if (!widget.isViewer)
-                TouchTarget(
-                  child: InkWell(
-                    onTap: () => _uploadPhotos(widget.schedule),
-                    borderRadius: AppDecorations.borderSmall,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        '+ 추가',
-                        style: AppTextStyles.caption.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colors.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          Gaps.h14,
-          if (_uploadingPhoto && _photoUploadProgress.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.s12),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colors.primary,
-                    ),
-                  ),
-                  Gaps.w10,
-                  Text(
-                    _photoUploadProgress,
-                    style: AppTextStyles.caption.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (widget.associatedPhotos.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20.0),
-              child: Center(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.photo_outlined,
-                      size: 28,
-                      color: colors.textLight,
-                    ),
-                    Gaps.h8,
-                    Text(
-                      '이 일정과 연동된 사진이 아직 없습니다',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final crossAxisCount =
-                    associatedPhotoGridCrossAxisCountForWidth(
-                      constraints.maxWidth,
-                    );
-                final thumbSize =
-                    (constraints.maxWidth - 8 * (crossAxisCount - 1)) /
-                    crossAxisCount;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: widget.associatedPhotos.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemBuilder: (context, idx) {
-                    final photo = widget.associatedPhotos[idx];
-                    final imageUrl =
-                        photo.thumbnailUrl.isNotEmpty
-                            ? photo.thumbnailUrl
-                            : photo.displayUrl;
-                    final fullImageUrl =
-                        photo.displayUrl.isNotEmpty
-                            ? photo.displayUrl
-                            : photo.thumbnailUrl;
-
-                    return GestureDetector(
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder:
-                              (context) => Dialog(
-                                backgroundColor: Colors.transparent,
-                                insetPadding: EdgeInsets.all(AppSpacing.s10),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    InteractiveViewer(
-                                      child: AppNetworkImage.fullRes(
-                                        imageUrl: fullImageUrl,
-                                        placeholder: const Center(
-                                          child: CircularProgressIndicator(),
-                                        ),
-                                        errorWidget: const Icon(Icons.error),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: TouchArea(
-                                        padding: const EdgeInsets.all(AppSpacing.s2),
-                                        child: TouchTarget(
-                                          child: CircleAvatar(
-                                            backgroundColor: Colors.black54,
-                                            child: IconButton(
-                                              icon: const Icon(
-                                                Icons.close,
-                                                color: Colors.white,
-                                              ),
-                                              onPressed:
-                                                  () => Navigator.pop(context),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '일정 사진첩',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        if (!widget.isViewer)
+                          TouchTarget(
+                            child: InkWell(
+                              onTap: () => _uploadPhotos(widget.schedule),
+                              borderRadius: AppDecorations.borderSmall,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
                                 ),
-                              ),
-                        );
-                      },
-                      child: ClipRRect(
-                        borderRadius: AppDecorations.borderMedium,
-                        child: AppNetworkImage(
-                          imageUrl: imageUrl,
-                          width: thumbSize,
-                          height: thumbSize,
-                          fit: BoxFit.cover,
-                          placeholder: Container(
-                            color:
-                                isDark
-                                    ? AppCard.darkElevatedSurface
-                                    : colors.background,
-                            child: const Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                                child: Text(
+                                  '+ 추가',
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.primary,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                          errorWidget: Container(
-                            color: colors.border,
-                            child: const Icon(Icons.broken_image),
+                      ],
+                    ),
+                    Gaps.h14,
+                    if (_uploadingPhoto && _photoUploadProgress.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: AppSpacing.s12),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colors.primary,
+                              ),
+                            ),
+                            Gaps.w10,
+                            Text(
+                              _photoUploadProgress,
+                              style: AppTextStyles.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (photos.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20.0),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.photo_outlined,
+                                size: 28,
+                                color: colors.textLight,
+                              ),
+                              Gaps.h8,
+                              Text(
+                                '이 일정과 연동된 사진이 아직 없습니다',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    );
-                  },
-                );
-              },
+                  ],
+                ),
+              ),
             ),
-        ],
+            if (photos.isNotEmpty)
+              SliverPadding(
+                padding: AppSpacing.all20.copyWith(top: 0),
+                sliver: SchedulePhotoGrid(photos: photos),
+              ),
+          ],
+        ),
       ),
     );
   }

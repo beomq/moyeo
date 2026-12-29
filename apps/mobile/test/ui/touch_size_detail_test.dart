@@ -242,7 +242,13 @@ void main() {
       expect(find.text('추가 완료'), findsOneWidget, reason: side);
       await app.back();
     });
-    final photo = button(find.text('+ 추가').last);
+    final photo = button(
+      find.descendant(
+        of: find.byType(PhotoUploadSection, skipOffstage: false),
+        matching: find.text('+ 추가', skipOffstage: false),
+        skipOffstage: false,
+      ),
+    );
     await app.edges(photo, (side) {
       expect(app.server.picker.opened, 1, reason: side);
       app.server.picker.opened = 0;
@@ -289,35 +295,41 @@ void main() {
   touchTest('일정 사진을 크게 본 창은 닫기 둘레에서만 닫힌다', (tester, app) async {
     final file = _picture();
     await app.open(
-      home: _page(
-        PhotoUploadSection(
-          tripId: profileTrip,
-          schedule: const ScheduleItem(
-            id: 'visit',
-            tripId: profileTrip,
-            title: '공원',
-            description: '',
-            startAt: null,
-            endAt: null,
-            sortOrder: 0,
-            createdBy: profileViewer,
-            status: 'confirmed',
+      home: Scaffold(
+        body: SafeArea(
+          child: CustomScrollView(
+            slivers: [
+              PhotoUploadSection(
+                tripId: profileTrip,
+                schedule: const ScheduleItem(
+                  id: 'visit',
+                  tripId: profileTrip,
+                  title: '공원',
+                  description: '',
+                  startAt: null,
+                  endAt: null,
+                  sortOrder: 0,
+                  createdBy: profileViewer,
+                  status: 'confirmed',
+                ),
+                associatedPhotos: [
+                  Photo(
+                    id: 'photo',
+                    tripId: profileTrip,
+                    storagePath: '',
+                    uploadedBy: profileViewer,
+                    uploadedAt: stamp,
+                    lat: null,
+                    lng: null,
+                    takenAt: null,
+                    displayUrl: 'file://${file.path}',
+                    thumbnailUrl: 'file://${file.path}',
+                  ),
+                ],
+                isViewer: false,
+              ),
+            ],
           ),
-          associatedPhotos: [
-            Photo(
-              id: 'photo',
-              tripId: profileTrip,
-              storagePath: '',
-              uploadedBy: profileViewer,
-              uploadedAt: stamp,
-              lat: null,
-              lng: null,
-              takenAt: null,
-              displayUrl: 'file://${file.path}',
-              thumbnailUrl: 'file://${file.path}',
-            ),
-          ],
-          isViewer: false,
         ),
       ),
     );
@@ -330,7 +342,7 @@ void main() {
     Future<void> enlarge() => app.press(
       tester.getCenter(
         find.descendant(
-          of: find.byType(GridView),
+          of: find.byType(SliverGrid),
           matching: find.byType(GestureDetector),
         ),
       ),
@@ -609,8 +621,6 @@ void main() {
   touchTest('지출 입력의 멤버 선택', (tester, app) async {
     await app.open(home: const AddExpenseScreen(tripId: profileTrip));
     await members(tester, app);
-    // 폭 320에서 글자를 키우면 맨 위 안내 문장이 전부터 한 줄보다 길다.
-    if (app.size.width == 320) tester.takeException();
   });
 
   touchTest('일정에서 여는 경비 창의 멤버 선택', (tester, app) async {
