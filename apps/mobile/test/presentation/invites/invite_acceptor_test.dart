@@ -11,6 +11,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   const token = 'abcdefghijklmnopqrstuv';
+  final session = Session(
+    accessToken: 'fixture',
+    tokenType: 'bearer',
+    user: const User(
+      id: 'invite-user',
+      appMetadata: {},
+      userMetadata: {},
+      aud: 'authenticated',
+      createdAt: '2026-01-01T00:00:00Z',
+    ),
+  );
 
   test('successful acceptance clears the pending invite', () async {
     final store = _PendingStore(token);
@@ -28,7 +39,9 @@ void main() {
       repository.dispose();
     });
 
-    final result = await container.read(inviteAcceptorProvider).accept(token);
+    final result = await container
+        .read(inviteAcceptorProvider)
+        .accept(token, session);
 
     expect(_success(result), 'trip-1');
     expect(store.token, isNull);
@@ -51,7 +64,9 @@ void main() {
       repository.dispose();
     });
 
-    final acceptingA = container.read(inviteAcceptorProvider).accept(token);
+    final acceptingA = container
+        .read(inviteAcceptorProvider)
+        .accept(token, session);
     await repository.acceptStarted.future.timeout(const Duration(seconds: 1));
     await store.remember(tokenB);
     acceptanceA.complete(const Result.success('trip-a'));
@@ -77,7 +92,7 @@ void main() {
       repository.dispose();
     });
 
-    await container.read(inviteAcceptorProvider).accept(token);
+    await container.read(inviteAcceptorProvider).accept(token, session);
 
     expect(store.token, token);
     expect(store.clearCalls, 0);
@@ -110,7 +125,10 @@ class _InviteRepository extends TripRepository {
   final acceptStarted = Completer<void>();
 
   @override
-  Future<Result<String, Exception>> acceptTripInvite(String token) {
+  Future<Result<String, Exception>> acceptInviteLink(
+    String token,
+    Session session,
+  ) {
     acceptStarted.complete();
     return _accept(token);
   }

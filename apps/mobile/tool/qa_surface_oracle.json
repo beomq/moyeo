@@ -22,7 +22,7 @@
     "appleError": {
       "visible": [
         "Apple로 계속하기",
-        "Apple 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        "Apple로 로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요."
       ],
       "absent": ["Apple 로그인 중"],
       "enabled": ["apple"],

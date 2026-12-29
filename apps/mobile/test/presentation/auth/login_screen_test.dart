@@ -103,7 +103,8 @@ void main() {
       expect(repository.kakaoCalls, 1);
       expect(repository.googleCalls, 0);
       expect(registrar.calls, 0);
-      expect(find.text('characterized Kakao failure'), findsOneWidget);
+      expect(find.text('로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'), findsOneWidget);
+      expect(find.textContaining('characterized Kakao'), findsNothing);
     });
 
     testWidgets('Kakao never registers push without a Supabase session', (
@@ -121,7 +122,8 @@ void main() {
       expect(repository.currentSession, isNull);
       expect(registrar.calls, 0);
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.textContaining('세션'), findsOneWidget);
+      expect(find.text('로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'), findsOneWidget);
+      expect(find.textContaining('세션'), findsNothing);
     });
 
     testWidgets('Google cancellation clears loading without registering push', (
@@ -154,7 +156,8 @@ void main() {
 
         expect(repository.googleCalls, 1);
         expect(repository.kakaoCalls, 0);
-        expect(find.text('characterized Google failure'), findsOneWidget);
+        expect(find.text('로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'), findsOneWidget);
+        expect(find.textContaining('characterized Google'), findsNothing);
       },
     );
   });

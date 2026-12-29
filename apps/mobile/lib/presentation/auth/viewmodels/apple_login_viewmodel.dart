@@ -7,7 +7,9 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
 import 'package:moyeo/presentation/auth/viewmodels/post_login_registrar.dart';
 
-const appleLoginFailureMessage = 'Apple 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+const appleLoginFailureMessage = 'Apple로 로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+
+const _loginFailure = '로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
 
 enum LoginMethod { apple, kakao, google }
 
@@ -86,15 +88,15 @@ class AppleLoginViewModel extends Notifier<AppleLoginState> {
           if (!authenticated) {
             state = const AppleLoginState();
           } else if (_repository.currentSession == null) {
-            _completeFailure('카카오 로그인 세션을 확인하지 못했습니다.');
+            _completeFailure(_loginFailure);
           } else {
             await _completeAuthenticated();
           }
         },
-        failure: (error) async => _completeFailure(_messageFor(error)),
+        failure: (_) async => _completeFailure(_loginFailure),
       );
-    } catch (error) {
-      _completeFailure(_messageFor(error));
+    } catch (_) {
+      _completeFailure(_loginFailure);
     }
   }
 
@@ -111,10 +113,10 @@ class AppleLoginViewModel extends Notifier<AppleLoginState> {
             state = const AppleLoginState();
           }
         },
-        failure: (error) async => _completeFailure(_messageFor(error)),
+        failure: (_) async => _completeFailure(_loginFailure),
       );
-    } catch (error) {
-      _completeFailure(_messageFor(error));
+    } catch (_) {
+      _completeFailure(_loginFailure);
     }
   }
 
@@ -139,9 +141,6 @@ class AppleLoginViewModel extends Notifier<AppleLoginState> {
       feedback: LoginFeedback(id: _feedbackId, message: message),
     );
   }
-
-  String _messageFor(Object error) =>
-      error.toString().replaceAll('Exception: ', '');
 }
 
 final appleLoginViewModelProvider =

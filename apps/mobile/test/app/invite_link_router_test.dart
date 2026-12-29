@@ -1,269 +1,231 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:moyeo/app/app_router.dart';
-import 'package:moyeo/core/theme/app_theme.dart';
-import 'package:moyeo/core/util/result.dart';
-import 'package:moyeo/data/providers/trip_provider.dart';
-import 'package:moyeo/data/repositories/auth_repository.dart';
-import 'package:moyeo/data/repositories/pending_invite_repository.dart';
-import 'package:moyeo/data/repositories/trip_repository.dart';
-import 'package:moyeo/presentation/invites/screens/invite_acceptance_screen.dart';
+import '../support/golden_fonts.dart';
+import 'invite_router_fixture.dart';
 
 void main() {
-  testWidgets('preserves a native invite across login and accepts it once', (
-    tester,
-  ) async {
-    // Given
-    const token = 'abcdefghijklmnopqrstuv';
-    final repository = _InviteRouterAuthRepository();
-    final acceptor = _RecordingInviteAcceptor();
-    final pendingStore = _MemoryPendingInviteStore();
-    final router = buildAppRouter(
-      repository,
-      pendingInviteStore: pendingStore,
-      loginBuilder: (_) => const Scaffold(body: Text('login-route')),
-      tripsBuilder: (_) => const Scaffold(body: Text('trips-route')),
-    );
-    addTearDown(() async {
-      router.dispose();
-      await repository.close();
+  setUpAll(loadGoldenFonts);
+  for (final stored in [false, true]) {
+    testWidgets('로그인 뒤에도 직접 눌러야 참여한다 (보관: $stored)', (tester) async {
+      final f = InviteFixture(stored: stored, signedIn: false);
+      await f.pump(tester);
+      if (!stored) {
+        expect(find.text('초대 링크로 들어왔어요'), findsNothing);
+        f.router.go('/invite/$token');
+        await tester.pumpAndSettle();
+      } else {
+        f.router.go('/login');
+        await tester.pumpAndSettle();
+      }
+      expect(f.path, '/login');
+      if (!stored) {
+        expect(
+          f.router.routeInformationProvider.value.uri.queryParameters['next'],
+          '/invite/$token',
+        );
+      }
+      expect(find.text('초대 링크로 들어왔어요'), findsOneWidget);
+      expect(f.store.token, token);
+      expect(f.calls, isEmpty);
+      f.auth.signIn();
+      await tester.pumpAndSettle();
+      expect(f.path, '/invite/$token');
+      expect(f.calls, [preview]);
+      expect(find.text('도쿄와 요코하마 겨울 여행'), findsOneWidget);
+      expect(find.text('2026년 12월 27~31일 · 5일'), findsOneWidget);
+      await tester.tap(find.text('참여하기'));
+      await tester.idle();
+      expect(f.calls, [preview, accept]);
+      expect(f.authorization, 'Bearer fixture');
+      expect(f.store.token, isNull);
+      expect(f.path, '/trips/$trip');
     });
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [inviteAcceptorProvider.overrideWithValue(acceptor)],
-        child: MaterialApp.router(theme: lightTheme, routerConfig: router),
-      ),
-    );
+  }
+
+  testWidgets('로그인한 채로 링크를 열면 참여하지 않고 먼저 묻는다', (tester) async {
+    final f = InviteFixture(stored: false);
+    await f.pump(tester);
+    f.router.go('/invite/$token');
     await tester.pumpAndSettle();
-
-    // When
-    router.go('/invite/$token');
-    await tester.pumpAndSettle();
-
-    // Then
-    expect(router.routeInformationProvider.value.uri.path, '/login');
-    expect(
-      router.routeInformationProvider.value.uri.queryParameters['next'],
-      '/invite/$token',
-    );
-    expect(acceptor.tokens, isEmpty);
-    expect(pendingStore.token, token);
-
-    // When
-    repository.publishSignedIn();
-    await tester.pumpAndSettle();
-
-    // Then
-    expect(router.routeInformationProvider.value.uri.path, '/invite/$token');
-    expect(acceptor.tokens, [token]);
+    expect(f.calls, [preview]);
+    expect(find.text('참여하기'), findsOneWidget);
   });
 
-  testWidgets('persisted invite is resumed after login on a later launch', (
-    tester,
-  ) async {
-    const token = 'abcdefghijklmnopqrstuv';
-    final repository = _InviteRouterAuthRepository();
-    final acceptor = _RecordingInviteAcceptor();
-    final pendingStore = _MemoryPendingInviteStore(token: token);
-    final router = buildAppRouter(
-      repository,
-      pendingInviteStore: pendingStore,
-      loginBuilder: (_) => const Scaffold(body: Text('login-route')),
-      tripsBuilder: (_) => const Scaffold(body: Text('trips-route')),
-    );
-    addTearDown(() async {
-      router.dispose();
-      await repository.close();
-    });
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [inviteAcceptorProvider.overrideWithValue(acceptor)],
-        child: MaterialApp.router(theme: lightTheme, routerConfig: router),
-      ),
-    );
+  testWidgets('나중에는 서버에 더 요청하지 않고 보관한 초대를 지운다', (tester) async {
+    final f = InviteFixture();
+    await f.pump(tester);
+    await tester.tap(find.text('나중에'));
     await tester.pumpAndSettle();
+    expect(f.calls, [preview]);
+    expect(f.store.token, isNull);
+    expect(find.text('trips-route'), findsOneWidget);
+  });
 
-    expect(router.routeInformationProvider.value.uri.path, '/login');
-    expect(pendingStore.token, token);
-    expect(acceptor.tokens, isEmpty);
-
-    repository.publishSignedIn();
-    await tester.pumpAndSettle();
-
-    expect(router.routeInformationProvider.value.uri.path, '/invite/$token');
-    expect(acceptor.tokens, [token]);
+  testWidgets('멤버가 여행을 열 때 참여 요청을 보내지 않는다', (tester) async {
+    final f =
+        InviteFixture()
+          ..respond =
+              (_) async => reply({...card, 'is_member': true, 'trip_id': trip});
+    await f.pump(tester);
+    expect(find.text('참여하기'), findsNothing);
+    await tester.tap(find.text('여행 열기'));
+    await tester.idle();
+    expect(f.path, '/trips/$trip');
+    expect(f.calls, [preview]);
+    expect(f.store.token, isNull);
   });
 
   for (final refusal in ['invite_unavailable', 'invite_email_mismatch']) {
     testWidgets('$refusal drops the stored invite and leads to the trips', (
       tester,
     ) async {
-      final pendingStore = _MemoryPendingInviteStore(token: _token);
-      var router = await _pumpSignedIn(
-        tester,
-        pendingStore,
-        (request) async => http.Response(
-          '{"code":"P0001","message":"$refusal"}',
-          400,
-          request: request,
-          headers: {'content-type': 'application/json'},
-        ),
-      );
-
-      expect(router.routeInformationProvider.value.uri.path, '/invite/$_token');
+      final f =
+          InviteFixture()
+            ..respond =
+                (_) async => reply({'code': 'P0001', 'message': refusal}, 400);
+      await f.pump(tester);
+      expect(f.path, '/invite/$token');
       expect(find.textContaining(refusal), findsNothing);
       expect(find.text('다시 시도'), findsNothing);
-      expect(pendingStore.token, isNull);
-
-      await tester.tap(find.text('내 여행으로 이동'));
+      expect(f.store.token, isNull);
+      await tester.tap(find.text('내 여행으로 가기'));
       await tester.pumpAndSettle();
       expect(find.text('trips-route'), findsOneWidget);
-
-      // The next launch must not come back to the dead link.
-      router = await _pumpSignedIn(
-        tester,
-        pendingStore,
-        (request) async => fail('asked again: ${request.url}'),
-      );
-      expect(router.routeInformationProvider.value.uri.path, '/trips');
+      final next = InviteFixture(stored: false)..store.token = f.store.token;
+      await next.pump(tester);
+      expect(next.path, '/trips');
+      expect(next.calls, isEmpty);
+      expect(f.calls, [preview]);
     });
   }
 
-  testWidgets('an invite that failed for want of a network stays', (
-    tester,
-  ) async {
-    final pendingStore = _MemoryPendingInviteStore(token: _token);
-    var calls = 0;
-    await _pumpSignedIn(tester, pendingStore, (request) async {
-      calls++;
-      throw http.ClientException('offline', request.url);
+  for (final failure in ['offline', 'missing', 'malformed', 'expired']) {
+    testWidgets('$failure 확인 실패 시 재시도와 나가기는 초대를 보관한다', (tester) async {
+      final f =
+          InviteFixture()
+            ..respond =
+                (_) async => switch (failure) {
+                  'missing' => reply({
+                    'code': 'PGRST202',
+                    'message': 'internal',
+                  }, 404),
+                  'expired' => reply({
+                    'code': 'PGRST301',
+                    'message': 'internal',
+                  }, 401),
+                  'malformed' => reply({...card, 'is_member': true}),
+                  _ => throw http.ClientException('internal'),
+                };
+      await f.pump(tester);
+      expect(f.store.token, token);
+      expect(find.textContaining('internal'), findsNothing);
+      if (failure == 'expired') {
+        expect(find.textContaining('다시 로그인'), findsOneWidget);
+      }
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(f.calls, [preview, preview]);
+      await tester.tap(find.text('내 여행으로 가기'));
+      await tester.pumpAndSettle();
+      expect(f.path, '/trips');
+      expect(f.store.token, token);
     });
+  }
 
-    expect(pendingStore.token, _token);
-    await tester.tap(find.text('다시 시도'));
+  testWidgets('두 번 눌러도 한 번만 참여하고 실패 후 다시 시도할 수 있다', (tester) async {
+    final pending = Completer<http.Response>();
+    final f =
+        InviteFixture()
+          ..respond =
+              (rpc) async => rpc == preview ? reply(card) : pending.future;
+    await f.pump(tester);
+    await tester.tap(find.text('참여하기'));
+    await tester.tap(find.text('참여하기'));
+    await tester.pump();
+    expect(f.calls, [preview, accept]);
+    pending.completeError(http.ClientException('internal'));
     await tester.pumpAndSettle();
-    expect(calls, 2);
-    expect(pendingStore.token, _token);
+    expect(find.textContaining('internal'), findsNothing);
+    expect(find.textContaining('여행에 참여하지 못했어요.'), findsOneWidget);
+    expect(f.store.token, token);
+    f.respond =
+        (_) async =>
+            reply({'code': 'P0001', 'message': 'invite_unavailable'}, 400);
+    await tester.tap(find.text('참여하기'));
+    await tester.pumpAndSettle();
+    expect(f.calls, [preview, accept, accept]);
+    expect(f.store.token, isNull);
+    expect(find.text('내 여행으로 가기'), findsOneWidget);
   });
-}
 
-const _token = 'abcdefghijklmnopqrstuv';
-
-Future<GoRouter> _pumpSignedIn(
-  WidgetTester tester,
-  PendingInviteStore pendingStore,
-  Future<http.Response> Function(http.Request) reply,
-) async {
-  final auth = _InviteRouterAuthRepository()..publishSignedIn();
-  final client = SupabaseClient(
-    'https://invite-router.invalid',
-    'invite-router-fixture-key',
-    authOptions: const AuthClientOptions(autoRefreshToken: false),
-    httpClient: MockClient(reply),
-  );
-  final router = buildAppRouter(
-    auth,
-    pendingInviteStore: pendingStore,
-    loginBuilder: (_) => const Scaffold(body: Text('login-route')),
-    tripsBuilder: (_) => const Scaffold(body: Text('trips-route')),
-  );
-  addTearDown(() async {
-    router.dispose();
-    await auth.close();
-    // Not awaited: its isolate answers outside the fake clock of the test.
-    unawaited(client.dispose());
+  testWidgets('이전 계정의 화면에서 누른 참여는 새 계정으로 보내지 않는다', (tester) async {
+    final f = InviteFixture();
+    await f.pump(tester);
+    f.auth.signIn('other');
+    await tester.tap(find.text('참여하기'));
+    await tester.pumpAndSettle();
+    expect(f.calls, [preview]);
+    expect(find.text('도쿄와 요코하마 겨울 여행'), findsNothing);
+    expect(find.text('내 여행으로 가기'), findsOneWidget);
   });
-  await tester.pumpWidget(
-    ProviderScope(
-      key: UniqueKey(),
-      overrides: [
-        pendingInviteStoreProvider.overrideWithValue(pendingStore),
-        tripRepositoryProvider.overrideWithValue(TripRepository(client: client)),
-      ],
-      child: MaterialApp.router(theme: lightTheme, routerConfig: router),
-    ),
-  );
-  await tester.pumpAndSettle();
-  return router;
-}
 
-class _MemoryPendingInviteStore implements PendingInviteStore {
-  _MemoryPendingInviteStore({this.token});
+  testWidgets('다른 계정으로 바꾼 뒤 도착한 참여 성공은 여행을 열지 않는다', (tester) async {
+    final pending = Completer<http.Response>();
+    final f =
+        InviteFixture()
+          ..respond =
+              (rpc) async => rpc == preview ? reply(card) : pending.future;
+    await f.pump(tester);
+    await tester.tap(find.text('참여하기'));
+    await tester.pump();
+    f.auth.signIn('other');
+    pending.complete(reply(trip));
+    await tester.pumpAndSettle();
+    expect(f.path, '/invite/$token');
+    expect(f.calls, [preview, accept]);
+    expect(find.text('도쿄와 요코하마 겨울 여행'), findsNothing);
+  });
 
-  @override
-  String? token;
-
-  @override
-  Future<Result<bool, Exception>> clear() async {
-    token = null;
-    return const Result.success(true);
+  for (final size in const [
+    Size(320, 568),
+    Size(390, 844),
+    Size(466, 678),
+    Size(951, 669),
+  ]) {
+    for (final scale in [1.0, 1.2]) {
+      for (final dark in [false, true]) {
+        testWidgets('긴 이름과 두 버튼이 안전 영역에 남는다 $size $scale dark=$dark', (
+          tester,
+        ) async {
+          setView(tester, size, scale);
+          final f = InviteFixture(signedIn: false)
+            ..respond = (_) async => reply(longCard);
+          await f.pump(tester, dark: dark);
+          final right = size.width - tester.view.padding.right;
+          expect(
+            tester.getRect(find.text('초대 링크로 들어왔어요')).right,
+            lessThanOrEqualTo(right),
+          );
+          f.auth.signIn();
+          await tester.pumpAndSettle();
+          expect(f.calls, [preview]);
+          for (final label in [
+            longCard['title'] as String,
+            '2026년 12월 28일~2027년 1월 9일 · 13일',
+            '참여하기',
+            '나중에',
+          ]) {
+            final item = find.text(label);
+            await tester.ensureVisible(item);
+            expect(tester.getRect(item).right, lessThanOrEqualTo(right));
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   }
-
-  @override
-  Future<Result<bool, Exception>> clearIfMatches(String expectedToken) async {
-    if (token != expectedToken) return const Result.success(false);
-    token = null;
-    return const Result.success(true);
-  }
-
-  @override
-  Future<Result<bool, Exception>> remember(String token) async {
-    this.token = token;
-    return const Result.success(true);
-  }
-}
-
-class _RecordingInviteAcceptor implements InviteAcceptor {
-  final List<String> tokens = [];
-
-  @override
-  Future<Result<String, Exception>> accept(String token) async {
-    tokens.add(token);
-    return Result.failure(Exception('synthetic invitation failure'));
-  }
-}
-
-class _InviteRouterAuthRepository extends AuthRepository {
-  _InviteRouterAuthRepository()
-    : super(
-        client: SupabaseClient(
-          'https://invite-router.invalid',
-          'invite-router-fixture-key',
-          authOptions: const AuthClientOptions(autoRefreshToken: false),
-        ),
-      );
-
-  final _events = StreamController<AuthState>.broadcast(sync: true);
-  Session? _session;
-
-  @override
-  Stream<AuthState> get authStateChanges => _events.stream;
-
-  @override
-  Session? get currentSession => _session;
-
-  void publishSignedIn() {
-    _session = Session(
-      accessToken: 'fixture',
-      tokenType: 'bearer',
-      user: const User(
-        id: 'invite-user',
-        appMetadata: {},
-        userMetadata: {},
-        aud: 'authenticated',
-        createdAt: '2026-01-01T00:00:00Z',
-      ),
-    );
-    _events.add(AuthState(AuthChangeEvent.signedIn, _session));
-  }
-
-  Future<void> close() => _events.close();
 }
