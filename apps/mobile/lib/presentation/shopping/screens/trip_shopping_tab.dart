@@ -5,6 +5,7 @@ import 'package:moyeo/data/providers/currency_provider.dart';
 import 'package:moyeo/data/repositories/shopping_purchase_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -19,6 +20,7 @@ import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_section_header.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_form_dialog.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class TripShoppingTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -371,20 +373,19 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                     final isSelected = cat == _selectedCategory;
                     return Padding(
                       padding: const EdgeInsets.only(right: AppSpacing.s8),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      child: PressInk(
                         onTap: () => _selectCategory(cat),
+                        margin: const EdgeInsets.symmetric(vertical: 5),
+                        decoration: BoxDecoration(
+                          color:
+                              isSelected
+                                  ? colors.primary
+                                  : colors.catBackground,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 5),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.s12,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                isSelected
-                                    ? colors.primary
-                                    : colors.catBackground,
-                            borderRadius: BorderRadius.circular(20),
                           ),
                           alignment: Alignment.center,
                           child: Text(
@@ -425,15 +426,17 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
           Positioned(
             right: AppSpacing.s16,
             bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom,
-            child: FloatingActionButton(
-              heroTag: 'shopping_fab_${widget.workspace.trip.id}',
-              onPressed: () => _open(),
-              backgroundColor: colors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppDecorations.borderLarge,
+            child: StrongPressMark(
+              child: FloatingActionButton(
+                heroTag: 'shopping_fab_${widget.workspace.trip.id}',
+                onPressed: () => _open(),
+                backgroundColor: colors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppDecorations.borderLarge,
+                ),
+                child: const Icon(Icons.add),
               ),
-              child: const Icon(Icons.add),
             ),
           ),
         ],

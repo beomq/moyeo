@@ -15,6 +15,8 @@ import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class DetailSliverHeader extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -127,6 +129,12 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
       elevation: 0,
       scrolledUnderElevation: 0,
       iconTheme: const IconThemeData(color: Colors.white),
+      leading:
+          ModalRoute.of(context)?.impliesAppBarDismissal ?? false
+              ? BackButton(
+                style: const ButtonStyle().pressedWith(PressMark.onStrong),
+              )
+              : null,
       actions: [
         if (widget.canEditOrDelete && !widget.isViewer) ...[
           Padding(
@@ -276,22 +284,23 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                         AppSpacing.s2,
                       ),
                       child: TouchTarget(
-                        child: InkWell(
+                        child: PressInk(
                           onTap:
                               () => _uploadPlaceCoverImage(
                                 widget.associatedPlace!,
                               ),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: EdgeInsets.all(AppSpacing.s10),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withAlpha(130),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withAlpha(60),
-                                width: 1,
-                              ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(130),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withAlpha(60),
+                              width: 1,
                             ),
+                          ),
+                          canRequestFocus: true,
+                          enableFeedback: true,
+                          child: Padding(
+                            padding: EdgeInsets.all(AppSpacing.s10),
                             child:
                                 _uploadingPhoto
                                     ? const SizedBox(
@@ -336,6 +345,7 @@ class _HeaderIconButton extends StatelessWidget {
           color: Colors.black.withAlpha(90),
           borderRadius: BorderRadius.circular(20),
           child: InkWell(
+            highlightColor: PressMark.onStrong,
             borderRadius: BorderRadius.circular(20),
             onTap: onTap,
             child: Padding(

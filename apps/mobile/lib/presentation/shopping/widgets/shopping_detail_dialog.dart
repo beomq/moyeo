@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -100,14 +102,14 @@ class ShoppingDetailDialog extends StatelessWidget {
                       ),
                     ),
                     TouchTarget(
-                      child: GestureDetector(
+                      child: PressInk(
                         onTap: () => Navigator.pop(context),
-                        child: Container(
+                        decoration: BoxDecoration(
+                          color: colors.catBackground,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Padding(
                           padding: const EdgeInsets.all(AppSpacing.s4),
-                          decoration: BoxDecoration(
-                            color: colors.catBackground,
-                            shape: BoxShape.circle,
-                          ),
                           child: Icon(
                             Icons.close,
                             size: 16,
@@ -202,7 +204,7 @@ class ShoppingDetailDialog extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,
                         ),
-                      ),
+                      ).withPressMark(context),
                     );
                     final deleteButton = ElevatedButton.icon(
                       onPressed: onDelete,
@@ -216,7 +218,7 @@ class ShoppingDetailDialog extends StatelessWidget {
                           borderRadius: AppDecorations.borderMedium,
                         ),
                         elevation: 0,
-                      ),
+                      ).withPressMark(context),
                     );
 
                     if (stackActions) {

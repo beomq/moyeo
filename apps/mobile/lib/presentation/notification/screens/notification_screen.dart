@@ -8,6 +8,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_borders.dart';
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class NotificationScreen extends ConsumerWidget {
   const NotificationScreen({super.key});
@@ -27,6 +29,7 @@ class NotificationScreen extends ConsumerWidget {
           if (count > 0) Center(child: Text('미확인 $count')),
           IconButton(
             tooltip: '새로고침',
+            style: const ButtonStyle().withPressMark(context),
             onPressed: viewModel.loadNotifications,
             icon: const Icon(Icons.refresh),
           ),
@@ -87,6 +90,20 @@ class NotificationScreen extends ConsumerWidget {
                   itemCount: notifications.length,
                   itemBuilder: (context, index) {
                     final item = notifications[index];
+                    void open() {
+                      if (viewer != ref.read(currentWorkspaceViewerProvider)) return;
+                      // 1) 읽음 처리
+                      if (!item.isRead) {
+                        viewModel.markAsRead(item.id);
+                      }
+
+                      // 2) 딥링크 URL이 있을 경우 이동
+                      final path = item.url;
+                      if (path != null && path.startsWith('/') && !path.startsWith('//')) {
+                        context.push(path);
+                      }
+                    }
+
                     return Dismissible(
                       key: ValueKey((viewer, item.id)),
                       direction: viewModel.busy(item.id)
@@ -113,20 +130,8 @@ class NotificationScreen extends ConsumerWidget {
                         // The model owns removal and can restore the row immediately.
                         return false;
                       },
-                      child: GestureDetector(
-                        onTap: () {
-                          if (viewer != ref.read(currentWorkspaceViewerProvider)) return;
-                          // 1) 읽음 처리
-                          if (!item.isRead) {
-                            viewModel.markAsRead(item.id);
-                          }
-
-                          // 2) 딥링크 URL이 있을 경우 이동
-                          final path = item.url;
-                          if (path != null && path.startsWith('/') && !path.startsWith('//')) {
-                            context.push(path);
-                          }
-                        },
+                      child: Semantics(
+                        onTap: open,
                         child: Card(
                           elevation: 0,
                           color:
@@ -145,83 +150,90 @@ class NotificationScreen extends ConsumerWidget {
                                   item.isRead ? 1.0 : AppBorders.widthRegular,
                             ),
                           ),
-                          child: Padding(
-                            padding: AppSpacing.all14,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // 알림 타입별 아이콘
-                                CircleAvatar(
-                                  backgroundColor:
-                                      item.isRead
-                                          ? colors.border
-                                          : colors.primary.withValues(
-                                            alpha: 0.1,
-                                          ),
-                                  radius: 18,
-                                  child: Icon(
-                                    _getNotificationIcon(item.type),
-                                    size: 18,
-                                    color:
+                          child: PressInk(
+                            onTap: open,
+                            decoration: BoxDecoration(
+                              borderRadius: AppDecorations.borderMedium,
+                            ),
+                            excludeFromSemantics: true,
+                            child: Padding(
+                              padding: AppSpacing.all14,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // 알림 타입별 아이콘
+                                  CircleAvatar(
+                                    backgroundColor:
                                         item.isRead
-                                            ? colors.textLight
-                                            : colors.primary,
-                                  ),
-                                ),
-                                Gaps.w12,
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Expanded(child: Text(
-                                            item.title,
-                                            style: AppTextStyles.bodySmall
-                                                .copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                  color:
-                                                      item.isRead
-                                                          ? colors.textSecondary
-                                                          : colors.textPrimary,
-                                                ),
-                                          )),
-                                          if (!item.isRead)
-                                            Container(
-                                              width: 6,
-                                              height: 6,
-                                              decoration: BoxDecoration(
-                                                color: colors.primary,
-                                                shape: BoxShape.circle,
-                                              ),
+                                            ? colors.border
+                                            : colors.primary.withValues(
+                                              alpha: 0.1,
                                             ),
-                                        ],
-                                      ),
-                                      Gaps.h4,
-                                      Text(
-                                        item.body,
-                                        style: AppTextStyles.caption.copyWith(
-                                          color:
-                                              item.isRead
-                                                  ? colors.textLight
-                                                  : colors.textSecondary,
-                                        ),
-                                      ),
-                                      Gaps.h8,
-                                      Text(
-                                        _formatDate(item.createdAt),
-                                        style: AppTextStyles.caption.copyWith(
-                                          fontSize: 11,
-                                          color: colors.textLight,
-                                        ),
-                                      ),
-                                    ],
+                                    radius: 18,
+                                    child: Icon(
+                                      _getNotificationIcon(item.type),
+                                      size: 18,
+                                      color:
+                                          item.isRead
+                                              ? colors.textLight
+                                              : colors.primary,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  Gaps.w12,
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(child: Text(
+                                              item.title,
+                                              style: AppTextStyles.bodySmall
+                                                  .copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                    color:
+                                                        item.isRead
+                                                            ? colors.textSecondary
+                                                            : colors.textPrimary,
+                                                  ),
+                                            )),
+                                            if (!item.isRead)
+                                              Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  color: colors.primary,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        Gaps.h4,
+                                        Text(
+                                          item.body,
+                                          style: AppTextStyles.caption.copyWith(
+                                            color:
+                                                item.isRead
+                                                    ? colors.textLight
+                                                    : colors.textSecondary,
+                                          ),
+                                        ),
+                                        Gaps.h8,
+                                        Text(
+                                          _formatDate(item.createdAt),
+                                          style: AppTextStyles.caption.copyWith(
+                                            fontSize: 11,
+                                            color: colors.textLight,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import 'package:moyeo/core/theme/app_component_themes.dart';
 export 'package:moyeo/core/theme/theme_mode_provider.dart'
@@ -344,6 +345,9 @@ ThemeData _baseTheme({
 }) {
   return ThemeData(
     useMaterial3: true,
+    // 안드로이드에서도 원이 퍼지지 않는다.
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: PressMark.plain(brightness),
     brightness: brightness,
     fontFamily: 'SUIT',
     primaryColor: colors.primary,
@@ -354,7 +358,9 @@ ThemeData _baseTheme({
       backgroundColor: colors.surface,
       elevation: 0,
       scrolledUnderElevation: 0,
-      iconTheme: IconThemeData(color: colors.textPrimary),
+      // iconTheme에 색을 적으면 AppBar가 뒤로 버튼의 누름 색을 새로 만든다. 적지
+      // 않아도 같은 색(onSurface)이다.
+      actionsIconTheme: IconThemeData(color: colors.textPrimary),
       titleTextStyle: AppTextStyles.appBarTitle(colors),
     ),
     extensions: [colors],

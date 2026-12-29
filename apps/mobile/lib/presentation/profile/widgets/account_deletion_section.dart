@@ -3,6 +3,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/profile/viewmodels/account_deletion_controller.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class AccountDeletionSection extends StatelessWidget {
   const AccountDeletionSection({
@@ -45,85 +46,90 @@ class AccountDeletionSection extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Theme(
-              data: Theme.of(
-                context,
-              ).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                // 일상 사용자가 실수로 탈퇴로 향하지 않도록 기본은 접어 둔다.
-                initiallyExpanded: state.status != AccountDeletionStatus.idle,
-                tilePadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s20,
-                  vertical: AppSpacing.s4,
-                ),
-                childrenPadding: EdgeInsets.zero,
-                title: Text(
-                  '개인정보 및 계정',
-                  style: AppTextStyles.titleMedium.copyWith(
-                    color: colors.textPrimary,
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: AppDecorations.borderXLarge,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Theme(
+                data: Theme.of(
+                  context,
+                ).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  // 일상 사용자가 실수로 탈퇴로 향하지 않도록 기본은 접어 둔다.
+                  initiallyExpanded: state.status != AccountDeletionStatus.idle,
+                  tilePadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s20,
+                    vertical: AppSpacing.s4,
                   ),
-                ),
-                subtitle: Text(
-                  '계정 관리와 탈퇴를 볼 수 있어요.',
-                  style: AppTextStyles.caption.copyWith(
-                    color: colors.textSecondary,
+                  childrenPadding: EdgeInsets.zero,
+                  title: Text(
+                    '개인정보 및 계정',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: colors.textPrimary,
+                    ),
                   ),
-                ),
-                children: [
-                  ListTile(
-                    minTileHeight: 56,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s20,
-                      vertical: AppSpacing.s4,
+                  subtitle: Text(
+                    '계정 관리와 탈퇴를 볼 수 있어요.',
+                    style: AppTextStyles.caption.copyWith(
+                      color: colors.textSecondary,
                     ),
-                    leading: Icon(
-                      Icons.person_remove_outlined,
-                      color: dangerAccent,
-                    ),
-                    title: Text(
-                      '회원 탈퇴',
-                      style: AppTextStyles.bodySmall.copyWith(
+                  ),
+                  children: [
+                    ListTile(
+                      minTileHeight: 56,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s20,
+                        vertical: AppSpacing.s4,
+                      ),
+                      leading: Icon(
+                        Icons.person_remove_outlined,
                         color: dangerAccent,
-                        fontWeight: FontWeight.bold,
                       ),
-                    ),
-                    subtitle: Text(
-                      '계정과 연결된 개인정보를 삭제합니다.',
-                      style: AppTextStyles.caption.copyWith(
-                        color: colors.textSecondary,
+                      title: Text(
+                        '회원 탈퇴',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: dangerAccent,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    trailing:
-                        state.isBusy
-                            ? SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: colors.danger,
+                      subtitle: Text(
+                        '계정과 연결된 개인정보를 삭제합니다.',
+                        style: AppTextStyles.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      trailing:
+                          state.isBusy
+                              ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.danger,
+                                ),
+                              )
+                              : Icon(
+                                Icons.arrow_forward_rounded,
+                                color: colors.textSecondary,
+                                size: 16,
                               ),
-                            )
-                            : Icon(
-                              Icons.arrow_forward_rounded,
-                              color: colors.textSecondary,
-                              size: 16,
-                            ),
-                    onTap:
-                        state.isBusy ? null : () => _confirmDeletion(context),
-                  ),
-                  if (state.status != AccountDeletionStatus.idle)
-                    _StatusPanel(
-                      state: state,
-                      onRetry: onRetry,
-                      onReauthenticate: onReauthenticate,
+                      onTap:
+                          state.isBusy ? null : () => _confirmDeletion(context),
                     ),
-                ],
+                    if (state.status != AccountDeletionStatus.idle)
+                      _StatusPanel(
+                        state: state,
+                        onRetry: onRetry,
+                        onReauthenticate: onReauthenticate,
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -169,7 +175,7 @@ class AccountDeletionSection extends StatelessWidget {
                 backgroundColor: colors.danger,
                 foregroundColor: colors.surface,
                 elevation: 0,
-              ),
+              ).withPressMark(context),
               child: const Text('계정 삭제'),
             ),
           ],

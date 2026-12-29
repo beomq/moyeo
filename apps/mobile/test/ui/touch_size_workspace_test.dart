@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/presentation/schedule/screens/schedule_reorder_screen.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_date_selector.dart';
-import 'package:moyeo/presentation/schedule/widgets/schedule_item_card.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_detail_dialog.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_form_dialog.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dart';
@@ -10,6 +9,7 @@ import 'package:moyeo/presentation/shopping/widgets/shopping_purchase_dialog.dar
 import '../../tool/profile_support/fixture.dart';
 import '../presentation/dashboard/home_phase_fixture.dart';
 import '../support/golden_fonts.dart';
+import 'press_fixture.dart';
 import 'touch_size_fixture.dart';
 
 final _yesterday = [visit(1, '09:30', '아침 식사', day: '2026-12-27')];
@@ -217,21 +217,13 @@ void main() {
     expect(app.openedPages, hasLength(1));
     expect(writes, hasLength(votes));
 
-    final card =
-        find
-            .descendant(
-              of: find.byType(ScheduleWishlistItemCard),
-              matching: find.byType(InkWell),
-            )
-            .first;
+    final card = button(title);
     Future<void> hold(Offset point, Matcher spreads) async {
-      final touch = await tester.startGesture(point);
-      await tester.pump(const Duration(milliseconds: 150));
-      await tester.pump(const Duration(milliseconds: 100));
-      final material = Material.of(tester.element(card)) as dynamic;
-      final inks = material.debugInkFeatures as List<InkFeature>? ?? const [];
+      final touch = await holdAt(tester, point);
       expect(
-        inks.where((ink) => ink.referenceBox.size == tester.getSize(card)),
+        inks(
+          tester,
+        ).where((ink) => ink.referenceBox.size == tester.getSize(card)),
         spreads,
         reason: '$point',
       );

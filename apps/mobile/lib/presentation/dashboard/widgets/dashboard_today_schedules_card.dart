@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
 import '../viewmodels/today_schedule_projection.dart';
 import 'today_schedule_rows.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 class DashboardTodaySchedulesCard extends StatelessWidget {
@@ -62,8 +63,11 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                 ),
                 Gaps.w8,
                 TouchTarget(
-                  child: GestureDetector(
+                  child: PressInk(
                     onTap: onViewAllSchedules,
+                    decoration: BoxDecoration(
+                      borderRadius: AppDecorations.borderSmall,
+                    ),
                     child: Row(
                       children: [
                         Text(

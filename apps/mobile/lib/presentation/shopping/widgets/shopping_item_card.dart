@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -58,16 +59,16 @@ class ShoppingItemCard extends StatelessWidget {
   Widget _buildPurchaseButton(BuildContext context) {
     final colors = AppColors.of(context);
     final isPurchased = item.isPurchased;
-    return GestureDetector(
+    return PressInk(
       onTap: onPurchasedToggle,
-      child: Container(
+      decoration: BoxDecoration(
+        color: isPurchased ? colors.catBackground : colors.buttonBackground,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.s10,
           vertical: AppSpacing.s6,
-        ),
-        decoration: BoxDecoration(
-          color: isPurchased ? colors.catBackground : colors.buttonBackground,
-          borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           isPurchased ? '구매취소' : '구매하기',
@@ -105,9 +106,11 @@ class ShoppingItemCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: PressInk(
                   onTap: onTap,
+                  decoration: BoxDecoration(
+                    borderRadius: AppDecorations.borderMedium,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

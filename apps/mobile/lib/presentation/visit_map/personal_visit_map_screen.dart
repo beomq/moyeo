@@ -10,6 +10,7 @@ import 'package:moyeo/presentation/visit_map/country_visit_map.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_controller.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_models.dart';
 import 'package:moyeo/presentation/visit_map/world_geometry_controller.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class PersonalVisitMapScreen extends ConsumerWidget {
   const PersonalVisitMapScreen({
@@ -39,6 +40,7 @@ class PersonalVisitMapScreen extends ConsumerWidget {
             if (onShare != null)
               IconButton(
                 tooltip: '세계지도 공유',
+                style: const ButtonStyle().withPressMark(context),
                 onPressed: onShare,
                 icon: const Icon(Icons.ios_share_rounded),
               ),

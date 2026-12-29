@@ -15,6 +15,7 @@ import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class ExpenseItemCard extends StatelessWidget {
   final Expense expense;
@@ -207,11 +208,12 @@ class ExpenseItemCard extends StatelessWidget {
     final enlargedPayer =
         MediaQuery.textScalerOf(context).scale(payerSize) > payerSize;
 
+    void openDetail() =>
+        context.pushExpenseDetail(workspace.trip.id, expense.id);
+
     return RepaintBoundary(
-      child: GestureDetector(
-        onTap: () {
-          context.pushExpenseDetail(workspace.trip.id, expense.id);
-        },
+      child: Semantics(
+        onTap: openDetail,
         child: Card(
           elevation: 0,
           color: AppColors.of(context).surface,
@@ -222,185 +224,190 @@ class ExpenseItemCard extends StatelessWidget {
               color: isDark ? const Color(0xFF1E1E24) : Colors.grey.shade100,
             ),
           ),
-          child: TouchArea(
-            padding: AppSpacing.all16,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 제목 + 뱃지 | 원래 통화 금액
-                LayoutBuilder(
-                  builder:
-                      (context, constraints) => Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _TitleAndBadge(
-                                  title: Text(
-                                    expense.title,
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colors.textPrimary,
+          child: PressInk(
+            onTap: openDetail,
+            decoration: BoxDecoration(borderRadius: AppDecorations.borderLarge),
+            excludeFromSemantics: true,
+            child: TouchArea(
+              padding: AppSpacing.all16,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 제목 + 뱃지 | 원래 통화 금액
+                  LayoutBuilder(
+                    builder:
+                        (context, constraints) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _TitleAndBadge(
+                                    title: Text(
+                                      expense.title,
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: colors.textPrimary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    maxLines: 1,
+                                    badge: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.s6,
+                                        vertical: AppSpacing.s2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withAlpha(26),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        label,
+                                        style: AppTextStyles.caption.copyWith(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: statusColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Gaps.h4,
+                                  Text(
+                                    '${expense.expenseDate.split('T').first} · ${access != null ? access.members[expense.paidBy]?.name ?? '알 수 없는 멤버' : _getMemberName(expense.paidBy)}',
+                                    style: AppTextStyles.caption.copyWith(
+                                      fontSize: payerSize,
+                                      color: colors.textSecondary,
+                                    ),
+                                    maxLines: enlargedPayer ? 2 : 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                  badge: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.s6,
-                                      vertical: AppSpacing.s2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: statusColor.withAlpha(26),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      label,
-                                      style: AppTextStyles.caption.copyWith(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: statusColor,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Gaps.h4,
-                                Text(
-                                  '${expense.expenseDate.split('T').first} · ${access != null ? access.members[expense.paidBy]?.name ?? '알 수 없는 멤버' : _getMemberName(expense.paidBy)}',
-                                  style: AppTextStyles.caption.copyWith(
-                                    fontSize: payerSize,
-                                    color: colors.textSecondary,
-                                  ),
-                                  maxLines: enlargedPayer ? 2 : 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          Gaps.w12,
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: constraints.maxWidth * .52,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  currencyLedger == null
-                                      ? CurrencyUtil.formatAmountWithCode(
-                                        expense.totalAmount,
-                                        expense.currency,
-                                      )
-                                      : exponent == null
-                                      ? '원금 통화 단위 확인 필요'
-                                      : formatMinorAmount(
-                                        currencyLedger!.originalAmountMinor,
-                                        currencyLedger!.originalCurrency,
-                                        exponent,
-                                      ),
-                                  textAlign: TextAlign.end,
-                                  style: AppTextStyles.bodyMedium.copyWith(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                                if (requiresLegacyReview)
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: AppSpacing.s32 * 4,
+                            Gaps.w12,
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth * .52,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    currencyLedger == null
+                                        ? CurrencyUtil.formatAmountWithCode(
+                                          expense.totalAmount,
+                                          expense.currency,
+                                        )
+                                        : exponent == null
+                                        ? '원금 통화 단위 확인 필요'
+                                        : formatMinorAmount(
+                                          currencyLedger!.originalAmountMinor,
+                                          currencyLedger!.originalCurrency,
+                                          exponent,
+                                        ),
+                                    textAlign: TextAlign.end,
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.textPrimary,
                                     ),
-                                    child: Text(
-                                      '이전 기록 · 실시간 환산은 정산값이 아닙니다',
-                                      textAlign: TextAlign.end,
-                                      style: AppTextStyles.caption.copyWith(
-                                        fontSize: 11,
-                                        color: colors.warning,
+                                  ),
+                                  if (requiresLegacyReview)
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: AppSpacing.s32 * 4,
                                       ),
+                                      child: Text(
+                                        '이전 기록 · 실시간 환산은 정산값이 아닙니다',
+                                        textAlign: TextAlign.end,
+                                        style: AppTextStyles.caption.copyWith(
+                                          fontSize: 11,
+                                          color: colors.warning,
+                                        ),
+                                      ),
+                                    )
+                                  else if (originalCurrency != 'KRW')
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: AppSpacing.s32 * 4,
+                                      ),
+                                      child: Text(
+                                        approximateDisplay?.label ??
+                                            'KRW 환산 정보 없음',
+                                        textAlign: TextAlign.end,
+                                        style: AppTextStyles.caption.copyWith(
+                                          fontSize: 11,
+                                          color:
+                                              approximateDisplay?.isAvailable ==
+                                                      true
+                                                  ? colors.textSecondary
+                                                  : colors.warning,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                  ),
+                  Gaps.h6,
+                  ExpenseBadges(expense: expense, row: row),
+                  // 참여 멤버 아바타 + 설정 아이콘
+                  if (row?.isShared ?? (expense.paymentType == 'personal')) ...[
+                    Gaps.h10,
+                    const Divider(height: 1),
+                    Gaps.h10,
+                    Row(
+                      children: [
+                        AppAvatarStack(
+                          items:
+                              splitMemberIds
+                                  .map(
+                                    (id) =>
+                                        connected
+                                            ? access?.members[id]
+                                            : workspace.members
+                                                .where((m) => m.id == id)
+                                                .firstOrNull,
+                                  )
+                                  .where((m) => m != null)
+                                  .map(
+                                    (m) => AppAvatarItem(
+                                      avatarUrl: m!.avatarUrl,
+                                      name: m.name,
                                     ),
                                   )
-                                else if (originalCurrency != 'KRW')
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: AppSpacing.s32 * 4,
-                                    ),
-                                    child: Text(
-                                      approximateDisplay?.label ??
-                                          'KRW 환산 정보 없음',
-                                      textAlign: TextAlign.end,
-                                      style: AppTextStyles.caption.copyWith(
-                                        fontSize: 11,
-                                        color:
-                                            approximateDisplay?.isAvailable ==
-                                                    true
-                                                ? colors.textSecondary
-                                                : colors.warning,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                ),
-                Gaps.h6,
-                ExpenseBadges(expense: expense, row: row),
-                // 참여 멤버 아바타 + 설정 아이콘
-                if (row?.isShared ?? (expense.paymentType == 'personal')) ...[
-                  Gaps.h10,
-                  const Divider(height: 1),
-                  Gaps.h10,
-                  Row(
-                    children: [
-                      AppAvatarStack(
-                        items:
-                            splitMemberIds
-                                .map(
-                                  (id) =>
-                                      connected
-                                          ? access?.members[id]
-                                          : workspace.members
-                                              .where((m) => m.id == id)
-                                              .firstOrNull,
-                                )
-                                .where((m) => m != null)
-                                .map(
-                                  (m) => AppAvatarItem(
-                                    avatarUrl: m!.avatarUrl,
-                                    name: m.name,
-                                  ),
-                                )
-                                .toList(),
-                        radius: 12,
-                        overlap: 10,
-                        borderColor: colors.background,
-                      ),
-                      const Spacer(),
-                      if (status != 'settled' &&
-                          currencyLedgerLookupComplete &&
-                          (!connected ||
-                              row != null && access?.canEdit(row) == true) &&
-                          currencyLedger == null)
-                        TouchTarget(
-                          child: IconButton(
-                            onPressed: () => _showSplitEditor(context),
-                            icon: Icon(
-                              Icons.edit_note,
-                              size: 20,
-                              color: AppColors.of(context).primary,
-                            ),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            visualDensity: VisualDensity.compact,
-                          ),
+                                  .toList(),
+                          radius: 12,
+                          overlap: 10,
+                          borderColor: colors.background,
                         ),
-                    ],
-                  ),
+                        const Spacer(),
+                        if (status != 'settled' &&
+                            currencyLedgerLookupComplete &&
+                            (!connected ||
+                                row != null && access?.canEdit(row) == true) &&
+                            currencyLedger == null)
+                          TouchTarget(
+                            child: IconButton(
+                              onPressed: () => _showSplitEditor(context),
+                              icon: Icon(
+                                Icons.edit_note,
+                                size: 20,
+                                color: AppColors.of(context).primary,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/personal_visit.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class PersonalVisitPrecisionSelector extends StatelessWidget {
   const PersonalVisitPrecisionSelector({
@@ -51,7 +52,7 @@ class PersonalVisitPrecisionSelector extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.s8,
                     ),
-                  ),
+                  ).withPressMark(context),
                   child: Text(
                     option.$2,
                     style: AppTextStyles.bodySmall.copyWith(

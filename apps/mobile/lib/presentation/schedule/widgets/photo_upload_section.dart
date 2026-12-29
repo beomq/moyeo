@@ -11,6 +11,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_photo_grid.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 /// 스크롤에 바로 들어가는 일정 사진 카드.
 class PhotoUploadSection extends ConsumerStatefulWidget {
@@ -130,9 +131,13 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                         ),
                         if (!widget.isViewer)
                           TouchTarget(
-                            child: InkWell(
+                            child: PressInk(
                               onTap: () => _uploadPhotos(widget.schedule),
-                              borderRadius: AppDecorations.borderSmall,
+                              decoration: BoxDecoration(
+                                borderRadius: AppDecorations.borderSmall,
+                              ),
+                              canRequestFocus: true,
+                              enableFeedback: true,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,

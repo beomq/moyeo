@@ -19,6 +19,7 @@ import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
 import 'package:moyeo/presentation/schedule/widgets/place_ratings_section.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 // Extracted sheet & widgets imports
 import 'package:moyeo/presentation/schedule/widgets/add_link_bottom_sheet.dart';
@@ -26,6 +27,7 @@ import 'package:moyeo/presentation/schedule/widgets/detail_sliver_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/detail_schedule_info_card.dart';
 import 'package:moyeo/presentation/schedule/widgets/detail_bottom_action_bar.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class TripScheduleDetailScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -561,7 +563,7 @@ class _TripScheduleDetailScreenState
                     shape: RoundedRectangleBorder(
                       borderRadius: AppDecorations.borderMedium,
                     ),
-                  ),
+                  ).withPressMark(context),
                   icon: const Icon(Icons.thumb_up_alt_rounded, size: 18),
                   label: Text(
                     '찬성',
@@ -583,7 +585,7 @@ class _TripScheduleDetailScreenState
                     shape: RoundedRectangleBorder(
                       borderRadius: AppDecorations.borderMedium,
                     ),
-                  ),
+                  ).withPressMark(context),
                   icon: const Icon(Icons.thumb_down_alt_rounded, size: 18),
                   label: Text(
                     '반대',
@@ -855,8 +857,7 @@ class _TripScheduleDetailScreenState
                     Gaps.w10,
                     Expanded(
                       child: TouchTarget(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        child: PressInk(
                           onTap: () async {
                             final uri = Uri.parse(url);
                             if (await canLaunchUrl(uri)) {
@@ -866,6 +867,9 @@ class _TripScheduleDetailScreenState
                               );
                             }
                           },
+                          decoration: BoxDecoration(
+                            borderRadius: AppDecorations.borderSmall,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

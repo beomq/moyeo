@@ -7,6 +7,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/workspace/viewmodels/member_management_viewmodel.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class MemberManagementScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -432,7 +433,7 @@ class _MemberManagementScreenState
                                         Gaps.w8,
                                         Tooltip(
                                           message: '여행장 넘기기',
-                                          child: GestureDetector(
+                                          child: PressInk(
                                             key: Key(
                                               'transfer-owner-${member.id}',
                                             ),
@@ -447,14 +448,14 @@ class _MemberManagementScreenState
                                                           member.id,
                                                           member.name,
                                                         ),
+                                            decoration: BoxDecoration(
+                                              color: colors.warningLight,
+                                              borderRadius:
+                                                  AppDecorations.borderMedium,
+                                            ),
                                             child: Container(
                                               width: 44,
                                               height: 44,
-                                              decoration: BoxDecoration(
-                                                color: colors.warningLight,
-                                                borderRadius:
-                                                    AppDecorations.borderMedium,
-                                              ),
                                               alignment: Alignment.center,
                                               child: Icon(
                                                 Icons.swap_horiz,
@@ -465,7 +466,7 @@ class _MemberManagementScreenState
                                           ),
                                         ),
                                         Gaps.w8,
-                                        GestureDetector(
+                                        PressInk(
                                           onTap:
                                               () => _confirmRemoveMember(
                                                 context,
@@ -474,14 +475,14 @@ class _MemberManagementScreenState
                                                 member.id,
                                                 member.name,
                                               ),
+                                          decoration: BoxDecoration(
+                                            color: colors.dangerLight,
+                                            borderRadius:
+                                                AppDecorations.borderMedium,
+                                          ),
                                           child: Container(
                                             width: 44,
                                             height: 44,
-                                            decoration: BoxDecoration(
-                                              color: colors.dangerLight,
-                                              borderRadius:
-                                                  AppDecorations.borderMedium,
-                                            ),
                                             alignment: Alignment.center,
                                             child: Icon(
                                               Icons.person_remove_outlined,

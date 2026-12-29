@@ -48,96 +48,105 @@ class CustomDropdownFormField<T> extends StatelessWidget {
 
     final effectiveDecoration = decoration ?? const InputDecoration();
 
-    return DropdownButtonFormField2<T>(
-      value: value,
-      isExpanded: true,
-      decoration: effectiveDecoration.copyWith(
-        contentPadding: EdgeInsets.zero,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(r),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(r),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(r),
-          borderSide: BorderSide(
-            color: colors.primary,
-            width: AppBorders.widthRegular,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: effectiveDecoration.fillColor ?? fillColor,
+        borderRadius: BorderRadius.circular(r),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: DropdownButtonFormField2<T>(
+          value: value,
+          isExpanded: true,
+          decoration: effectiveDecoration.copyWith(
+            contentPadding: EdgeInsets.zero,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(r),
+              borderSide: BorderSide(
+                color: colors.primary,
+                width: AppBorders.widthRegular,
+              ),
+            ),
+            // 바탕은 눌림 표시보다 아래에 있어야 해서 바깥에서 칠한다.
+            filled: false,
+          ),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: colors.textPrimary,
+          ),
+          hint:
+              hint ??
+              (hintText != null
+                  ? Text(hintText!, style: AppTextStyles.bodySmall)
+                  : null),
+          items: items,
+          // 선택값은 DropdownMenuItem 기본 패딩(좌우 32px) 없이 렌더링한다.
+          // 좁은 버튼(오전/오후·통화 등)에서 텍스트가 세로로 줄바꿈되는 것을 방지.
+          selectedItemBuilder:
+              selectedItemBuilder ??
+              (context) => [
+                for (final item in items)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1.0,
+                    child: item.child,
+                  ),
+              ],
+          onChanged: onChanged,
+          validator: validator,
+          buttonStyleData: ButtonStyleData(
+            height: buttonHeight ?? 52,
+            padding: buttonPadding ?? AppSpacing.h16,
+          ),
+          iconStyleData: IconStyleData(
+            icon:
+                icon ??
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: colors.textSecondary,
+                ),
+            iconSize: iconSize ?? 22,
+          ),
+          dropdownStyleData: DropdownStyleData(
+            maxHeight: 320,
+            offset: const Offset(0, -4),
+            elevation: 0,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r),
+              color: colors.surface,
+              border: Border.all(color: colors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.1),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+          ),
+          menuItemStyleData: MenuItemStyleData(
+            height: 48,
+            // 메뉴 항목 패딩의 절반이 선택값 버튼의 추가 inset으로 들어간다.
+            // 좁은 버튼(오전/오후·통화 등)에서 선택 텍스트가 세로로 줄바꿈되지
+            // 않도록 기본 패딩(좌우 16)을 줄인다.
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+            selectedMenuItemBuilder:
+                (context, child) => Container(
+                  color: colors.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: child,
+                ),
           ),
         ),
-        filled: true,
-        fillColor: effectiveDecoration.fillColor ?? fillColor,
-      ),
-      style: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: colors.textPrimary,
-      ),
-      hint:
-          hint ??
-          (hintText != null
-              ? Text(hintText!, style: AppTextStyles.bodySmall)
-              : null),
-      items: items,
-      // 선택값은 DropdownMenuItem 기본 패딩(좌우 32px) 없이 렌더링한다.
-      // 좁은 버튼(오전/오후·통화 등)에서 텍스트가 세로로 줄바꿈되는 것을 방지.
-      selectedItemBuilder:
-          selectedItemBuilder ??
-          (context) => [
-            for (final item in items)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                heightFactor: 1.0,
-                child: item.child,
-              ),
-          ],
-      onChanged: onChanged,
-      validator: validator,
-      buttonStyleData: ButtonStyleData(
-        height: buttonHeight ?? 52,
-        padding: buttonPadding ?? AppSpacing.h16,
-      ),
-      iconStyleData: IconStyleData(
-        icon:
-            icon ??
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: colors.textSecondary,
-            ),
-        iconSize: iconSize ?? 22,
-      ),
-      dropdownStyleData: DropdownStyleData(
-        maxHeight: 320,
-        offset: const Offset(0, -4),
-        elevation: 0,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(r),
-          color: colors.surface,
-          border: Border.all(color: colors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.1),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-      ),
-      menuItemStyleData: MenuItemStyleData(
-        height: 48,
-        // 메뉴 항목 패딩의 절반이 선택값 버튼의 추가 inset으로 들어간다.
-        // 좁은 버튼(오전/오후·통화 등)에서 선택 텍스트가 세로로 줄바꿈되지
-        // 않도록 기본 패딩(좌우 16)을 줄인다.
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
-        selectedMenuItemBuilder:
-            (context, child) => Container(
-              color: colors.primary.withValues(alpha: isDark ? 0.18 : 0.10),
-              alignment: AlignmentDirectional.centerStart,
-              child: child,
-            ),
       ),
     );
   }

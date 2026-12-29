@@ -12,6 +12,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class DashboardDdayHeader extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
@@ -132,19 +133,19 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                 if (!_isViewer) Gaps.w8,
                 if (!_isViewer)
                   TouchTarget(
-                    child: GestureDetector(
+                    child: PressInk(
                       onTap: () => _showInviteDialog(context),
-                      child: Container(
+                      decoration: BoxDecoration(
+                        color:
+                            isDark
+                                ? const Color(0xFF14202D)
+                                : const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.s12,
                           vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              isDark
-                                  ? const Color(0xFF14202D)
-                                  : const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
                           children: [
@@ -294,15 +295,14 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                 required String desc,
               }) {
                 final isSelected = selectedRole == role;
-                return GestureDetector(
-                  onTap: () {
-                    setStateDialog(() {
-                      selectedRole = role;
-                    });
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.s12),
-                    padding: AppSpacing.all16,
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+                  child: PressInk(
+                    onTap: () {
+                      setStateDialog(() {
+                        selectedRole = role;
+                      });
+                    },
                     decoration: BoxDecoration(
                       color:
                           isSelected
@@ -319,47 +319,50 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                         width: isSelected ? AppBorders.widthThick : 1.0,
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color:
-                                      isSelected
-                                          ? colors.primary
-                                          : colors.textPrimary,
+                    child: Padding(
+                      padding: AppSpacing.all16,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        isSelected
+                                            ? colors.primary
+                                            : colors.textPrimary,
+                                  ),
                                 ),
-                              ),
-                              Gaps.h6,
-                              Text(
-                                desc,
-                                style: AppTextStyles.caption.copyWith(
-                                  fontSize: 11,
-                                  color: colors.textSecondary,
-                                  height: 1.45,
+                                Gaps.h6,
+                                Text(
+                                  desc,
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 11,
+                                    color: colors.textSecondary,
+                                    height: 1.45,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Gaps.w12,
-                        Icon(
-                          isSelected
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off,
-                          color:
-                              isSelected
-                                  ? colors.primary
-                                  : (isDark
-                                      ? Colors.grey.shade700
-                                      : Colors.grey.shade300),
-                        ),
-                      ],
+                          Gaps.w12,
+                          Icon(
+                            isSelected
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
+                            color:
+                                isSelected
+                                    ? colors.primary
+                                    : (isDark
+                                        ? Colors.grey.shade700
+                                        : Colors.grey.shade300),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -397,8 +400,11 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                             ],
                           ),
                           TouchTarget(
-                            child: GestureDetector(
+                            child: PressInk(
                               onTap: () => Navigator.pop(dialogContext),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                              ),
                               child: Icon(
                                 Icons.close,
                                 color: colors.textSecondary,
@@ -457,7 +463,6 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: colors.buttonBackground,
-                                foregroundColor: Colors.white,
                                 padding: AppSpacing.v14,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -518,14 +523,14 @@ void showTreasurerSelectDialog(
                       ),
                     ),
                     TouchTarget(
-                      child: GestureDetector(
+                      child: PressInk(
                         onTap: () => Navigator.pop(dialogContext),
-                        child: Container(
+                        decoration: BoxDecoration(
+                          color: colors.catBackground,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Padding(
                           padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: colors.catBackground,
-                            shape: BoxShape.circle,
-                          ),
                           child: Icon(
                             Icons.close,
                             size: 16,
@@ -564,48 +569,53 @@ void showTreasurerSelectDialog(
                             width: isCurrentTreasurer ? 1.5 : 1,
                           ),
                         ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          onTap: () async {
-                            Navigator.pop(dialogContext);
-                            await changeTreasurer(
-                              context,
-                              ref,
-                              workspace,
-                              member.id,
-                            );
-                          },
-                          leading: AppAvatar(
-                            avatarUrl: member.avatarUrl,
-                            name: member.name,
-                            radius: 18,
-                          ),
-                          title: Text(
-                            member.name,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
                             ),
-                          ),
-                          subtitle: Text(
-                            member.role == 'owner' ? '여행장' : '메이트',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colors.textSecondary,
+                            onTap: () async {
+                              Navigator.pop(dialogContext);
+                              await changeTreasurer(
+                                context,
+                                ref,
+                                workspace,
+                                member.id,
+                              );
+                            },
+                            leading: AppAvatar(
+                              avatarUrl: member.avatarUrl,
+                              name: member.name,
+                              radius: 18,
                             ),
+                            title: Text(
+                              member.name,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              member.role == 'owner' ? '여행장' : '메이트',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                            trailing:
+                                isCurrentTreasurer
+                                    ? Icon(
+                                      Icons.check_circle,
+                                      color: colors.primary,
+                                      size: 20,
+                                    )
+                                    : null,
                           ),
-                          trailing:
-                              isCurrentTreasurer
-                                  ? Icon(
-                                    Icons.check_circle,
-                                    color: colors.primary,
-                                    size: 20,
-                                  )
-                                  : null,
                         ),
                       );
                     },

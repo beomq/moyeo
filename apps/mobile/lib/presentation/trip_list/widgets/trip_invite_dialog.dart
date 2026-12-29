@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_text_extent.dart';
@@ -67,17 +68,17 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                       top: max(0, (titleLine - closeSize) / 2),
                     ),
                     child: TouchTarget(
-                      child: GestureDetector(
+                      child: PressInk(
                         onTap: () => Navigator.pop(context),
-                        child: Container(
+                        decoration: BoxDecoration(
+                          color:
+                              isDark
+                                  ? const Color(0xFF1E1E24)
+                                  : const Color(0xFFF1F5F9),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Padding(
                           padding: const EdgeInsets.all(AppSpacing.s6),
-                          decoration: BoxDecoration(
-                            color:
-                                isDark
-                                    ? const Color(0xFF1E1E24)
-                                    : const Color(0xFFF1F5F9),
-                            shape: BoxShape.circle,
-                          ),
                           child: Icon(
                             Icons.close,
                             size: closeIcon,
@@ -163,7 +164,6 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colors.buttonBackground,
-                        foregroundColor: Colors.white,
                         padding: AppSpacing.v14,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

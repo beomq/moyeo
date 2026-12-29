@@ -177,7 +177,6 @@ class _EmptyScheduleState extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(140, 48),
                   backgroundColor: colors.buttonBackground,
-                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: AppDecorations.borderMedium,
                   ),

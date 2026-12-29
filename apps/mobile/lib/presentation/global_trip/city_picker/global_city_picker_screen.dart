@@ -1,3 +1,4 @@
+import 'package:moyeo/core/theme/press_mark.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,8 @@ import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/global_trip/city_picker/global_city_picker_controller.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_design.dart';
 import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
@@ -223,6 +226,7 @@ class _GlobalCityPickerScreenState
     );
     final menu = IconButton(
       tooltip: '다른 방식으로 목적지 추가',
+      style: const ButtonStyle().withPressMark(context),
       icon: const Icon(Icons.more_horiz),
       onPressed:
           value.countries.isEmpty ||

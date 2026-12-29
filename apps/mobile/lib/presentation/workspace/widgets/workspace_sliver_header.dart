@@ -15,6 +15,7 @@ import 'package:moyeo/presentation/workspace/widgets/workspace_text_extent.dart'
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 /// 헤더 블러를 제거하는 스크롤 비율 임계값.
 /// 이 값 이상 접히면 BackdropFilter 블러를 끄고 정적 그라데이션만 유지한다.
@@ -778,7 +779,7 @@ class _HeaderActionButton extends StatelessWidget {
                       horizontal: AppSpacing.s10,
                     ),
                     shape: const StadiumBorder(),
-                  ),
+                  ).withPressMark(context),
                   icon: Icon(icon, size: _iconSize),
                   label: Text(label, maxLines: 1, style: _labelStyle),
                 )
@@ -787,6 +788,7 @@ class _HeaderActionButton extends StatelessWidget {
                   height: _headerActionHeight,
                   child: IconButton(
                     onPressed: onPressed,
+                    style: const ButtonStyle().pressedWith(PressMark.onStrong),
                     padding: EdgeInsets.zero,
                     icon: CircleAvatar(
                       radius: 18,

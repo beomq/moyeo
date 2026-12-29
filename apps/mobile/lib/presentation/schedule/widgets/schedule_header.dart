@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class ScheduleHeader extends StatelessWidget {
   const ScheduleHeader({
@@ -68,27 +70,24 @@ class ScheduleHeader extends StatelessWidget {
             if (!isViewer)
               Semantics(
                 button: true,
-                child: GestureDetector(
-                  key: const Key('schedule-reorder'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onOpenReorder,
-                  child: Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.s6,
+                child: SizedBox(
+                  height: 48,
+                  child: PressInk(
+                    key: const Key('schedule-reorder'),
+                    onTap: onOpenReorder,
+                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.s6),
+                    decoration: BoxDecoration(
+                      color:
+                          Theme.of(context).brightness == Brightness.dark
+                              ? colors.border
+                              : colors.primaryLight,
+                      borderRadius: AppDecorations.borderMedium,
                     ),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.s12,
                       ),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color:
-                            Theme.of(context).brightness == Brightness.dark
-                                ? colors.border
-                                : colors.primaryLight,
-                        borderRadius: AppDecorations.borderMedium,
-                      ),
                       child: Text(
                         '순서 변경',
                         style: AppTextStyles.caption.copyWith(
@@ -104,13 +103,15 @@ class ScheduleHeader extends StatelessWidget {
             if (!isViewer && onAdd != null)
               SizedBox.square(
                 dimension: 48,
-                child: FloatingActionButton.small(
-                  heroTag: null,
-                  tooltip: '일정 등록',
-                  backgroundColor: colors.primary,
-                  elevation: 0,
-                  onPressed: onAdd,
-                  child: const Icon(Icons.add, color: Colors.white),
+                child: StrongPressMark(
+                  child: FloatingActionButton.small(
+                    heroTag: null,
+                    tooltip: '일정 등록',
+                    backgroundColor: colors.primary,
+                    elevation: 0,
+                    onPressed: onAdd,
+                    child: const Icon(Icons.add, color: Colors.white),
+                  ),
                 ),
               ),
           ],

@@ -14,6 +14,7 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_split_viewmodel.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 /// 경비 배분 편집의 금융 상태는 [ExpenseSplitViewModel]이 소유한다.
 /// 이 위젯은 텍스트 입력 컨트롤러와 렌더링만 담당한다.
@@ -477,38 +478,33 @@ class _SplitModeButton extends StatelessWidget {
     final colors = context.colors;
     return Expanded(
       child: TouchTarget(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
+        child: PressInk(
+          onTap: onTap,
+          decoration: BoxDecoration(
+            color: selected ? colors.surface : Colors.transparent,
             borderRadius: AppDecorations.borderMedium,
-            child: Container(
-              padding: AppSpacing.v12,
-              decoration: BoxDecoration(
-                color: selected ? colors.surface : Colors.transparent,
-                borderRadius: AppDecorations.borderMedium,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 18, color: colors.textPrimary),
-                  Gaps.w6,
-                  Flexible(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.caption.copyWith(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color:
-                            selected
-                                ? colors.textPrimary
-                                : colors.textSecondary,
-                      ),
+          ),
+          canRequestFocus: true,
+          enableFeedback: true,
+          child: Padding(
+            padding: AppSpacing.v12,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: colors.textPrimary),
+                Gaps.w6,
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color:
+                          selected ? colors.textPrimary : colors.textSecondary,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

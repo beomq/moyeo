@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_text_extent.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class WorkspaceTabBar extends StatelessWidget {
   final int selectedIndex;
@@ -52,19 +53,18 @@ class WorkspaceTabBar extends StatelessWidget {
         children: List.generate(_tabs.length, (index) {
           final isSelected = selectedIndex == index;
           return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            child: PressInk(
               onTap: () => onTabSelected(index),
-              child: Container(
-                padding: AppSpacing.v12,
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isSelected ? colors.primary : Colors.transparent,
-                      width: AppBorders.widthThick,
-                    ),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: isSelected ? colors.primary : Colors.transparent,
+                    width: AppBorders.widthThick,
                   ),
                 ),
+              ),
+              child: Container(
+                padding: AppSpacing.v12,
                 alignment: Alignment.center,
                 child: Text(
                   _tabs[index],

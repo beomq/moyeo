@@ -11,6 +11,7 @@ import 'package:moyeo/presentation/schedule/widgets/confirm_wishlist_bottom_shee
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 class DetailScheduleInfoCard extends ConsumerWidget {
   final ScheduleItem schedule;
@@ -138,7 +139,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: TouchTarget(
-                  child: InkWell(
+                  child: PressInk(
                     onTap: () async {
                       final query = Uri.encodeComponent(schedule.title);
                       final url = Uri.parse(
@@ -151,17 +152,17 @@ class DetailScheduleInfoCard extends ConsumerWidget {
                         );
                       }
                     },
-                    borderRadius: AppDecorations.borderMedium,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
+                    decoration: BoxDecoration(
+                      color: isDark ? colors.dangerLight : colors.dangerLight,
+                      border: Border.all(
                         color: isDark ? colors.dangerLight : colors.dangerLight,
-                        border: Border.all(
-                          color:
-                              isDark ? colors.dangerLight : colors.dangerLight,
-                        ),
-                        borderRadius: AppDecorations.borderMedium,
                       ),
+                      borderRadius: AppDecorations.borderMedium,
+                    ),
+                    canRequestFocus: true,
+                    enableFeedback: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -187,7 +188,7 @@ class DetailScheduleInfoCard extends ConsumerWidget {
               Gaps.w10,
               Expanded(
                 child: TouchTarget(
-                  child: InkWell(
+                  child: PressInk(
                     onTap: () async {
                       final query = Uri.encodeComponent(schedule.title);
                       final url = Uri.parse(
@@ -200,20 +201,18 @@ class DetailScheduleInfoCard extends ConsumerWidget {
                         );
                       }
                     },
-                    borderRadius: AppDecorations.borderMedium,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
+                    decoration: BoxDecoration(
+                      color: isDark ? colors.successLight : colors.successLight,
+                      border: Border.all(
                         color:
                             isDark ? colors.successLight : colors.successLight,
-                        border: Border.all(
-                          color:
-                              isDark
-                                  ? colors.successLight
-                                  : colors.successLight,
-                        ),
-                        borderRadius: AppDecorations.borderMedium,
                       ),
+                      borderRadius: AppDecorations.borderMedium,
+                    ),
+                    canRequestFocus: true,
+                    enableFeedback: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

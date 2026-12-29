@@ -10,6 +10,7 @@ import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_controllers.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_state.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class ConfirmTripVisitScreen extends ConsumerWidget {
   const ConfirmTripVisitScreen({
@@ -175,6 +176,7 @@ class _StopSelectionCard extends StatelessWidget {
         vertical: AppSpacing.s8,
       ),
       child: CheckboxListTile(
+        overlayColor: PressMark.none,
         contentPadding: EdgeInsets.zero,
         value: item.selected,
         onChanged:

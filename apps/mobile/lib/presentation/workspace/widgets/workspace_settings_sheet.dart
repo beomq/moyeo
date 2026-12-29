@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as path;
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,7 @@ import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart
 import 'package:moyeo/presentation/global_trip/global_trip_gateway.dart';
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 void showWorkspaceSettingsDialog(
   BuildContext context,
@@ -106,23 +108,24 @@ void showWorkspaceSettingsDialog(
               VoidCallback onTap,
             ) {
               return Expanded(
-                child: InkWell(
+                child: PressInk(
                   key: ValueKey(
                     label == '시작일'
                         ? 'workspace-start-date'
                         : 'workspace-end-date',
                   ),
                   onTap: onTap,
-                  borderRadius: AppDecorations.borderLarge,
-                  child: Container(
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: AppDecorations.borderLarge,
+                    border: Border.all(color: colors.border),
+                  ),
+                  canRequestFocus: true,
+                  enableFeedback: true,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.s16,
                       vertical: AppSpacing.s14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: AppDecorations.borderLarge,
-                      border: Border.all(color: colors.border),
                     ),
                     child: Row(
                       children: [
@@ -190,14 +193,14 @@ void showWorkspaceSettingsDialog(
                             ),
                           ),
                           TouchTarget(
-                            child: GestureDetector(
+                            child: PressInk(
                               onTap: () => Navigator.pop(context),
-                              child: Container(
+                              decoration: BoxDecoration(
+                                color: colors.catBackground,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Padding(
                                 padding: const EdgeInsets.all(AppSpacing.s6),
-                                decoration: BoxDecoration(
-                                  color: colors.catBackground,
-                                  shape: BoxShape.circle,
-                                ),
                                 child: Icon(
                                   Icons.close,
                                   size: 18,
@@ -382,11 +385,12 @@ void showWorkspaceSettingsDialog(
                         ),
                       ),
                       Gaps.h6,
-                      GestureDetector(
+                      PressInk(
                         onTap: () async {
                           try {
                             final img =
-                                await sl<ImagePickerService>().pickFromGallery();
+                                await sl<ImagePickerService>()
+                                    .pickFromGallery();
                             if (img != null) {
                               setModalState(() {
                                 pickedImageFile = img;
@@ -402,15 +406,15 @@ void showWorkspaceSettingsDialog(
                             }
                           }
                         },
-                        child: Container(
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: AppDecorations.borderLarge,
+                          border: Border.all(color: colors.border),
+                        ),
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.s16,
                             vertical: AppSpacing.s14,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: AppDecorations.borderLarge,
-                            border: Border.all(color: colors.border),
                           ),
                           child: Row(
                             children: [
@@ -533,7 +537,7 @@ void showWorkspaceSettingsDialog(
                               child: TouchArea(
                                 padding: const EdgeInsets.all(AppSpacing.s10),
                                 child: TouchTarget(
-                                  child: GestureDetector(
+                                  child: PressInk(
                                     onTap: () {
                                       setModalState(() {
                                         pickedImageFile = null;
@@ -543,11 +547,13 @@ void showWorkspaceSettingsDialog(
                                         }
                                       });
                                     },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(AppSpacing.s4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black54,
-                                        shape: BoxShape.circle,
+                                    decoration: BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(
+                                        AppSpacing.s4,
                                       ),
                                       child: const Icon(
                                         Icons.close,
@@ -650,7 +656,6 @@ void showWorkspaceSettingsDialog(
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: colors.buttonBackground,
-                                foregroundColor: Colors.white,
                                 padding: AppSpacing.v14,
 
                                 shape: RoundedRectangleBorder(
@@ -696,7 +701,7 @@ void showWorkspaceSettingsDialog(
                             borderRadius: BorderRadius.circular(14),
                           ),
                           elevation: 0,
-                        ),
+                        ).withPressMark(context),
                         child: const Text(
                           '여행 삭제하기',
                           style: TextStyle(fontWeight: FontWeight.bold),
@@ -781,7 +786,9 @@ Future<void> leaveTripWorkspace(
               child: const Text('취소'),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+              ).withPressMark(context),
 
               onPressed: () => Navigator.pop(context, true),
               child: const Text('나가기'),
@@ -839,7 +846,9 @@ Future<void> deleteTripWorkspace(
               child: const Text('취소'),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+              ).withPressMark(context),
               onPressed: () => Navigator.pop(context, true),
               child: const Text('삭제'),
             ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/visit_map/visit_map_models.dart';
 
 /// Connected components, not buckets: close points across a cell edge and
@@ -113,78 +115,82 @@ class VisitPins extends StatelessWidget {
             label: selected == null ? title : '${anchor.label} 선택, $title',
             onTap: choose,
             excludeSemantics: true,
-            child: GestureDetector(
-              key: ValueKey('visit-pin-${anchor.cityId}'),
-              behavior: HitTestBehavior.opaque,
-              onTap: choose,
-              child:
-                  pointsOnly && !multi
-                      ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colors.primary.withValues(alpha: .14),
-                        ),
-                        child: Icon(
-                          selected == null
-                              ? Icons.my_location_rounded
-                              : Icons.check_circle_rounded,
-                          color: colors.primary,
-                          size: 28,
-                        ),
-                      )
-                      : Center(
-                        child: Container(
-                          width:
-                              selected != null
-                                  ? 40
-                                  : multi
-                                  ? 32
-                                  : 16,
-                          height:
-                              selected != null
-                                  ? 40
-                                  : multi
-                                  ? 32
-                                  : 16,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: colors.surface, width: 2),
-                            color: colors.textPrimary,
-                          ),
-                          child:
-                              multi
-                                  ? FittedBox(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (selected != null)
-                                          Icon(
-                                            Icons.check,
-                                            size: 14,
-                                            color: colors.surface,
-                                          ),
-                                        Text(
-                                          '${group.length}',
-                                          style: AppTextStyles.bodySmall
-                                              .copyWith(
-                                                color: colors.surface,
-                                                fontWeight: FontWeight.bold,
+            child:
+                pointsOnly && !multi
+                    ? PressInk(
+                      key: ValueKey('visit-pin-${anchor.cityId}'),
+                      onTap: choose,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.primary.withValues(alpha: .14),
+                      ),
+                      child: Icon(
+                        selected == null
+                            ? Icons.my_location_rounded
+                            : Icons.check_circle_rounded,
+                        color: colors.primary,
+                        size: 28,
+                      ),
+                    )
+                    : TouchArea(
+                      key: ValueKey('visit-pin-${anchor.cityId}'),
+                      child: Center(
+                        child: TouchTarget(
+                          child: SizedBox.square(
+                            dimension:
+                                selected != null
+                                    ? 40
+                                    : multi
+                                    ? 32
+                                    : 16,
+                            child: PressInk(
+                              onTap: choose,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colors.surface,
+                                  width: 2,
+                                ),
+                                color: colors.textPrimary,
+                              ),
+                              child: Center(
+                                child:
+                                    multi
+                                        ? FittedBox(
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (selected != null)
+                                                Icon(
+                                                  Icons.check,
+                                                  size: 14,
+                                                  color: colors.surface,
+                                                ),
+                                              Text(
+                                                '${group.length}',
+                                                style: AppTextStyles.bodySmall
+                                                    .copyWith(
+                                                      color: colors.surface,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
                                               ),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                  : selected != null
-                                  ? Icon(
-                                    Icons.check,
-                                    size: 22,
-                                    color: colors.surface,
-                                  )
-                                  : null,
+                                            ],
+                                          ),
+                                        )
+                                        : selected != null
+                                        ? Icon(
+                                          Icons.check,
+                                          size: 22,
+                                          color: colors.surface,
+                                        )
+                                        : null,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-            ),
+                    ),
           ),
         ),
       );

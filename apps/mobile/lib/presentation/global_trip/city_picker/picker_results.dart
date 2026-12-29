@@ -309,7 +309,11 @@ class _CityRow extends StatelessWidget {
                   ),
                 ),
                 ExcludeSemantics(
-                  child: Checkbox(value: selected, onChanged: (_) => onTap()),
+                  child: Checkbox(
+                    overlayColor: PressMark.none,
+                    value: selected,
+                    onChanged: (_) => onTap(),
+                  ),
                 ),
               ],
             ),

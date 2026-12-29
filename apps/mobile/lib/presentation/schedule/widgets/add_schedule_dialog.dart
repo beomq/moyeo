@@ -10,6 +10,7 @@ import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'google_place_search_section.dart';
 
 class AddScheduleDialog extends ConsumerStatefulWidget {
@@ -324,14 +325,14 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                           ),
                         ),
                         TouchTarget(
-                          child: GestureDetector(
+                          child: PressInk(
                             onTap: () => Navigator.pop(context),
-                            child: Container(
+                            decoration: BoxDecoration(
+                              color: isDark ? colors.border : colors.background,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
                               padding: const EdgeInsets.all(AppSpacing.s4),
-                              decoration: BoxDecoration(
-                                color: isDark ? colors.border : colors.background,
-                                shape: BoxShape.circle,
-                              ),
                               child: Icon(
                                 Icons.close,
                                 size: 16,

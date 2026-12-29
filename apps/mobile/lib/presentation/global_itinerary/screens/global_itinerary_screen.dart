@@ -1,3 +1,4 @@
+import 'package:moyeo/core/theme/press_mark.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_search_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/itinerary_selection_sheet.dart';
@@ -94,6 +96,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
         title: const Text('전체 일정'),
         actions: [
           IconButton(
+            style: const ButtonStyle().withPressMark(context),
             tooltip: '장소 검색',
             onPressed:
                 state.stops.isEmpty
@@ -106,9 +109,11 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
       body: body,
       floatingActionButton:
           _canEdit && widget.onAddRequested != null
-              ? FloatingActionButton(
-                onPressed: widget.onAddRequested,
-                child: const Icon(Icons.add),
+              ? StrongPressMark(
+                child: FloatingActionButton(
+                  onPressed: widget.onAddRequested,
+                  child: const Icon(Icons.add),
+                ),
               )
               : null,
     );
@@ -383,42 +388,45 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
       button: true,
       label: '장소 종류 필터, 현재 $label',
       excludeSemantics: true,
-      child: InkWell(
-        key: const Key('global-itinerary-category-filter'),
-        borderRadius: AppDecorations.borderMedium,
-        onTap: () => _selectCategory(state.category, categories),
-        child: Container(
-          constraints: const BoxConstraints(
-            minHeight: AppChip.minInteractiveSize,
-            maxWidth: AppSpacing.s24 * 5,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppChip.minInteractiveSize,
+          maxWidth: AppSpacing.s24 * 5,
+        ),
+        child: PressInk(
+          key: const Key('global-itinerary-category-filter'),
+          onTap: () => _selectCategory(state.category, categories),
           decoration: BoxDecoration(
             color: context.colors.surface,
             borderRadius: AppDecorations.borderMedium,
             border: Border.all(color: context.colors.border),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.tune,
-                size: AppSpacing.s16,
-                color: context.colors.textSecondary,
-              ),
-              Gaps.w6,
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.caption.copyWith(
-                    color: context.colors.textSecondary,
-                    fontWeight: FontWeight.w600,
+          canRequestFocus: true,
+          enableFeedback: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.tune,
+                  size: AppSpacing.s16,
+                  color: context.colors.textSecondary,
+                ),
+                Gaps.w6,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      color: context.colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -16,6 +16,8 @@ import 'package:moyeo/presentation/photos/viewmodels/photo_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 int photoGridCrossAxisCountForWidth(double contentWidth) {
   const minTileWidth = 112.0;
@@ -79,14 +81,14 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                         ),
                       ),
                       TouchTarget(
-                        child: GestureDetector(
+                        child: PressInk(
                           onTap: () => Navigator.pop(dialogContext),
-                          child: Container(
+                          decoration: BoxDecoration(
+                            color: colors.catBackground,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Padding(
                             padding: EdgeInsets.all(AppSpacing.s4),
-                            decoration: BoxDecoration(
-                              color: colors.catBackground,
-                              shape: BoxShape.circle,
-                            ),
                             child: Icon(
                               Icons.close,
                               size: 16,
@@ -98,19 +100,20 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                     ],
                   ),
                   Gaps.h20,
-                  InkWell(
+                  PressInk(
                     onTap: () {
                       Navigator.pop(dialogContext);
                       _pickAndUploadImage(ImageSource.gallery);
                     },
-                    borderRadius: AppDecorations.borderLarge,
-                    child: Container(
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: AppDecorations.borderLarge,
+                      border: Border.all(color: colors.border),
+                    ),
+                    canRequestFocus: true,
+                    enableFeedback: true,
+                    child: Padding(
                       padding: AppSpacing.all16,
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: AppDecorations.borderLarge,
-                        border: Border.all(color: colors.border),
-                      ),
                       child: Row(
                         children: [
                           Icon(
@@ -130,19 +133,20 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                     ),
                   ),
                   Gaps.h10,
-                  InkWell(
+                  PressInk(
                     onTap: () {
                       Navigator.pop(dialogContext);
                       _pickAndUploadImage(ImageSource.camera);
                     },
-                    borderRadius: AppDecorations.borderLarge,
-                    child: Container(
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: AppDecorations.borderLarge,
+                      border: Border.all(color: colors.border),
+                    ),
+                    canRequestFocus: true,
+                    enableFeedback: true,
+                    child: Padding(
                       padding: AppSpacing.all16,
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: AppDecorations.borderLarge,
-                        border: Border.all(color: colors.border),
-                      ),
                       child: Row(
                         children: [
                           Icon(
@@ -410,12 +414,17 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                   final photo =
                                       photos[index - (hasOptimistic ? 1 : 0)];
                                   return RepaintBoundary(
-                                    child: GestureDetector(
+                                    child: PressInk(
+                                      over: true,
                                       onTap:
                                           () => _showFullscreenViewer(
                                             context,
                                             photo,
                                           ),
+                                      decoration: BoxDecoration(
+                                        borderRadius:
+                                            AppDecorations.borderSmall,
+                                      ),
                                       child: ClipRRect(
                                         borderRadius:
                                             AppDecorations.borderSmall,
@@ -505,15 +514,17 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
             Positioned(
               right: AppSpacing.s16,
               bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom,
-              child: FloatingActionButton(
-                heroTag: 'photos_fab_${widget.workspace.trip.id}',
-                onPressed: _showPickerDialog,
-                backgroundColor: colors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppDecorations.borderLarge,
+              child: StrongPressMark(
+                child: FloatingActionButton(
+                  heroTag: 'photos_fab_${widget.workspace.trip.id}',
+                  onPressed: _showPickerDialog,
+                  backgroundColor: colors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppDecorations.borderLarge,
+                  ),
+                  child: const Icon(Icons.add_a_photo),
                 ),
-                child: const Icon(Icons.add_a_photo),
               ),
             ),
         ],
@@ -531,6 +542,14 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
               appBar: AppBar(
                 backgroundColor: Colors.black,
                 iconTheme: const IconThemeData(color: Colors.white),
+                leading:
+                    ModalRoute.of(context)?.impliesAppBarDismissal ?? false
+                        ? BackButton(
+                          style: const ButtonStyle().pressedWith(
+                            PressMark.onStrong,
+                          ),
+                        )
+                        : null,
                 title: Text(
                   '업로더: ${_getUploaderName(photo.uploadedBy)}',
                   style: const TextStyle(color: Colors.white, fontSize: 16),

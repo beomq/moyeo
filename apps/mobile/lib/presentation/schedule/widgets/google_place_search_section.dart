@@ -167,7 +167,6 @@ class _GooglePlaceSearchSectionState
                         },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.buttonBackground,
-                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.s14,
                     vertical: AppSpacing.s12,
@@ -208,81 +207,86 @@ class _GooglePlaceSearchSectionState
                   color: isDark ? colors.borderDark : colors.border,
                 ),
               ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: _searchResults.length,
-                separatorBuilder:
-                    (context, index) => Divider(
-                      height: 1,
-                      color: isDark ? colors.borderDark : colors.border,
-                    ),
-                itemBuilder: (context, index) {
-                  final item = _searchResults[index];
-                  final coverImage = item['coverImage'] ?? '';
-                  final photoUrl = item['photoUrl'] as String?;
-                  final photoHeaders = switch (item['_photoHeaders']) {
-                    final Map<String, String> headers => headers,
-                    _ => null,
-                  };
-                  final finalPhoto = photoUrl ?? coverImage;
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: AppDecorations.borderMedium,
+                clipBehavior: Clip.antiAlias,
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _searchResults.length,
+                  separatorBuilder:
+                      (context, index) => Divider(
+                        height: 1,
+                        color: isDark ? colors.borderDark : colors.border,
+                      ),
+                  itemBuilder: (context, index) {
+                    final item = _searchResults[index];
+                    final coverImage = item['coverImage'] ?? '';
+                    final photoUrl = item['photoUrl'] as String?;
+                    final photoHeaders = switch (item['_photoHeaders']) {
+                      final Map<String, String> headers => headers,
+                      _ => null,
+                    };
+                    final finalPhoto = photoUrl ?? coverImage;
 
-                  return ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s10,
-                      vertical: AppSpacing.s2,
-                    ),
-                    leading: ClipRRect(
-                      borderRadius: AppDecorations.borderSmall,
-                      child: AppNetworkImage(
-                        imageUrl: finalPhoto,
-                        httpHeaders: photoHeaders,
-                        width: 36,
-                        height: 36,
-                        fit: BoxFit.cover,
-                        errorWidget: Container(
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s10,
+                        vertical: AppSpacing.s2,
+                      ),
+                      leading: ClipRRect(
+                        borderRadius: AppDecorations.borderSmall,
+                        child: AppNetworkImage(
+                          imageUrl: finalPhoto,
+                          httpHeaders: photoHeaders,
                           width: 36,
                           height: 36,
-                          color: colors.border,
-                          child: Icon(
-                            Icons.place_outlined,
-                            size: 16,
-                            color: colors.textLight,
+                          fit: BoxFit.cover,
+                          errorWidget: Container(
+                            width: 36,
+                            height: 36,
+                            color: colors.border,
+                            child: Icon(
+                              Icons.place_outlined,
+                              size: 16,
+                              color: colors.textLight,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    title: Text(
-                      item['name'] ?? '',
-                      style: AppTextStyles.caption.copyWith(
-                        fontWeight: FontWeight.bold,
+                      title: Text(
+                        item['name'] ?? '',
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    subtitle: Text(
-                      item['address'] ?? '',
-                      style: AppTextStyles.caption.copyWith(
-                        color: colors.textSecondary,
+                      subtitle: Text(
+                        item['address'] ?? '',
+                        style: AppTextStyles.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () {
-                      final place = GooglePlaceInfo(
-                        name: item['name'] ?? '',
-                        address: item['address'] ?? '',
-                        lat: (item['lat'] as num).toDouble(),
-                        lng: (item['lng'] as num).toDouble(),
-                        category: item['category'] ?? 'etc',
-                        photoName: item['photoName'] as String?,
-                        coverImage: item['coverImage'] as String?,
-                      );
-                      widget.onPlaceSelected(place);
-                      setState(() {
-                        _googleSearchController.text = place.name;
-                        _searchResults = [];
-                      });
-                    },
-                  );
-                },
+                      onTap: () {
+                        final place = GooglePlaceInfo(
+                          name: item['name'] ?? '',
+                          address: item['address'] ?? '',
+                          lat: (item['lat'] as num).toDouble(),
+                          lng: (item['lng'] as num).toDouble(),
+                          category: item['category'] ?? 'etc',
+                          photoName: item['photoName'] as String?,
+                          coverImage: item['coverImage'] as String?,
+                        );
+                        widget.onPlaceSelected(place);
+                        setState(() {
+                          _googleSearchController.text = place.name;
+                          _searchResults = [];
+                        });
+                      },
+                    );
+                  },
+                ),
               ),
             ),
           ],
