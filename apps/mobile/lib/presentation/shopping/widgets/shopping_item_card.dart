@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -98,7 +99,7 @@ class ShoppingItemCard extends StatelessWidget {
           borderRadius: AppDecorations.borderMedium,
           side: BorderSide(color: colors.border),
         ),
-        child: Padding(
+        child: TouchArea(
           padding: AppSpacing.all12,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,7 +190,7 @@ class ShoppingItemCard extends StatelessWidget {
                 ),
               ),
               Gaps.w12,
-              _buildPurchaseButton(context),
+              TouchTarget(child: _buildPurchaseButton(context)),
             ],
           ),
         ),

@@ -15,6 +15,7 @@ import '../../../../core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/photos/viewmodels/photo_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/loading_indicator.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 int photoGridCrossAxisCountForWidth(double contentWidth) {
   const minTileWidth = 112.0;
@@ -60,7 +61,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
             shape: RoundedRectangleBorder(
               borderRadius: AppDecorations.borderXLarge,
             ),
-            child: Padding(
+            child: TouchArea(
               padding: AppSpacing.all24,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -77,18 +78,20 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                           color: colors.textPrimary,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => Navigator.pop(dialogContext),
-                        child: Container(
-                          padding: EdgeInsets.all(AppSpacing.s4),
-                          decoration: BoxDecoration(
-                            color: colors.catBackground,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.close,
-                            size: 16,
-                            color: colors.textSecondary,
+                      TouchTarget(
+                        child: GestureDetector(
+                          onTap: () => Navigator.pop(dialogContext),
+                          child: Container(
+                            padding: EdgeInsets.all(AppSpacing.s4),
+                            decoration: BoxDecoration(
+                              color: colors.catBackground,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.close,
+                              size: 16,
+                              color: colors.textSecondary,
+                            ),
                           ),
                         ),
                       ),

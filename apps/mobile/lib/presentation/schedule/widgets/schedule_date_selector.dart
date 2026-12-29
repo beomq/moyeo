@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
+import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
 class ScheduleDateSelector extends StatefulWidget {
@@ -155,28 +156,38 @@ class _ScheduleDateSelectorState extends State<ScheduleDateSelector> {
                         key: selectedDate == key ? _selected : null,
                         padding: const EdgeInsets.only(right: AppSpacing.s4),
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => _select(key),
-                          child: Container(
-                            constraints: const BoxConstraints(minWidth: 70),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.s10,
-                              vertical: AppSpacing.s8,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: AppIconButton.minTouchTarget,
                             ),
-                            decoration: BoxDecoration(
-                              color:
-                                  selectedDate == key
-                                      ? colors.primary
-                                      : Colors.transparent,
-                              borderRadius: AppDecorations.borderMedium,
-                            ),
-                            child: Text(
-                              label,
-                              style: AppTextStyles.caption.copyWith(
-                                color:
-                                    selectedDate == key
-                                        ? Colors.white
-                                        : colors.textSecondary,
-                                fontWeight: FontWeight.bold,
+                            child: Center(
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: Container(
+                                constraints: const BoxConstraints(minWidth: 70),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.s10,
+                                  vertical: AppSpacing.s8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      selectedDate == key
+                                          ? colors.primary
+                                          : Colors.transparent,
+                                  borderRadius: AppDecorations.borderMedium,
+                                ),
+                                child: Text(
+                                  label,
+                                  style: AppTextStyles.caption.copyWith(
+                                    color:
+                                        selectedDate == key
+                                            ? Colors.white
+                                            : colors.textSecondary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
                             ),
                           ),

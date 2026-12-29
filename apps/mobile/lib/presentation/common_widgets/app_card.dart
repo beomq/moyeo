@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 /// 공통 카드 컨테이너.
 /// 라이트: 은은한 이중 그림자 / 다크: 밝은 surface 단계 + 보더로 깊이 표현.
@@ -55,7 +56,7 @@ class AppCard extends StatelessWidget {
     final background =
         color ?? (isDark ? darkElevatedSurface : context.colors.surface);
 
-    Widget content = Padding(padding: padding, child: child);
+    Widget content = TouchArea(padding: padding, child: child);
     if (onTap != null || onLongPress != null) {
       content = Material(
         color: Colors.transparent,

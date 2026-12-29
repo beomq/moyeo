@@ -14,6 +14,7 @@ import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/schedule/widgets/photo_upload_section.dart';
 import 'package:moyeo/presentation/schedule/widgets/place_ratings_section.dart';
@@ -742,21 +743,23 @@ class _TripScheduleDetailScreenState
                 ),
               ),
               if (!isViewer)
-                InkWell(
-                  onTap:
-                      () => AddLinkBottomSheet.show(
-                        context: context,
-                        schedule: schedule,
-                        tripId: widget.tripId,
-                      ),
-                  borderRadius: AppDecorations.borderSmall,
-                  child: Padding(
-                    padding: AppSpacing.chip,
-                    child: Text(
-                      '+ 추가',
-                      style: AppTextStyles.caption.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.primary,
+                TouchTarget(
+                  child: InkWell(
+                    onTap:
+                        () => AddLinkBottomSheet.show(
+                          context: context,
+                          schedule: schedule,
+                          tripId: widget.tripId,
+                        ),
+                    borderRadius: AppDecorations.borderSmall,
+                    child: Padding(
+                      padding: AppSpacing.chip,
+                      child: Text(
+                        '+ 추가',
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -825,37 +828,40 @@ class _TripScheduleDetailScreenState
                     ),
                     Gaps.w10,
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () async {
-                          final uri = Uri.parse(url);
-                          if (await canLaunchUrl(uri)) {
-                            await launchUrl(
-                              uri,
-                              mode: LaunchMode.externalApplication,
-                            );
-                          }
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              comment.isNotEmpty
-                                  ? comment
-                                  : (isYoutube ? '유튜브 비디오 보기' : '블로그 리뷰 보기'),
-                              style: AppTextStyles.bodySmall.copyWith(
-                                fontWeight: FontWeight.w600,
+                      child: TouchTarget(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () async {
+                            final uri = Uri.parse(url);
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            }
+                          },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                comment.isNotEmpty
+                                    ? comment
+                                    : (isYoutube ? '유튜브 비디오 보기' : '블로그 리뷰 보기'),
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            Gaps.h2,
-                            Text(
-                              url,
-                              style: AppTextStyles.caption.copyWith(
-                                color: colors.textLight,
+                              Gaps.h2,
+                              Text(
+                                url,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: colors.textLight,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

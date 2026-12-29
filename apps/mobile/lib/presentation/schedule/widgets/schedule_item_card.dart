@@ -679,37 +679,52 @@ class _WishlistVoteChip extends StatelessWidget {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final foreground = isSelected ? selectedColor : colors.textSecondary;
-    return GestureDetector(
+    // 안쪽도 InkWell이어야 누르는 동안 카드에 눌림 표시가 번지지 않는다.
+    return InkWell(
       onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 32),
-        padding: AppSpacing.chip,
-        decoration: BoxDecoration(
-          color:
-              isSelected
-                  ? selectedColor.withAlpha(22)
-                  : (isDark ? colors.border : colors.background),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color:
-                isSelected
-                    ? selectedColor
-                    : (isDark ? colors.borderDark : colors.border),
-          ),
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      enableFeedback: false,
+      canRequestFocus: false,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppIconButton.minTouchTarget,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13, color: foreground),
-            Gaps.w4,
-            Text(
-              '$count',
-              style: AppTextStyles.caption.copyWith(
-                fontWeight: FontWeight.w700,
-                color: foreground,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 32),
+            padding: AppSpacing.chip,
+            decoration: BoxDecoration(
+              color:
+                  isSelected
+                      ? selectedColor.withAlpha(22)
+                      : (isDark ? colors.border : colors.background),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color:
+                    isSelected
+                        ? selectedColor
+                        : (isDark ? colors.borderDark : colors.border),
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 13, color: foreground),
+                Gaps.w4,
+                Text(
+                  '$count',
+                  style: AppTextStyles.caption.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: foreground,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

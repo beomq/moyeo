@@ -10,6 +10,7 @@ import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 int associatedPhotoGridCrossAxisCountForWidth(double contentWidth) {
   const minTileWidth = 112.0;
@@ -124,19 +125,21 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                 ),
               ),
               if (!widget.isViewer)
-                InkWell(
-                  onTap: () => _uploadPhotos(widget.schedule),
-                  borderRadius: AppDecorations.borderSmall,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      '+ 추가',
-                      style: AppTextStyles.caption.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.primary,
+                TouchTarget(
+                  child: InkWell(
+                    onTap: () => _uploadPhotos(widget.schedule),
+                    borderRadius: AppDecorations.borderSmall,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        '+ 추가',
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -240,17 +243,22 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                                       ),
                                     ),
                                     Positioned(
-                                      top: 10,
-                                      right: 10,
-                                      child: CircleAvatar(
-                                        backgroundColor: Colors.black54,
-                                        child: IconButton(
-                                          icon: const Icon(
-                                            Icons.close,
-                                            color: Colors.white,
+                                      top: 8,
+                                      right: 8,
+                                      child: TouchArea(
+                                        padding: const EdgeInsets.all(AppSpacing.s2),
+                                        child: TouchTarget(
+                                          child: CircleAvatar(
+                                            backgroundColor: Colors.black54,
+                                            child: IconButton(
+                                              icon: const Icon(
+                                                Icons.close,
+                                                color: Colors.white,
+                                              ),
+                                              onPressed:
+                                                  () => Navigator.pop(context),
+                                            ),
                                           ),
-                                          onPressed:
-                                              () => Navigator.pop(context),
                                         ),
                                       ),
                                     ),

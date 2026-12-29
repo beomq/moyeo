@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/trip_models.dart';
 import '../viewmodels/today_schedule_projection.dart';
 import 'today_schedule_rows.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 class DashboardTodaySchedulesCard extends StatelessWidget {
   final TripWorkspace workspace;
@@ -25,108 +26,118 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     final todaySchedules = projectTodaySchedules(workspace, now: now);
 
     return Container(
-      padding: AppSpacing.all20,
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: colors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Row(
+      child: TouchArea(
+        padding: AppSpacing.all20,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                        color: colors.textPrimary,
+                      ),
+                      Gaps.w6,
+                      Expanded(
+                        child: Text(
+                          '오늘의 일정 리스트',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Gaps.w8,
+                TouchTarget(
+                  child: GestureDetector(
+                    onTap: onViewAllSchedules,
+                    child: Row(
+                      children: [
+                        Text(
+                          '전체보기',
+                          style: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 14,
+                          color: colors.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Gaps.h16,
+            if (todaySchedules.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                decoration: BoxDecoration(
+                  color:
+                      isDark
+                          ? const Color(0xFF1E1E24)
+                          : const Color(0xFFF9FAFB),
+                  borderRadius: AppDecorations.borderLarge,
+                  border: Border.all(
+                    color:
+                        isDark
+                            ? const Color(0xFF2A2A38)
+                            : const Color(0xFFF3F4F6),
+                  ),
+                ),
+                child: Column(
                   children: [
                     Icon(
                       Icons.calendar_today_outlined,
-                      size: 16,
-                      color: colors.textPrimary,
+                      size: 32,
+                      color: Colors.grey.shade400,
                     ),
-                    Gaps.w6,
-                    Expanded(
-                      child: Text(
-                        '오늘의 일정 리스트',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Gaps.w8,
-              GestureDetector(
-                onTap: onViewAllSchedules,
-                child: Row(
-                  children: [
+                    Gaps.h8,
                     Text(
-                      '전체보기',
+                      '오늘 등록된 일정이 없습니다.',
+                      textAlign: TextAlign.center,
                       style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: colors.primary,
+                        color: colors.textSecondary,
                       ),
                     ),
-                    Icon(Icons.chevron_right, size: 14, color: colors.primary),
+                    Gaps.h4,
+                    Text(
+                      '일정 탭에서 새로운 경로를 추가해 보세요!',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.caption.copyWith(
+                        fontSize: 11,
+                        color: colors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
+              )
+            else
+              TodayScheduleRows(
+                workspace: workspace,
+                entries: todaySchedules.take(5),
+                dayLabel: (day) => 'DAY $day',
               ),
-            ],
-          ),
-          Gaps.h16,
-          if (todaySchedules.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF1E1E24) : const Color(0xFFF9FAFB),
-                borderRadius: AppDecorations.borderLarge,
-                border: Border.all(
-                  color:
-                      isDark
-                          ? const Color(0xFF2A2A38)
-                          : const Color(0xFFF3F4F6),
-                ),
-              ),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.calendar_today_outlined,
-                    size: 32,
-                    color: Colors.grey.shade400,
-                  ),
-                  Gaps.h8,
-                  Text(
-                    '오늘 등록된 일정이 없습니다.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  Gaps.h4,
-                  Text(
-                    '일정 탭에서 새로운 경로를 추가해 보세요!',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.caption.copyWith(
-                      fontSize: 11,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            TodayScheduleRows(
-              workspace: workspace,
-              entries: todaySchedules.take(5),
-              dayLabel: (day) => 'DAY $day',
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

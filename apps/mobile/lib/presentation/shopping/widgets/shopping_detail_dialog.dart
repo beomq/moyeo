@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -79,7 +80,7 @@ class ShoppingDetailDialog extends StatelessWidget {
               media.size.height - media.padding.vertical - (AppSpacing.s24 * 2),
         ),
         child: SingleChildScrollView(
-          child: Padding(
+          child: TouchArea(
             padding: EdgeInsets.all(
               metrics.isCompact ? AppSpacing.s16 : AppSpacing.s20,
             ),
@@ -98,18 +99,20 @@ class ShoppingDetailDialog extends StatelessWidget {
                         color: colors.textPrimary,
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.s4),
-                        decoration: BoxDecoration(
-                          color: colors.catBackground,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.close,
-                          size: 16,
-                          color: colors.textSecondary,
+                    TouchTarget(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.s4),
+                          decoration: BoxDecoration(
+                            color: colors.catBackground,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.close,
+                            size: 16,
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                     ),

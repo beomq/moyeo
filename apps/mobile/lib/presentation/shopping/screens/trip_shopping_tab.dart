@@ -355,43 +355,50 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
         children: [
           Column(
             children: [
-              // 카테고리 필터 바
+              // 카테고리 필터 바. 위아래 8 가운데 5는 칩이 함께 눌리는 자리다.
               Container(
                 height: 50,
                 color: colors.surface,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  padding: AppSpacing.listTile,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s16,
+                    vertical: 3,
+                  ),
                   itemCount: _categories.length,
                   itemBuilder: (context, index) {
                     final cat = _categories[index];
                     final isSelected = cat == _selectedCategory;
-                    return GestureDetector(
-                      onTap: () => _selectCategory(cat),
-                      child: Container(
-                        margin: const EdgeInsets.only(right: AppSpacing.s8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s12,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              isSelected
-                                  ? colors.primary
-                                  : colors.catBackground,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          cat,
-                          style: AppTextStyles.caption.copyWith(
-                            fontWeight:
-                                isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
+                    return Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.s8),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _selectCategory(cat),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s12,
+                          ),
+                          decoration: BoxDecoration(
                             color:
                                 isSelected
-                                    ? Colors.white
-                                    : colors.textSecondary,
+                                    ? colors.primary
+                                    : colors.catBackground,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            cat,
+                            style: AppTextStyles.caption.copyWith(
+                              fontWeight:
+                                  isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                              color:
+                                  isSelected
+                                      ? Colors.white
+                                      : colors.textSecondary,
+                            ),
                           ),
                         ),
                       ),

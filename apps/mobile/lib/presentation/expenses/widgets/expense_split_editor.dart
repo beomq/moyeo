@@ -12,6 +12,7 @@ import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_split_viewmodel.dart';
 
 /// 경비 배분 편집의 금융 상태는 [ExpenseSplitViewModel]이 소유한다.
@@ -425,32 +426,34 @@ class _SplitModeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.s4),
       decoration: BoxDecoration(
         color: context.colors.catBackground,
         borderRadius: AppDecorations.borderLarge,
       ),
-      child: Row(
-        children: [
-          _SplitModeButton(
-            selected: mode == ExpenseSplitMode.equal,
-            label: '공평한 1/N',
-            icon: Icons.people_outline,
-            onTap:
-                onSelected == null
-                    ? null
-                    : () => onSelected!(ExpenseSplitMode.equal),
-          ),
-          _SplitModeButton(
-            selected: mode == ExpenseSplitMode.custom,
-            label: '각자 메뉴 금액 입력',
-            icon: Icons.receipt_long_outlined,
-            onTap:
-                onSelected == null
-                    ? null
-                    : () => onSelected!(ExpenseSplitMode.custom),
-          ),
-        ],
+      child: TouchArea(
+        padding: const EdgeInsets.all(AppSpacing.s4),
+        child: Row(
+          children: [
+            _SplitModeButton(
+              selected: mode == ExpenseSplitMode.equal,
+              label: '공평한 1/N',
+              icon: Icons.people_outline,
+              onTap:
+                  onSelected == null
+                      ? null
+                      : () => onSelected!(ExpenseSplitMode.equal),
+            ),
+            _SplitModeButton(
+              selected: mode == ExpenseSplitMode.custom,
+              label: '각자 메뉴 금액 입력',
+              icon: Icons.receipt_long_outlined,
+              onTap:
+                  onSelected == null
+                      ? null
+                      : () => onSelected!(ExpenseSplitMode.custom),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -473,34 +476,39 @@ class _SplitModeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppDecorations.borderMedium,
-          child: Container(
-            padding: AppSpacing.v12,
-            decoration: BoxDecoration(
-              color: selected ? colors.surface : Colors.transparent,
-              borderRadius: AppDecorations.borderMedium,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18, color: colors.textPrimary),
-                Gaps.w6,
-                Flexible(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color:
-                          selected ? colors.textPrimary : colors.textSecondary,
+      child: TouchTarget(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppDecorations.borderMedium,
+            child: Container(
+              padding: AppSpacing.v12,
+              decoration: BoxDecoration(
+                color: selected ? colors.surface : Colors.transparent,
+                borderRadius: AppDecorations.borderMedium,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: colors.textPrimary),
+                  Gaps.w6,
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption.copyWith(
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color:
+                            selected
+                                ? colors.textPrimary
+                                : colors.textSecondary,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

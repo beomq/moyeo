@@ -11,6 +11,7 @@ import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 
 class ProfileInfoCard extends ConsumerStatefulWidget {
   final UserProfile profile;
@@ -233,18 +234,26 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                 Positioned(
                   bottom: 0,
                   right: 0,
-                  child: GestureDetector(
-                    onTap: _showPickerBottomSheet,
-                    child: Container(
-                      padding: EdgeInsets.all(AppSpacing.s6),
-                      decoration: const BoxDecoration(
-                        color: Colors.black,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.camera_alt,
-                        color: Colors.white,
-                        size: 16,
+                  child: TouchArea(
+                    padding: const EdgeInsets.only(
+                      left: AppSpacing.s16,
+                      top: AppSpacing.s16,
+                    ),
+                    child: TouchTarget(
+                      child: GestureDetector(
+                        onTap: _showPickerBottomSheet,
+                        child: Container(
+                          padding: EdgeInsets.all(AppSpacing.s6),
+                          decoration: const BoxDecoration(
+                            color: Colors.black,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
                       ),
                     ),
                   ),

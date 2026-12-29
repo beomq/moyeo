@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 
@@ -296,53 +297,57 @@ class _ReorderRow extends StatelessWidget {
 
     return Container(
       margin: EdgeInsets.only(bottom: AppSpacing.s8),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s14,
-        vertical: AppSpacing.s12,
-      ),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: colors.border),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (time.isNotEmpty) ...[
+      child: TouchArea(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s14,
+          vertical: AppSpacing.s12,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (time.isNotEmpty) ...[
+                    Text(
+                      time,
+                      style: AppTextStyles.caption.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.primary,
+                      ),
+                    ),
+                    Gaps.h4,
+                  ],
                   Text(
-                    time,
-                    style: AppTextStyles.caption.copyWith(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: colors.primary,
                     ),
                   ),
-                  Gaps.h4,
                 ],
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              ),
+            ),
+            // 핸들만 드래그 시작 — 본문 터치는 스크롤로 동작한다.
+            TouchTarget(
+              child: ReorderableDragStartListener(
+                index: index,
+                enabled: enabled,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: AppSpacing.s8),
+                  child: Icon(Icons.drag_handle, color: colors.textSecondary),
                 ),
-              ],
+              ),
             ),
-          ),
-          // 핸들만 드래그 시작 — 본문 터치는 스크롤로 동작한다.
-          ReorderableDragStartListener(
-            index: index,
-            enabled: enabled,
-            child: Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.s8),
-              child: Icon(Icons.drag_handle, color: colors.textSecondary),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

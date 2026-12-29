@@ -11,6 +11,7 @@ import '../../../../core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/common_widgets/image_decode.dart';
+import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
@@ -245,7 +246,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                   (AppSpacing.s24 * 2),
             ),
             child: SingleChildScrollView(
-              child: Padding(
+              child: TouchArea(
                 padding: EdgeInsets.all(
                   metrics.isCompact ? AppSpacing.s16 : AppSpacing.s20,
                 ),
@@ -264,18 +265,20 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                             color: colors.textPrimary,
                           ),
                         ),
-                        GestureDetector(
-                          onTap: () => Navigator.pop(context),
-                          child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.s4),
-                            decoration: BoxDecoration(
-                              color: colors.catBackground,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.close,
-                              size: 16,
-                              color: colors.textSecondary,
+                        TouchTarget(
+                          child: GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpacing.s4),
+                              decoration: BoxDecoration(
+                                color: colors.catBackground,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.close,
+                                size: 16,
+                                color: colors.textSecondary,
+                              ),
                             ),
                           ),
                         ),
