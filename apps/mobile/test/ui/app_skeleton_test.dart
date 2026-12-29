@@ -13,6 +13,24 @@ void main() {
       const FakeAccessibilityFeatures(disableAnimations: true),
     ),
   ]) {
+    testWidgets('$name를 켰다 꺼도 떠 있는 뼈대가 바로 멈추고 다시 흐른다', (tester) async {
+      final dispatcher = tester.platformDispatcher;
+      addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+      expect(await _moved(tester), isTrue);
+      final skeleton = tester.state(find.byType(AppSkeleton));
+
+      dispatcher.accessibilityFeaturesTestValue = features;
+      await tester.pump();
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(await _pixelsChanged(tester), isFalse);
+
+      dispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await tester.pump();
+      expect(tester.state(find.byType(AppSkeleton)), same(skeleton));
+      expect(await _pixelsChanged(tester), isTrue);
+    });
+
     testWidgets('$name를 켜면 뼈대의 빛이 멈춘다', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue = features;
       addTearDown(
@@ -38,6 +56,10 @@ Future<bool> _moved(WidgetTester tester) async {
       ),
     ),
   );
+  return _pixelsChanged(tester);
+}
+
+Future<bool> _pixelsChanged(WidgetTester tester) async {
   final first = await Frame.of(tester);
   var moved = false;
   for (var turn = 0; turn < 5; turn++) {
