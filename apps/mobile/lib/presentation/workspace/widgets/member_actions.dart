@@ -100,6 +100,7 @@ class MemberRow extends StatelessWidget {
       key: Key('manage-${member.id}'),
       decoration: decoration,
       onTap: onManage,
+      canRequestFocus: true,
       child: child,
     );
   }

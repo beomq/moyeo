@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:moyeo/core/util/result.dart';
@@ -7,13 +9,14 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import '../../tool/profile_support/fixture.dart';
 import '../presentation/dashboard/home_phase_fixture.dart';
 import '../support/golden_fonts.dart';
 
 class _Members extends Fake implements TripRepository {
   _Members(this.members);
-  final List<TripMember> members;
+  List<TripMember> members;
   final calls = <String>[];
   Completer<void>? pending;
   bool rejected = false;
@@ -185,6 +188,7 @@ void main() {
             }
             await t.binding.handlePopRoute();
             await t.pumpAndSettle();
+            expect(find.byType(SnackBar), findsNothing);
           } else {
             expect(find.byType(BottomSheet), findsNothing);
           }
@@ -193,6 +197,45 @@ void main() {
       });
     }
   }
+
+  testWidgets('Tab으로 관리할 멤버에 초점을 옮기고 Enter로 그 멤버의 메뉴를 연다', (t) async {
+    final repo = await open(t, cases['several']!);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pumpAndSettle();
+    expect(Focus.of(t.element(find.text('바다'))).hasPrimaryFocus, isTrue);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(BottomSheet, '바다'), findsOneWidget);
+    expect(repo.calls, ['read']);
+  });
+
+  testWidgets('메뉴를 연 사이 역할이 바뀌면 내보내기 확인 대신 다시 확인하라고 알린다', (t) async {
+    final repo = await open(t, cases['several']!);
+    final name = find.text('바다');
+    final scope = ProviderScope.containerOf(t.element(name), listen: false);
+    await t.tap(name);
+    await t.pumpAndSettle();
+
+    repo.members = [
+      for (final m in repo.members)
+        m.id == 'm1' ? m.copyWith(role: 'viewer') : m,
+    ];
+    await scope
+        .read(currentUserTripWorkspaceProvider(profileTrip).notifier)
+        .refreshSections({WorkspaceSection.members});
+    await t.pumpAndSettle();
+    await t.tap(find.text('내보내기'));
+    await t.pumpAndSettle();
+
+    expect(repo.calls, ['read', 'read']);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('멤버 정보가 바뀌었어요. 다시 확인해 주세요.'), findsOneWidget);
+  });
+
   for (final action in ['여행장 넘기기', '내보내기']) {
     testWidgets('$action 실패하면 까닭을 알려 준다', (t) async {
       final repo = await open(t, cases['several']!);
@@ -254,6 +297,7 @@ void main() {
         }
         if (cancel || request.isEmpty) {
           expect(repo.calls, ['read']);
+          expect(find.byType(SnackBar), findsNothing);
           return;
         }
         expect(repo.calls, ['read', request]);

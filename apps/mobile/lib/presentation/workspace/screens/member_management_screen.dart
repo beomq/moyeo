@@ -25,7 +25,11 @@ class _MemberManagementScreenState
     extends ConsumerState<MemberManagementScreen> {
   bool _managing = false;
 
-  bool _canManage(TripMember target, WorkspaceViewerIdentity viewer) {
+  bool _canManage(
+    TripMember target,
+    WorkspaceViewerIdentity viewer, {
+    bool notifyIfStale = false,
+  }) {
     if (!mounted ||
         ref.read(currentWorkspaceViewerProvider) != viewer ||
         ref.read(currentUserProvider)?.id != viewer.userId ||
@@ -35,12 +39,21 @@ class _MemberManagementScreenState
     final members = ref
         .read(currentUserTripWorkspaceProvider(widget.tripId))
         .whenOrNull(success: (workspace) => workspace.members);
-    return members != null &&
+    final eligible =
+        members != null &&
         members.any((m) => m.id == viewer.userId && m.role == 'owner') &&
         members.any(
           (m) =>
               m.id == target.id && m.role == target.role && m.role != 'owner',
         );
+    if (!eligible && notifyIfStale) _showMemberChanged();
+    return eligible;
+  }
+
+  void _showMemberChanged() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('멤버 정보가 바뀌었어요. 다시 확인해 주세요.')),
+    );
   }
 
   Future<void> _manage(
@@ -51,7 +64,8 @@ class _MemberManagementScreenState
     _managing = true;
     try {
       final action = await chooseMemberAction(context, member);
-      if (action == null || !mounted || !_canManage(member, viewer)) return;
+      if (action == null || !mounted) return;
+      if (!_canManage(member, viewer, notifyIfStale: true)) return;
       switch (action) {
         case MemberAction.editor || MemberAction.viewer:
           if (member.role == action.name) return;
@@ -107,9 +121,7 @@ class _MemberManagementScreenState
           );
           if (confirmed != true || !mounted) return;
           if (!_canManage(member, viewer)) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('멤버 정보가 바뀌었어요. 다시 확인해 주세요.')),
-            );
+            _showMemberChanged();
             return;
           }
           final repo = ref.read(tripRepositoryProvider);

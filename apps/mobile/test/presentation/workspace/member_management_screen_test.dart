@@ -59,6 +59,7 @@ void main() {
       await tester.tap(find.text('여행장 넘기기'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(find.text('현재 권한을 확인하고 있습니다.'), findsOneWidget);
       expect(find.byKey(const Key('manage-mate-1')), findsNothing);
 
