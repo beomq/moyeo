@@ -16,7 +16,6 @@ class ScheduleListView extends ConsumerWidget {
   final String selectedDate;
   final bool isViewer;
   final String? currentUserId;
-  final VoidCallback onAddSchedule;
   final Future<void> Function(ScheduleItem) onDeleteSchedule;
   final Future<void> Function(String, bool) onVoteOnWishlistPlace;
 
@@ -28,7 +27,6 @@ class ScheduleListView extends ConsumerWidget {
     required this.selectedDate,
     required this.isViewer,
     this.currentUserId,
-    required this.onAddSchedule,
     required this.onDeleteSchedule,
     required this.onVoteOnWishlistPlace,
   });
@@ -36,21 +34,17 @@ class ScheduleListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (selectedSchedules.isEmpty) {
-      return _EmptyScheduleState(
-        canAdd: false, // 모든 추가는 FAB로 처리하므로 인라인 버튼 제거
-        onAdd: onAddSchedule,
-        isWishlist: isWishlistSelected,
-      );
+      return _EmptyScheduleState(isWishlist: isWishlistSelected);
     }
 
     if (isWishlistSelected) {
       return ListView.builder(
         key: PageStorageKey('wishlist_list_${memo.workspace.trip.id}'),
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.s16,
           AppSpacing.s16,
           AppSpacing.s16,
-          96,
+          isViewer ? 96 : AppSpacing.s8,
         ),
         itemCount: selectedSchedules.length,
         itemBuilder:
@@ -72,11 +66,11 @@ class ScheduleListView extends ConsumerWidget {
       key: PageStorageKey(
         'schedule_list_${memo.workspace.trip.id}_$selectedDate',
       ),
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.s16,
+        isViewer ? AppSpacing.s16 : 0,
         AppSpacing.s16,
-        AppSpacing.s16,
-        96,
+        isViewer ? 96 : 0,
       ),
       // 기간 밖 목록은 서로 다른 날의 장소를 한 경로로 잇지 않는다.
       itemCount: selectedSchedules.length + (outside ? 0 : 1),
@@ -119,15 +113,9 @@ class ScheduleListView extends ConsumerWidget {
 }
 
 class _EmptyScheduleState extends StatelessWidget {
-  final bool canAdd;
-  final VoidCallback onAdd;
   final bool isWishlist;
 
-  const _EmptyScheduleState({
-    required this.canAdd,
-    required this.onAdd,
-    this.isWishlist = false,
-  });
+  const _EmptyScheduleState({this.isWishlist = false});
 
   @override
   Widget build(BuildContext context) {
@@ -168,21 +156,6 @@ class _EmptyScheduleState extends StatelessWidget {
                 color: colors.textSecondary,
               ),
             ),
-            if (canAdd) ...[
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add_rounded),
-                label: Text(isWishlist ? '가고 싶은 곳 추가' : '일정 추가'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(140, 48),
-                  backgroundColor: colors.buttonBackground,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppDecorations.borderMedium,
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),

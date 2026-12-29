@@ -87,7 +87,7 @@ void main() {
     await tester.pump();
 
     // When
-    final createAction = find.text('여행 만들기');
+    final createAction = find.text('새 여행 만들기');
 
     // Then
     expect(createAction, findsOneWidget);

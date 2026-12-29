@@ -121,13 +121,18 @@ void main() {
     final body = reach(tester.getRect(buy)).centerLeft - const Offset(13, 0);
     await app.closeEdges(() => app.press(body), window: ShoppingDetailDialog);
     await app.closeEdges(
-      () => app.press(tester.getCenter(find.byIcon(Icons.add))),
+      () => app.press(tester.getCenter(find.byTooltip('물건 추가'))),
       window: ShoppingFormDialog,
     );
     var undone = 0;
-    await app.edges(button(find.text('구매취소')), (side) {
+    await app.edges(button(find.text('구매 표시 해제')), (side) async {
       expect(app.server.writes, hasLength(++undone), reason: side);
       expect(find.byType(Dialog), findsNothing, reason: side);
+      // 해제 알림이 목록을 덮고 있는 동안은 다음 변을 누를 수 없다.
+      final notice = find.byType(SnackBar);
+      await tester.drag(notice, const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
     });
   });
 
@@ -154,7 +159,7 @@ void main() {
     await app.open();
     await app.tab('사진');
     await app.closeEdges(
-      () => app.press(tester.getCenter(find.byIcon(Icons.add_a_photo))),
+      () => app.press(tester.getCenter(find.byTooltip('사진 추가'))),
     );
   });
 
@@ -179,7 +184,7 @@ void main() {
       });
     }
     await app.closeEdges(
-      () => app.press(tester.getCenter(find.byTooltip('일정 등록'))),
+      () => app.press(tester.getCenter(find.byTooltip('일정 추가'))),
     );
   });
 

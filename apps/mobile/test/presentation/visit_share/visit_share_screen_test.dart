@@ -18,6 +18,78 @@ import 'package:moyeo/presentation/visit_share/visit_share_service.dart';
 void main() {
   setUpAll(_loadSuitFonts);
 
+  testWidgets('접은 화면에서 공유할 그림과 공유 버튼이 가려지지 않는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester, service: _FakeShareService(), physicalSize: const Size(466,678));
+    expect(tester.getTopRight(find.byKey(const ValueKey('visit-share-export'))).dx,lessThanOrEqualTo(382));
+    final share = find.widgetWithText(ElevatedButton,'공유 이미지 만들기');
+    await tester.scrollUntilVisible(share,300,scrollable:find.byType(Scrollable).first);
+    expect(tester.getTopRight(share).dx,lessThanOrEqualTo(382));
+  });
+
+  testWidgets('도시까지 고르고 지도를 꺼도 도시 이름이 남는다고 알린다', (tester) async {
+    await _pump(tester, service: _FakeShareService());
+    await tester.tap(find.text('국가와 도시 공유'));
+    await tester.pumpAndSettle();
+    final map = find.widgetWithText(SwitchListTile, '지도');
+    await tester.scrollUntilVisible(map, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    final warning = find.textContaining('지도를 빼도 도시 이름은 남아요.');
+    expect(warning, findsNothing);
+    await tester.tap(map);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('공유 이미지 만들기'), 250, scrollable: find.byType(Scrollable).first);
+    expect(warning, findsOneWidget);
+    expect(find.text('도시 이름과 방문 횟수 · 국가 수 · 도시 수 · 여행 수 · 서비스 이름'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('visit-share-export')), matching: warning), findsNothing);
+    await tester.scrollUntilVisible(map, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(map);
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+  });
+
+  testWidgets('모든 공유 설정에서 그림 안의 공개 항목과 안내가 같다', (tester) async {
+    for (final hasCities in [false, true]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pump(tester, service: _FakeShareService(), physicalSize: const Size(390,1800), destinations: hasCities ? [_destination] : []);
+      final controls = ProviderScope.containerOf(tester.element(find.byType(VisitShareScreen)),listen:false).read(visitShareControllerProvider.notifier);
+      final preview = find.byKey(const ValueKey('visit-share-export'));
+      for (final scope in VisitShareScope.values) {
+        controls.selectScope(scope);
+        for (final ratio in VisitShareRatio.values) {
+          controls.selectRatio(ratio);
+          for (var flags=0;flags<32;flags++) {
+            controls.setIncludeMap(flags & 1 != 0);
+            controls.setIncludeCountryCount(flags & 2 != 0);
+            controls.setIncludeJourneyCount(flags & 4 != 0);
+            controls.setIncludeNickname(flags & 8 != 0);
+            controls.setIncludeServiceName(flags & 16 != 0);
+            await tester.pumpAndSettle();
+            final scenario = '$hasCities-$scope-$ratio-$flags';
+            final texts = tester.widgetList<Text>(find.descendant(of:preview,matching:find.byType(Text))).map((t)=>t.data).join(' ');
+            final shown = [
+              if (find.descendant(of:preview,matching:find.byType(CountryVisitMap)).evaluate().isNotEmpty) '지도',
+              if (texts.contains('Milan 2회')) '도시 이름과 방문 횟수',
+              if (texts.contains('개 국가')) '국가 수',
+              if (texts.contains('개 도시')) '도시 수',
+              if (texts.contains('번의 여행')) '여행 수',
+              if (texts.contains('Ada의')) '닉네임',
+              if (texts.contains('Moyeo')) '서비스 이름',
+            ];
+            final note = find.ancestor(of:find.text('공유할 그림에 들어가는 것'), matching:find.byType(Column)).first;
+            expect(find.descendant(of:note,matching:find.text(shown.isEmpty ? '제목' : shown.join(' · '))), findsOneWidget,reason:scenario);
+          }
+        }
+      }
+    }
+  });
+
   testWidgets(
     'safe defaults expose controls and whitelist country-only pixels',
     (tester) async {

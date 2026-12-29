@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
@@ -126,6 +127,7 @@ Future<void> openPreview(
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+  final photos = GlobalKey<TripPhotosTabState>();
   final body = switch (preview) {
     Preview.cover => Consumer(
       builder:
@@ -140,7 +142,7 @@ Future<void> openPreview(
       categories: const ['기타'],
       onSave: (_, _, _, _, _, _) {},
     ),
-    Preview.grid => const TripPhotosTab(workspace: _trip),
+    Preview.grid => TripPhotosTab(key: photos, workspace: _trip),
   };
   await tester.pumpWidget(
     RepaintBoundary(
@@ -168,7 +170,16 @@ Future<void> openPreview(
         ],
         child: MaterialApp(
           theme: dark ? darkTheme : lightTheme,
-          home: Scaffold(body: body),
+          home: Scaffold(
+            body: body,
+            bottomNavigationBar:
+                preview == Preview.grid
+                    ? WorkspaceAddRow(
+                      label: '사진 추가',
+                      onAdd: () => photos.currentState?.openPicker(),
+                    )
+                    : null,
+          ),
         ),
       ),
     ),
@@ -180,7 +191,7 @@ Future<void> openPreview(
     await tester.ensureVisible(find.text('파일 선택'));
   }
   if (preview == Preview.grid) {
-    await tester.tap(find.byIcon(Icons.add_a_photo));
+    await tester.tap(find.byTooltip('사진 추가'));
     await tester.pumpAndSettle();
   }
   await tester.tap(

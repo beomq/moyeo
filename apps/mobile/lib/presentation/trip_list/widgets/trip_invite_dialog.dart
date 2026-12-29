@@ -32,7 +32,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
-    const title = '초대 코드로 여행 참가 🔗';
+    const title = '초대 코드로 참여';
     const closeIcon = 16.0;
     const closeSize = closeIcon + AppSpacing.s6 * 2;
     final titleLine =
@@ -92,7 +92,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
               ),
               Gaps.h16,
               Text(
-                '공유받은 웹 초대 링크 또는 초대 코드를 입력해 주세요.',
+                '받은 초대 링크나 초대 코드를 넣어 주세요.',
                 style: AppTextStyles.caption.copyWith(
                   color: colors.textSecondary,
                   height: 1.5,
@@ -112,7 +112,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                       isDark
                           ? const Color(0xFF1E1E24)
                           : const Color(0xFFF9FAFB),
-                  hintText: 'https://.../invite/토큰 또는 토큰값 입력',
+                  hintText: '초대 링크나 코드 붙여 넣기',
                   hintStyle: TextStyle(
                     color: isDark ? Colors.white38 : colors.textSecondary,
                     fontSize: 13,
@@ -193,7 +193,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                   success: (newTripId) async {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('여행 초대를 수락하고 참여하였습니다!'),
+                                        content: Text('여행에 참여했어요.'),
                                       ),
                                     );
                                     await ref
@@ -218,7 +218,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          '참가 실패: ${error.toString().replaceAll('Exception: ', '')}',
+                                          '참여하지 못했어요. ${error.toString().replaceAll('Exception: ', '')}',
                                         ),
                                       ),
                                     );
@@ -242,7 +242,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                 ),
                               )
                               : const Text(
-                                '참가하기',
+                                '참여하기',
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                     ),

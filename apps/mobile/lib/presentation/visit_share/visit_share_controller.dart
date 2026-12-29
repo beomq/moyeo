@@ -64,6 +64,11 @@ class VisitShareState {
   final String? nickname;
   final String? errorMessage;
 
+  bool get showCities => scope == VisitShareScope.countriesAndCities;
+  bool get showCityNames => showCities && cityMarkers.isNotEmpty;
+  bool get showCounts => includeCountryCount || includeJourneyCount;
+  bool get showCityCount => showCities && showCounts;
+
   int get countryCount => countryVisitCounts.length;
   int get cityCount => cityMarkers.length;
   bool get canShare =>

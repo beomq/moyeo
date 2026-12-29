@@ -28,7 +28,7 @@ class AppSkeleton extends StatefulWidget {
 }
 
 class _AppSkeletonState extends State<AppSkeleton>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   bool _moving = false;
 
@@ -39,6 +39,13 @@ class _AppSkeletonState extends State<AppSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 1500),
     );
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    // reduceMotion만 바뀌면 MediaQuery의 애니메이션 설정은 그대로다.
+    setState(_shine);
   }
 
   @override
@@ -67,6 +74,7 @@ class _AppSkeletonState extends State<AppSkeleton>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }

@@ -581,7 +581,7 @@ void main() {
             await _tab(tester, '사진');
             belowHeader(find.text('공유된 사진 (0장)'));
             await _tab(tester, '일정');
-            belowHeader(find.text('도시별 보기'));
+            belowHeader(find.text('도시별'));
             await _tab(tester, '홈');
             await tester.pumpAndSettle();
             final summary = find.byType(DashboardSummaryCards);
@@ -627,7 +627,7 @@ void main() {
         await server.mount(tester, platform: TargetPlatform.iOS, size: size);
         await _tab(tester, '일정');
         await tester.pumpAndSettle();
-        final add = find.byType(FloatingActionButton);
+        final add = find.byTooltip('일정 추가');
         final card = find.byType(ScheduleTimelineItemCard).first;
         final bin = find.descendant(
           of: card,
@@ -667,7 +667,7 @@ void main() {
     });
   }
 
-  testWidgets('여행 조작은 글자 13 이상, 44 이상 터치와 한 줄 여백을 유지한다', (tester) async {
+  testWidgets('여행 조작은 글자 13 이상, 44 이상 터치와 보기 전환 옆 여백을 유지한다', (tester) async {
     final server = _Server();
     await http.runWithClient(() async {
       await server.mount(tester);
@@ -677,16 +677,22 @@ void main() {
         final text = tester.widget<Text>(find.text(label).first);
         expect(text.style!.fontSize, greaterThanOrEqualTo(13), reason: label);
       }
-      final manage = find.byKey(const Key('schedule-trip-management'));
+      final manage = find.byTooltip('여행 관리');
       final order = find.byKey(const Key('schedule-reorder'));
       final left = tester.getRect(manage), right = tester.getRect(order);
       expect(left.height, greaterThanOrEqualTo(44));
       expect(left.height, right.height);
-      expect(left.top, right.top);
-      final add = tester.getRect(find.byType(FloatingActionButton));
-      expect(add.height, right.height);
-      expect(add.center.dy, left.center.dy);
-      expect(add.left - right.right, right.left - left.right);
+      final toggle = tester.getRect(
+        find.byKey(const Key('schedule-view-toggle')),
+      );
+      expect(left.bottom, lessThanOrEqualTo(right.top));
+      expect(toggle.center.dy, right.center.dy);
+      expect(right.left - toggle.right, 8);
+      expect(right.right, 390 - 16);
+      final add = tester.getRect(find.byTooltip('일정 추가'));
+      expect(add.height, greaterThanOrEqualTo(44));
+      expect(add.top, greaterThan(right.bottom));
+      expect(add.left, 16);
       expect(add.right, 390 - 16);
       expect(
         tester.getRect(find.text('위시리스트').first).right,
@@ -772,7 +778,10 @@ void main() {
           for (final element in [
             find.text('여행 관리').first,
             tabs,
-            find.byType(FloatingActionButton),
+            find.byTooltip('사진 추가'),
+            find.byTooltip('물건 추가'),
+            find.byTooltip('경비 추가'),
+            find.byTooltip('일정 추가'),
           ]) {
             for (final hit in element.evaluate()) {
               final rect = tester.getRect(
@@ -1199,7 +1208,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('공유된 사진 (0장)'), findsOneWidget);
-      expect(find.byIcon(Icons.add_a_photo), findsNothing);
+      expect(find.byTooltip('사진 추가'), findsNothing);
       expect(server.count('photos'), 2);
       expect(server.count('profiles'), 2);
       expect(server.count('trip_stops'), 2);
@@ -1207,6 +1216,28 @@ void main() {
       expect(server.count('forecast'), 2);
     }, () => server.transport);
   });
+
+  for (final (tab, label) in [
+    ('사진', '사진 추가'),
+    ('위시리스트', '물건 추가'),
+    ('경비', '경비 추가'),
+  ]) {
+    testWidgets('$tab 계정을 바꾼 첫 화면에 이전 추가 버튼이 남지 않는다', (tester) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        final c = await server.mount(tester);
+        await _tab(tester, tab);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip(label).hitTestable(), findsOneWidget);
+        server.user = 2;
+        c.read(_viewer.notifier).state = 2;
+        await tester.pump();
+        expect(find.byTooltip(label), findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip(label), findsNothing);
+      }, () => server.transport);
+    });
+  }
 
   testWidgets(
     'switch after visits never opens hidden sections for next viewer',
@@ -1469,7 +1500,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('산책'), findsOneWidget);
         final daily = active();
-        await tester.tap(find.text('도시별 보기'));
+        await tester.tap(find.text('도시별'));
         await tester.pumpAndSettle();
         expect(find.text('여행 전체 흐름'), findsOneWidget);
         final city = active();

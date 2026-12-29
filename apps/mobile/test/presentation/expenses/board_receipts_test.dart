@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/data/models/trip_models.dart' show TripWorkspace;
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
@@ -126,6 +128,13 @@ Future<void> _capture(WidgetTester tester, String name) async {
   });
 }
 
+Widget _board(TripWorkspace workspace, Widget body) => Consumer(
+  builder: (_, ref, _) => Scaffold(
+    body: body,
+    bottomNavigationBar: WorkspaceExpenses.addRow(ref, workspace),
+  ),
+);
+
 Future<void> _mount(WidgetTester tester, ExpenseFixture h, {
   double width = 402, bool dark = false, double scale = 1, double keyboard = 0,
 }) async {
@@ -146,7 +155,7 @@ Future<void> _mount(WidgetTester tester, ExpenseFixture h, {
           padding: EdgeInsets.only(bottom: keyboard == 0 ? 34 : 0),
           viewInsets: EdgeInsets.only(bottom: keyboard),
           textScaler: TextScaler.linear(scale)),
-          child: Scaffold(body: TripExpensesTab(workspace: workspace, read: read))))),
+          child: _board(workspace, TripExpensesTab(workspace: workspace, read: read))))),
   ));
   await tester.pumpAndSettle();
 }
@@ -154,18 +163,18 @@ Future<void> _mount(WidgetTester tester, ExpenseFixture h, {
 bool _separateAction(WidgetTester tester, String phase) {
   final list = find.byType(CustomScrollView);
   final viewport = tester.getRect(list);
-  final fab = find.byType(FloatingActionButton);
-  final button = tester.getRect(fab);
+  final add = find.byTooltip('경비 추가');
+  final button = tester.getRect(add);
   final visible = [
     for (final text in ['USD \$10.25', '약 ₩13,331'])
       for (final e in find.text(text).evaluate())
         tester.getRect(find.byWidget(e.widget)).intersect(viewport),
   ].where((r) => !r.isEmpty).toList();
   final covered = visible.where((r) => r.overlaps(button)).length;
-  debugPrint('board $phase viewBottom=${viewport.bottom} fabTop=${button.top} '
+  debugPrint('board $phase viewBottom=${viewport.bottom} addTop=${button.top} '
       'visibleAmounts=${visible.length} covered=$covered');
   expect(button.shortestSide, greaterThanOrEqualTo(44));
-  expect(fab.hitTestable(), findsOneWidget);
+  expect(add.hitTestable(), findsOneWidget);
   return viewport.bottom <= button.top && covered == 0;
 }
 
@@ -277,7 +286,7 @@ void main() {
     }))!;
     await _mount(tester, h);
     expect(find.text('받을 금액: ₩1,025'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('경비 추가'), findsNothing);
     final label = find.text('묶음 정산 · 수령 내역');
     final navigator = Navigator.of(tester.element(label));
     final sheets = find.byType(BottomSheet, skipOffstage: false);
@@ -318,7 +327,7 @@ void main() {
     await h.open();
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => RepaintBoundary(key: const ValueKey('board-capture'),
-        child: Scaffold(body: TripExpensesTab(workspace: h.access.workspace, read: h.access.read)))),
+        child: _board(h.access.workspace, TripExpensesTab(workspace: h.access.workspace, read: h.access.read)))),
       GoRoute(path: '/trips/:id/expense/add', builder: (_, state) =>
         AddExpenseScreen(tripId: state.pathParameters['id']!)),
     ]);
@@ -326,23 +335,25 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(container: h.box,
       child: MaterialApp.router(theme: lightTheme, routerConfig: router)));
     await tester.pumpAndSettle();
-    final fab = find.byType(FloatingActionButton);
+    final add = find.byTooltip('경비 추가');
     final forms = find.byType(AddExpenseScreen, skipOffstage: false);
     for (final doublePress in [false, true]) {
-      expect(fab.hitTestable(), findsOneWidget);
+      expect(add.hitTestable(), findsOneWidget);
       if (doublePress) {
-        final button = tester.widget<FloatingActionButton>(fab);
+        final button = tester.widget<PressInk>(
+          find.descendant(of: add, matching: find.byType(PressInk)),
+        );
         final info = router.routeInformationProvider;
         late final RouteInformation firstPush;
-        _pressTwiceBeforeFrame(button.onPressed!, () {
+        _pressTwiceBeforeFrame(button.onTap!, () {
           firstPush = info.value;
           expect(firstPush.uri.path, '/trips/$journey/expense/add');
           expect(forms, findsNothing);
         });
         expect(info.value, same(firstPush));
       } else {
-        await tester.tap(fab);
-        await tester.tap(fab);
+        await tester.tap(add);
+        await tester.tap(add);
       }
       await tester.pumpAndSettle();
       expect(forms, findsOneWidget);
@@ -351,7 +362,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(forms, findsNothing);
       expect(router.canPop(), isFalse);
-      expect(fab.hitTestable(), findsOneWidget);
+      expect(add.hitTestable(), findsOneWidget);
       expect(h.writes, isEmpty);
     }
     expect(_separateAction(tester, 'reentry'), isTrue);
@@ -362,8 +373,8 @@ void main() {
     final h = (await tester.runAsync(() async => _BoardFixture()))!;
     await h.open();
     await tester.pumpWidget(UncontrolledProviderScope(container: h.box,
-      child: MaterialApp(theme: lightTheme, home: Scaffold(
-        body: WorkspaceExpenses(workspace: h.access.workspace)))));
+      child: MaterialApp(theme: lightTheme, home: _board(h.access.workspace,
+        WorkspaceExpenses(workspace: h.access.workspace)))));
     await tester.pumpAndSettle();
     expect(find.text('받을 금액: ₩20,000'), findsOneWidget);
     h.page = Completer<void>();
@@ -382,7 +393,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('경비를 불러오지 못했어요. 다시 시도'), findsOneWidget);
     expect(find.textContaining('내 남은 순액:'), findsNothing);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('경비 추가'), findsNothing);
     h.catalogUnavailable = false;
     await tester.tap(find.text('경비를 불러오지 못했어요. 다시 시도'));
     await tester.pumpAndSettle();
@@ -416,7 +427,7 @@ void main() {
         final last = find.ancestor(of: find.text('개인 경비 15'), matching: find.byType(ExpenseItemCard));
         expect(find.descendant(of: last, matching: find.text('약 ₩13,331')), findsOneWidget);
         expect(tester.getBottomRight(last).dy,
-          lessThan(tester.getTopLeft(find.byType(FloatingActionButton)).dy));
+          lessThan(tester.getTopLeft(find.byTooltip('경비 추가')).dy));
         expect(positions, [true, true, true]);
       });
     }

@@ -222,7 +222,7 @@ void main() {
         find.byKey(ValueKey('destination-date-error-${zurich.key}')),
         findsOneWidget,
       );
-      expect(find.text('2026-06-01 - 2026-06-04'), findsOneWidget);
+      expect(find.text('6월 1~4일'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.ensureVisible(

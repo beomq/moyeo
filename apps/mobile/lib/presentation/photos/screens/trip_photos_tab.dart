@@ -30,14 +30,22 @@ int photoGridCrossAxisCountForWidth(double contentWidth) {
 class TripPhotosTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
 
-  const TripPhotosTab({super.key, required this.workspace});
+  final VoidCallback? onUploadChanged;
+
+  const TripPhotosTab({super.key, required this.workspace, this.onUploadChanged});
+
+  static bool canAdd(TripWorkspace workspace, String? userId, WorkspaceReadStatus status) {
+    final member = workspace.members.where((m) => m.id == userId).firstOrNull;
+    return member != null && member.role != 'viewer' && status.canWrite(WorkspaceSection.photos);
+  }
 
   @override
-  ConsumerState<TripPhotosTab> createState() => _TripPhotosTabState();
+  ConsumerState<TripPhotosTab> createState() => TripPhotosTabState();
 }
 
-class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
-  bool _isUploading = false;
+class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
+  bool _openingPicker = false;
+  bool get isUploading => _uploadingLocalFile != null;
   File? _uploadingLocalFile; // 업로드 중 즉시 보여줄 로컬 미리보기
 
   @override
@@ -51,10 +59,26 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
     });
   }
 
-  // 사진 촬영 또는 갤러리 선택 다일로그 모달
-  void _showPickerDialog() {
+  Future<void> openPicker() async {
+    final workspace = widget.workspace;
+    if (_openingPicker || isUploading || !TripPhotosTab.canAdd(
+      workspace,
+      ref.read(currentUserProvider)?.id,
+      ref.read(workspaceReadStatusProvider(workspace.trip.id)),
+    )) {
+      return;
+    }
+    _openingPicker = true;
+    try {
+      await _showPickerDialog();
+    } finally {
+      _openingPicker = false;
+    }
+  }
+
+  Future<void> _showPickerDialog() async {
     final colors = AppColors.of(context);
-    showDialog(
+    await showDialog<void>(
       context: context,
       useRootNavigator: true,
       builder:
@@ -184,10 +208,10 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
       if (pickedFile == null || !current()) return;
 
       setState(() {
-        _isUploading = true;
         _uploadingLocalFile = File(pickedFile.path);
       });
 
+      widget.onUploadChanged?.call();
       final viewModel = ref.read(
         photoListViewModelProvider(widget.workspace.trip.id),
       );
@@ -224,9 +248,9 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
     } finally {
       if (mounted) {
         setState(() {
-          _isUploading = false;
           _uploadingLocalFile = null;
         });
+        widget.onUploadChanged?.call();
       }
     }
   }
@@ -271,27 +295,12 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final currentUserId = ref.watch(currentUserProvider)?.id;
-    final currentUserMember = widget.workspace.members.firstWhere(
-      (m) => m.id == currentUserId,
-      orElse:
-          () => const TripMember(
-            id: '',
-            name: '',
-            role: 'viewer',
-            status: 'accepted',
-          ),
-    );
-    final isViewer = currentUserMember.role == 'viewer' ||
-        !status.canWrite(WorkspaceSection.photos);
-
     return Material(
       color: colors.background,
       child: Stack(
         children: [
           Column(
             children: [
-              // 상단 제어 바 (공유된 사진 정볼만 표기, 추가는 FAB로 이전)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.s20,
@@ -370,7 +379,7 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                   horizontalPadding,
                                   AppSpacing.s4,
                                   horizontalPadding,
-                                  96,
+                                  AppSpacing.s12 + MediaQuery.paddingOf(context).bottom,
                                 ),
                                 gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
@@ -503,28 +512,11 @@ class _TripPhotosTabState extends ConsumerState<TripPhotosTab> {
             ],
           ),
           // 업로드 중 프로그레스 베리어
-          if (_isUploading)
+          if (isUploading)
             Container(
               color: Colors.black.withValues(alpha: 0.5),
               child: const Center(
                 child: LoadingIndicator(message: '사진을 압축하고 업로드하는 중...'),
-              ),
-            ),
-          if (!isViewer && !_isUploading)
-            Positioned(
-              right: AppSpacing.s16,
-              bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom,
-              child: StrongPressMark(
-                child: FloatingActionButton(
-                  heroTag: 'photos_fab_${widget.workspace.trip.id}',
-                  onPressed: _showPickerDialog,
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppDecorations.borderLarge,
-                  ),
-                  child: const Icon(Icons.add_a_photo),
-                ),
               ),
             ),
         ],

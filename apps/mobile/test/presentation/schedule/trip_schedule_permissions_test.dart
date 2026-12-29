@@ -9,7 +9,7 @@ import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
-import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_sliver_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_list_view.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -45,7 +45,14 @@ void main() {
   testWidgets('갱신 중 목록에 남은 여행장 권한으로 이전 관리 버튼을 실행할 수 없다', (tester) async {
     final container = await _mount(tester, _trip);
     final open =
-        tester.widget<ScheduleHeader>(find.byType(ScheduleHeader)).onManageTrip;
+        tester
+            .widget<TextButton>(
+              find.descendant(
+                of: find.byTooltip('여행 관리'),
+                matching: find.bySubtype<TextButton>(),
+              ),
+            )
+            .onPressed;
     expect(open, isNotNull);
 
     container.read(_loading.notifier).state = true;
@@ -61,13 +68,20 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
-  testWidgets('사용자만 바뀐 동안에는 선택한 사용자를 유지하고 여행이 바뀌면 다시 읽는다', (tester) async {
+  testWidgets('로그인 사용자가 바뀌면 이전 관리 권한이 사라지고 여행 갱신 뒤 새 역할을 따른다', (tester) async {
     final container = await _mount(tester, _trip);
+    _expectActions(tester, manage: true, participate: false);
     container.read(_userId.notifier).state = 'other';
     await tester.pump();
     await tester.tap(find.text('5'));
     await tester.pump();
-    _expectActions(tester, manage: true, participate: false);
+    _expectActions(tester, manage: false, participate: false);
+    expect(
+      tester
+          .widget<ScheduleListView>(find.byType(ScheduleListView))
+          .currentUserId,
+      'other',
+    );
 
     container.read(_shown.notifier).state = _trip.copyWith(
       trip: _trip.trip.copyWith(id: 'second'),
@@ -81,14 +95,14 @@ void main() {
     final container = await _mount(tester, _trip);
     await tester.tap(find.text('5'));
     await tester.pump();
-    await tester.tap(find.text('도시별 보기'));
+    await tester.tap(find.text('도시별'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('일정 추가'), findsOneWidget);
 
     container.read(_shown.notifier).state = _trip.copyWith(members: [viewer]);
     await tester.pumpAndSettle();
     expect(find.byTooltip('일정 추가'), findsNothing);
-    await tester.tap(find.text('날짜별 보기'));
+    await tester.tap(find.text('날짜별'));
     await tester.pumpAndSettle();
     _expectActions(tester, manage: false, participate: true);
     final list = tester.widget<ScheduleListView>(find.byType(ScheduleListView));
@@ -102,9 +116,9 @@ void _expectActions(
   required bool participate,
 }) {
   final management = manage ? findsOneWidget : findsNothing;
-  expect(find.byKey(const Key('schedule-trip-management')), management);
+  expect(find.byTooltip('여행 관리'), management);
   expect(find.byKey(const Key('schedule-reorder')), management);
-  expect(find.byTooltip('일정 등록'), management);
+  expect(find.byTooltip('일정 추가'), management);
   expect(
     find.byKey(const Key('schedule-personal-dates')),
     participate ? findsOneWidget : findsNothing,
@@ -148,17 +162,40 @@ Future<ProviderContainer> _mount(
   addTearDown(container.dispose);
   container.read(_shown.notifier).state = workspace;
   container.read(_userId.notifier).state = userId;
+  final schedule = GlobalKey<TripScheduleTabState>();
+  final scroll = ScrollController();
+  addTearDown(scroll.dispose);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
         theme: lightTheme,
-        home: Scaffold(
-          body: Consumer(
-            builder:
-                (context, ref, child) =>
-                    TripScheduleTab(workspace: ref.watch(_shown)),
-          ),
+        home: Consumer(
+          builder: (context, ref, child) {
+            final shown = ref.watch(_shown);
+            final id = ref.watch(currentUserProvider)?.id;
+            return Scaffold(
+              bottomNavigationBar: ScheduleAddRow.forWorkspace(
+                shown,
+                id,
+                schedule,
+              ),
+              body: NestedScrollView(
+                controller: scroll,
+                headerSliverBuilder:
+                    (context, _) => [
+                      WorkspaceSliverHeader(
+                        workspace: shown,
+                        scrollController: scroll,
+                        dDayText: '',
+                        selectedIndex: 1,
+                        onTabSelected: (_) {},
+                      ),
+                    ],
+                body: TripScheduleTab(key: schedule, workspace: shown),
+              ),
+            );
+          },
         ),
       ),
     ),

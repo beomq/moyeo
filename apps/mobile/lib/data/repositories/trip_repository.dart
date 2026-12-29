@@ -207,7 +207,7 @@ class TripRepository {
     try {
       final currentUserId = _client.auth.currentUser?.id;
       if (currentUserId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(AuthSessionMissingException());
       }
 
       final description = jsonEncode({
@@ -235,8 +235,10 @@ class TripRepository {
       }
 
       return Result.success(tripId);
+    } on AuthException catch (e) {
+      return Result.failure(e);
     } on PostgrestException catch (e) {
-      return Result.failure(Exception('여행 생성 실패: ${e.message}'));
+      return Result.failure(e);
     } catch (e) {
       return Result.failure(Exception('여행 생성 중 오류 발생: $e'));
     }

@@ -175,7 +175,7 @@ void main() {
       (find.byIcon(Icons.swap_horiz), scheme),
       (find.byIcon(Icons.add), scheme),
       (find.text('수납 취소'), context.colors.successLight),
-      (find.text('구매취소'), context.colors.catBackground),
+      (find.text('구매 표시 해제'), context.colors.catBackground),
     ]) {
       expect(_background(tester, content), color, reason: '$content');
     }

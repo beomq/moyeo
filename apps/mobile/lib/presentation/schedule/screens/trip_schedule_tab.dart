@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/layout/adaptive_layout.dart';
 import '../../../../core/theme/app_theme.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -21,27 +21,44 @@ import 'package:moyeo/presentation/schedule/widgets/delete_schedule_dialog.dart'
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/workspace/screens/workspace_tab_stack.dart';
-import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
+
+TripMember? scheduleMember(TripWorkspace workspace, String? userId) {
+  // 목록용 메모는 갱신 전 자료일 수 있다. 같은 ID는 마지막 값이 우선한다.
+  for (final member in workspace.members.reversed) {
+    if (member.id == userId) return member;
+  }
+  return null;
+}
+
+bool canManageSchedule(TripMember? member) =>
+    member?.role == 'owner' || member?.role == 'editor';
+
+abstract final class ScheduleAddRow {
+  static Widget? forWorkspace(
+    TripWorkspace workspace,
+    String? userId,
+    GlobalKey<TripScheduleTabState> tab,
+  ) {
+    if (!canManageSchedule(scheduleMember(workspace, userId))) return null;
+    return WorkspaceAddRow(
+      label: '일정 추가',
+      onAdd: () => tab.currentState?.openAddSchedule(),
+    );
+  }
+}
 
 class TripScheduleTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
 
-  // 단독 화면은 부모가 준 폭을 사용하고, 여행 탭 안에서만 다른 탭과 본문 폭을 맞춘다.
-  final bool embedded;
-
-  const TripScheduleTab({
-    super.key,
-    required this.workspace,
-    this.embedded = false,
-  });
+  const TripScheduleTab({super.key, required this.workspace});
 
   @override
-  ConsumerState<TripScheduleTab> createState() => _TripScheduleTabState();
+  ConsumerState<TripScheduleTab> createState() => TripScheduleTabState();
 }
 
-class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
-  String? _currentUserId;
+class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
+  String? get _currentUserId => ref.read(currentUserProvider)?.id;
   late String _selectedDate;
   bool _visitedCityView = false;
   bool _isOpeningReorder = false;
@@ -55,7 +72,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       widget.workspace.trip.endDate,
     );
     _selectedDate = _initialDateSelection(days, widget.workspace.schedules);
-    _currentUserId = ref.read(currentUserProvider)?.id;
     _initSchedules();
   }
 
@@ -78,7 +94,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           !validDates.contains(_selectedDate)) {
         _selectedDate = _initialDateSelection(days, widget.workspace.schedules);
       }
-      _currentUserId = ref.read(currentUserProvider)?.id;
       if (oldWidget.workspace.schedules != widget.workspace.schedules) {
         _initSchedules();
       }
@@ -123,19 +138,27 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     });
   }
 
-  void _showAddScheduleDialog() {
-    showDialog(
-      context: context,
-      useRootNavigator: true,
-      builder:
-          (context) => AddScheduleDialog(
-            tripId: widget.workspace.trip.id,
-            initialDay:
-                _selectedDate == outsideScheduleDateKey
-                    ? widget.workspace.trip.startDate
-                    : _selectedDate,
-          ),
-    );
+  bool _openingAdd = false;
+
+  Future<void> openAddSchedule() async {
+    if (_openingAdd || !canManageSchedule(_currentMember)) return;
+    _openingAdd = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        useRootNavigator: true,
+        builder:
+            (context) => AddScheduleDialog(
+              tripId: widget.workspace.trip.id,
+              initialDay:
+                  _selectedDate == outsideScheduleDateKey
+                      ? widget.workspace.trip.startDate
+                      : _selectedDate,
+            ),
+      );
+    } finally {
+      _openingAdd = false;
+    }
   }
 
   void _selectView(bool showCityView) {
@@ -156,25 +179,8 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     }
   }
 
-  TripMember? get _currentMember {
-    // 목록용 메모는 갱신 전 자료일 수 있다. 같은 ID는 기존 색인처럼 마지막 값이 우선한다.
-    for (final member in widget.workspace.members.reversed) {
-      if (member.id == _currentUserId) return member;
-    }
-    return null;
-  }
-
-  bool _canManageSharedSchedule(TripMember? member) =>
-      member?.role == 'owner' || member?.role == 'editor';
-
-  void _openTripManagement() {
-    showWorkspaceSettingsDialog(
-      context,
-      ref,
-      widget.workspace,
-      _canManageSharedSchedule(_currentMember),
-    );
-  }
+  TripMember? get _currentMember =>
+      scheduleMember(widget.workspace, _currentUserId);
 
   Future<void> _openPersonalDates() async {
     await context.push(
@@ -183,7 +189,8 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   }
 
   Future<void> _voteOnWishlistPlace(String scheduleId, bool vote) async {
-    if (_currentUserId == null) return;
+    final userId = _currentUserId;
+    if (userId == null) return;
 
     try {
       final result = await ref
@@ -192,7 +199,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           )
           .setWishlistVote(
             scheduleId: scheduleId,
-            userId: _currentUserId!,
+            userId: userId,
             vote: vote,
             toggleSameVote: true,
           );
@@ -254,9 +261,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     }
   }
 
-  Widget _content({required Widget child}) =>
-      widget.embedded ? WorkspaceContent(child: child) : child;
-
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
@@ -283,8 +287,9 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     final memo =
         ref.watch(currentUserWorkspaceMemoProvider(widget.workspace.trip.id)) ??
         WorkspaceMemo(widget.workspace);
-    final member = _currentMember;
-    final canManage = _canManageSharedSchedule(member);
+    final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+    final member = scheduleMember(widget.workspace, userId);
+    final canManage = canManageSchedule(member);
     final canManageParticipation =
         member?.status == 'accepted' || member?.status == 'active';
     return Material(
@@ -294,31 +299,20 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
         children: [
           ColoredBox(
             color: colors.surface,
-            child: _content(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ScheduleHeader(
-                    compact: AdaptiveLayout.of(context).isCompact,
-                    onAdd: canManage ? _showAddScheduleDialog : null,
-                    isViewer: !canManage,
-                    onOpenReorder: _openReorderScreen,
-                    onManageTrip: canManage ? _openTripManagement : null,
-                    onManageParticipation:
-                        !canManage && canManageParticipation
-                            ? _openPersonalDates
-                            : null,
-                  ),
-                  ScheduleViewToggle(
-                    showCityView: _showCityView,
-                    onChanged: _selectView,
-                  ),
-                ],
+            child: WorkspaceContent(
+              child: ScheduleViewToggle(
+                showCityView: _showCityView,
+                onChanged: _selectView,
+                onOpenReorder: canManage ? _openReorderScreen : null,
+                onManageParticipation:
+                    !canManage && canManageParticipation
+                        ? _openPersonalDates
+                        : null,
               ),
             ),
           ),
           Expanded(
-            child: _content(
+            child: WorkspaceContent(
               child: WorkspaceTabStack(
                 index: _showCityView ? 1 : 0,
                 children: [
@@ -343,8 +337,7 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                           isWishlistSelected: isWishlistSelected,
                           selectedDate: _selectedDate,
                           isViewer: !canManage,
-                          currentUserId: _currentUserId,
-                          onAddSchedule: _showAddScheduleDialog,
+                          currentUserId: userId,
                           onDeleteSchedule: _deleteSchedule,
                           onVoteOnWishlistPlace: _voteOnWishlistPlace,
                         ),
@@ -355,7 +348,6 @@ class _TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                     GlobalItineraryScreen(
                       tripId: widget.workspace.trip.id,
                       embedded: true,
-                      onAddRequested: canManage ? _showAddScheduleDialog : null,
                     )
                   else
                     const SizedBox.shrink(),

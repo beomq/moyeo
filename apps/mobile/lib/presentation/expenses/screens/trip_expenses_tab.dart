@@ -19,7 +19,7 @@ import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart'
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
-import 'package:moyeo/core/theme/press_mark.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
 
 // Revoke the subscription synchronously with the old shell's identity. A
 // widget is unmounted only after providers scheduled this frame have flushed.
@@ -42,6 +42,28 @@ final _visitedExpenses = Provider.autoDispose
 class WorkspaceExpenses extends ConsumerWidget {
   const WorkspaceExpenses({super.key, required this.workspace});
   final TripWorkspace workspace;
+
+  static Widget? addRow(WidgetRef ref, TripWorkspace workspace) {
+    final id = workspace.trip.id;
+    final viewer = ref.watch(currentWorkspaceViewerProvider);
+    final read = ref.watch(_visitedExpenses((id, viewer))).asData?.value;
+    final actor = ref.watch(currentUserProvider)?.id;
+    final status = ref.watch(workspaceReadStatusProvider(id));
+    if (read == null ||
+        !read.current ||
+        viewer == null ||
+        viewer.userId != actor ||
+        !status.canWrite(WorkspaceSection.members) ||
+        !workspace.members.any(
+          (m) =>
+              m.id == actor &&
+              m.status == 'accepted' &&
+              (m.role == 'owner' || m.role == 'editor'),
+        )) {
+      return null;
+    }
+    return _ExpenseAddRow(id: id, viewer: viewer, read: read);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -95,10 +117,7 @@ class TripExpensesTab extends ConsumerStatefulWidget {
 }
 
 class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
-  TripWorkspace? _memberScope;
-  Set<String> _editors = const {};
   bool _openingSheet = false;
-  bool _openingExpense = false;
 
   Future<void> _showBatch() async {
     if (_openingSheet || widget.read?.current != true) return;
@@ -190,15 +209,6 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     );
     final userBaseCurrency = dashboardState.userBaseCurrency;
     final colors = AppColors.of(context);
-    if (!identical(_memberScope, widget.workspace)) {
-      _memberScope = widget.workspace;
-      _editors = {
-        for (final m in widget.workspace.members)
-          if (m.status == 'accepted' &&
-              (m.role == 'owner' || m.role == 'editor'))
-            m.id,
-      };
-    }
     final id = widget.workspace.trip.id;
     final actor = ref.watch(currentUserProvider)?.id;
     final status =
@@ -219,266 +229,234 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
         grant != null && grant.viewer == viewer && identical(grant.read, read)
             ? grant
             : null;
-    final addVisible =
-        read != null &&
-        read.current &&
-        _editors.contains(actor) &&
-        status!.canWrite(WorkspaceSection.members);
     return Material(
       color: colors.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ClipRect(
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  // 1. 상단 제어 바
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s20,
-                        vertical: AppSpacing.s12,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '경비 지출 내역',
-                            style: AppTextStyles.caption.copyWith(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ],
+      child: ClipRect(
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            // 1. 상단 제어 바
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s20,
+                  vertical: AppSpacing.s12,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '경비 지출 내역',
+                      style: AppTextStyles.caption.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textSecondary,
                       ),
                     ),
-                  ),
-
-                  if (read == null || read.drafts.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.s24,
-                          0,
-                          AppSpacing.s24,
-                          AppSpacing.s12,
-                        ),
-                        child: TripCurrencyPanel(workspace: widget.workspace),
-                      ),
-                    ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.s16,
-                        0,
-                        AppSpacing.s16,
-                        AppSpacing.s12,
-                      ),
-                      child: ExpensesSettlementCard(
-                        workspace: widget.workspace,
-                        currencyComplete: currencyComplete,
-                        read: read,
-                        onOpen: _showBatch,
-                      ),
-                    ),
-                  ),
-
-                  // 2. 정산 탭 필터 칩 바
-                  SliverToBoxAdapter(
-                    child: Container(
-                      height: 32 + MediaQuery.textScalerOf(context).scale(16),
-                      margin: const EdgeInsets.only(bottom: AppSpacing.s8),
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s16,
-                          vertical: AppSpacing.s2,
-                        ),
-                        children: [
-                          _buildTabChip(
-                            label:
-                                '전체 (${read?.snapshot.visibleCount ?? expenses.length})',
-                            isSelected:
-                                listState.filter == ExpensesListFilter.all,
-                            onTap:
-                                () => list.selectFilter(ExpensesListFilter.all),
-                          ),
-                          _buildTabChip(
-                            label:
-                                complete ? '정산 전 ($outstandingCount)' : '정산 전',
-                            isSelected:
-                                listState.filter ==
-                                ExpensesListFilter.outstanding,
-                            onTap:
-                                () => _selectFilter(
-                                  ExpensesListFilter.outstanding,
-                                ),
-                          ),
-                          _buildTabChip(
-                            label: complete ? '정산 완료 ($settledCount)' : '정산 완료',
-                            isSelected:
-                                listState.filter == ExpensesListFilter.settled,
-                            onTap:
-                                () => _selectFilter(ExpensesListFilter.settled),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // 4. 경비 지출 리스트 영역
-                  !complete && listState.filter != ExpensesListFilter.all
-                      ? SliverToBoxAdapter(
-                        child: TextButton(
-                          onPressed:
-                              () => ref
-                                  .read(
-                                    currentUserTripWorkspaceProvider(
-                                      widget.workspace.trip.id,
-                                    ).notifier,
-                                  )
-                                  .refreshSections({WorkspaceSection.expenses}),
-                          child: const Text('전체 경비 다시 조회'),
-                        ),
-                      )
-                      : displayedExpenses.isEmpty
-                      ? SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.receipt_long,
-                                size: 48,
-                                color: Colors.grey,
-                              ),
-                              Gaps.h12,
-                              Text(
-                                listState.filter ==
-                                        ExpensesListFilter.outstanding
-                                    ? '정산 전 경비가 없습니다.'
-                                    : listState.filter ==
-                                        ExpensesListFilter.settled
-                                    ? '정산 완료된 경비가 없습니다.'
-                                    : '등록된 지출 내역이 없습니다.',
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  color: AppColors.of(context).textSecondary,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                      : SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.s16,
-                          AppSpacing.s8,
-                          AppSpacing.s16,
-                          0,
-                        ),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate((
-                            context,
-                            index,
-                          ) {
-                            final expense = displayedExpenses[index];
-                            return ExpenseItemCard(
-                              expense: expense,
-                              workspace: widget.workspace,
-                              read: read,
-                              access: rowAccess,
-                              userBaseCurrency: userBaseCurrency,
-                              rates: dashboardState.rates,
-                              currencyLedger:
-                                  read?.byExpenseId[expense.id]?.ledger,
-                              currencyLedgerLookupComplete:
-                                  read?.byExpenseId.containsKey(expense.id) ==
-                                  true,
-                              currencyCatalog: currencyCatalog,
-                            );
-                          }, childCount: displayedExpenses.length),
-                        ),
-                      ),
-                  if (!complete)
-                    SliverToBoxAdapter(
-                      child: TextButton(
-                        onPressed:
-                            () =>
-                                ref
-                                    .read(
-                                      settlementProvider(
-                                        widget.workspace.trip.id,
-                                      ).notifier,
-                                    )
-                                    .nextPage(),
-                        child: const Text('경비 더 보기'),
-                      ),
-                    ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height:
-                          (addVisible
-                              ? 0
-                              : MediaQuery.paddingOf(context).bottom) +
-                          AppSpacing.s12,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          if (addVisible)
-            SafeArea(
-              top: false,
+
+            if (read == null || read.drafts.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s24,
+                    0,
+                    AppSpacing.s24,
+                    AppSpacing.s12,
+                  ),
+                  child: TripCurrencyPanel(workspace: widget.workspace),
+                ),
+              ),
+            SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.s16,
-                  AppSpacing.s8,
+                  0,
                   AppSpacing.s16,
-                  AppSpacing.s16,
+                  AppSpacing.s12,
                 ),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: StrongPressMark(
-                    child: FloatingActionButton(
-                      tooltip: '경비 추가',
-                      heroTag: 'expenses_fab_$id',
-                      onPressed: () async {
-                        if (_openingExpense || !read.current) return;
-                        final viewer = ref.read(currentWorkspaceViewerProvider);
-                        if (viewer == null || viewer.userId != actor) return;
-                        _openingExpense = true;
-                        try {
-                          // The form obtains its write grant after navigation.
-                          if (ref.read(currentUserProvider)?.id != actor ||
-                              !ref
-                                  .read(workspaceReadStatusProvider(id))
-                                  .canWrite(WorkspaceSection.members)) {
-                            return;
-                          }
-                          await GoRouter.of(
-                            context,
-                          ).push<void>('/trips/$id/expense/add');
-                        } finally {
-                          _openingExpense = false;
-                        }
-                      },
-                      backgroundColor: colors.primary,
-                      child: const Icon(Icons.add, color: Colors.white),
-                    ),
-                  ),
+                child: ExpensesSettlementCard(
+                  workspace: widget.workspace,
+                  currencyComplete: currencyComplete,
+                  read: read,
+                  onOpen: _showBatch,
                 ),
               ),
             ),
-        ],
+
+            // 2. 정산 탭 필터 칩 바
+            SliverToBoxAdapter(
+              child: Container(
+                height: 32 + MediaQuery.textScalerOf(context).scale(16),
+                margin: const EdgeInsets.only(bottom: AppSpacing.s8),
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s16,
+                    vertical: AppSpacing.s2,
+                  ),
+                  children: [
+                    _buildTabChip(
+                      label:
+                          '전체 (${read?.snapshot.visibleCount ?? expenses.length})',
+                      isSelected: listState.filter == ExpensesListFilter.all,
+                      onTap: () => list.selectFilter(ExpensesListFilter.all),
+                    ),
+                    _buildTabChip(
+                      label: complete ? '정산 전 ($outstandingCount)' : '정산 전',
+                      isSelected:
+                          listState.filter == ExpensesListFilter.outstanding,
+                      onTap:
+                          () => _selectFilter(ExpensesListFilter.outstanding),
+                    ),
+                    _buildTabChip(
+                      label: complete ? '정산 완료 ($settledCount)' : '정산 완료',
+                      isSelected:
+                          listState.filter == ExpensesListFilter.settled,
+                      onTap: () => _selectFilter(ExpensesListFilter.settled),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 4. 경비 지출 리스트 영역
+            !complete && listState.filter != ExpensesListFilter.all
+                ? SliverToBoxAdapter(
+                  child: TextButton(
+                    onPressed:
+                        () => ref
+                            .read(
+                              currentUserTripWorkspaceProvider(
+                                widget.workspace.trip.id,
+                              ).notifier,
+                            )
+                            .refreshSections({WorkspaceSection.expenses}),
+                    child: const Text('전체 경비 다시 조회'),
+                  ),
+                )
+                : displayedExpenses.isEmpty
+                ? SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.receipt_long,
+                          size: 48,
+                          color: Colors.grey,
+                        ),
+                        Gaps.h12,
+                        Text(
+                          listState.filter == ExpensesListFilter.outstanding
+                              ? '정산 전 경비가 없습니다.'
+                              : listState.filter == ExpensesListFilter.settled
+                              ? '정산 완료된 경비가 없습니다.'
+                              : '등록된 지출 내역이 없습니다.',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.of(context).textSecondary,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                : SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16,
+                    AppSpacing.s8,
+                    AppSpacing.s16,
+                    0,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final expense = displayedExpenses[index];
+                      return ExpenseItemCard(
+                        expense: expense,
+                        workspace: widget.workspace,
+                        read: read,
+                        access: rowAccess,
+                        userBaseCurrency: userBaseCurrency,
+                        rates: dashboardState.rates,
+                        currencyLedger: read?.byExpenseId[expense.id]?.ledger,
+                        currencyLedgerLookupComplete:
+                            read?.byExpenseId.containsKey(expense.id) == true,
+                        currencyCatalog: currencyCatalog,
+                      );
+                    }, childCount: displayedExpenses.length),
+                  ),
+                ),
+            if (!complete)
+              SliverToBoxAdapter(
+                child: TextButton(
+                  onPressed:
+                      () =>
+                          ref
+                              .read(
+                                settlementProvider(
+                                  widget.workspace.trip.id,
+                                ).notifier,
+                              )
+                              .nextPage(),
+                  child: const Text('경비 더 보기'),
+                ),
+              ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: MediaQuery.paddingOf(context).bottom + AppSpacing.s12,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-// getAvatarUrl helper imported from avatar_helper.dart
+class _ExpenseAddRow extends ConsumerStatefulWidget {
+  const _ExpenseAddRow({
+    required this.id,
+    required this.viewer,
+    required this.read,
+  });
+
+  final String id;
+  final WorkspaceViewerIdentity viewer;
+  final SettlementRead read;
+
+  @override
+  ConsumerState<_ExpenseAddRow> createState() => _ExpenseAddRowState();
+}
+
+class _ExpenseAddRowState extends ConsumerState<_ExpenseAddRow> {
+  bool _openingExpense = false;
+
+  Future<void> _open() async {
+    if (!mounted || _openingExpense || !widget.read.current) return;
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    if (viewer != widget.viewer) return;
+    _openingExpense = true;
+    try {
+      final id = widget.id;
+      // The form obtains its write grant after navigation.
+      if (ref.read(currentUserProvider)?.id != widget.viewer.userId ||
+          !ref
+              .read(workspaceReadStatusProvider(id))
+              .canWrite(WorkspaceSection.members)) {
+        return;
+      }
+      await GoRouter.of(context).push<void>('/trips/$id/expense/add');
+    } finally {
+      _openingExpense = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      WorkspaceAddRow(label: '경비 추가', onAdd: _open);
+}

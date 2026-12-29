@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
@@ -57,7 +58,7 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(title: const Text('공유 미리보기')),
-      body: switch (state.loadStatus) {
+      body: WorkspaceContent(child: switch (state.loadStatus) {
         VisitShareLoadStatus.loading => const Center(
           child: CircularProgressIndicator(),
         ),
@@ -72,7 +73,7 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
           title: '공유할 방문 국가가 아직 없어요.',
         ),
         VisitShareLoadStatus.ready => _readyBody(state),
-      },
+      }),
     );
   }
 
@@ -122,6 +123,8 @@ class _VisitShareScreenState extends ConsumerState<VisitShareScreen> {
         Gaps.h16,
         _InclusionControls(state: state),
         Gaps.h16,
+        _IncludedNote(state: state),
+        Gaps.h12,
         Builder(
           builder:
               (buttonContext) => CustomButton(
@@ -323,6 +326,50 @@ class _InclusionControls extends ConsumerWidget {
   );
 }
 
+/// 지금 고른 값으로 그림에 무엇이 들어가는지 공유 버튼 바로 위에서 알려요.
+class _IncludedNote extends StatelessWidget {
+  const _IncludedNote({required this.state});
+  final VisitShareState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final included = [
+      if (state.includeMap) '지도',
+      if (state.showCityNames) '도시 이름과 방문 횟수',
+      if (state.includeCountryCount) '국가 수',
+      if (state.showCityCount) '도시 수',
+      if (state.includeJourneyCount) '여행 수',
+      if (state.includeNickname) '닉네임',
+      if (state.includeServiceName) '서비스 이름',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '공유할 그림에 들어가는 것',
+          style: AppTextStyles.caption.copyWith(color: colors.textSecondary),
+        ),
+        Gaps.h4,
+        Text(
+          included.isEmpty ? '제목' : included.join(' · '),
+          style: AppTextStyles.bodySmall.copyWith(
+            fontWeight: FontWeight.w600,
+            color: colors.textPrimary,
+          ),
+        ),
+        if (state.showCityNames && !state.includeMap) ...[
+          Gaps.h4,
+          Text(
+            '지도를 빼도 도시 이름은 남아요.\n빼려면 위에서 ‘국가만 공유’를 골라 주세요.',
+            style: AppTextStyles.bodySmall.copyWith(color: colors.textPrimary),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _KeptAlivePreview extends StatefulWidget {
   const _KeptAlivePreview({required this.boundaryKey, required this.state});
 
@@ -359,7 +406,6 @@ class _VisitShareExport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final showCities = state.scope == VisitShareScope.countriesAndCities;
     final compact =
         state.ratio == VisitShareRatio.square &&
         MediaQuery.sizeOf(context).width < 360;
@@ -384,14 +430,14 @@ class _VisitShareExport extends StatelessWidget {
                 borderRadius: AppDecorations.borderMedium,
                 child: CountryVisitMap(
                   countryVisitCounts: state.countryVisitCounts,
-                  cityMarkers: showCities ? state.cityMarkers : const [],
-                  showCityMarkers: showCities,
+                  cityMarkers: state.showCities ? state.cityMarkers : const [],
+                  showCityMarkers: state.showCities,
                 ),
               ),
             )
           else
             const Spacer(),
-          if (showCities && state.cityMarkers.isNotEmpty) ...[
+          if (state.showCityNames) ...[
             Gaps.h8,
             Text(
               state.cityMarkers
@@ -405,7 +451,7 @@ class _VisitShareExport extends StatelessWidget {
               ),
             ),
           ],
-          if (state.includeCountryCount || state.includeJourneyCount) ...[
+          if (state.showCounts) ...[
             if (compact) Gaps.h4 else Gaps.h12,
             Text(
               [
@@ -413,7 +459,7 @@ class _VisitShareExport extends StatelessWidget {
                   compact
                       ? '${state.countryCount}개국'
                       : '${state.countryCount}개 국가',
-                if (showCities) '${state.cityCount}개 도시',
+                if (state.showCityCount) '${state.cityCount}개 도시',
                 if (state.includeJourneyCount)
                   compact
                       ? '여행 ${state.journeyCount}회'

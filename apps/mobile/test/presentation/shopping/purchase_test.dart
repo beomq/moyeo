@@ -258,7 +258,7 @@ void main() {
     expect(surface.patches.single, {'is_purchased': false});
     expect(surface.boundary.writes, isEmpty);
     surface.emptyPatch = false;
-    await tester.tap(find.text('구매취소'));
+    await tester.tap(find.text('구매 표시 해제'));
     await tester.pumpAndSettle();
     expect(surface.boundary.writes, [{WorkspaceSection.shopping}]);
     expect(surface.stats.reads, 1);

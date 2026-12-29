@@ -64,7 +64,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('박물관'), findsOneWidget);
-      await tester.tap(find.text('도시별 보기'));
+      await tester.tap(find.text('도시별'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('일정 편집'));
       await tester.pumpAndSettle();
@@ -78,7 +78,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_freshWorkspace.schedules.single.localStartDate, '2026-06-05');
 
-      await tester.tap(find.text('날짜별 보기'));
+      await tester.tap(find.text('날짜별'));
       await tester.pumpAndSettle();
 
       expect(_workspaceLoadCount, 1);
@@ -107,18 +107,18 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.text('도시별 보기'));
+      await tester.tap(find.text('도시별'));
       await tester.pump();
 
       expect(find.text('여행 전체 흐름'), findsOneWidget);
       expect(find.byTooltip('일별 일정으로 돌아가기'), findsNothing);
-      expect(find.text('날짜별 보기'), findsOneWidget);
+      expect(find.text('날짜별'), findsOneWidget);
 
-      await tester.tap(find.text('날짜별 보기'));
+      await tester.tap(find.text('날짜별'));
       await tester.pump();
       expect(_workspaceLoadCount, 1);
       expect(find.text('5'), findsWidgets);
-      expect(find.text('도시별 보기'), findsOneWidget);
+      expect(find.text('도시별'), findsOneWidget);
 
       refresh.complete(Result.success(_freshWorkspace));
       await tester.pumpAndSettle();

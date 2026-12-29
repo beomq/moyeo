@@ -44,7 +44,7 @@ void main() {
       expect(counts(), (0, 0));
       await visit('경비');
       expect(find.text('받을 금액: ₩20,000'), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byTooltip('경비 추가'), findsOneWidget);
       expect(counts(), (1, 1));
       await visit('위시리스트');
       box.read(generation.notifier).state++;

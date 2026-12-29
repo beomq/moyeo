@@ -5,7 +5,6 @@ import 'package:moyeo/data/providers/currency_provider.dart';
 import 'package:moyeo/data/repositories/shopping_purchase_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:moyeo/core/theme/press_mark.dart';
 
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -28,10 +27,10 @@ class TripShoppingTab extends ConsumerStatefulWidget {
   const TripShoppingTab({super.key, required this.workspace});
 
   @override
-  ConsumerState<TripShoppingTab> createState() => _TripShoppingTabState();
+  ConsumerState<TripShoppingTab> createState() => TripShoppingTabState();
 }
 
-class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
+class TripShoppingTabState extends ConsumerState<TripShoppingTab> {
   String _selectedCategory = '전체';
   final List<String> _categories = ['전체', '음식', '선물', '화장품', '기념품', '기타'];
 
@@ -87,6 +86,8 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
         return cat.isNotEmpty ? cat : '기타';
     }
   }
+
+  Future<void> openAddItem() => _open();
 
   bool _busy = false;
   String get _trip => widget.workspace.trip.id;
@@ -253,7 +254,7 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
         AppSpacing.s16,
         AppSpacing.s16,
         AppSpacing.s16,
-        96,
+        AppSpacing.s12,
       ),
       itemCount:
           (pendingItems.isNotEmpty ? pendingItems.length + 1 : 0) +
@@ -300,13 +301,29 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     }
     if (purchasedItems.isNotEmpty) {
       if (index == offset) {
-        return AppSectionHeader(
-          title: '구매 완료 (${purchasedItems.length})',
-          style: AppSectionHeaderStyle.caption,
-          padding: const EdgeInsets.only(
-            left: AppSpacing.s4,
-            bottom: AppSpacing.s8,
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppSectionHeader(
+              title: '구매 완료 (${purchasedItems.length})',
+              style: AppSectionHeaderStyle.caption,
+              padding: const EdgeInsets.only(left: AppSpacing.s4),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s4,
+                AppSpacing.s2,
+                0,
+                AppSpacing.s8,
+              ),
+              child: Text(
+                '구매 표시를 해제해도 등록한 지출은 남아요.',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.of(context).textSecondary,
+                ),
+              ),
+            ),
+          ],
         );
       }
       offset++;
@@ -353,91 +370,71 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
 
     return Material(
       color: colors.background,
-      child: Stack(
+      child: Column(
         children: [
-          Column(
-            children: [
-              // 카테고리 필터 바. 위아래 8 가운데 5는 칩이 함께 눌리는 자리다.
-              Container(
-                height: 50,
-                color: colors.surface,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.s16,
-                    vertical: 3,
-                  ),
-                  itemCount: _categories.length,
-                  itemBuilder: (context, index) {
-                    final cat = _categories[index];
-                    final isSelected = cat == _selectedCategory;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.s8),
-                      child: PressInk(
-                        onTap: () => _selectCategory(cat),
-                        margin: const EdgeInsets.symmetric(vertical: 5),
-                        decoration: BoxDecoration(
+          // 카테고리 필터 바. 위아래 8 가운데 5는 칩이 함께 눌리는 자리다.
+          Container(
+            height: 50,
+            color: colors.surface,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s16,
+                vertical: 3,
+              ),
+              itemCount: _categories.length,
+              itemBuilder: (context, index) {
+                final cat = _categories[index];
+                final isSelected = cat == _selectedCategory;
+                return Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.s8),
+                  child: PressInk(
+                    onTap: () => _selectCategory(cat),
+                    margin: const EdgeInsets.symmetric(vertical: 5),
+                    decoration: BoxDecoration(
+                      color:
+                          isSelected
+                              ? colors.primary
+                              : colors.catBackground,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s12,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        cat,
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight:
+                              isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                           color:
                               isSelected
-                                  ? colors.primary
-                                  : colors.catBackground,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s12,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            cat,
-                            style: AppTextStyles.caption.copyWith(
-                              fontWeight:
-                                  isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                              color:
-                                  isSelected
-                                      ? Colors.white
-                                      : colors.textSecondary,
-                            ),
-                          ),
+                                  ? Colors.white
+                                  : colors.textSecondary,
                         ),
                       ),
-                    );
-                  },
-                ),
-              ),
-
-              Expanded(
-                child:
-                    filteredItems.isEmpty
-                        ? AppEmptyState(
-                          icon: Icons.shopping_cart_outlined,
-                          title: '쇼핑 목록이 비어있습니다.',
-                        )
-                        : _buildShoppingList(
-                          context,
-                          pendingItems,
-                          purchasedItems,
-                        ),
-              ),
-            ],
-          ),
-          Positioned(
-            right: AppSpacing.s16,
-            bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom,
-            child: StrongPressMark(
-              child: FloatingActionButton(
-                heroTag: 'shopping_fab_${widget.workspace.trip.id}',
-                onPressed: () => _open(),
-                backgroundColor: colors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppDecorations.borderLarge,
-                ),
-                child: const Icon(Icons.add),
-              ),
+                    ),
+                  ),
+                );
+              },
             ),
+          ),
+
+          Expanded(
+            child:
+                filteredItems.isEmpty
+                    ? AppEmptyState(
+                      icon: Icons.shopping_cart_outlined,
+                      title: '쇼핑 목록이 비어있습니다.',
+                    )
+                    : _buildShoppingList(
+                      context,
+                      pendingItems,
+                      purchasedItems,
+                    ),
           ),
         ],
       ),
