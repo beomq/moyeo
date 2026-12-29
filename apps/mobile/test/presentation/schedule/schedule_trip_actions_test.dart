@@ -8,15 +8,6 @@ import 'package:moyeo/presentation/schedule/widgets/schedule_header.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart';
 
 void main() {
-  test('visit-map recording is available only after the trip end date', () {
-    final clock = DateTime(2026, 9, 12, 15);
-
-    expect(tripHasEnded(endDate: '2026-09-11', now: clock), isTrue);
-    expect(tripHasEnded(endDate: '2026-09-12', now: clock), isFalse);
-    expect(tripHasEnded(endDate: '2026-09-13', now: clock), isFalse);
-    expect(tripHasEnded(endDate: 'not-a-date', now: clock), isFalse);
-  });
-
   testWidgets('schedule header exposes one trip-management entry', (
     tester,
   ) async {
@@ -47,10 +38,7 @@ void main() {
           path: '/',
           builder:
               (_, _) => const Scaffold(
-                body: ScheduleTripActions(
-                  tripId: 'trip-1',
-                  endDate: '2026-09-11',
-                ),
+                body: ScheduleTripActions(tripId: 'trip-1', hasEnded: true),
               ),
         ),
         GoRoute(
@@ -64,7 +52,6 @@ void main() {
       ProviderScope(
         overrides: [
           scheduleSetupControllerProvider.overrideWith(_IncompleteSetup.new),
-          scheduleClockProvider.overrideWithValue(() => DateTime(2026, 9, 12)),
         ],
         child: MaterialApp.router(theme: lightTheme, routerConfig: router),
       ),
@@ -84,14 +71,13 @@ void main() {
       ProviderScope(
         overrides: [
           scheduleSetupControllerProvider.overrideWith(_IncompleteSetup.new),
-          scheduleClockProvider.overrideWithValue(() => DateTime(2026, 9, 12)),
         ],
         child: MaterialApp(
           theme: lightTheme,
           home: Scaffold(
             body: ScheduleTripActions(
               tripId: 'trip-1',
-              endDate: '2026-09-12',
+              hasEnded: false,
               onManageTrip: () => managementOpenCount += 1,
             ),
           ),

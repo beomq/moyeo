@@ -1,0 +1,67 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/util/trip_timing.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
+    show scheduleClockProvider;
+
+/// 여행 화면 전체에 같은 지금을 건넨다. 일정이 시작하거나 날짜가 바뀌는 다음
+/// 순간에 한 번, 그리고 앱으로 돌아왔을 때 다시 그린다.
+class TripClock extends ConsumerStatefulWidget {
+  const TripClock({super.key, required this.workspace, required this.builder});
+
+  final TripWorkspace workspace;
+  final Widget Function(BuildContext context, TripTiming timing) builder;
+
+  @override
+  ConsumerState<TripClock> createState() => _TripClockState();
+}
+
+class _TripClockState extends ConsumerState<TripClock> {
+  late final AppLifecycleListener _lifecycle;
+  Timer? _nextChange;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _look);
+  }
+
+  @override
+  void dispose() {
+    _nextChange?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _look() => setState(() {});
+
+  void _waitForNextChange(TripTiming timing) {
+    _nextChange?.cancel();
+    if (timing.phase == TripPhase.after || timing.phase == TripPhase.unknown) {
+      return;
+    }
+    final now = timing.now;
+    var next = DateTime(now.year, now.month, now.day + 1);
+    if (timing.phase == TripPhase.during) {
+      final schedule = nextScheduleChange(widget.workspace, now: now);
+      if (schedule != null && schedule.isBefore(next)) next = schedule;
+    }
+    _nextChange = Timer(next.difference(now), _look);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final trip = widget.workspace.trip;
+    final timing = TripTiming.of(
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      now: ref.watch(scheduleClockProvider)(),
+    );
+    _waitForNextChange(timing);
+    return widget.builder(context, timing);
+  }
+}
