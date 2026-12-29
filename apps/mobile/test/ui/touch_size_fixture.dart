@@ -25,6 +25,9 @@ class TouchServer extends HomeServer {
 
   final picker = TouchPicker();
   final writes = <String>[];
+
+  /// 마지막으로 보낸 내용.
+  Object? lastWrite;
   Completer<void>? holdWrite;
   List<Map<String, Object?>> photos = const [];
   List<Map<String, Object?>> votes = const [];
@@ -87,6 +90,9 @@ class TouchServer extends HomeServer {
             : request.method != 'GET' && request.url.host == 'profile.invalid';
     if (!write) return super.send(request);
     writes.add(name);
+    if (request case http.Request(:final body) when body.isNotEmpty) {
+      lastWrite = jsonDecode(body);
+    }
     await holdWrite?.future;
     return _reply(request, const []);
   }

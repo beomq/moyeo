@@ -621,8 +621,6 @@ void main() {
   touchTest('지출 입력의 멤버 선택', (tester, app) async {
     await app.open(home: const AddExpenseScreen(tripId: profileTrip));
     await members(tester, app);
-    // 폭 320에서 글자를 키우면 맨 위 안내 문장이 전부터 한 줄보다 길다.
-    if (app.size.width == 320) tester.takeException();
   });
 
   touchTest('일정에서 여는 경비 창의 멤버 선택', (tester, app) async {

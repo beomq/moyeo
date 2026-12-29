@@ -203,6 +203,8 @@ void main() {
     for (final vote in [yes, no]) {
       await app.edges(button(vote), (side) {
         expect(writes, hasLength(++votes), reason: side);
+        expect(app.server.lastWrite, containsPair('vote', vote == yes));
+        expect(app.server.lastWrite, containsPair('schedule_id', 'visit-1'));
         expect(app.openedPages, isEmpty, reason: side);
       });
     }

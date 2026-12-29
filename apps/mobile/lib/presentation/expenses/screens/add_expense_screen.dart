@@ -405,12 +405,14 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                   color: AppColors.of(context).primary,
                                 ),
                                 Gaps.w8,
-                                Text(
-                                  '정산 용도와 공개 범위를 따로 선택하세요',
-                                  style: AppTextStyles.caption.copyWith(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.of(context).primary,
+                                Expanded(
+                                  child: Text(
+                                    '정산 용도와 공개 범위를 따로 선택하세요',
+                                    style: AppTextStyles.caption.copyWith(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.of(context).primary,
+                                    ),
                                   ),
                                 ),
                               ],
