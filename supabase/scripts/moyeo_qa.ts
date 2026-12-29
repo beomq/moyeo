@@ -17,6 +17,7 @@ import {
 import { parseCuratedCountries } from "./import_curated_destination_catalog";
 import { itineraryCatalogIntact, seedItineraryCatalog } from "./moyeo_qa_catalog";
 import { nativeActor, nativeDefines } from "../tests/integration/moyeo_native_config";
+import { runDatabaseTests } from "./database_runner";
 
 const repo = realpathSync(resolve(import.meta.dir, "../.."));
 const lanePattern = /^(?:\d{2}|native)$/;
@@ -183,6 +184,10 @@ function command(code: string, argv: string[], input: {
 			DO_NOT_TRACK: "1", ...input.env },
 		stdin: input.sql === undefined ? "ignore" : Buffer.from(input.sql),
 	});
+	if (code === "database_test" && result.exitCode !== 0) {
+		const reason = result.stderr.toString().match(/^ERROR:.*$/m)?.[0] ?? "psql failed";
+		return `Bail out! ${reason}`;
+	}
 	requireQa(result.exitCode === 0, code);
 	return result.stdout.toString().trim();
 }
@@ -544,16 +549,21 @@ function safeError(error: unknown): string {
 	return "local_operation_failed";
 }
 
-async function prepare(lane: string, mode: "current" | "before") {
+async function prepare(lane: string, mode: "current" | "before" | "ci") {
 	requireQa(lanePattern.test(lane), "invalid_lane");
 	requireQa(mode === "current" || Bun.env.SUPABASE_EXPERIMENTAL_STACK_ENABLED === "1", "native_runtime_required");
 	preflight(Bun.env.SUPABASE_EXPERIMENTAL_STACK_ENABLED === "1");
-	const owner = await stageQaWorkspace(lane, mode);
+	const owner = await stageQaWorkspace(lane, mode === "ci" ? "current" : mode);
 	Bun.env[LOCAL_SUPABASE_WORKDIR_ENV] = owner.workdir;
 	try {
 		start(readOwner(owner.workdir));
 		await withOwnedStack(owner.workdir, localStatus, async (stack) => {
 			migrateEmptyStack(stack);
+			if (mode === "ci") {
+				const failures = runDatabaseTests(repo, (sql) => psql(stack, "database_test", sql));
+				for (const failure of failures) console.error(`pgTAP failure: ${failure}`);
+				requireQa(failures.length === 0, "database_tests_failed");
+			}
 			if (stack.upgrade === "before") {
 				writeFileSync(join(stack.workdir, ".upgrade-ready"), checkUpgrade(stack, baselineFiles()), privateFile);
 			} else {
@@ -579,6 +589,10 @@ async function prepare(lane: string, mode: "current" | "before") {
 
 async function main(args: readonly string[]) {
 	const [action, option, lane] = args;
+	if (action === "prepare-ci" && args.length === 3 && option === "--lane" && lane) {
+		console.log(await prepare(lane, "ci"));
+		return;
+	}
 	if ((action === "prepare" || action === "prepare-before") && args.length === 3 && option === "--lane" && lane) {
 		console.log(await prepare(lane, action === "prepare-before" ? "before" : "current"));
 		return;
@@ -589,7 +603,7 @@ async function main(args: readonly string[]) {
 		return;
 	}
 	requireQa(args.length === 1 && (action === "verify-owner" || action === "dispose"),
-		"usage: prepare --lane NN|native, prepare-before --lane NN, apply-pending, verify-owner, native-config [--actor owner|editor|viewer], dispose");
+		"usage: prepare --lane NN|native, prepare-ci --lane NN, prepare-before --lane NN, apply-pending, verify-owner, native-config [--actor owner|editor|viewer], dispose");
 	withOwnedStack(Bun.env[LOCAL_SUPABASE_WORKDIR_ENV], localStatus, (stack) => {
 		if (action === "dispose") dispose(stack);
 	});
