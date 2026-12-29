@@ -16,6 +16,7 @@ class _Members extends Fake implements TripRepository {
   final List<TripMember> members;
   final calls = <String>[];
   Completer<void>? pending;
+  bool rejected = false;
   Result<TripWorkspace, Exception> get _all => Result.success(
     TripWorkspace(
       trip: const Trip(
@@ -63,6 +64,7 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('transfer $newOwnerId');
     await pending?.future;
+    if (rejected) return Result.failure(Exception('권한 없음'));
     return const Result.success(null);
   }
 
@@ -73,6 +75,7 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('remove $userId');
     await pending?.future;
+    if (rejected) return Result.failure(Exception('권한 없음'));
     return const Result.success(null);
   }
 
@@ -190,6 +193,32 @@ void main() {
       });
     }
   }
+  for (final action in ['여행장 넘기기', '내보내기']) {
+    testWidgets('$action 실패하면 까닭을 알려 준다', (t) async {
+      final repo = await open(t, cases['several']!);
+      repo.rejected = true;
+      await t.tap(find.text('바다'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(action));
+      await t.pumpAndSettle();
+      await t.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextButton),
+            )
+            .last,
+      );
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          action == '내보내기' ? '내보내지 못했어요. 권한 없음' : '여행장을 넘기지 못했어요. 권한 없음',
+        ),
+        findsOneWidget,
+      );
+      expect(repo.calls, hasLength(2));
+    });
+  }
   for (final (action, request) in [
     ('메이트', ''),
     ('게스트', 'role m1 viewer'),
@@ -234,6 +263,7 @@ void main() {
         repo.pending!.complete();
         await t.pumpAndSettle();
         expect(repo.calls, ['read', request, 'read']);
+        if (action == '내보내기') expect(find.text('바다 님을 내보냈어요.'), findsOneWidget);
       });
     }
   }

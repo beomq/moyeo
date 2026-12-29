@@ -101,14 +101,6 @@ class _ProfilePersonalCostSurface extends StatelessWidget {
             ),
             children: [
               Text(
-                'GLOBAL PROFILES',
-                style: AppTextStyles.caption.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              Gaps.h4,
-              Text(
                 '마이페이지',
                 style: AppTextStyles.titleLarge.copyWith(fontSize: 28),
               ),

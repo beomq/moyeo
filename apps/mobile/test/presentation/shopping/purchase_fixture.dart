@@ -177,7 +177,7 @@ class Surface {
     await tester.pumpAndSettle();
     expect(boundary.writes, isEmpty);
     expect(stats.reads, 1);
-    await tester.tap(find.text(item.isPurchased ? '구매취소' : '구매하기').first);
+    await tester.tap(find.text(item.isPurchased ? '구매 표시 해제' : '구매하기').first);
     await tester.pumpAndSettle();
   }
 

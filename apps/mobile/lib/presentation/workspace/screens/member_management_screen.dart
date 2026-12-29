@@ -105,7 +105,13 @@ class _MemberManagementScreenState
               );
             },
           );
-          if (confirmed != true || !_canManage(member, viewer)) return;
+          if (confirmed != true || !mounted) return;
+          if (!_canManage(member, viewer)) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('멤버 정보가 바뀌었어요. 다시 확인해 주세요.')),
+            );
+            return;
+          }
           final repo = ref.read(tripRepositoryProvider);
           final tripId = widget.tripId;
           final result =
@@ -123,11 +129,11 @@ class _MemberManagementScreenState
               ref
                   .read(currentUserTripWorkspaceProvider(tripId).notifier)
                   .loadWorkspace(tripId);
-              return transfer ? '$name님에게 여행장 권한을 넘겼습니다.' : '$name님을 내보냈습니다.';
+              return transfer ? '$name 님에게 여행장을 넘겼어요.' : '$name 님을 내보냈어요.';
             },
             failure:
                 (error) =>
-                    '${transfer ? '여행장 변경' : '내보내기'} 실패: ${error.toString().replaceAll('Exception: ', '')}',
+                    '${transfer ? '여행장을 넘기지 못했어요.' : '내보내지 못했어요.'} ${error.toString().replaceAll('Exception: ', '')}',
           );
           ScaffoldMessenger.of(
             context,

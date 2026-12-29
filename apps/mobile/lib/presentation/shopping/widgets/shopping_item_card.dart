@@ -71,7 +71,7 @@ class ShoppingItemCard extends StatelessWidget {
           vertical: AppSpacing.s6,
         ),
         child: Text(
-          isPurchased ? '구매취소' : '구매하기',
+          isPurchased ? '구매 표시 해제' : '구매하기',
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,

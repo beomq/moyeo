@@ -30,14 +30,6 @@ class ProfileBudgetCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'ACCUMULATED BUDGET',
-            style: AppTextStyles.caption.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
-            ),
-          ),
-          Gaps.h12,
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

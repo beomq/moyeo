@@ -332,7 +332,7 @@ void main() {
         child: MaterialApp(theme: lightTheme, home: const NotificationScreen()),
       ));
       await tester.pumpAndSettle();
-      expect(find.textContaining('기기 알림을 사용할 수'), findsOneWidget);
+      expect(find.textContaining('이 휴대폰으로 알림을 받을 수'), findsOneWidget);
       store.fail = false;
       await tester.tap(find.textContaining('다시 시도'));
       await tester.pumpAndSettle();

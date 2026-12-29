@@ -300,13 +300,29 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     }
     if (purchasedItems.isNotEmpty) {
       if (index == offset) {
-        return AppSectionHeader(
-          title: '구매 완료 (${purchasedItems.length})',
-          style: AppSectionHeaderStyle.caption,
-          padding: const EdgeInsets.only(
-            left: AppSpacing.s4,
-            bottom: AppSpacing.s8,
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppSectionHeader(
+              title: '구매 완료 (${purchasedItems.length})',
+              style: AppSectionHeaderStyle.caption,
+              padding: const EdgeInsets.only(left: AppSpacing.s4),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s4,
+                AppSpacing.s2,
+                0,
+                AppSpacing.s8,
+              ),
+              child: Text(
+                '구매 표시를 해제해도 등록한 지출은 남아요.',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.of(context).textSecondary,
+                ),
+              ),
+            ),
+          ],
         );
       }
       offset++;

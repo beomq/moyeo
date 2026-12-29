@@ -91,6 +91,45 @@ void main() {
     },
   );
 
+  for (final action in ['여행장 넘기기', '내보내기']) {
+    testWidgets('$action 확인 중 계정이 바뀌면 요청하지 않고 알려 준다', (tester) async {
+      final user = StateProvider<User?>((ref) => _owner);
+      final repository = _SuccessTripRepository();
+      final container = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => ref.watch(user)),
+          currentWorkspaceViewerProvider.overrideWithValue(_ownerViewer),
+          tripRepositoryProvider.overrideWithValue(repository),
+          workspaceCacheStoreProvider.overrideWithValue(
+            _EmptyWorkspaceCacheStore(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        _DynamicMemberScreenHarness(container: container),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('manage-mate-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      container.read(user.notifier).state = _mate;
+      await tester.pump();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextButton),
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+      expect(repository.transferCalls, isEmpty);
+      expect(find.text('멤버 정보가 바뀌었어요. 다시 확인해 주세요.'), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'owner confirms an atomic ownership handover for an accepted member',
     (tester) async {
@@ -124,7 +163,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repository.transferCalls, ['trip-1:mate-1']);
-      expect(find.text('메이트님에게 여행장 권한을 넘겼습니다.'), findsOneWidget);
+      expect(find.text('메이트 님에게 여행장을 넘겼어요.'), findsOneWidget);
     },
   );
 

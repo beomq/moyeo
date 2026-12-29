@@ -125,7 +125,7 @@ void main() {
       window: ShoppingFormDialog,
     );
     var undone = 0;
-    await app.edges(button(find.text('구매취소')), (side) {
+    await app.edges(button(find.text('구매 표시 해제')), (side) {
       expect(app.server.writes, hasLength(++undone), reason: side);
       expect(find.byType(Dialog), findsNothing, reason: side);
     });

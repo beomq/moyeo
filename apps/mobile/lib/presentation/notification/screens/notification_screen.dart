@@ -40,7 +40,7 @@ class NotificationScreen extends ConsumerWidget {
                 preferredSize: const Size.fromHeight(48),
                 child: TextButton(
                   onPressed: viewModel.loadNotifications,
-                  child: const Text('알림을 동기화하지 못했어요. 다시 시도'),
+                  child: const Text('새 알림을 불러오지 못했어요. 다시 시도'),
                 ),
               )
             : null,
@@ -54,8 +54,8 @@ class NotificationScreen extends ConsumerWidget {
             child: TextButton(
               onPressed: sl<PushNotificationHelper>().registerOnLogin,
               child: Text(status == PushStatus.releaseUnconfirmed
-                  ? '이 기기의 이전 푸시 해제를 확인할 수 없어요. 다시 확인'
-                  : '기기 알림을 사용할 수 없어요. 다시 확인'),
+                  ? '이전 알림이 꺼졌는지 확인하지 못했어요. 다시 확인'
+                  : '이 휴대폰으로 알림을 받을 수 없어요. 다시 확인'),
             ),
           ),
         },
