@@ -415,6 +415,7 @@ select is(
   array[
     'accept_trip_invite(text)',
     'create_trip_invite(uuid,trip_role,text,timestamp with time zone,integer)',
+    'preview_trip_invite(text)',
     'revoke_trip_invite(uuid,text)'
   ]::text[],
   'only token-scoped invite capability RPCs are client-executable'
