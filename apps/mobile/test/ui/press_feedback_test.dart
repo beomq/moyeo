@@ -396,7 +396,7 @@ void main() {
       await app.tab('사진');
       await showPictures(tester);
       await app.everyPlaceReacts('사진');
-      await app.press(tester.getCenter(find.byIcon(Icons.add_a_photo)));
+      await app.press(tester.getCenter(find.byTooltip('사진 추가')));
       await app.everyPlaceReacts('사진 추가');
       await app.back();
       await app.tab('위시리스트');
@@ -404,7 +404,7 @@ void main() {
       await app.tap(find.text('녹차 과자'));
       await app.everyPlaceReacts('물건 상세');
       await app.back();
-      await app.press(tester.getCenter(find.byIcon(Icons.add)));
+      await app.press(tester.getCenter(find.byTooltip('물건 추가')));
       await app.everyPlaceReacts('물건 추가');
     },
     sizes: _sizes,

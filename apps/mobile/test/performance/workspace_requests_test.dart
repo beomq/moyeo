@@ -778,7 +778,9 @@ void main() {
           for (final element in [
             find.text('여행 관리').first,
             tabs,
-            find.byType(FloatingActionButton),
+            find.byTooltip('사진 추가'),
+            find.byTooltip('물건 추가'),
+            find.byTooltip('경비 추가'),
             find.byTooltip('일정 추가'),
           ]) {
             for (final hit in element.evaluate()) {
@@ -1206,7 +1208,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('공유된 사진 (0장)'), findsOneWidget);
-      expect(find.byIcon(Icons.add_a_photo), findsNothing);
+      expect(find.byTooltip('사진 추가'), findsNothing);
       expect(server.count('photos'), 2);
       expect(server.count('profiles'), 2);
       expect(server.count('trip_stops'), 2);
@@ -1214,6 +1216,28 @@ void main() {
       expect(server.count('forecast'), 2);
     }, () => server.transport);
   });
+
+  for (final (tab, label) in [
+    ('사진', '사진 추가'),
+    ('위시리스트', '물건 추가'),
+    ('경비', '경비 추가'),
+  ]) {
+    testWidgets('$tab 계정을 바꾼 첫 화면에 이전 추가 버튼이 남지 않는다', (tester) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        final c = await server.mount(tester);
+        await _tab(tester, tab);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip(label).hitTestable(), findsOneWidget);
+        server.user = 2;
+        c.read(_viewer.notifier).state = 2;
+        await tester.pump();
+        expect(find.byTooltip(label), findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip(label), findsNothing);
+      }, () => server.transport);
+    });
+  }
 
   testWidgets(
     'switch after visits never opens hidden sections for next viewer',

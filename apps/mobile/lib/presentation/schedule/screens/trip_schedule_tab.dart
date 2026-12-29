@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
 import '../../../../core/util/result.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -35,69 +34,18 @@ TripMember? scheduleMember(TripWorkspace workspace, String? userId) {
 bool canManageSchedule(TripMember? member) =>
     member?.role == 'owner' || member?.role == 'editor';
 
-class ScheduleAddRow extends StatelessWidget {
-  const ScheduleAddRow({super.key, required this.onAdd});
-
+abstract final class ScheduleAddRow {
   static Widget? forWorkspace(
     TripWorkspace workspace,
     String? userId,
     GlobalKey<TripScheduleTabState> tab,
   ) {
     if (!canManageSchedule(scheduleMember(workspace, userId))) return null;
-    return WorkspaceContent(
-      child: ScheduleAddRow(onAdd: () => tab.currentState?.openAddSchedule()),
+    return WorkspaceAddRow(
+      label: '일정 추가',
+      onAdd: () => tab.currentState?.openAddSchedule(),
     );
   }
-
-  static const height = 44.0;
-  static const verticalPadding = AppSpacing.s4;
-  static const extent = height + 2 * verticalPadding;
-
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s16,
-        vertical: verticalPadding,
-      ),
-      child: Tooltip(
-        message: '일정 추가',
-        excludeFromSemantics: true,
-        child: Semantics(
-          button: true,
-          child: PressInk(
-            onTap: onAdd,
-            canRequestFocus: true,
-            enableFeedback: true,
-            decoration: BoxDecoration(
-              color: context.colors.buttonBackground,
-              borderRadius: AppDecorations.borderMedium,
-            ),
-            child: SizedBox(
-              height: height,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.add, color: Colors.white, size: 20),
-                  Gaps.w8,
-                  Text(
-                    '일정 추가',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class TripScheduleTab extends ConsumerStatefulWidget {

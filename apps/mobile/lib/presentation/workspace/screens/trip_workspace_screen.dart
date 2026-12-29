@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -50,6 +51,8 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
   int _selectedIndex = 0;
   final _visited = {0};
   final _schedule = GlobalKey<TripScheduleTabState>();
+  final _photos = GlobalKey<TripPhotosTabState>();
+  final _shopping = GlobalKey<TripShoppingTabState>();
   late ScrollController _scrollController;
 
   @override
@@ -84,7 +87,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
     TripWorkspace workspace,
     WorkspaceReadStatus status,
     TripTiming timing,
-    bool canAdd,
+    Map<int, Widget?> rows,
   ) {
     return WorkspaceTabStack(
       index: _selectedIndex,
@@ -108,7 +111,11 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
             else
               const SizedBox.shrink(),
             if (_visited.contains(3))
-              TripPhotosTab(workspace: workspace)
+              TripPhotosTab(
+                key: _photos,
+                workspace: workspace,
+                onUploadChanged: () => setState(() {}),
+              )
             else
               const SizedBox.shrink(),
             if (!_visited.contains(4))
@@ -131,24 +138,33 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
             else if (!status.loaded.contains(WorkspaceSection.shopping))
               const Center(child: LoadingIndicator(message: '위시리스트를 불러오는 중...'))
             else
-              TripShoppingTab(workspace: workspace),
-          ].map<Widget>((tab) {
-            // 일정은 배경이 다른 헤더와 목록에 따로 여백을 둔다.
-            if (tab is TripScheduleTab) {
-              // 다른 탭에서는 하단 행이 빠져도 일정 목록의 끝 위치가 바뀌지 않아야 한다.
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom:
-                      _selectedIndex != 1 && canAdd
-                          ? ScheduleAddRow.extent +
-                              MediaQuery.viewPaddingOf(context).bottom
-                          : 0,
-                ),
-                child: tab,
-              );
-            }
+              TripShoppingTab(key: _shopping, workspace: workspace),
+          ].indexed.map<Widget>((entry) {
+            final (index, tab) = entry;
             if (tab is SizedBox) return tab;
-            return WorkspaceContent(child: tab);
+            // 일정은 배경이 다른 헤더와 목록에 따로 여백을 둔다.
+            final body =
+                tab is TripScheduleTab ? tab : WorkspaceContent(child: tab);
+            if (index == 0) return body;
+            // 하단 행이 없는 탭으로 가도 숨은 목록의 끝 위치가 바뀌지 않게 한다.
+            final reserve = rows[index] != null && rows[_selectedIndex] == null;
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom:
+                    reserve
+                        ? WorkspaceAddRow.extent +
+                            MediaQuery.viewPaddingOf(context).bottom
+                        : 0,
+              ),
+              child: Builder(
+                builder:
+                    (context) => MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: rows[index] != null && index != 1,
+                      child: body,
+                    ),
+              ),
+            );
           }).toList(),
     );
   }
@@ -184,19 +200,42 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
             body: Center(child: LoadingIndicator(message: '여행 정보를 불러오는 중...')),
           ),
       success: (workspace) {
-        final addRow =
-            _visited.contains(1)
-                ? ScheduleAddRow.forWorkspace(workspace, userId, _schedule)
-                : null;
+        final rows = <int, Widget?>{
+          if (_visited.contains(1))
+            1: ScheduleAddRow.forWorkspace(workspace, userId, _schedule),
+          if (_visited.contains(2)) 2: WorkspaceExpenses.addRow(ref, workspace),
+          if (_visited.contains(3) &&
+              TripPhotosTab.canAdd(workspace, userId, status))
+            3:
+                _photos.currentState?.isUploading == true
+                    ? const SafeArea(
+                      top: false,
+                      child: SizedBox(height: WorkspaceAddRow.extent),
+                    )
+                    : WorkspaceAddRow(
+                      label: '사진 추가',
+                      onAdd: () => _photos.currentState?.openPicker(),
+                    ),
+          if (_visited.contains(4) &&
+              status.loaded.contains(WorkspaceSection.shopping) &&
+              !status.failed.contains(WorkspaceSection.shopping) &&
+              workspace.members.any(
+                (m) => m.id == userId && m.status == 'accepted',
+              ))
+            4: WorkspaceAddRow(
+              label: '물건 추가',
+              onAdd: () => _shopping.currentState?.openAddItem(),
+            ),
+        };
         return TripClock(
           workspace: workspace,
           builder:
               (context, timing) => Scaffold(
                 backgroundColor: AppColors.of(context).background,
-                // 등록 창은 자체적으로 키보드를 피한다. 뒤의 일정 목록은 줄이지 않는다.
-                resizeToAvoidBottomInset: _selectedIndex != 1,
+                // 등록 창은 자체적으로 키보드를 피한다. 뒤의 목록은 줄이지 않는다.
+                resizeToAvoidBottomInset: _selectedIndex == 0,
                 // 여행 전체의 알림도 추가 행 위에 뜨도록 Scaffold가 자리를 맡는다.
-                bottomNavigationBar: _selectedIndex == 1 ? addRow : null,
+                bottomNavigationBar: rows[_selectedIndex],
                 body: NestedScrollView(
                   key: PageStorageKey(widget.key),
                   controller: _scrollController,
@@ -216,12 +255,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
                   body: MediaQuery.removePadding(
                     context: context,
                     removeTop: true,
-                    child: _buildTabContent(
-                      workspace,
-                      status,
-                      timing,
-                      addRow != null,
-                    ),
+                    child: _buildTabContent(workspace, status, timing, rows),
                   ),
                 ),
               ),
