@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar_stack.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
@@ -28,8 +29,8 @@ class MainTripCard extends ConsumerStatefulWidget {
 }
 
 class _MainTripCardState extends ConsumerState<MainTripCard> {
-  List<TripMember>? _mainTripMembers;
-  String? _loadedTripId;
+  Result<List<TripMember>, Exception>? _people;
+  int _request = 0;
 
   @override
   void initState() {
@@ -46,46 +47,19 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
   }
 
   void _loadMainTripMembers() async {
-    final tripId = widget.trip.id;
-    if (_loadedTripId == tripId) return;
-    _loadedTripId = tripId;
-
+    final request = ++_request;
+    _people = null;
     final result = await ref
         .read(tripListViewModelProvider.notifier)
-        .loadTripMembers(tripId);
-
-    result.when(
-      success: (members) {
-        if (mounted) {
-          setState(() {
-            _mainTripMembers = members;
-          });
-        }
-      },
-      failure: (_) {
-        if (mounted) {
-          setState(() {
-            _loadedTripId = null;
-          });
-        }
-      },
-    );
-  }
-
-  String _getEnglishTitle(String title) {
-    if (title.contains('가고시마')) return 'Kagoshima';
-    if (title.contains('도쿄')) return 'Tokyo';
-    if (title.contains('제주')) return 'Jeju';
-    if (title.contains('서울')) return 'Seoul';
-    if (title.contains('오사카')) return 'Osaka';
-    if (title.contains('후쿠오카')) return 'Fukuoka';
-    return '';
+        .loadTripMembers(widget.trip.id);
+    if (!mounted || request != _request) return;
+    setState(() => _people = result);
   }
 
   String _getMemberLabel(List<TripMember> members) {
-    if (members.isEmpty) return '동행자 없음';
-    if (members.length == 1) return '${members.first.name} 님 동행 중';
-    return '${members.first.name} 님 외 ${members.length - 1}명 동행 중';
+    if (members.isEmpty) return '함께 가는 사람 없음';
+    if (members.length == 1) return '${members.first.name} 님';
+    return '${members.first.name} 님 외 ${members.length - 1}명';
   }
 
   Widget _buildAvatarStack(List<TripMember> members) {
@@ -114,6 +88,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
 
   @override
   Widget build(BuildContext context) {
+    final members = _people?.whenOrNull(success: (value) => value);
     String? imageUrl;
     try {
       if (widget.trip.description.startsWith('{')) {
@@ -135,7 +110,7 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
         (widget.todayMidnight.isBefore(end) ||
             widget.todayMidnight.isAtSameMomentAs(end))) {
       isLive = true;
-      dDayText = 'LIVE NOW';
+      dDayText = '여행 중';
     } else {
       final diff = start.difference(widget.todayMidnight).inDays;
       dDayText = 'D-$diff';
@@ -143,7 +118,6 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
 
     final formattedStart = widget.trip.startDate.replaceAll('-', '.');
     final formattedEnd = widget.trip.endDate.replaceAll('-', '.');
-    final engTitle = _getEnglishTitle(widget.trip.title);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
 
@@ -257,40 +231,16 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                         ),
                       ),
                       Gaps.h4,
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              widget.trip.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                          ),
-                          if (engTitle.isNotEmpty) ...[
-                            Gaps.w8,
-                            Flexible(
-                              child: Text(
-                                engTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 14,
-                                  fontStyle: FontStyle.italic,
-                                  fontFamily: 'serif',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                      Text(
+                        widget.trip.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.5,
+                        ),
                       ),
                     ],
                   ),
@@ -304,8 +254,8 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
               ),
               child: Row(
                 children: [
-                  if (_mainTripMembers != null && _mainTripMembers!.isNotEmpty)
-                    _buildAvatarStack(_mainTripMembers!)
+                  if (members != null && members.isNotEmpty)
+                    _buildAvatarStack(members)
                   else
                     Container(
                       width: 26,
@@ -324,11 +274,12 @@ class _MainTripCardState extends ConsumerState<MainTripCard> {
                   Gaps.w10,
                   Expanded(
                     child: Text(
-                      _mainTripMembers != null
-                          ? _getMemberLabel(_mainTripMembers!)
-                          : '동행자 정보를 불러오는 중...',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      _people?.when(
+                        success: _getMemberLabel,
+                        failure: (_) => '함께 가는 사람을 불러오지 못했어요.',
+                      ) ?? '함께 가는 사람을 불러오는 중이에요',
+                      maxLines: members == null ? null : 1,
+                      overflow: members == null ? TextOverflow.clip : TextOverflow.ellipsis,
                       style: TextStyle(
                         color: colors.textSecondary,
                         fontSize: 13,

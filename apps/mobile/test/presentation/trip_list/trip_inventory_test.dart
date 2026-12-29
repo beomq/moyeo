@@ -393,7 +393,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('진행 중 / 가장 가까운 여행'), findsOneWidget);
+    expect(find.text('진행 중인 여행'), findsOneWidget);
     expect(find.text('진행 중 (1)'), findsOneWidget);
     expect(find.text('도쿄 여행'), findsNWidgets(2));
     expect(find.text('2026.12.19 — 2026.12.24'), findsOneWidget);

@@ -31,6 +31,9 @@ void main() {
             notificationUnreadCountProvider.overrideWithValue(0),
             profileViewModelProvider.overrideWith(_FixedProfileViewModel.new),
             myPageStatsProvider.overrideWith(_FixedStatsNotifier.new),
+            tripListClockProvider.overrideWithValue(
+              () => DateTime(2026, 7, 19),
+            ),
             tripListViewModelProvider.overrideWith(_FixedTripListViewModel.new),
           ],
           child: MaterialApp(theme: lightTheme, home: const TripListScreen()),
@@ -41,7 +44,7 @@ void main() {
       expect(find.text('여행'), findsOneWidget);
       expect(find.text('마이페이지'), findsOneWidget);
       expect(find.text('나의 여행'), findsOneWidget);
-      expect(find.text('진행 중 / 가장 가까운 여행'), findsOneWidget);
+      expect(find.text('가장 가까운 여행'), findsOneWidget);
       expect(find.text('다가오는 여행 (1)'), findsOneWidget);
       expect(find.text('지난 여행 (1)'), findsOneWidget);
     },

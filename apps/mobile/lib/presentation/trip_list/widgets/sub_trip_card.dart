@@ -76,7 +76,7 @@ class SubTripCard extends StatelessWidget {
             ? 'D-$diff'
             : diff == 0
             ? 'D-Day'
-            : '진행 중';
+            : '여행 중';
 
     final formattedStart = trip.startDate.replaceAll('-', '.');
     final formattedEnd = trip.endDate.replaceAll('-', '.');
@@ -138,7 +138,7 @@ class SubTripCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '완료됨',
+                  '여행 종료',
                   style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.textLight,

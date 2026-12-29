@@ -21,7 +21,7 @@ import '../widgets/trip_invite_dialog.dart';
 import '../widgets/add_trip_dialog.dart';
 import '../widgets/main_trip_card.dart';
 import '../widgets/sub_trip_card.dart';
-import '../widgets/new_journal_card.dart';
+import '../widgets/trip_list_actions.dart';
 
 class TripListScreen extends ConsumerStatefulWidget {
   const TripListScreen({super.key});
@@ -35,20 +35,21 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
   bool _visitedProfile = false;
   Set<String> _lastPrecachedUrls = const {};
 
-  void _showInviteJoinDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => const TripInviteDialog(),
-    );
+  void _openDialog(Widget dialog) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    showDialog<void>(context: context, builder: (_) => dialog);
   }
 
-  void _showAddTripDialog() {
-    showDialog(
-      context: context,
-      useRootNavigator: true,
-      builder: (context) => const AddTripDialog(),
-    );
-  }
+  Widget _actions(AdaptiveLayoutMetrics metrics) => _constrainListItem(
+    metrics,
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
+      child: TripListActions(
+        onCreate: () => _openDialog(const AddTripDialog()),
+        onJoin: () => _openDialog(const TripInviteDialog()),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -174,13 +175,15 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                   initial: () => _buildSkeletonBody(metrics),
                   loading: () => _buildSkeletonBody(metrics),
                   error:
-                      (message) => AppErrorState(
-                        message: message,
-                        onRetry:
-                            () =>
-                                ref
-                                    .read(tripListViewModelProvider.notifier)
-                                    .loadTrips(),
+                      (message) => ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          _actions(metrics),
+                          AppErrorState(
+                            message: message,
+                            onRetry: () => ref.read(tripListViewModelProvider.notifier).loadTrips(),
+                          ),
+                        ],
                       ),
                   success: (
                     trips,
@@ -194,27 +197,24 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                     if (trips.isEmpty) {
                       return SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        child: SizedBox(
-                          height: MediaQuery.of(context).size.height * 0.7,
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: metrics.contentMaxWidth,
-                              ),
-                              child: AppEmptyState(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height * 0.7),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _constrainListItem(metrics, AppEmptyState(
                                 icon: Icons.flight_takeoff,
-                                title: '등록된 여행이 없습니다.',
-                                subtitle: '첫 여행을 만들거나 초대 링크로 참여해 보세요!',
-                                actionLabel: '여행 만들기',
-                                onAction: _showAddTripDialog,
-                              ),
-                            ),
+                                title: '아직 여행이 없어요',
+                                subtitle: '새 여행을 만들거나 초대 코드로 참여할 수 있어요',
+                              )),
+                              _actions(metrics),
+                            ],
                           ),
                         ),
                       );
                     }
 
-                    final today = DateTime.now();
+                    final today = ref.read(tripListClockProvider)();
                     final todayMidnight = DateTime(
                       today.year,
                       today.month,
@@ -273,7 +273,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       itemCount:
-          2 +
+          2 + // 만들기·참여와 마지막 여백
           (hasMainTrip ? 2 : 0) +
           (ongoingList.isNotEmpty ? ongoingList.length + 1 : 0) +
           (upcomingList.isNotEmpty ? upcomingList.length + 1 : 0) +
@@ -302,13 +302,18 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     List<Trip> upcomingList,
     List<Trip> pastList,
   ) {
-    var offset = 0;
+    if (index == 0) return _actions(metrics);
+    var offset = 1;
     if (mainTrip.id.isNotEmpty) {
       if (index == offset) {
         return _constrainListItem(
           metrics,
           AppSectionHeader(
-            title: '진행 중 / 가장 가까운 여행',
+            title:
+                DateTime.tryParse(mainTrip.startDate)?.isAfter(todayMidnight) ??
+                        false
+                    ? '가장 가까운 여행'
+                    : '진행 중인 여행',
             style: AppSectionHeaderStyle.tab,
             isActive: true,
             padding: _sectionPadding(metrics),
@@ -346,13 +351,6 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
       }
       offset += ongoingList.length;
     }
-    if (index == offset) {
-      return _constrainListItem(
-        metrics,
-        NewJournalCard(onTap: _showAddTripDialog),
-      );
-    }
-    offset++;
     if (upcomingList.isNotEmpty) {
       if (index == offset) {
         return _constrainListItem(
@@ -404,17 +402,17 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
+        _actions(metrics),
         _constrainListItem(
           metrics,
           AppSectionHeader(
-            title: '진행 중 / 가장 가까운 여행',
+            title: '여행을 불러오는 중',
             style: AppSectionHeaderStyle.tab,
             isActive: true,
             padding: _sectionPadding(metrics),
           ),
         ),
         _constrainListItem(metrics, const MainTripCardSkeleton()),
-        _constrainListItem(metrics, NewJournalCard(onTap: _showAddTripDialog)),
         Gaps.h32,
       ],
     );
@@ -460,23 +458,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'CURATED JOURNEYS',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textLight,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    Gaps.h4,
-                    Text(
+                child: Text(
                       '나의 여행',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -487,19 +469,8 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                         letterSpacing: -0.5,
                       ),
                     ),
-                  ],
-                ),
               ),
               Gaps.w12,
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIconButton(
-                    icon: Icons.add_link,
-                    tooltip: '초대 코드로 참여',
-                    onPressed: _showInviteJoinDialog,
-                  ),
-                  Gaps.w8,
                   Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -537,8 +508,6 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                         ),
                     ],
                   ),
-                ],
-              ),
             ],
           ),
         ),

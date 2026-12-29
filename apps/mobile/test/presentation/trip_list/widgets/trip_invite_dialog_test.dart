@@ -67,7 +67,7 @@ Future<void> _open(WidgetTester tester, _Trips trips) async {
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip('초대 코드로 참여'));
+  await tester.tap(find.text('초대 코드로 참여'));
   await tester.pumpAndSettle();
 }
 
@@ -78,7 +78,7 @@ void main() {
     final trips = _Trips();
     await _open(tester, trips);
     await tester.enterText(find.byType(TextField), _code);
-    final join = tester.getCenter(find.text('참가하기'));
+    final join = tester.getCenter(find.text('참여하기'));
     await tester.tapAt(join);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -100,11 +100,11 @@ void main() {
     await _open(tester, trips);
     const expired = 'abcdefghijklmnopqrstuw';
     await tester.enterText(find.byType(TextField), expired);
-    await tester.tap(find.text('참가하기'));
+    await tester.tap(find.text('참여하기'));
     await tester.pumpAndSettle();
-    expect(find.text('참가 실패: 만료된 초대'), findsOneWidget);
+    expect(find.text('참여하지 못했어요. 만료된 초대'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '  $_code  ');
-    await tester.tap(find.text('참가하기'));
+    await tester.tap(find.text('참여하기'));
     await tester.pumpAndSettle();
     expect(trips.attempts, [expired, _code]);
     expect(find.text('/trips/tokyo'), findsOneWidget);
@@ -114,7 +114,7 @@ void main() {
     final trips = _Trips();
     await _open(tester, trips);
     await tester.enterText(find.byType(TextField), _code);
-    await tester.tap(find.text('참가하기'));
+    await tester.tap(find.text('참여하기'));
     await tester.pump();
     expect(trips.reads, 2);
     await tester.tap(find.byIcon(Icons.close));

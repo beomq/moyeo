@@ -20,9 +20,7 @@ class AddTripDialog extends ConsumerWidget {
           final router = GoRouter.of(context);
           ref.read(tripListViewModelProvider.notifier).loadTrips();
           Navigator.of(context).pop();
-          messenger.showSnackBar(
-            const SnackBar(content: Text('새 여행이 성공적으로 생성되었습니다!')),
-          );
+          messenger.showSnackBar(const SnackBar(content: Text('새 여행을 만들었어요.')));
           router.go('/trips/$tripId');
         },
       ),
