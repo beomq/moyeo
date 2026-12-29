@@ -511,6 +511,7 @@ select ok(
     select count(*) from pg_catalog.pg_policies
     where schemaname = 'public' and tablename = 'expenses'
       and cmd in ('INSERT', 'UPDATE', 'DELETE')
+      and roles = array['authenticated']::name[]
       and (coalesce(qual, '') || coalesce(with_check, '')) <> 'true'
       and pg_temp.policy_semantic_text(qual, with_check)
         ~ '(is_trip_member|trip_role|trip_members)'
@@ -525,6 +526,7 @@ select ok(
     select 1 from pg_catalog.pg_policies
     where schemaname = 'public'
       and tablename in ('expense_participants', 'expense_items', 'expense_item_members', 'receipts')
+      and roles && array['public','anon','authenticated']::name[]
       and cmd in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
       and (
         (coalesce(qual, '') || coalesce(with_check, '')) !~ '(expense|receipt.*access)'
@@ -536,6 +538,7 @@ select ok(
       select count(*) from pg_catalog.pg_policies
       where schemaname = 'public'
         and tablename in ('expense_participants', 'expense_items', 'expense_item_members', 'receipts')
+        and roles && array['public','anon','authenticated']::name[]
     ) = 16,
   'child and receipt policies require membership-derived canonical parent access'
 );

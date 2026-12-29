@@ -217,6 +217,7 @@ select is(
     )
     from pg_catalog.pg_policies
     where schemaname = 'public' and tablename = 'profiles'
+      and roles && array['public','anon','authenticated']::name[]
   ),
   array[
     'profiles_insert_self:INSERT:public::(id = auth.uid())',
@@ -243,10 +244,10 @@ select is(
     )
     from pg_catalog.pg_policies
     where schemaname = 'public' and tablename = 'trips'
+      and roles && array['public','anon','authenticated']::name[]
   ),
   array[
     'trips_delete_owner:DELETE:public:(trip_role(id) = ''owner''::text):',
-    'trips_insert_owner:INSERT:public::(created_by = auth.uid())',
     'trips_read_members:SELECT:authenticated:is_trip_member(id):',
     'trips_update_owner:UPDATE:public:(trip_role(id) = ''owner''::text):'
   ]::text[],
@@ -415,6 +416,7 @@ select is(
   array[
     'accept_trip_invite(text)',
     'create_trip_invite(uuid,trip_role,text,timestamp with time zone,integer)',
+    'preview_trip_invite(text)',
     'revoke_trip_invite(uuid,text)'
   ]::text[],
   'only token-scoped invite capability RPCs are client-executable'

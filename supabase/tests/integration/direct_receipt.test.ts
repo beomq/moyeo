@@ -262,6 +262,13 @@ it("editor split keeps manual provenance, rejects mismatched sums, no-op preserv
 		p_fx_kind: "manual_actual", p_fx_to_base: 2000 });
 	const initial = await detail(id);
 	const split = await command(id, "split", { shares: { [editor.id]: "20000" } });
+	const { outsider } = fixture.ready();
+	expect((await outsider.client.rpc("save_expense_change", split)).error?.message).toBe("trip_not_found");
+	expect((await viewer.client.rpc("save_expense_change", split)).error?.message).toBe("expense_update_denied");
+	const direct = await editor.client.from("expenses").update({ title: "other" }).eq("id", id).select("id");
+	expect(direct.error).toBeNull();
+	expect(direct.data).toEqual([]);
+	expect(await detail(id)).toEqual(initial);
 	expect((await editor.client.rpc("save_expense_change", split)).error).toBeNull();
 	const after = await detail(id);
 	expect(after.ledger).toEqual(initial.ledger);
@@ -317,6 +324,12 @@ it("private rounded money, visibility rollback and delete replay are atomic", as
 		fx_rate: 1300.5, total_amount: 10.25, ledger: null, expense_participants: [] });
 	expect((await editor.client.rpc("trip_expense_detail", args)).error?.message).toBe("expense_not_found");
 	expect((await snapshot()).revision).toEqual(v.revision);
+	const split = await command(privateId, "split", { shares: { [editor.id]: "13330" } });
+	expect((await editor.client.rpc("save_expense_change", split)).error?.message).toBe("expense_update_denied");
+	const direct = await editor.client.from("expenses").update({ title: "other" }).eq("id", privateId).select("id");
+	expect(direct.error).toBeNull();
+	expect(direct.data).toEqual([]);
+	expect((await owner.client.rpc("trip_expense_detail", args)).data).toEqual(read.data);
 	const rawAmount = await owner.client.from("expenses").update({ total_amount: 10.26 }).eq("id", privateId);
 	expect(rawAmount.error).not.toBeNull();
 	const stale = await owner.client.rpc("save_private_expense", { ...input, ...args, p_request_id: crypto.randomUUID() });
