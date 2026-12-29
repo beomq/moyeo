@@ -340,7 +340,8 @@ void main() {
       h.writes.single.$2['p_request_id'],
     );
     await tap(t, '닫기');
-    await t.pump();
+    // 닫힌 창의 상태를 치우는 0초짜리 타이머까지 끝낸다.
+    await t.pump(Duration.zero);
   });
 
   testWidgets('signed-out sheet does not touch a client or show any money', (

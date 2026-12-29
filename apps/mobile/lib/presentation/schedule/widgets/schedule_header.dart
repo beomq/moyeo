@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class ScheduleHeader extends StatelessWidget {
   const ScheduleHeader({
@@ -102,13 +103,15 @@ class ScheduleHeader extends StatelessWidget {
             if (!isViewer && onAdd != null)
               SizedBox.square(
                 dimension: 48,
-                child: FloatingActionButton.small(
-                  heroTag: null,
-                  tooltip: '일정 등록',
-                  backgroundColor: colors.primary,
-                  elevation: 0,
-                  onPressed: onAdd,
-                  child: const Icon(Icons.add, color: Colors.white),
+                child: StrongPressMark(
+                  child: FloatingActionButton.small(
+                    heroTag: null,
+                    tooltip: '일정 등록',
+                    backgroundColor: colors.primary,
+                    elevation: 0,
+                    onPressed: onAdd,
+                    child: const Icon(Icons.add, color: Colors.white),
+                  ),
                 ),
               ),
           ],

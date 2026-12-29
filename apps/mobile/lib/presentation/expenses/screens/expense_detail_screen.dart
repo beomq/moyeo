@@ -28,6 +28,7 @@ import 'package:moyeo/presentation/expenses/viewmodels/expense_memo.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_viewmodel.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class ExpenseDetailScreen extends ConsumerStatefulWidget {
   final String tripId;
@@ -109,7 +110,9 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 child: Text('취소'),
               ),
               TextButton(
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.red,
+                ).withPressMark(context),
                 onPressed: () => Navigator.pop(context, true),
                 child: Text('삭제'),
               ),
@@ -515,7 +518,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                 textStyle: AppTextStyles.caption.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
-                              ),
+                              ).withPressMark(context),
                             ),
                         ],
                       ),
@@ -667,7 +670,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                             shape: RoundedRectangleBorder(
                               borderRadius: AppDecorations.borderLarge,
                             ),
-                          ),
+                          ).withPressMark(context),
                           child: Text(
                             '경비 목록 전체 보기',
                             style: AppTextStyles.bodyMedium.copyWith(

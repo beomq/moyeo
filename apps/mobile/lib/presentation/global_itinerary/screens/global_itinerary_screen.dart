@@ -1,3 +1,4 @@
+import 'package:moyeo/core/theme/press_mark.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -95,6 +96,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
         title: const Text('전체 일정'),
         actions: [
           IconButton(
+            style: const ButtonStyle().withPressMark(context),
             tooltip: '장소 검색',
             onPressed:
                 state.stops.isEmpty
@@ -107,9 +109,11 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
       body: body,
       floatingActionButton:
           _canEdit && widget.onAddRequested != null
-              ? FloatingActionButton(
-                onPressed: widget.onAddRequested,
-                child: const Icon(Icons.add),
+              ? StrongPressMark(
+                child: FloatingActionButton(
+                  onPressed: widget.onAddRequested,
+                  child: const Icon(Icons.add),
+                ),
               )
               : null,
     );

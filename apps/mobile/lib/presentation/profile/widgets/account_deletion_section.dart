@@ -3,6 +3,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/presentation/profile/viewmodels/account_deletion_controller.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class AccountDeletionSection extends StatelessWidget {
   const AccountDeletionSection({
@@ -174,7 +175,7 @@ class AccountDeletionSection extends StatelessWidget {
                 backgroundColor: colors.danger,
                 foregroundColor: colors.surface,
                 elevation: 0,
-              ),
+              ).withPressMark(context),
               child: const Text('계정 삭제'),
             ),
           ],

@@ -7,6 +7,7 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/app_network_image.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 int associatedPhotoGridCrossAxisCountForWidth(double contentWidth) {
   const minTileWidth = 112.0;
@@ -123,6 +124,9 @@ class _PhotoTile extends StatelessWidget {
                       child: CircleAvatar(
                         backgroundColor: Colors.black54,
                         child: IconButton(
+                          style: const ButtonStyle().pressedWith(
+                            PressMark.onStrong,
+                          ),
                           icon: const Icon(Icons.close, color: Colors.white),
                           onPressed: () => Navigator.pop(context),
                         ),

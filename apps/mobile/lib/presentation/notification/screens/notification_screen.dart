@@ -9,6 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_borders.dart';
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class NotificationScreen extends ConsumerWidget {
   const NotificationScreen({super.key});
@@ -28,6 +29,7 @@ class NotificationScreen extends ConsumerWidget {
           if (count > 0) Center(child: Text('미확인 $count')),
           IconButton(
             tooltip: '새로고침',
+            style: const ButtonStyle().withPressMark(context),
             onPressed: viewModel.loadNotifications,
             icon: const Icon(Icons.refresh),
           ),

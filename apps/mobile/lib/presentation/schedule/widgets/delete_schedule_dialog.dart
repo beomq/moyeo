@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 
@@ -45,7 +46,7 @@ class DeleteScheduleDialog extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: AppDecorations.borderMedium,
                       ),
-                    ),
+                    ).withPressMark(context),
                     child: const Text('취소'),
                   ),
                 ),
@@ -60,7 +61,7 @@ class DeleteScheduleDialog extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: AppDecorations.borderMedium,
                       ),
-                    ),
+                    ).withPressMark(context),
                     child: const Text('삭제'),
                   ),
                 ),

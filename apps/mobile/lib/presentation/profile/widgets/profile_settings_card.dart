@@ -7,6 +7,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class ProfileSettingsCard extends ConsumerWidget {
   final UserProfile profile;
@@ -377,7 +378,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                                         borderRadius: AppDecorations.borderLarge,
                                       ),
                                       foregroundColor: dialogColors.textSecondary,
-                                    ),
+                                    ).withPressMark(context),
                                     child: Text(
                                       '취소',
                                       style: AppTextStyles.bodySmall.copyWith(
@@ -399,7 +400,7 @@ class ProfileSettingsCard extends ConsumerWidget {
                                       shape: RoundedRectangleBorder(
                                         borderRadius: AppDecorations.borderLarge,
                                       ),
-                                    ),
+                                    ).withPressMark(context),
                                     child: const Text(
                                       '로그아웃',
                                       style: AppTextStyles.bodySmall,

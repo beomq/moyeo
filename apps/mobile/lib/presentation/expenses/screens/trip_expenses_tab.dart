@@ -19,6 +19,7 @@ import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart'
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 // Revoke the subscription synchronously with the old shell's identity. A
 // widget is unmounted only after providers scheduled this frame have flushed.
@@ -443,31 +444,33 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                 ),
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: FloatingActionButton(
-                    tooltip: '경비 추가',
-                    heroTag: 'expenses_fab_$id',
-                    onPressed: () async {
-                      if (_openingExpense || !read.current) return;
-                      final viewer = ref.read(currentWorkspaceViewerProvider);
-                      if (viewer == null || viewer.userId != actor) return;
-                      _openingExpense = true;
-                      try {
-                        // The form obtains its write grant after navigation.
-                        if (ref.read(currentUserProvider)?.id != actor ||
-                            !ref
-                                .read(workspaceReadStatusProvider(id))
-                                .canWrite(WorkspaceSection.members)) {
-                          return;
+                  child: StrongPressMark(
+                    child: FloatingActionButton(
+                      tooltip: '경비 추가',
+                      heroTag: 'expenses_fab_$id',
+                      onPressed: () async {
+                        if (_openingExpense || !read.current) return;
+                        final viewer = ref.read(currentWorkspaceViewerProvider);
+                        if (viewer == null || viewer.userId != actor) return;
+                        _openingExpense = true;
+                        try {
+                          // The form obtains its write grant after navigation.
+                          if (ref.read(currentUserProvider)?.id != actor ||
+                              !ref
+                                  .read(workspaceReadStatusProvider(id))
+                                  .canWrite(WorkspaceSection.members)) {
+                            return;
+                          }
+                          await GoRouter.of(
+                            context,
+                          ).push<void>('/trips/$id/expense/add');
+                        } finally {
+                          _openingExpense = false;
                         }
-                        await GoRouter.of(
-                          context,
-                        ).push<void>('/trips/$id/expense/add');
-                      } finally {
-                        _openingExpense = false;
-                      }
-                    },
-                    backgroundColor: colors.primary,
-                    child: const Icon(Icons.add, color: Colors.white),
+                      },
+                      backgroundColor: colors.primary,
+                      child: const Icon(Icons.add, color: Colors.white),
+                    ),
                   ),
                 ),
               ),

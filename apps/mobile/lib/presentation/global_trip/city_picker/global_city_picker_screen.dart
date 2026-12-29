@@ -1,3 +1,4 @@
+import 'package:moyeo/core/theme/press_mark.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -225,6 +226,7 @@ class _GlobalCityPickerScreenState
     );
     final menu = IconButton(
       tooltip: '다른 방식으로 목적지 추가',
+      style: const ButtonStyle().withPressMark(context),
       icon: const Icon(Icons.more_horiz),
       onPressed:
           value.countries.isEmpty ||

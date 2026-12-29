@@ -8,6 +8,7 @@ import 'package:moyeo/presentation/common_widgets/currency_selection_bottom_shee
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_state.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class DashboardFxCalculatorCard extends StatelessWidget {
   const DashboardFxCalculatorCard({
@@ -335,6 +336,9 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                     child: IconButton.filled(
                       key: const ValueKey('fx-swap-currencies'),
                       tooltip: '통화 바꾸기',
+                      style: const ButtonStyle().pressedWith(
+                        PressMark.onStrong,
+                      ),
                       onPressed: _swapCurrencies,
                       icon: const Icon(Icons.swap_vert_rounded),
                     ),

@@ -13,6 +13,7 @@ import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/util/storage_url.dart';
@@ -306,7 +307,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
-                          ),
+                          ).withPressMark(context),
                         );
                         final galleryButton = OutlinedButton.icon(
                           onPressed: () => _pickImage(ImageSource.gallery),
@@ -324,7 +325,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
-                          ),
+                          ).withPressMark(context),
                         );
                         if (stackButtons) {
                           return Column(
@@ -459,7 +460,6 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colors.buttonBackground,
-                        foregroundColor: Colors.white,
                         padding: AppSpacing.v14,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,

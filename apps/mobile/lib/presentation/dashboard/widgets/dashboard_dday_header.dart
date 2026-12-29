@@ -463,7 +463,6 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: colors.buttonBackground,
-                                foregroundColor: Colors.white,
                                 padding: AppSpacing.v14,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),

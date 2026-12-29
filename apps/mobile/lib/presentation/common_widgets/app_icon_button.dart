@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -51,6 +52,7 @@ class AppIconButton extends StatelessWidget {
         ),
         child: InkWell(
           customBorder: const CircleBorder(),
+          highlightColor: PressMark.on(background, Theme.of(context)),
           onTap:
               effectiveOnPressed == null
                   ? null

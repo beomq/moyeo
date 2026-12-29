@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 /// 컴포넌트 테마 빌더 — app_theme.dart의 lightTheme/darkTheme 전용.
 /// 버튼/카드/다이얼로그/바텀시트/스낵바/FAB 스타일을 한 곳에서 정의한다.
@@ -48,6 +49,8 @@ class AppComponentThemes {
   }) {
     final scheme = dark ? darkColorScheme : lightColorScheme;
     final p = dark ? _darkPalette : _lightPalette;
+    final mark = PressMark.plain(base.brightness);
+    final overlay = PressMark.overlay(mark);
 
     const buttonTextStyle = TextStyle(
       fontFamily: 'SUIT',
@@ -72,7 +75,7 @@ class AppComponentThemes {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: buttonTextStyle,
           shape: buttonShape,
-        ),
+        ).pressedWith(PressMark.onStrong),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -84,7 +87,7 @@ class AppComponentThemes {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: buttonTextStyle,
           shape: buttonShape,
-        ),
+        ).pressedWith(PressMark.onStrong),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -95,7 +98,7 @@ class AppComponentThemes {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: buttonTextStyle,
           shape: buttonShape,
-        ),
+        ).pressedWith(mark),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -103,7 +106,20 @@ class AppComponentThemes {
           disabledForegroundColor: p.disabledFg,
           textStyle: buttonTextStyle,
           shape: buttonShape,
-        ),
+        ).pressedWith(mark),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(overlayColor: overlay),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(overlayColor: overlay),
+      ),
+      checkboxTheme: CheckboxThemeData(overlayColor: overlay),
+      radioTheme: RadioThemeData(overlayColor: overlay),
+      switchTheme: SwitchThemeData(overlayColor: overlay),
+      datePickerTheme: DatePickerThemeData(
+        dayOverlayColor: _dateOverlay(mark),
+        yearOverlayColor: _dateOverlay(mark),
       ),
       cardTheme: CardThemeData(
         color: scheme.surface,
@@ -171,6 +187,16 @@ class AppComponentThemes {
     );
   }
 }
+
+/// 고른 날짜는 진한 보라로 칠한다.
+WidgetStateProperty<Color?> _dateOverlay(Color mark) =>
+    WidgetStateProperty.resolveWith(
+      (states) => switch (states.contains(WidgetState.pressed)) {
+        false => null,
+        true when states.contains(WidgetState.selected) => PressMark.onStrong,
+        true => mark,
+      },
+    );
 
 class _Palette {
   final Color textPrimary;

@@ -1,21 +1,11 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moyeo/core/theme/app_theme.dart';
-
-/// 테마가 아이폰에서 고르는 눌림 표시로 화면을 그린다. 앱의 테마는 처음 쓸 때
-/// 한 번 만들어진다. 테스트의 기본인 안드로이드 표시는 밀어도 0.6초를 다 채운다.
-void useIphoneInk() {
-  debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-  final factories = [lightTheme.splashFactory, darkTheme.splashFactory];
-  debugDefaultTargetPlatformOverride = null;
-  expect(factories, everyElement(InkRipple.splashFactory));
-}
+import 'package:moyeo/core/theme/press_mark.dart';
 
 /// 지금 화면에서 손가락 하나를 받는 곳.
 class Pressable {
@@ -169,6 +159,15 @@ class Frame {
     }))!;
   }
 
+  /// [point]의 색.
+  Color at(Offset point) {
+    final bytes = pixels.buffer.asUint8List(
+      (point.dy.floor() * width + point.dx.floor()) * 4,
+      4,
+    );
+    return Color.fromARGB(bytes[3], bytes[0], bytes[1], bytes[2]);
+  }
+
   /// [other]와 색이 다른 점의 한가운데들.
   List<Offset> changed(Frame other) => [
     for (var i = 0; i < pixels.length; i++)
@@ -213,4 +212,20 @@ List<InkFeature> inks(WidgetTester tester) {
 
   visit(tester.binding.renderViews.single);
   return found;
+}
+
+/// 앱이 정한 네 색이 아니거나 원처럼 퍼지는 표시. 줄이 대신 반응하는 네모와
+/// 동그라미의 투명한 표시는 뺀다.
+List<InkFeature> strangeMarks(WidgetTester tester) {
+  final own = {
+    PressMark.onLight,
+    PressMark.onDark,
+    PressMark.onStrong,
+    PressMark.onPhoto,
+  };
+  return [
+    for (final ink in inks(tester))
+      if (ink is! InkHighlight || (ink.color.a > 0 && !own.contains(ink.color)))
+        ink,
+  ];
 }

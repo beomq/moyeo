@@ -359,7 +359,6 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.buttonBackground,
-                    foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(

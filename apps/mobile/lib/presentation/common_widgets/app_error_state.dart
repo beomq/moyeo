@@ -52,7 +52,6 @@ class AppErrorState extends StatelessWidget {
                 label: Text(retryLabel),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.buttonBackground,
-                  foregroundColor: Colors.white,
                 ),
               ),
             ],

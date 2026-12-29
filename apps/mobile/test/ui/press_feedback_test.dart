@@ -137,6 +137,9 @@ extension on TouchApp {
         final area = place.area.intersect(Offset.zero & size);
         final finger = await holdAt(tester, place.point);
         final changed = rest.changed(await Frame.of(tester));
+        if (strangeMarks(tester).isNotEmpty) {
+          bad.add('다른 표시: ${place.name} ${strangeMarks(tester)}');
+        }
         final inside = changed.where(area.inflate(1).contains).length;
         if (inside < place.shown * .3) {
           bad.add('반응 없음: ${place.name} $area $inside/${place.shown}');
@@ -176,7 +179,6 @@ Finder _within(Type owner) =>
 
 void main() {
   setUpAll(loadGoldenFonts);
-  setUpAll(useIphoneInk);
 
   touchTest(
     '홈에서 누르는 곳이 모두 반응한다',

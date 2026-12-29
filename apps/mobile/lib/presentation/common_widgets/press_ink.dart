@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 /// 누르는 동안 테마의 눌림 표시를 보이는 모양 안에 그리는 자리.
 ///
@@ -49,12 +50,16 @@ class PressInk extends StatelessWidget {
           fit: StackFit.passthrough,
           children: [
             child,
-            Positioned.fill(child: _ink(const SizedBox.expand())),
+            Positioned.fill(
+              child: _ink(PressMark.onPhoto, const SizedBox.expand()),
+            ),
           ],
         ),
       );
     }
+    final surface = decoration.color;
     final ink = _ink(
+      surface == null ? null : PressMark.on(surface, Theme.of(context)),
       Padding(padding: margin.add(decoration.padding), child: child),
     );
     if (margin == EdgeInsets.zero) {
@@ -74,12 +79,14 @@ class PressInk extends StatelessWidget {
     );
   }
 
-  Widget _ink(Widget child) => Material(
+  /// [mark]가 없으면 테마의 색으로 덮는다.
+  Widget _ink(Color? mark, Widget child) => Material(
     type: MaterialType.transparency,
     child: _Ink(
       onTap: onTap,
       onLongPress: onLongPress,
       margin: margin,
+      highlightColor: mark,
       borderRadius: decoration.borderRadius?.resolve(null),
       customBorder:
           decoration.shape == BoxShape.circle ? const CircleBorder() : null,
@@ -96,6 +103,7 @@ class _Ink extends InkResponse {
     required this.margin,
     super.onTap,
     super.onLongPress,
+    super.highlightColor,
     super.borderRadius,
     super.customBorder,
     super.canRequestFocus,

@@ -5,6 +5,7 @@ import 'package:moyeo/core/util/money_minor.dart';
 import 'package:moyeo/data/repositories/shopping_purchase_repository.dart';
 import 'package:uuid/uuid.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -300,14 +301,13 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,
                         ),
-                      ),
+                      ).withPressMark(context),
                       child: const Text('취소'),
                     );
                     final confirmButton = ElevatedButton(
                       onPressed: _saving ? null : _confirm,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colors.buttonBackground,
-                        foregroundColor: Colors.white,
                         padding: AppSpacing.v14,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppDecorations.borderMedium,

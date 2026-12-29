@@ -351,7 +351,6 @@ class _EditScheduleBottomSheetState
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 50),
                       backgroundColor: colors.buttonBackground,
-                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: AppDecorations.borderMedium,
                       ),

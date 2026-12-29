@@ -16,6 +16,7 @@ import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class DetailSliverHeader extends ConsumerStatefulWidget {
   final ScheduleItem schedule;
@@ -128,6 +129,12 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
       elevation: 0,
       scrolledUnderElevation: 0,
       iconTheme: const IconThemeData(color: Colors.white),
+      leading:
+          ModalRoute.of(context)?.impliesAppBarDismissal ?? false
+              ? BackButton(
+                style: const ButtonStyle().pressedWith(PressMark.onStrong),
+              )
+              : null,
       actions: [
         if (widget.canEditOrDelete && !widget.isViewer) ...[
           Padding(
@@ -338,6 +345,7 @@ class _HeaderIconButton extends StatelessWidget {
           color: Colors.black.withAlpha(90),
           borderRadius: BorderRadius.circular(20),
           child: InkWell(
+            highlightColor: PressMark.onStrong,
             borderRadius: BorderRadius.circular(20),
             onTap: onTap,
             child: Padding(

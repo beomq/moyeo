@@ -5,6 +5,7 @@ import 'package:moyeo/data/providers/currency_provider.dart';
 import 'package:moyeo/data/repositories/shopping_purchase_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -425,15 +426,17 @@ class _TripShoppingTabState extends ConsumerState<TripShoppingTab> {
           Positioned(
             right: AppSpacing.s16,
             bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom,
-            child: FloatingActionButton(
-              heroTag: 'shopping_fab_${widget.workspace.trip.id}',
-              onPressed: () => _open(),
-              backgroundColor: colors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppDecorations.borderLarge,
+            child: StrongPressMark(
+              child: FloatingActionButton(
+                heroTag: 'shopping_fab_${widget.workspace.trip.id}',
+                onPressed: () => _open(),
+                backgroundColor: colors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppDecorations.borderLarge,
+                ),
+                child: const Icon(Icons.add),
               ),
-              child: const Icon(Icons.add),
             ),
           ),
         ],

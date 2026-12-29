@@ -11,6 +11,7 @@ import 'package:moyeo/data/repositories/settlement_repository.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import 'settlement_member_labels.dart';
 
@@ -192,7 +193,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
             label: const Text('묶음 정산 · 수령 내역'),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.of(context).surface,
               foregroundColor: AppColors.of(context).primary,
-              shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderMedium)),
+              shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderMedium)).withPressMark(context),
           )),
         ],
       ]),

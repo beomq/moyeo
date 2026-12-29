@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as path;
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -655,7 +656,6 @@ void showWorkspaceSettingsDialog(
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: colors.buttonBackground,
-                                foregroundColor: Colors.white,
                                 padding: AppSpacing.v14,
 
                                 shape: RoundedRectangleBorder(
@@ -701,7 +701,7 @@ void showWorkspaceSettingsDialog(
                             borderRadius: BorderRadius.circular(14),
                           ),
                           elevation: 0,
-                        ),
+                        ).withPressMark(context),
                         child: const Text(
                           '여행 삭제하기',
                           style: TextStyle(fontWeight: FontWeight.bold),
@@ -786,7 +786,9 @@ Future<void> leaveTripWorkspace(
               child: const Text('취소'),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+              ).withPressMark(context),
 
               onPressed: () => Navigator.pop(context, true),
               child: const Text('나가기'),
@@ -844,7 +846,9 @@ Future<void> deleteTripWorkspace(
               child: const Text('취소'),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+              ).withPressMark(context),
               onPressed: () => Navigator.pop(context, true),
               child: const Text('삭제'),
             ),

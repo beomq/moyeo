@@ -3,6 +3,7 @@ import '../../../../data/models/trip_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import '../../../../core/util/currency_util.dart';
 
@@ -189,7 +190,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
-                  ),
+                  ).withPressMark(context),
                   child: Text(
                     settled ? '수납 취소' : '직접 수납 확인',
                     style: AppTextStyles.caption.copyWith(

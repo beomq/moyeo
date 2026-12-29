@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -101,7 +102,7 @@ class ScheduleRouteButton extends StatelessWidget {
                       ? AppColors.of(context).border
                       : AppColors.of(context).primary,
             ),
-          ),
+          ).withPressMark(context),
         ),
         if (tooMany) ...[
           Gaps.h6,

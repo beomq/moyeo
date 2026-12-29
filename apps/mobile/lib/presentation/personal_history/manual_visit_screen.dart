@@ -11,6 +11,7 @@ import 'package:moyeo/presentation/personal_history/personal_history_controllers
 import 'package:moyeo/presentation/personal_history/personal_period_picker.dart';
 import 'package:moyeo/presentation/personal_history/personal_visit_precision_selector.dart';
 import 'package:moyeo/presentation/personal_history/personal_history_state.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 class ManualVisitScreen extends ConsumerStatefulWidget {
   const ManualVisitScreen({
@@ -86,6 +87,7 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
           if (_resolvedJourney != null)
             IconButton(
               tooltip: '방문 기록 삭제',
+              style: const ButtonStyle().withPressMark(context),
               onPressed: state.isSubmitting ? null : _delete,
               icon: Icon(Icons.delete_outline, color: colors.danger),
             ),

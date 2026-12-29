@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_const_constructors_in_immutables
 import 'package:flutter/material.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'package:moyeo/core/theme/press_mark.dart';
 
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -256,7 +257,7 @@ class CustomButton extends StatelessWidget {
           side: enabled ? borderSide : BorderSide(color: disabledBg),
           padding: padding,
           shape: shape,
-        ),
+        ).withPressMark(context),
         onPressed: effectiveOnPressed,
         child: content,
       );
@@ -271,7 +272,7 @@ class CustomButton extends StatelessWidget {
           shadowColor: Colors.transparent,
           padding: padding,
           shape: shape,
-        ),
+        ).withPressMark(context),
         onPressed: effectiveOnPressed,
         child: content,
       );
