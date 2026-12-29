@@ -206,7 +206,7 @@ class _InviteAcceptanceScreenState
       return AppErrorState(
         message:
             !_current
-                ? '로그인한 계정이 바뀌었어요.\n받은 링크를 다시 눌러 주세요.'
+                ? '로그인한 계정이 바뀌었어요.\n내 여행으로 간 뒤 받은 링크를 다시 눌러 주세요.'
                 : switch (error) {
                   InviteRefusal.emailMismatch =>
                     '다른 이메일로 보낸 초대예요.\n초대받은 계정으로 로그인해 주세요.',
