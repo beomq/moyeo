@@ -175,7 +175,6 @@ void main() {
               tripId: 'trip',
               embedded: true,
               onBackRequested: () {},
-              onAddRequested: () {},
             ),
           ),
         ),
@@ -183,8 +182,9 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byTooltip('일정 추가'), findsNothing);
+    expect(find.byTooltip('장소 검색'), findsOneWidget);
     expect(find.byTooltip('일정 편집'), findsNothing);
+    expect(find.byTooltip('일정으로 확정'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

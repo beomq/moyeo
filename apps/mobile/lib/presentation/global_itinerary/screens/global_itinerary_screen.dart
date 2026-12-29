@@ -31,7 +31,6 @@ class GlobalItineraryScreen extends ConsumerStatefulWidget {
     this.onBackRequested,
     this.isBackPending = false,
     this.backError,
-    this.onAddRequested,
   });
 
   final String tripId;
@@ -39,7 +38,6 @@ class GlobalItineraryScreen extends ConsumerStatefulWidget {
   final VoidCallback? onBackRequested;
   final bool isBackPending;
   final String? backError;
-  final VoidCallback? onAddRequested;
 
   @override
   ConsumerState<GlobalItineraryScreen> createState() =>
@@ -107,15 +105,6 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
         ],
       ),
       body: body,
-      floatingActionButton:
-          _canEdit && widget.onAddRequested != null
-              ? StrongPressMark(
-                child: FloatingActionButton(
-                  onPressed: widget.onAddRequested,
-                  child: const Icon(Icons.add),
-                ),
-              )
-              : null,
     );
   }
 
@@ -179,11 +168,6 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                               ? '등록된 일정이 없습니다'
                               : '이 조건에 맞는 일정이 없습니다',
                       subtitle: '범위와 장소 종류 필터를 따로 바꿔보세요.',
-                      actionLabel:
-                          _canEdit && widget.onAddRequested != null
-                              ? '일정 추가'
-                              : null,
-                      onAction: _canEdit ? widget.onAddRequested : null,
                     )
                     : RefreshIndicator(
                       onRefresh:
@@ -291,12 +275,6 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                     : () => _openPlaceSearch(state.stops),
             icon: const Icon(Icons.search),
           ),
-          if (_canEdit && widget.onAddRequested != null)
-            IconButton(
-              tooltip: '일정 추가',
-              onPressed: widget.onAddRequested,
-              icon: const Icon(Icons.add),
-            ),
           Gaps.w4,
         ],
       ),
