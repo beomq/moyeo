@@ -44,7 +44,10 @@ class _MemberManagementScreenState
         members.any((m) => m.id == viewer.userId && m.role == 'owner') &&
         members.any(
           (m) =>
-              m.id == target.id && m.role == target.role && m.role != 'owner',
+              m.id == target.id &&
+              m.name == target.name &&
+              m.role == target.role &&
+              m.role != 'owner',
         );
     if (!eligible && notifyIfStale) _showMemberChanged();
     return eligible;

@@ -212,16 +212,25 @@ void main() {
     expect(repo.calls, ['read']);
   });
 
-  testWidgets('메뉴를 연 사이 역할이 바뀌면 내보내기 확인 대신 다시 확인하라고 알린다', (t) async {
+  Future<void> expectStaleRemoval(
+    WidgetTester t,
+    TripMember Function(TripMember) change, {
+    bool inDialog = false,
+  }) async {
     final repo = await open(t, cases['several']!);
     final name = find.text('바다');
     final scope = ProviderScope.containerOf(t.element(name), listen: false);
     await t.tap(name);
     await t.pumpAndSettle();
+    if (inDialog) {
+      await t.tap(find.text('내보내기'));
+      await t.pumpAndSettle();
+      expect(find.text('바다 님을 여행에서 내보낼까요?'), findsOneWidget);
+    }
 
+    final updated = change(repo.members.singleWhere((m) => m.id == 'm1'));
     repo.members = [
-      for (final m in repo.members)
-        m.id == 'm1' ? m.copyWith(role: 'viewer') : m,
+      for (final m in repo.members) m.id == updated.id ? updated : m,
     ];
     await scope
         .read(currentUserTripWorkspaceProvider(profileTrip).notifier)
@@ -233,7 +242,21 @@ void main() {
     expect(repo.calls, ['read', 'read']);
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(updated.name), findsOneWidget);
+    expect(find.text('바다 님을 내보냈어요.'), findsNothing);
     expect(find.text('멤버 정보가 바뀌었어요. 다시 확인해 주세요.'), findsOneWidget);
+  }
+
+  testWidgets('메뉴를 연 사이 역할이 바뀌면 내보내기 확인 대신 다시 확인하라고 알린다', (t) async {
+    await expectStaleRemoval(t, (m) => m.copyWith(role: 'viewer'));
+  });
+
+  testWidgets('메뉴를 연 사이 이름이 바뀌면 내보내기 확인 대신 다시 확인하라고 알린다', (t) async {
+    await expectStaleRemoval(t, (m) => m.copyWith(name: '하람'));
+  });
+
+  testWidgets('내보내기 확인 중 이름이 바뀌면 요청하지 않고 다시 확인하라고 알린다', (t) async {
+    await expectStaleRemoval(t, (m) => m.copyWith(name: '하람'), inDialog: true);
   });
 
   for (final action in ['여행장 넘기기', '내보내기']) {
