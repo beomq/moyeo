@@ -4,15 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('mobile release uses the next immutable store build number', () {
-    // Given
+    // Keep the independent release pin in sync with the manifest and tag.
+    final expected =
+        File('test/release/expected_version.txt').readAsStringSync();
     final pubspec = File('pubspec.yaml').readAsStringSync();
-
-    // When
-    final versionLine = pubspec
+    final version = expected.trim();
+    expect(expected, '$version\n');
+    expect(version, matches(RegExp(r'^\d+\.\d+\.\d+\+[1-9]\d*$')));
+    final versionLines = pubspec
         .split('\n')
-        .firstWhere((line) => line.startsWith('version:'));
-
-    // Then
-    expect(versionLine.trim(), 'version: 1.0.5+15');
+        .where((line) => line.startsWith('version:'));
+    expect(versionLines, ['version: $version']);
   });
 }
