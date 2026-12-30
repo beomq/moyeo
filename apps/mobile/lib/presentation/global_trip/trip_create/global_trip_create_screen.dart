@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/press_mark.dart';
+import 'package:moyeo/core/util/trip_period.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/global_trip/city_picker/global_city_picker_screen.dart';
@@ -366,25 +367,6 @@ class _GlobalTripCreateScreenState
   }
 }
 
-DateTime _day(String value) {
-  return DateTime.parse('${value}T00:00:00Z');
-}
-
-/// 같은 해와 달은 한 번만 적어요: 2026년 12월 27~31일.
-String _period(String from, String to, {bool year = false}) {
-  final a = _day(from), b = _day(to);
-  String full(DateTime d, bool withYear) =>
-      '${withYear ? '${d.year}년 ' : ''}${d.month}월 ${d.day}일';
-  if (a == b) return full(a, year);
-  if (a.year == b.year && a.month == b.month) {
-    return '${year ? '${a.year}년 ' : ''}${a.month}월 ${a.day}~${b.day}일';
-  }
-  return '${full(a, year)}~${full(b, year && a.year != b.year)}';
-}
-
-int _length(String from, String to) =>
-    _day(to).difference(_day(from)).inDays + 1;
-
 class _Group extends StatelessWidget {
   const _Group({required this.title, required this.children, this.action});
 
@@ -435,6 +417,8 @@ class _TripDates extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final period =
+        start == null || end == null ? null : TripPeriod(start!, end!);
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -463,7 +447,7 @@ class _TripDates extends StatelessWidget {
               Gaps.w12,
               Expanded(
                 child:
-                    start == null
+                    period == null
                         ? Text(
                           '여행 날짜 고르기',
                           style: AppTextStyles.bodyMedium.copyWith(
@@ -475,14 +459,14 @@ class _TripDates extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              '여행 날짜 · ${_length(start!, end!)}일',
+                              '여행 날짜 · ${period.days}일',
                               style: AppTextStyles.caption.copyWith(
                                 fontSize: 13,
                                 color: colors.textSecondary,
                               ),
                             ),
                             Text(
-                              _period(start!, end!, year: true),
+                              period.label(),
                               style: AppTextStyles.bodyMedium.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -569,7 +553,10 @@ class _CityRow extends StatelessWidget {
                         Text(
                           range == null
                               ? '날짜 미정'
-                              : _period(range.startDate, range.endDate),
+                              : TripPeriod(
+                                range.startDate,
+                                range.endDate,
+                              ).label(year: false),
                           style: AppTextStyles.bodySmall.copyWith(
                             color:
                                 invalid

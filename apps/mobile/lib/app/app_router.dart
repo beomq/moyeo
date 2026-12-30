@@ -109,7 +109,12 @@ GoRouter buildAppRouter(
         path: '/login',
         builder:
             (context, state) =>
-                loginBuilder?.call(context) ?? const LoginScreen(),
+                loginBuilder?.call(context) ??
+                LoginScreen(
+                  invited:
+                      _validatedInviteNext(state.uri) != null ||
+                      pendingInviteStore.token != null,
+                ),
       ),
       GoRoute(
         path: '/notifications',
@@ -123,22 +128,20 @@ GoRouter buildAppRouter(
         path: '/invite',
         builder:
             (context, state) =>
-                const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.'))),
+                const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.'))),
       ),
       GoRoute(
         path: '/trips/invite/:token',
         builder:
             (context, state) =>
-                const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.'))),
+                const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.'))),
       ),
       GoRoute(
         path: '/invite/:token',
         builder: (context, state) {
           final token = state.pathParameters['token'];
           if (token == null) {
-            return const Scaffold(
-              body: Center(child: Text('유효하지 않은 초대 링크입니다.')),
-            );
+            return const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.')));
           }
           final canonical = Uri(
             scheme: 'com.beomseok.moyeo',
@@ -146,8 +149,8 @@ GoRouter buildAppRouter(
             path: '/invite/$token',
           );
           return parseNativeInviteLink(canonical) == null
-              ? const Scaffold(body: Center(child: Text('유효하지 않은 초대 링크입니다.')))
-              : InviteAcceptanceScreen(token: token);
+              ? const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.')))
+              : InviteAcceptanceScreen(key: ValueKey(token), token: token);
         },
       ),
       GoRoute(

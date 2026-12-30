@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:moyeo/core/util/trip_period.dart';
 import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/util/lifecycle_response.dart';
@@ -173,28 +174,13 @@ class TripRepository {
     }
   }
 
-  Future<Result<String, Exception>> acceptTripInvite(String token) async {
-    try {
-      final response = await _client.rpc(
-        'accept_trip_invite',
-        params: {'p_token': token},
-      );
+  Future<Result<String, Exception>> acceptTripInvite(String token) =>
+      _acceptTripInvite(token);
 
-      final tripId = response as String?;
-      if (tripId == null || tripId.isEmpty) {
-        return Result.failure(Exception('초대 수락 후 여행 정보를 받지 못했습니다.'));
-      }
-
-      return Result.success(tripId);
-    } on PostgrestException catch (e) {
-      for (final refusal in InviteRefusal.values) {
-        if (e.message == refusal.serverMessage) return Result.failure(refusal);
-      }
-      return Result.failure(Exception('초대 수락 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('초대 수락 중 오류 발생: $e'));
-    }
-  }
+  Future<Result<String, Exception>> acceptInviteLink(
+    String token,
+    Session session,
+  ) => _acceptTripInvite(token, session: session);
 
   Future<Result<String, Exception>> createTripWithOwner({
     required String title,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -163,6 +164,15 @@ class AuthRepository {
   // 현재 사용자 세션 가져오기
   Session? get currentSession => _client.auth.currentSession;
 
+  Future<Session> refreshSession() async {
+    final response = await _client.auth.refreshSession();
+    final session = response.session;
+    if (session == null || session.isExpired) {
+      throw AuthSessionMissingException();
+    }
+    return session;
+  }
+
   // 현재 로그인한 사용자 정보
   User? get currentUser => _client.auth.currentUser;
 
@@ -177,10 +187,14 @@ class AuthRepository {
       if (event != null && identical(event.session, session)) {
         sink.add(event);
       } else {
-        sink.add(AuthState(
-          session == null ? AuthChangeEvent.signedOut : AuthChangeEvent.initialSession,
-          session,
-        ));
+        sink.add(
+          AuthState(
+            session == null
+                ? AuthChangeEvent.signedOut
+                : AuthChangeEvent.initialSession,
+            session,
+          ),
+        );
       }
     }
 
@@ -202,6 +216,16 @@ class AuthRepository {
     };
   }, isBroadcast: true);
 
+  // OAuth exceptions may contain credentials or the callback URL. Only log
+  // the fixed stage and the exception class, never its message or payload.
+  void _logLoginFailure(String stage, Object error) {
+    developer.log(
+      '$stage failed: ${error.runtimeType}',
+      name: 'moyeo.login',
+      level: 900,
+    );
+  }
+
   // 1. Google OAuth Login
   Future<Result<bool, Exception>> signInWithGoogle() async {
     if (_isIOSPlatform()) return _signInWithGoogleAuthSession();
@@ -212,34 +236,44 @@ class AuthRepository {
       // auth event; one that is closed sends nothing back.
       return Result.success(currentSession != null);
     } on AuthException catch (error) {
+      _logLoginFailure('google.launch', error);
       return Result.failure(Exception('구글 로그인 실패: ${error.message}'));
     } catch (error) {
+      _logLoginFailure('google.launch', error);
       return Result.failure(Exception('구글 로그인 중 알 수 없는 오류 발생: $error'));
     }
   }
 
   Future<Result<bool, Exception>> _signInWithGoogleAuthSession() async {
+    var stage = 'google.authorize';
     try {
       final oauth = await _client.auth.getOAuthSignInUrl(
         provider: OAuthProvider.google,
         redirectTo: Config.loginCallbackDeepLink,
       );
+      stage = 'google.browser';
       final callback = await _googleWebAuthSession.authenticate(
         Uri.parse(oauth.url),
         Config.nativeScheme,
       );
+      stage = 'google.callback';
       final code = _authorizationCodeFrom(callback);
+      stage = 'google.exchange';
       final exchange = await _client.auth.exchangeCodeForSession(code);
       if (exchange.session.accessToken.trim().isEmpty) {
+        _logLoginFailure(stage, AuthSessionMissingException());
         return Result.failure(Exception('구글 로그인 세션을 만들지 못했습니다.'));
       }
       return const Result.success(true);
     } on PlatformException catch (error) {
       if (error.code == 'CANCELED') return const Result.success(false);
+      _logLoginFailure(stage, error);
       return Result.failure(Exception('구글 로그인 오류: ${error.code}'));
     } on AuthException catch (error) {
+      _logLoginFailure(stage, error);
       return Result.failure(Exception('구글 로그인 실패: ${error.message}'));
     } catch (error) {
+      _logLoginFailure(stage, error);
       return Result.failure(Exception('구글 로그인 중 알 수 없는 오류 발생: $error'));
     }
   }
@@ -276,11 +310,13 @@ class AuthRepository {
       if (_isKakaoCancellation(error)) {
         return const Result.success(false);
       }
+      _logLoginFailure('kakao.authorize', error);
       return Result.failure(Exception('카카오 로그인 오류: $error'));
     }
 
     final idToken = token.idToken?.trim();
     if (idToken == null || idToken.isEmpty) {
+      _logLoginFailure('kakao.missingIdToken', AuthSessionMissingException());
       return Result.failure(Exception('카카오 로그인에 필요한 인증 토큰을 받지 못했습니다.'));
     }
 
@@ -291,12 +327,15 @@ class AuthRepository {
         accessToken: token.accessToken,
       );
       if (response.session == null) {
+        _logLoginFailure('kakao.exchange', AuthSessionMissingException());
         return Result.failure(Exception('카카오 로그인 세션을 만들지 못했습니다.'));
       }
       return const Result.success(true);
     } on AuthException catch (error) {
+      _logLoginFailure('kakao.exchange', error);
       return Result.failure(Exception('카카오 로그인 실패: ${error.message}'));
     } catch (error) {
+      _logLoginFailure('kakao.exchange', error);
       return Result.failure(Exception('카카오 로그인 오류: $error'));
     }
   }
