@@ -113,7 +113,6 @@ class _WorkspaceGoldenSurfaceState extends State<_WorkspaceGoldenSurface> {
             WorkspaceSliverHeader(
               workspace: _workspace,
               dDayText: 'D-8',
-              scrollController: _scrollController,
               selectedIndex: _selectedIndex,
               onTabSelected: (index) {
                 setState(() {
