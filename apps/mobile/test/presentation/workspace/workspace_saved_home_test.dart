@@ -368,6 +368,34 @@ void main() {
     }
   });
 
+  for (final button in ['관리 완료', '여행 삭제하기']) {
+    _screenTest('관리 창을 연 채 볼 수 없는 여행이 되면 $button를 눌러도 창만 닫힌다', (
+      tester,
+      server,
+    ) async {
+      final hold = server.hold = Completer<void>();
+      await _open(tester, server, settle: false);
+      await tester.tap(find.text('여행 관리'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('관리 완료'), findsOneWidget);
+      server.removed = true;
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkspaceTabBar), findsNothing);
+      expect(find.text('관리 완료'), findsOneWidget);
+
+      await tester.ensureVisible(find.text(button));
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('관리 완료'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(_refused).hitTestable(), findsOneWidget);
+      expect(server.writes, isEmpty);
+    });
+  }
+
   _screenTest('서버가 답하기 전에는 나가기 창이 열리지 않는다', (tester, server) async {
     final hold = server.hold = Completer<void>();
     await _open(tester, server, settle: false);
