@@ -28,6 +28,15 @@ enum WorkspaceSection {
   shopping,
 }
 
+/// 여행이 지워졌거나 더는 참여하지 않아 서버가 돌려주지 않는다. 연결 실패와 달리
+/// 기기에 저장한 내용도 보여 주면 안 된다.
+class TripUnavailable implements Exception {
+  const TripUnavailable();
+
+  @override
+  String toString() => '존재하지 않는 여행이거나 접근 권한이 없습니다.';
+}
+
 /// Capture interested readers *before* a legacy mutation. A later subscriber
 /// (including a new session of the same account) must not inherit its commit.
 typedef WorkspaceCommit =
@@ -321,7 +330,7 @@ class TripRepository {
       final Map<String, dynamic>? tripRow = results[0] as Map<String, dynamic>?;
       if ((has(WorkspaceSection.metadata) && tripRow?['id'] != tripId) ||
           (tripRow == null && base == null)) {
-        return Result.failure(Exception('존재하지 않는 여행이거나 접근 권한이 없습니다.'));
+        return Result.failure(const TripUnavailable());
       }
 
       final List<dynamic> memberRows = results[1] as List<dynamic>;

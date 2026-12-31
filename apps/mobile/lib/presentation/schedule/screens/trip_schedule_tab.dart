@@ -201,7 +201,14 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
             scheduleId: scheduleId,
             userId: userId,
             vote: vote,
-            toggleSameVote: true,
+            // 보이는 내 표를 다시 누를 때만 거둔다. 저장본에 없던 표가 서버에
+            // 있어도 반대로 지워지지 않는다.
+            toggleSameVote: widget.workspace.scheduleVotes.any(
+              (mine) =>
+                  mine.scheduleId == scheduleId &&
+                  mine.userId == userId &&
+                  mine.vote == vote,
+            ),
           );
 
       if (result is Failure && mounted) {

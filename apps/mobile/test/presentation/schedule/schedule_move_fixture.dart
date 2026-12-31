@@ -70,6 +70,10 @@ class _Workspace extends CurrentUserTripWorkspaceViewModel {
   );
 
   @override
+  Future<Result<TripWorkspace, Exception>> ensureHome() async =>
+      Result.success(state.whenOrNull(success: (workspace) => workspace)!);
+
+  @override
   void replaceWorkspace(TripWorkspace workspace) {
     state = TripWorkspaceState.success(workspace);
   }

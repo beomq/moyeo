@@ -21,15 +21,28 @@ final workspaceCacheStoreProvider = Provider<WorkspaceCacheStore>(
 
 typedef _WorkspaceResult = Result<TripWorkspace, Exception>;
 
+/// 홈에 쓰이는 자료. 저장본은 이것을 모두 서버에서 읽은 뒤에만 새로 적는다.
+const _homeSections = {
+  WorkspaceSection.metadata,
+  WorkspaceSection.members,
+  WorkspaceSection.places,
+  WorkspaceSection.schedules,
+  WorkspaceSection.votes,
+};
+
 class WorkspaceReadStatus {
   const WorkspaceReadStatus({
     this.loaded = const {},
     this.failed = const {},
     this.saved = false,
+    this.unavailable = false,
   });
   final Set<WorkspaceSection> loaded;
   final Set<WorkspaceSection> failed;
   final bool saved;
+
+  /// 서버가 더는 볼 수 없는 여행이라고 답했다.
+  final bool unavailable;
   bool get photosLoaded => loaded.contains(WorkspaceSection.photos);
   bool get readOnly => loaded.isEmpty || failed.isNotEmpty;
   bool canWrite(WorkspaceSection section) => !readOnly && loaded.contains(section);
@@ -57,7 +70,8 @@ class _ViewerTripWorkspaceViewModel
   final _failed = <WorkspaceSection>{};
   final _committed = <WorkspaceSection>{};
   final _pendingWrites = <WorkspaceSection>{};
-  bool _fullCache = false;
+  bool _unavailable = false;
+  bool _alive = false;
 
   int _resetRequests() {
     _loading = null;
@@ -73,6 +87,7 @@ class _ViewerTripWorkspaceViewModel
           loaded: Set.unmodifiable(_loaded),
           failed: Set.unmodifiable(_failed),
           saved: _committed.intersection(_failed).isNotEmpty,
+          unavailable: _unavailable,
         );
   }
 
@@ -83,8 +98,12 @@ class _ViewerTripWorkspaceViewModel
     _failed.clear();
     _committed.clear();
     _pendingWrites.clear();
-    _fullCache = false;
-    ref.onDispose(_resetRequests);
+    _unavailable = false;
+    _alive = true;
+    ref.onDispose(() {
+      _alive = false;
+      _resetRequests();
+    });
     _tripRepository = ref.watch(tripRepositoryProvider);
     _cacheStore = ref.watch(workspaceCacheStoreProvider);
     final identity = ref.watch(currentWorkspaceViewerProvider);
@@ -224,7 +243,6 @@ class _ViewerTripWorkspaceViewModel
             );
 
     if (current == null) {
-      _fullCache = cachedWorkspace != null;
       state =
           cachedWorkspace == null
               ? const TripWorkspaceState.loading()
@@ -261,10 +279,10 @@ class _ViewerTripWorkspaceViewModel
         _loaded.addAll(requested);
         _failed.removeAll(requested);
         _committed.removeAll(requested);
+        _unavailable = false;
         _publishStatus();
         state = TripWorkspaceState.success(hydratedWorkspace);
-        if (includePhotos) {
-          _fullCache = true;
+        if (includePhotos || homeOnly) {
           await _cacheStore.saveWorkspaceCache(
             _key,
             hydratedWorkspace,
@@ -275,6 +293,7 @@ class _ViewerTripWorkspaceViewModel
         return Result.success(hydratedWorkspace);
       },
       failure: (error) {
+        if (error is TripUnavailable) return _close(error);
         _failed.addAll(requested);
         _publishStatus();
         if (cachedWorkspace == null && current == null) {
@@ -285,6 +304,23 @@ class _ViewerTripWorkspaceViewModel
         return Result.failure(error);
       },
     );
+  }
+
+  /// 저장본이나 보던 화면이 남아 있어도, 더는 볼 수 없는 여행은 보여 주지 않는다.
+  Future<_WorkspaceResult> _close(TripUnavailable error) async {
+    // 함께 읽던 자료의 답과 저장도 버린다. 빈 목록이 정상 결과로 남지 않게 한다.
+    _resetRequests();
+    _loaded.clear();
+    _committed.clear();
+    _pendingWrites.clear();
+    _failed
+      ..clear()
+      ..addAll(_homeSections);
+    _unavailable = true;
+    _publishStatus();
+    state = TripWorkspaceState.error('$error');
+    await _cacheStore.deleteWorkspaceCache(_key);
+    return Result.failure(error);
   }
 
   TripWorkspace _preservePhotosForPartialLoad({
@@ -317,19 +353,22 @@ class _ViewerTripWorkspaceViewModel
       viewerId: _key.userId,
     );
     state = TripWorkspaceState.success(sanitized);
-    if (!_fullCache && _loaded.isNotEmpty &&
-        _loaded.length != WorkspaceSection.values.length) {
-      return;
+    if (_loaded.isEmpty || _loaded.containsAll(_homeSections)) {
+      final write = ++_writeSequence;
+      unawaited(
+        _cacheStore.saveWorkspaceCache(
+          _key,
+          sanitized,
+          isCurrent: () => write == _writeSequence && _isCurrent(generation, revision),
+        ),
+      );
     }
-    final write = ++_writeSequence;
-    unawaited(
-      _cacheStore.saveWorkspaceCache(
-        _key,
-        sanitized,
-        isCurrent: () => write == _writeSequence && _isCurrent(generation, revision),
-      ),
-    );
   }
+
+  /// 저장본만 보이고 아직 서버에서 읽지 못한 홈 자료. 실패한 것은 사용자가 다시
+  /// 조회한다.
+  Set<WorkspaceSection> get _unreadHome =>
+      _homeSections.difference(_loaded).difference(_failed);
 
   void _invalidateSettlement() {
     ref.invalidate(settlementProvider(_key.tripId));
@@ -386,7 +425,13 @@ class _ViewerTripWorkspaceViewModel
     } else if (_loading case final pending?) {
       final revision = _revision;
       final result = await pending;
-      if (!_isCurrent(generation, revision)) return _identityChanged();
+      if (!_isCurrent(generation, revision)) {
+        // 기다리던 홈 읽기가 다른 수정 때문에 취소됐으면 요청한 것을 이어서 읽는다.
+        final showing = state.whenOrNull(success: (_) => true) == true;
+        return _alive && showing && _currentGeneration() == generation
+            ? ensureSections(requested)
+            : _identityChanged();
+      }
       if (result is Failure) return result;
       requested = _needed(requested);
       if (requested.isEmpty) return result;
@@ -401,8 +446,7 @@ class _ViewerTripWorkspaceViewModel
       return ensureSections(requested);
     }
     final revision = _revision;
-    final reads = await Future.wait([
-      for (final section in requested)
+    Future<_WorkspaceResult> read(WorkspaceSection section) =>
         _sections.putIfAbsent(section, () {
           final ticket = _tickets[section] = ++_ticket;
           if (section == expenses && !reuse && !afterWrite) {
@@ -412,8 +456,14 @@ class _ViewerTripWorkspaceViewModel
           return _readSection(section, base, current).whenComplete(() {
             if (current()) _sections.remove(section);
           });
-        }),
-    ]);
+        });
+    final asked = [for (final section in requested) read(section)];
+    // 저장본을 보는 동안 고치면 홈을 읽던 요청이 취소된다. 남은 홈도 이어 읽어
+    // 옛 내용이 새것처럼 남지 않게 하되, 부른 쪽을 기다리게 하지는 않는다.
+    for (final section in _unreadHome.difference(requested)) {
+      unawaited(read(section));
+    }
+    final reads = await Future.wait(asked);
     if (!_isCurrent(generation, revision)) return _identityChanged();
     for (final result in reads) {
       if (result is Failure<TripWorkspace, Exception>) return result;
@@ -442,6 +492,7 @@ class _ViewerTripWorkspaceViewModel
     if (!current()) return _identityChanged();
     return result.when(
       failure: (error) {
+        if (error is TripUnavailable) return _close(error);
         _failed.add(section);
         _publishStatus();
         return Result.failure(error);
@@ -467,10 +518,12 @@ class _ViewerTripWorkspaceViewModel
         _failed.remove(section);
         _committed.remove(section);
         _publishStatus();
-        final sequence = ++_writeSequence;
         state = TripWorkspaceState.success(sanitized);
-        if (_loaded.length == WorkspaceSection.values.length && _failed.isEmpty) {
-          _fullCache = true;
+        // 저장본으로는 홈만 보여 준다. 홈에 없는 자료를 읽었다고 다시 적지 않는다.
+        if (_homeSections.contains(section) && _unreadHome.isEmpty &&
+                _failed.intersection(_homeSections).isEmpty ||
+            _loaded.length == WorkspaceSection.values.length && _failed.isEmpty) {
+          final sequence = ++_writeSequence;
           await _cacheStore.saveWorkspaceCache(
             _key, sanitized,
             isCurrent: () => sequence == _writeSequence && current(),
@@ -527,7 +580,6 @@ class _ViewerTripWorkspaceViewModel
         _committed.clear();
         _failed.clear();
         _pendingWrites.clear();
-        _fullCache = false;
         _publishStatus();
         ref.invalidate(myPageStatsProvider);
         ref.invalidate(settlementProvider(_key.tripId));

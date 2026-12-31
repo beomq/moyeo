@@ -103,6 +103,85 @@ void main() {
     },
   );
 
+  for (final (key, day, sent) in [
+    (
+      'workspace-start-date',
+      DateTime(2026, 9, 2),
+      ('2026-09-02', '2026-09-12'),
+    ),
+    ('workspace-end-date', DateTime(2026, 9, 8), ('2026-08-31', '2026-09-08')),
+  ]) {
+    testWidgets('날짜 하나만 바꾸면 다른 날짜는 그새 온 서버 값을 보낸다 · $key', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            globalTripGatewayProvider.overrideWithValue(
+              FakeGlobalTripGateway(),
+            ),
+            currentWorkspaceViewerProvider.overrideWithValue(
+              const WorkspaceViewerIdentity(userId: 'user-1', generation: 1),
+            ),
+            currentUserTripWorkspaceProvider.overrideWith(
+              _SettingsWorkspaceController.new,
+            ),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('ko', 'KR')],
+            home: Consumer(
+              builder:
+                  (context, ref, _) => Scaffold(
+                    body: TextButton(
+                      onPressed:
+                          () => showWorkspaceSettingsDialog(
+                            context,
+                            ref,
+                            _workspace,
+                            true,
+                          ),
+                      child: const Text('설정'),
+                    ),
+                  ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('설정'));
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.text('설정')),
+        listen: false,
+      );
+      (scope.read(currentUserTripWorkspaceProvider('trip-1').notifier)
+              as _SettingsWorkspaceController)
+          .answer(startDate: '2026-08-31', endDate: '2026-09-12');
+
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      final picker = find.byType(DatePickerDialog);
+      tester
+          .widget<CalendarDatePicker>(
+            find.descendant(
+              of: picker,
+              matching: find.byType(CalendarDatePicker),
+            ),
+          )
+          .onDateChanged(day);
+      await tester.pump();
+      await tester.tap(find.descendant(of: picker, matching: find.text('확인')));
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(ElevatedButton, '관리 완료');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect((
+        _SettingsWorkspaceController.savedStartDate,
+        _SettingsWorkspaceController.savedEndDate,
+      ), sent);
+    });
+  }
+
   testWidgets(
     'trip settings opens the real city-date editor and retains unknown dates',
     (tester) async {
@@ -315,6 +394,14 @@ class _SettingsWorkspaceController extends CurrentUserTripWorkspaceViewModel {
   static String? savedStartDate;
   static String? savedEndDate;
   static TripCoverEdit? savedCover;
+
+  void answer({required String startDate, required String endDate}) {
+    state = TripWorkspaceState.success(
+      _workspace.copyWith(
+        trip: _workspace.trip.copyWith(startDate: startDate, endDate: endDate),
+      ),
+    );
+  }
 
   @override
   TripWorkspaceState build(String tripId) =>

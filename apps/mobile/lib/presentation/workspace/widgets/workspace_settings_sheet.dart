@@ -52,6 +52,7 @@ void showWorkspaceSettingsDialog(
       DateTime.tryParse(workspace.trip.startDate) ?? DateTime.now();
   DateTime endDate =
       DateTime.tryParse(workspace.trip.endDate) ?? DateTime.now();
+  final (openedStart, openedEnd) = (startDate, endDate);
 
   // Parse description JSON
   Map<String, dynamic> descMap = {};
@@ -595,7 +596,19 @@ void showWorkspaceSettingsDialog(
                           Expanded(
                             child: ElevatedButton(
                               onPressed: () async {
-                                if (titleController.text.trim().isEmpty) return;
+                                final title = titleController.text.trim();
+                                if (title.isEmpty) return;
+                                // 저장본으로 연 창일 수 있다. 바꾸지 않은 제목과 날짜는
+                                // 그새 서버에서 읽은 값을 보낸다.
+                                final latest =
+                                    ref
+                                        .read(
+                                          currentUserTripWorkspaceProvider(
+                                            workspace.trip.id,
+                                          ),
+                                        )
+                                        .whenOrNull(success: (w) => w.trip) ??
+                                    workspace.trip;
                                 final viewer = ref.read(currentWorkspaceViewerProvider);
                                 Navigator.pop(context);
 
@@ -607,13 +620,22 @@ void showWorkspaceSettingsDialog(
                                     )
                                     .patchTripMetadata(
                                       TripDetailsPatch(
-                                        title: titleController.text.trim(),
-                                        startDate: startDate
-                                            .toIso8601String()
-                                            .substring(0, 10),
-                                        endDate: endDate
-                                            .toIso8601String()
-                                            .substring(0, 10),
+                                        title:
+                                            title == workspace.trip.title
+                                                ? latest.title
+                                                : title,
+                                        startDate:
+                                            startDate == openedStart
+                                                ? latest.startDate
+                                                : startDate
+                                                    .toIso8601String()
+                                                    .substring(0, 10),
+                                        endDate:
+                                            endDate == openedEnd
+                                                ? latest.endDate
+                                                : endDate
+                                                    .toIso8601String()
+                                                    .substring(0, 10),
                                         cover: switch (pickedImageFile) {
                                           final File file => ReplaceTripCover(
                                             file,
@@ -770,6 +792,20 @@ Future<void> leaveTripWorkspace(
 ) async {
   final currentUserId = ref.read(currentUserProvider)?.id;
   if (currentUserId == null) return;
+  // 저장본만으로는 끝나지 않은 정산을 알 수 없다. 서버가 답한 뒤에만 나간다.
+  final status = ref.read(workspaceReadStatusProvider(tripId));
+  if (status.loaded.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          status.failed.isEmpty
+              ? '여행 정보를 불러오는 중...'
+              : '여행 정보를 다시 조회해 주세요.',
+        ),
+      ),
+    );
+    return;
+  }
 
   final warning = _openSettlementWarning(ref, tripId, currentUserId);
   final confirm = await showDialog<bool>(

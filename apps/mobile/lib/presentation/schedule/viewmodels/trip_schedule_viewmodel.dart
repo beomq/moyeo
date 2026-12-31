@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection_container.dart';
@@ -171,6 +172,8 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
           ref
               .read(provider.notifier)
               .replaceWorkspace(workspace.copyWith(schedules: updated));
+          // 저장본을 보던 중이면 위에서 취소된 홈 읽기를 다시 시작한다.
+          unawaited(ref.read(provider.notifier).ensureHome());
         }
         final city = globalItineraryControllerProvider(tripId);
         if (ref.exists(city)) ref.read(city.notifier).applyScheduleMove(saved);
