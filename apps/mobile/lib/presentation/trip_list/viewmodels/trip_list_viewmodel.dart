@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:moyeo/core/util/local_cache_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,11 +20,17 @@ final tripListClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
+/// 서버에 목록을 묻는 중이다. 답이 오기 전에는 저장한 목록을 두고 새로 불러오지
+/// 못했다고 하지 않는다.
+final tripListRefreshingProvider = StateProvider<bool>((ref) => false);
+
 class TripListViewModel extends Notifier<TripListState> {
   late TripRepository _tripRepository;
   late DateTime Function() _now;
   var _requestSequence = 0;
   List<Trip>? _lastTrips;
+  // 나가거나 지운 여행. 새 목록을 받기 전에 저장본에서 되살아나지 않게 한다.
+  final _removedTrips = <String>{};
   Future<void>? _pendingCacheWrite;
 
   // 목록을 받은 뒤 화면 전환은 저장을 기다리지 않는다.
@@ -38,6 +46,7 @@ class TripListViewModel extends Notifier<TripListState> {
     ref.watch(currentWorkspaceViewerProvider);
     // 뷰어가 바뀌면 진행 중이던 이전 요청은 모두 무효다.
     _lastTrips = null;
+    _removedTrips.clear();
     _pendingCacheWrite = null;
     final build = ++_requestSequence;
     ref.onDispose(() {
@@ -56,15 +65,26 @@ class TripListViewModel extends Notifier<TripListState> {
   Future<void> loadTrips() async {
     final viewer = ref.read(currentWorkspaceViewerProvider);
     final request = ++_requestSequence;
-    state = const TripListState.loading();
+    final refreshing = ref.read(tripListRefreshingProvider.notifier);
+    refreshing.state = true;
 
     bool current() =>
         request == _requestSequence &&
         ref.read(currentWorkspaceViewerProvider) == viewer;
+    var answered = false;
+    // 보던 목록이 있으면 새 목록이 올 때까지 그대로 둔다.
+    if (state.whenOrNull(success: (_, _, _, _, _, _, _) => true) != true) {
+      state = const TripListState.loading();
+      if (viewer != null) {
+        unawaited(_showSaved(viewer.userId, () => current() && !answered));
+      }
+    }
     final result = await _tripRepository.listTrips();
+    answered = true;
     if (!current()) return;
     await result.when<Future<void>>(
       success: (trips) async {
+        refreshing.state = false;
         // Only the authoritative list can remove pictures of departed trips.
         TripPictures.shared?.keepOnlyTripsLater({for (final t in trips) t.id});
         state = _buildSuccessState(trips);
@@ -83,9 +103,9 @@ class TripListViewModel extends Notifier<TripListState> {
         final previous =
             viewer == null
                 ? null
-                : _lastTrips ??
-                    await LocalCacheHelper.readTripList(viewer.userId);
+                : _lastTrips ?? await _readSaved(viewer.userId);
         if (!current()) return;
+        refreshing.state = false;
         state =
             previous == null
                 ? TripListState.error(
@@ -93,6 +113,33 @@ class TripListViewModel extends Notifier<TripListState> {
                 )
                 : _buildSuccessState(previous, fromCache: true);
       },
+    );
+  }
+
+  Future<List<Trip>?> _readSaved(String userId) async =>
+      (await LocalCacheHelper.readTripList(
+        userId,
+      ))?.where((trip) => !_removedTrips.contains(trip.id)).toList();
+
+  Future<void> _showSaved(String userId, bool Function() waiting) async {
+    final saved = await _readSaved(userId);
+    // 저장본이 비었어도 그새 초대받았을 수 있으니 여행이 없다고 하지 않는다.
+    if (saved == null || saved.isEmpty || !waiting()) return;
+    state = _buildSuccessState(saved, fromCache: true);
+  }
+
+  /// 나가거나 지운 여행을 새 목록을 기다리지 않고 바로 뺀다.
+  void removeTrip(String tripId) {
+    _removedTrips.add(tripId);
+    List<Trip> without(List<Trip> trips) => [
+      for (final trip in trips)
+        if (trip.id != tripId) trip,
+    ];
+    if (_lastTrips case final trips?) _lastTrips = without(trips);
+    state.whenOrNull(
+      success:
+          (trips, _, _, _, _, _, fromCache) =>
+              state = _buildSuccessState(without(trips), fromCache: fromCache),
     );
   }
 

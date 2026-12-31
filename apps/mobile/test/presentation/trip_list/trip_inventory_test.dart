@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:moyeo/core/util/local_cache_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +121,37 @@ Future<TripListState> _settledList(ProviderContainer c) {
       .whenComplete(sub.close);
 }
 
+/// 첫 목록이 정해진 뒤 목록 화면을 연다.
+Future<ProviderContainer> _openList(
+  WidgetTester tester,
+  TripRepository repo,
+) async {
+  final c = ProviderContainer(
+    overrides: [
+      currentUserProvider.overrideWithValue(null),
+      currentWorkspaceViewerProvider.overrideWithValue(_viewerA),
+      tripListClockProvider.overrideWithValue(() => _today),
+      tripRepositoryProvider.overrideWithValue(repo),
+      notificationUnreadCountProvider.overrideWithValue(0),
+      profileViewModelProvider.overrideWith(_FixedProfileViewModel.new),
+      myPageStatsProvider.overrideWith(_FixedStatsNotifier.new),
+    ],
+  );
+  addTearDown(c.dispose);
+  await tester.runAsync(() => _settledList(c));
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(theme: lightTheme, home: const TripListScreen()),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return c;
+}
+
 void main() {
   group('오프라인 여행 목록', () {
     late Directory folder;
@@ -141,7 +173,8 @@ void main() {
     }) async {
       repo.respond(trips);
       final c = _container(repo, viewer: () => viewer);
-      await _successWhere(c, (_) => true);
+      // 저장본이 먼저 보일 수 있으니 서버가 준 목록까지 기다린다.
+      await _successWhere(c, (s) => listEquals(s.trips, trips));
       await c.read(tripListViewModelProvider.notifier).pendingCacheWrite;
     }
 
@@ -220,34 +253,116 @@ void main() {
       expect(folder.listSync(), isEmpty);
     });
 
+    test('서버가 답하기 전에 저장한 목록이 보이고, 답이 오면 바뀐다', () async {
+      await save(_inventory);
+      final answer = repo.hold();
+      final c = _container(repo, viewer: () => _viewerA);
+      final shown = await _successWhere(c, (_) => true);
+      expect(shown.trips, _inventory);
+      expect(shown.main, 'live-a');
+
+      final fresh = [_trip('new', '새 여행', '2026-12-19', '2026-12-24')];
+      answer.complete(Result.success(fresh));
+      expect((await _successWhere(c, (s) => s.main == 'new')).trips, fresh);
+    });
+
+    test('저장본이 비었으면 답하기 전에 여행이 없다고 하지 않는다', () async {
+      await save([]);
+      final answer = repo.hold();
+      final c = _container(repo, viewer: () => _viewerA);
+      final states = <TripListState>[];
+      c.listen(tripListViewModelProvider, (_, next) => states.add(next));
+      // 화면이 먼저 읽기 시작한 파일을 뒤따라 읽어, 저장본을 받은 뒤를 본다.
+      final file = folder.listSync().whereType<File>().single;
+      for (var i = 0; i < 3; i++) {
+        await c.pump();
+        await file.readAsString();
+      }
+      expect(states, [const TripListState.loading()]);
+      answer.complete(const Result.success([]));
+      expect((await _successWhere(c, (_) => true)).trips, isEmpty);
+    });
+
+    test('나간 여행은 새 목록을 기다리지 않고 빠지고, 저장본에서도 되살아나지 않는다', () async {
+      await save(_inventory);
+      final c = _container(repo, viewer: () => _viewerA);
+      await _successWhere(c, (_) => true);
+      final vm = c.read(tripListViewModelProvider.notifier);
+      final answer = repo.hold();
+      vm.removeTrip('live-a');
+      final pending = vm.loadTrips();
+      Matcher without() => isNot(contains('live-a'));
+      List<String> ids() => [
+        for (final t in _sections(c.read(tripListViewModelProvider)).trips)
+          t.id,
+      ];
+      expect(ids(), without());
+      expect(ids(), hasLength(_inventory.length - 1));
+      answer.complete(Result.failure(Exception('offline')));
+      await pending;
+      expect(ids(), without());
+
+      // 목록을 연 적 없이 여행 화면에서 바로 나간 경우
+      await save(_inventory);
+      final direct = _container(repo, viewer: () => _viewerA);
+      final late = repo.hold();
+      direct.read(tripListViewModelProvider.notifier).removeTrip('live-a');
+      final shown = await _successWhere(direct, (_) => true);
+      expect(shown.trips.map((t) => t.id), without());
+      late.complete(const Result.success([]));
+      await _successWhere(direct, (s) => s.trips.isEmpty);
+    });
+
+    testWidgets('당겨서 새로 고치는 동안 보던 목록과 자리를 지킨다', (tester) async {
+      repo.respond([
+        for (var i = 10; i < 30; i++)
+          _trip('past-$i', '지난 여행 $i', '2026-10-$i', '2026-10-$i'),
+      ]);
+      await _openList(tester, repo);
+      final hold = repo.hold();
+      await tester.fling(find.text('지난 여행 29'), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+      expect(find.text('여행을 불러오는 중'), findsNothing);
+      expect(find.text('지난 여행 29'), findsOneWidget);
+
+      hold.complete(
+        Result.success([
+          _trip('past-29', '이름 바꾼 여행', '2026-10-29', '2026-10-29'),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      expect(find.text('이름 바꾼 여행'), findsOneWidget);
+      expect(find.text('지난 여행 29'), findsNothing);
+    });
+
+    testWidgets('다시 시도하는 동안에는 실패했다는 안내만 거둔다', (tester) async {
+      repo.respond([_trip('old', '저장한 여행', '2026-12-19', '2026-12-24')]);
+      final c = await _openList(tester, repo);
+      repo.offline = true;
+      await c.read(tripListViewModelProvider.notifier).loadTrips();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('이전 목록'), findsOneWidget);
+
+      final hold = repo.hold();
+      await tester.tap(find.text('다시 시도'));
+      await tester.pump();
+      expect(find.textContaining('이전 목록'), findsNothing);
+      expect(find.text('저장한 여행'), findsOneWidget);
+      hold.complete(Result.failure(Exception('offline')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('이전 목록'), findsOneWidget);
+      expect(find.text('저장한 여행'), findsOneWidget);
+    });
+
     testWidgets('다시 켜면 저장한 목록과 안내, 연결 복구 뒤에는 최신 목록만 보인다', (tester) async {
       await tester.runAsync(
         () => save([_trip('old', '저장한 여행', '2026-12-19', '2026-12-24')]),
       );
       repo.offline = true;
-      final c = ProviderContainer(
-        overrides: [
-          currentUserProvider.overrideWithValue(null),
-          currentWorkspaceViewerProvider.overrideWithValue(_viewerA),
-          tripListClockProvider.overrideWithValue(() => _today),
-          tripRepositoryProvider.overrideWithValue(repo),
-          notificationUnreadCountProvider.overrideWithValue(0),
-          profileViewModelProvider.overrideWith(_FixedProfileViewModel.new),
-          myPageStatsProvider.overrideWith(_FixedStatsNotifier.new),
-        ],
-      );
-      addTearDown(c.dispose);
-      await tester.runAsync(() => _settledList(c));
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: c,
-          child: MaterialApp(theme: lightTheme, home: const TripListScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await _openList(tester, repo);
       expect(find.text('저장한 여행'), findsOneWidget);
       expect(find.textContaining('이전 목록'), findsOneWidget);
       repo.respond([_trip('new', '새 여행', '2026-12-19', '2026-12-24')]);

@@ -133,16 +133,18 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     int unreadCount,
   ) {
     final tripListState = ref.watch(tripListViewModelProvider);
+    final refreshing = ref.watch(tripListRefreshingProvider);
 
     return AdaptiveLayoutBuilder(
       builder: (context, metrics) {
         return Column(
           children: [
             _buildHeader(context, unreadCount, metrics),
-            if (tripListState.whenOrNull(
-                  success: (_, _, _, _, _, _, cached) => cached,
-                ) ==
-                true)
+            if (!refreshing &&
+                tripListState.whenOrNull(
+                      success: (_, _, _, _, _, _, cached) => cached,
+                    ) ==
+                    true)
               _constrainListItem(
                 metrics,
                 Padding(
