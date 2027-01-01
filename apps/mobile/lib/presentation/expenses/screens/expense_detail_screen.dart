@@ -38,7 +38,11 @@ class ExpenseDetailScreen extends ConsumerStatefulWidget {
     super.key,
     required this.tripId,
     required this.expenseId,
+    this.confirm = false,
   });
+
+  /// 예전 마감을 확인하러 왔다. 그 자리를 보여 주고 마치면 돌아간다.
+  final bool confirm;
 
   @override
   ConsumerState<ExpenseDetailScreen> createState() =>
@@ -48,6 +52,20 @@ class ExpenseDetailScreen extends ConsumerStatefulWidget {
 class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
   String get tripId => widget.tripId;
   String get expenseId => widget.expenseId;
+  final _confirmSpot = GlobalKey();
+  bool _shownConfirm = false;
+
+  /// 정산 화면에서 왔으면 확인하는 자리가 그려진 뒤 그곳까지 내려간다.
+  void _showConfirm() {
+    if (!widget.confirm || _shownConfirm) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final spot = _confirmSpot.currentContext;
+      if (spot == null || _shownConfirm) return;
+      _shownConfirm = true;
+      Scrollable.ensureVisible(spot, alignment: .5);
+    });
+  }
+
   late final bool _connected;
   late final WorkspaceViewerIdentity? _viewer;
   @override
@@ -143,6 +161,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     if (_viewer != ref.watch(currentWorkspaceViewerProvider)) {
       return const Scaffold(body: ExpenseNotFoundState());
     }
+    _showConfirm();
     final workspaceState = ref.watch(currentUserTripWorkspaceProvider(tripId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
@@ -589,6 +608,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                       SettlementKind.review) &&
                               access.canReviewClosure(row, kept: kept)) ...[
                             Text(
+                              key: _confirmSpot,
                               kept
                                   ? '기존 마감 유지 · 직접 수납 아님'
                                   : '기존 마감 확인 필요 · 직접 수납과 구분돼요.',
@@ -605,6 +625,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                             reopen: reopen,
                                           ),
                                           '마감 검토를 저장했어요.',
+                                          close: widget.confirm,
                                         ),
                                 child: Text(
                                   reopen ? '미수납으로 다시 열기' : '기존 마감 유지',
