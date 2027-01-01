@@ -24,7 +24,6 @@ import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_edi
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
     show placeCategoryLabel;
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
-import 'package:uuid/uuid.dart';
 
 /// Canonical multi-stop itinerary. It can be used as a route or embedded in
 /// the existing schedule tab without changing that tab's public signature.
@@ -460,7 +459,6 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
   Future<void> _openPlaceSearch(List<TripStop> stops) async {
     final editor = _editor;
     final viewer = ref.read(currentWorkspaceViewerProvider);
-    final drafts = <(String?, String?, String), WishlistDraft>{};
     Future<Result<void, Exception>> save(
       String title,
       GooglePlaceSearchResult? place,
@@ -470,16 +468,12 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
           viewer != ref.read(currentWorkspaceViewerProvider)) {
         return const Result.failure(_EditAccessChanged());
       }
-      final key = (stopId, place?.provider, place?.providerPlaceId ?? title);
-      final draft = drafts[key] ??= WishlistDraft(
-        scheduleId: const Uuid().v4(),
-        place: place,
-        title: title,
-        stopId: stopId,
+      final itinerary = ref.read(
+        globalItineraryControllerProvider(widget.tripId).notifier,
       );
-      return ref
-          .read(globalItineraryControllerProvider(widget.tripId).notifier)
-          .addWishlistPlace(draft);
+      return itinerary.addWishlistPlace(
+        itinerary.wishlistDraft(title: title, place: place, stopId: stopId),
+      );
     }
 
     await ContextualPlaceSearchSheet.show(

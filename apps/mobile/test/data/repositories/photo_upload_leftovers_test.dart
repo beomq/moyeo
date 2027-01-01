@@ -10,6 +10,8 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/lost_answer_server.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
@@ -119,6 +121,78 @@ void main() {
       expect(leftIn(picked), [original.path]);
     });
   }
+
+  group('a photo whose answer was lost', () {
+    late LostAnswerServer server;
+    late TripRepository subject;
+
+    setUp(() async {
+      server = LostAnswerServer(cut: ['photos']);
+      final client = await server.signedIn('u');
+      addTearDown(client.dispose);
+      subject = TripRepository(
+        client: client,
+        encodeWebp: (source, target, {required edge, required quality}) async {
+          await File(target).writeAsBytes([1, 2, 3]);
+          return target;
+        },
+      );
+      await expectLater(
+        subject.uploadPhoto(tripId: 't', scheduleId: 's', file: original),
+        throwsException,
+      );
+      expect(server.rows('photos'), hasLength(1));
+    });
+
+    Future<Photo> upload(File file, {String scheduleId = 's'}) async {
+      final result = await subject.uploadPhoto(
+        tripId: 't',
+        scheduleId: scheduleId,
+        file: file,
+      );
+      return (result as Success<Photo, Exception>).value;
+    }
+
+    test('is there when the same file is sent again', () async {
+      final photo = await upload(original);
+
+      expect(server.rows('photos').single['id'], photo.id);
+      expect(server.files, hasLength(3));
+    });
+
+    test('is there when it is picked again as another file', () async {
+      final again = await original.copy('${picked.path}/again.jpg');
+
+      expect((await upload(again)).id, server.rows('photos').single['id']);
+    });
+
+    test('does not stand for another photo or another schedule', () async {
+      final other = await File(
+        '${picked.path}/other.jpg',
+      ).writeAsBytes([0xFF, 0xD8, 0xFF, 0xDA, 0, 2, 8, 0xFF, 0xD9]);
+
+      await upload(other);
+      await upload(original, scheduleId: 's2');
+
+      expect(server.rows('photos'), hasLength(3));
+    });
+
+    test('can be added once more after the answer came', () async {
+      await upload(original);
+      await upload(original);
+
+      expect(server.rows('photos'), hasLength(2));
+    });
+
+    test('is not taken from somebody else', () async {
+      server.rows('photos').single['uploaded_by'] = 'somebody';
+
+      expect(
+        await subject.uploadPhoto(tripId: 't', scheduleId: 's', file: original),
+        isA<Failure<Photo, Exception>>(),
+      );
+    });
+  });
 
   test('a half made set of copies does not stay either', () async {
     final subject = await repository(storageWorks: true, works: 1);

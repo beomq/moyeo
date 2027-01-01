@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import 'package:moyeo/core/util/trip_period.dart';
 import 'package:moyeo/core/util/trip_pictures.dart';
 import 'package:moyeo/core/config.dart';
@@ -121,6 +123,9 @@ class TripRepository {
   final SupabaseClient _client;
   final CurrentUserIdReader _currentUserIdReader;
   final WebpEncoder _encodeWebp;
+
+  /// 저장됐는지 모르는 사진의 번호. 같은 사진을 다시 올리면 같은 번호를 쓴다.
+  final _unansweredPhotos = <String, String>{};
 
   bool _isCurrentUser(String userId) => _currentUserIdReader() == userId;
 
@@ -963,9 +968,12 @@ class TripRepository {
       // 1) EXIF 추출
       final exif = await PhotoPipeline.readExif(file);
 
-      // 2) 업로드 경로 생성
+      // 2) 업로드 경로 생성. 다시 고른 사진은 파일 이름이 달라서 내용으로 알아본다
+      final content = await sha256.bind(file.openRead()).first;
+      final attempt = '$userId $tripId $scheduleId $content';
       final plan = PhotoPipeline.buildUploadPlan(
         tripId: tripId,
+        photoId: _unansweredPhotos[attempt] ??= const Uuid().v4(),
         originalFileName: file.path.split('/').last,
       );
 
@@ -975,37 +983,27 @@ class TripRepository {
         (variants) => Future.wait([
           PhotoPipeline.uploadWithoutPlace(
             variants.original,
-            (clean) => _client.storage
-                .from('trip-assets')
-                .upload(plan.originalPath, clean),
+            (clean) => _uploadOnce(plan.originalPath, clean),
           ),
-          _client.storage
-              .from('trip-assets')
-              .upload(plan.compressedPath, variants.compressed),
-          _client.storage
-              .from('trip-assets')
-              .upload(plan.thumbnailPath, variants.thumbnail),
+          _uploadOnce(plan.compressedPath, variants.compressed),
+          _uploadOnce(plan.thumbnailPath, variants.thumbnail),
         ]),
         encode: _encodeWebp,
       );
 
       // 5) 데이터베이스에 사진 정보 기록
-      final response =
-          await _client
-              .from('photos')
-              .insert({
-                'id': plan.photoId,
-                'trip_id': tripId,
-                if (scheduleId != null) 'schedule_id': scheduleId,
-                'original_url': plan.originalPath,
-                'compressed_url': plan.compressedPath,
-                'thumbnail_url': plan.thumbnailPath,
-                'uploaded_by': userId,
-                // taken_at은 NOT NULL이므로 EXIF 없으면 현재 시간 사용
-                'taken_at': (exif.takenAt ?? DateTime.now()).toIso8601String(),
-              })
-              .select()
-              .single();
+      final response = await _insertOnce('photos', {
+        'id': plan.photoId,
+        'trip_id': tripId,
+        if (scheduleId != null) 'schedule_id': scheduleId,
+        'original_url': plan.originalPath,
+        'compressed_url': plan.compressedPath,
+        'thumbnail_url': plan.thumbnailPath,
+        'uploaded_by': userId,
+        // taken_at은 NOT NULL이므로 EXIF 없으면 현재 시간 사용
+        'taken_at': (exif.takenAt ?? DateTime.now()).toIso8601String(),
+      }, author: 'uploaded_by');
+      _unansweredPhotos.remove(attempt);
 
       return Result.success(_mapPhoto(response));
     } on PostgrestException catch (e) {
@@ -1014,6 +1012,44 @@ class TripRepository {
       return Result.failure(Exception('스토리지 파일 업로드 실패: ${e.message}'));
     }
   }
+
+  /// 경로에 사진 번호가 들어 있어, 이미 있는 파일은 앞서 올린 같은 파일이다.
+  Future<void> _uploadOnce(String path, File file) async {
+    try {
+      await _client.storage.from('trip-assets').upload(path, file);
+    } on StorageException catch (e) {
+      if (e.statusCode != '409') rethrow;
+    }
+  }
+
+  /// 앱이 정한 번호로 저장한다. 23505는 답을 잃은 앞 요청이 이미 저장됐다는
+  /// 뜻이라, 그 번호로 [author]가 나인 줄을 읽는다.
+  Future<Map<String, dynamic>> _insertOnce(
+    String table,
+    Map<String, Object?> row, {
+    required String author,
+    String columns = '*',
+  }) async {
+    try {
+      return await _client.from(table).insert(row).select(columns).single();
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+      return await _ownRow(table, row, author: author, columns: columns);
+    }
+  }
+
+  Future<Map<String, dynamic>> _ownRow(
+    String table,
+    Map<String, Object?> row, {
+    required String author,
+    required String columns,
+  }) => _client
+      .from(table)
+      .select(columns)
+      .eq('id', row['id']!)
+      .eq('trip_id', row['trip_id']!)
+      .eq(author, row[author]!)
+      .single();
 
   // 20. 사용자 프로필 조회 (getProfile)
   Future<Result<UserProfile, Exception>> getProfile(String userId) async {
@@ -1846,6 +1882,7 @@ class TripRepository {
 
   // 장소 추가 API
   Future<Result<String, Exception>> createPlace({
+    required String placeId,
     required String tripId,
     required String name,
     required String address,
@@ -1859,21 +1896,17 @@ class TripRepository {
       if (userId == null) {
         return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
-      final response =
-          await _client
-              .from('places')
-              .insert({
-                'trip_id': tripId,
-                'name': name,
-                'address': address,
-                'lat': lat,
-                'lng': lng,
-                'category': category,
-                'memo': memo,
-                'created_by': userId,
-              })
-              .select('id')
-              .single();
+      final response = await _insertOnce('places', {
+        'id': placeId,
+        'trip_id': tripId,
+        'name': name,
+        'address': address,
+        'lat': lat,
+        'lng': lng,
+        'category': category,
+        'memo': memo,
+        'created_by': userId,
+      }, author: 'created_by', columns: 'id');
       return Result.success(response['id'] as String);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('장소 등록 실패: ${e.message}'));
@@ -1884,6 +1917,7 @@ class TripRepository {
 
   // 일정 추가 API
   Future<Result<void, Exception>> createSchedule({
+    required String scheduleId,
     required String tripId,
     required String title,
     required String description,
@@ -1897,7 +1931,8 @@ class TripRepository {
       if (userId == null) {
         return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
-      await _client.from('schedules').insert({
+      final row = {
+        'id': scheduleId,
         'trip_id': tripId,
         'title': title,
         'description': description,
@@ -1907,7 +1942,13 @@ class TripRepository {
         'created_by': userId,
         'status': status,
         'place_id': placeId,
-      });
+      };
+      try {
+        await _client.from('schedules').insert(row);
+      } on PostgrestException catch (e) {
+        if (e.code != '23505') rethrow;
+        await _ownRow('schedules', row, author: 'created_by', columns: 'id');
+      }
       return const Result.success(null);
     } on PostgrestException catch (e) {
       return Result.failure(Exception('일정 등록 실패: ${e.message}'));

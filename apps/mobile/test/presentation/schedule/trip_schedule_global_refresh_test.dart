@@ -222,6 +222,7 @@ GlobalItineraryGateway _itineraryGateway({
         }) async => Result.success(initial),
     createPlace:
         ({
+          required placeId,
           required tripId,
           required name,
           required address,

@@ -10,6 +10,7 @@ import 'package:moyeo/data/repositories/itinerary_repository.dart'
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
+import 'package:uuid/uuid.dart';
 
 /// 검색 창에서 같은 후보를 다시 선택하면 첫 일정과 장소를 그대로 쓴다.
 final class WishlistDraft {
@@ -24,7 +25,7 @@ final class WishlistDraft {
   final GooglePlaceSearchResult? place;
   final String title;
   final String? stopId;
-  String? _placeId;
+  final _placeId = const Uuid().v4();
   int? _sortOrder;
 }
 
@@ -72,6 +73,7 @@ class GlobalItineraryController
   late GlobalItineraryGateway _gateway;
   int _generation = 0;
   final _movesDuringLoad = <String, ScheduleItem>{};
+  final _drafts = <Object, WishlistDraft>{};
 
   @override
   GlobalItineraryState build(String arg) {
@@ -145,7 +147,40 @@ class GlobalItineraryController
     );
   }
 
+  /// 저장됐는지 모르는 같은 후보가 있으면 그것을 돌려준다. 검색 창을 닫았다
+  /// 열어도 남는다. 이미 일정으로 확정된 것은 다시 쓰지 않는다.
+  WishlistDraft wishlistDraft({
+    required String title,
+    required GooglePlaceSearchResult? place,
+    required String? stopId,
+  }) {
+    final key = (
+      ref.read(currentWorkspaceViewerProvider),
+      stopId,
+      place?.provider,
+      place?.providerPlaceId ?? title,
+    );
+    final draft = _drafts[key];
+    if (draft != null &&
+        !state.schedules.any(
+          (item) => item.id == draft.scheduleId && item.status != 'wishlist',
+        )) {
+      return draft;
+    }
+    return _drafts[key] = WishlistDraft(
+      scheduleId: const Uuid().v4(),
+      place: place,
+      title: title,
+      stopId: stopId,
+    );
+  }
+
   Future<Result<void, Exception>> addWishlistPlace(WishlistDraft draft) async {
+    // 답은 잃었지만 그 뒤에 읽은 목록에 있으면 이미 저장된 것이다.
+    if (state.schedules.any((item) => item.id == draft.scheduleId)) {
+      _drafts.removeWhere((_, item) => item == draft);
+      return const Result.success(null);
+    }
     final generation = ++_generation;
     state = state.copyWith(isSaving: true, clearError: true);
     final place = draft.place;
@@ -154,8 +189,10 @@ class GlobalItineraryController
         stopId == null
             ? null
             : state.stops.where((item) => item.id == stopId).firstOrNull;
-    if (draft._placeId == null && place != null && place.providerPlaceId != null) {
+    String? placeId;
+    if (place != null && place.providerPlaceId != null) {
       final placeResult = await _gateway.createPlace(
+        placeId: draft._placeId,
         tripId: arg,
         name: place.name,
         address: place.address,
@@ -169,7 +206,7 @@ class GlobalItineraryController
       );
       Exception? error;
       placeResult.when(
-        success: (saved) => draft._placeId = saved.id,
+        success: (saved) => placeId = saved.id,
         failure: (exception) => error = exception,
       );
       if (generation != _generation) {
@@ -191,7 +228,7 @@ class GlobalItineraryController
       }),
       sortOrder: draft._sortOrder ??= state.schedules.length + 1,
       status: 'wishlist',
-      placeId: draft._placeId,
+      placeId: placeId,
       stopId: stopId,
       localStartDate: null,
       localStartTime: null,
@@ -205,17 +242,18 @@ class GlobalItineraryController
     }
     Exception? failure;
     scheduleResult.when(
-      success:
-          (saved) =>
-              state = state.copyWith(
-                isSaving: false,
-                schedules: [
-                  for (final item in state.schedules)
-                    if (item.id != saved.id) item,
-                  saved,
-                ],
-                clearError: true,
-              ),
+      success: (saved) {
+        _drafts.removeWhere((_, item) => item == draft);
+        state = state.copyWith(
+          isSaving: false,
+          schedules: [
+            for (final item in state.schedules)
+              if (item.id != saved.id) item,
+            saved,
+          ],
+          clearError: true,
+        );
+      },
       failure: (error) {
         failure = error;
         state = state.copyWith(isSaving: false, error: '장소를 후보로 저장하지 못했어요.');

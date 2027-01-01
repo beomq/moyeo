@@ -110,7 +110,9 @@ final class ItineraryRepository {
   });
 
   /// Creates a place tied to a confirmed destination/provider snapshot.
+  /// A repeated [placeId] means an earlier answer was lost: the place is there.
   Future<Result<GlobalPlace, Exception>> createPlace({
+    required String placeId,
     required String tripId,
     required String name,
     required String address,
@@ -136,25 +138,39 @@ final class ItineraryRepository {
         providerPlaceId.isEmpty) {
       throw const FormatException('place identifiers must not be empty');
     }
-    final response =
-        await _client
-            .from('places')
-            .insert({
-              'trip_id': tripId,
-              'name': name,
-              'address': address,
-              'lat': latitude,
-              'lng': longitude,
-              'category': category,
-              'memo': memo,
-              'created_by': userId,
-              'destination_id': destinationId,
-              'provider': provider,
-              'provider_place_id': providerPlaceId,
-            })
-            .select()
-            .single();
-    return GlobalPlace.fromJson(response);
+    try {
+      final response =
+          await _client
+              .from('places')
+              .insert({
+                'id': placeId,
+                'trip_id': tripId,
+                'name': name,
+                'address': address,
+                'lat': latitude,
+                'lng': longitude,
+                'category': category,
+                'memo': memo,
+                'created_by': userId,
+                'destination_id': destinationId,
+                'provider': provider,
+                'provider_place_id': providerPlaceId,
+              })
+              .select()
+              .single();
+      return GlobalPlace.fromJson(response);
+    } on PostgrestException catch (error) {
+      if (error.code != '23505') rethrow;
+      final response =
+          await _client
+              .from('places')
+              .select()
+              .eq('id', placeId)
+              .eq('trip_id', tripId)
+              .eq('created_by', userId)
+              .single();
+      return GlobalPlace.fromJson(response);
+    }
   });
 
   /// Updates context on an existing schedule. It never inserts a schedule, so
