@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
@@ -19,6 +20,8 @@ import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.
 import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_search_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/itinerary_selection_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
+    show placeCategoryLabel;
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:uuid/uuid.dart';
 
@@ -45,20 +48,31 @@ class GlobalItineraryScreen extends ConsumerStatefulWidget {
       _GlobalItineraryScreenState();
 }
 
+class _EditAccessChanged implements Exception {
+  const _EditAccessChanged();
+
+  @override
+  String toString() => '편집 권한이 바뀌었어요. 창을 닫고 일정을 다시 확인해 주세요.';
+}
+
 class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
-  bool get _canEdit {
+  // 창을 열고 저장하기 사이에 여행, 계정 또는 역할이 바뀔 수 있다.
+  (String, String)? get _editor {
+    if (!mounted) return null;
     final userId = ref.read(currentUserProvider)?.id;
-    if (userId == null) return false;
+    if (userId == null) return null;
     final workspace = ref
         .read(currentUserTripWorkspaceProvider(widget.tripId))
         .whenOrNull(success: (value) => value);
-    if (workspace == null) return false;
-    for (final member in workspace.members) {
+    if (workspace == null || workspace.trip.id != widget.tripId) return null;
+    for (final member in workspace.members.reversed) {
       if (member.id == userId) {
-        return member.status == 'active' && member.role != 'viewer';
+        final joined = member.status == 'accepted' || member.status == 'active';
+        final edits = member.role == 'owner' || member.role == 'editor';
+        return joined && edits ? (widget.tripId, userId) : null;
       }
     }
-    return false;
+    return null;
   }
 
   @override
@@ -110,6 +124,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
   }
 
   Widget _body(GlobalItineraryState state) {
+    final canEdit = _editor != null;
     if (state.isLoading && state.schedules.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -185,7 +200,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                           AppSpacing.s24,
                           AppSpacing.s8,
                           AppSpacing.s24,
-                          widget.embedded || !_canEdit
+                          widget.embedded || !canEdit
                               ? AppSpacing.s24
                               : AppSpacing.s24 * 4,
                         ),
@@ -218,7 +233,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                               _ScheduleCard(
                                 schedule: schedule,
                                 stops: state.stops,
-                                canEdit: _canEdit,
+                                canEdit: canEdit,
                                 onOpen:
                                     () => context.push(
                                       '/trips/${widget.tripId}/schedule/${schedule.id}',
@@ -362,7 +377,8 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
   );
 
   Widget _categoryFilter(GlobalItineraryState state, List<String> categories) {
-    final label = state.category == 'all' ? '모든 종류' : state.category;
+    final label =
+        state.category == 'all' ? '모든 종류' : _categoryLabel(state.category);
     return Semantics(
       button: true,
       label: '장소 종류 필터, 현재 $label',
@@ -423,7 +439,10 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
       options: [
         const ItinerarySelectionOption(value: 'all', label: '모든 종류'),
         for (final category in categories)
-          ItinerarySelectionOption(value: category, label: category),
+          ItinerarySelectionOption(
+            value: category,
+            label: _categoryLabel(category),
+          ),
       ],
     );
     if (selected == null || !mounted) return;
@@ -433,37 +452,35 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
   }
 
   Future<void> _openPlaceSearch(List<TripStop> stops) async {
+    final editor = _editor;
     final scheduleId = const Uuid().v4();
+    Future<Result<void, Exception>> save(
+      String title,
+      GooglePlaceSearchResult? place,
+      String? stopId,
+    ) async {
+      if (editor == null || editor != _editor) {
+        return const Result.failure(_EditAccessChanged());
+      }
+      return ref
+          .read(globalItineraryControllerProvider(widget.tripId).notifier)
+          .addWishlistPlace(
+            scheduleId: scheduleId,
+            place: place,
+            title: title,
+            stopId: stopId,
+          );
+    }
+
     await ContextualPlaceSearchSheet.show(
       context: context,
       tripId: widget.tripId,
       stops: stops,
       onPlaceSelected:
-          _canEdit
-              ? (place, stopId) => ref
-                  .read(
-                    globalItineraryControllerProvider(widget.tripId).notifier,
-                  )
-                  .addWishlistPlace(
-                    scheduleId: scheduleId,
-                    place: place,
-                    title: place.name,
-                    stopId: stopId,
-                  )
-              : null,
-      onManualSave:
-          _canEdit
-              ? (name, stopId) => ref
-                  .read(
-                    globalItineraryControllerProvider(widget.tripId).notifier,
-                  )
-                  .addWishlistPlace(
-                    scheduleId: scheduleId,
-                    place: null,
-                    title: name,
-                    stopId: null,
-                  )
-              : null,
+          editor == null
+              ? null
+              : (place, stopId) => save(place.name, place, stopId),
+      onManualSave: editor == null ? null : (name, _) => save(name, null, null),
     );
   }
 
@@ -471,6 +488,8 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
     GlobalSchedule schedule,
     List<TripStop> stops,
   ) async {
+    final editor = _editor;
+    if (editor == null) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -485,6 +504,13 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                       .isSaving,
               confirmingWishlist: schedule.status == 'wishlist',
               onSave: (value) async {
+                if (editor != _editor) {
+                  Navigator.pop(sheetContext);
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    const SnackBar(content: Text('편집 권한이 바뀌어 일정을 저장하지 않았어요.')),
+                  );
+                  return;
+                }
                 final result = await ref
                     .read(
                       globalItineraryControllerProvider(widget.tripId).notifier,
@@ -536,6 +562,10 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
     final order = left.sortOrder.compareTo(right.sortOrder);
     return order != 0 ? order : left.id.compareTo(right.id);
   }
+
+  // 예전 일정에는 분류 코드 대신 '관광' 같은 이름이 들어 있다.
+  static String _categoryLabel(String value) =>
+      RegExp(r'[가-힣]').hasMatch(value) ? value : placeCategoryLabel(value);
 
   static String _categoryOf(GlobalSchedule schedule) {
     try {

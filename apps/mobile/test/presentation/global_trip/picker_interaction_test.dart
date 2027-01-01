@@ -65,6 +65,25 @@ Future<void> _type(WidgetTester tester, String input) async {
 }
 
 void main() {
+  testWidgets('직접 입력한 도시의 시간대는 선택 결과에도 남는다', (tester) async {
+    final closed = <List<GlobalDestinationSelection>?>[];
+    await _open(tester, PickerCatalog(), onClose: closed.add);
+    await tester.tap(find.text('일본'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('다른 방식으로 목적지 추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('도시 직접 입력'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('manual-city-label')), '옛 마을');
+    await tester.enterText(find.byKey(const Key('manual-city-timezone')), 'Asia/Tokyo');
+    await tester.pump();
+    await tester.tap(find.text('추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('city-picker-submit')));
+    await tester.pumpAndSettle();
+    expect(closed.single!.single.timezone, 'Asia/Tokyo');
+  });
+
   testWidgets('account switch cancels the open picker and its draft timer', (
     tester,
   ) async {

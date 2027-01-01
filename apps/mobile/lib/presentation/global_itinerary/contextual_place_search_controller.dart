@@ -26,6 +26,8 @@ final class ContextualPlaceSearchArgs {
   onManualSave;
 }
 
+enum PlaceSearchFailure { search, save }
+
 final class ContextualPlaceSearchState {
   const ContextualPlaceSearchState({
     this.stopId,
@@ -43,7 +45,7 @@ final class ContextualPlaceSearchState {
   final bool saving;
   final List<GooglePlaceSearchResult> results;
   final GooglePlaceSearchResult? pendingUnassigned;
-  final String? error;
+  final PlaceSearchFailure? error;
 
   ContextualPlaceSearchState copyWith({
     String? stopId,
@@ -54,7 +56,7 @@ final class ContextualPlaceSearchState {
     List<GooglePlaceSearchResult>? results,
     GooglePlaceSearchResult? pendingUnassigned,
     bool clearPendingUnassigned = false,
-    String? error,
+    PlaceSearchFailure? error,
     bool clearError = false,
   }) => ContextualPlaceSearchState(
     stopId: clearStopId ? null : stopId ?? this.stopId,
@@ -83,10 +85,8 @@ class ContextualPlaceSearchController
   ContextualPlaceSearchState build(ContextualPlaceSearchArgs arg) {
     _gateway = ref.watch(globalItineraryGatewayProvider);
     ref.watch(currentUserProvider.select((user) => user?.id));
-    final generation = ++_generation;
-    ref.onDispose(() {
-      if (_generation == generation) _generation++;
-    });
+    _generation++;
+    ref.onDispose(() => _generation++);
     final initial =
         arg.initialStopId != null &&
                 arg.stops.any((stop) => stop.id == arg.initialStopId)
@@ -99,6 +99,7 @@ class ContextualPlaceSearchController
       arg.stops.where((stop) => stop.id == state.stopId).firstOrNull;
 
   void selectStop(String stopId) {
+    if (state.saving) return;
     _generation++;
     state = state.copyWith(
       stopId: stopId,
@@ -110,6 +111,7 @@ class ContextualPlaceSearchController
   }
 
   void selectGlobal() {
+    if (state.saving) return;
     _generation++;
     state = state.copyWith(
       global: true,
@@ -121,7 +123,7 @@ class ContextualPlaceSearchController
 
   Future<void> search(String rawQuery) async {
     final query = rawQuery.trim();
-    if (query.isEmpty) return;
+    if (state.saving || query.isEmpty) return;
     final generation = ++_generation;
     final stop = selectedStop;
     state = state.copyWith(
@@ -146,8 +148,8 @@ class ContextualPlaceSearchController
           clearError: true,
         );
       },
-      failure: (error) {
-        state = state.copyWith(loading: false, error: error.toString());
+      failure: (_) {
+        state = state.copyWith(loading: false, error: PlaceSearchFailure.search);
       },
     );
   }
@@ -162,6 +164,7 @@ class ContextualPlaceSearchController
   }
 
   Future<bool> select(GooglePlaceSearchResult place) async {
+    if (state.saving) return false;
     if (!belongsToSelectedScope(place)) {
       state = state.copyWith(pendingUnassigned: place, clearError: true);
       return false;
@@ -170,58 +173,43 @@ class ContextualPlaceSearchController
   }
 
   void cancelUnassignedReview() {
+    if (state.saving) return;
     state = state.copyWith(clearPendingUnassigned: true);
   }
 
   Future<bool> confirmUnassigned() async {
     final place = state.pendingUnassigned;
-    if (place == null) return false;
+    if (place == null || state.saving) return false;
     return _savePlace(place, null);
   }
 
   Future<bool> _savePlace(GooglePlaceSearchResult place, String? stopId) async {
     final callback = arg.onPlaceSelected;
     if (callback == null) return true;
-    final generation = ++_generation;
-    state = state.copyWith(saving: true, clearError: true);
-    final result = await callback(place, stopId);
-    if (generation != _generation) return false;
-    var succeeded = false;
-    result.when(
-      success: (_) {
-        succeeded = true;
-        state = state.copyWith(
-          saving: false,
-          clearPendingUnassigned: true,
-          clearError: true,
-        );
-      },
-      failure: (error) {
-        state = state.copyWith(saving: false, error: error.toString());
-      },
-    );
-    return succeeded;
+    return _save(() => callback(place, stopId));
   }
 
   Future<bool> saveManual(String rawName) async {
     final name = rawName.trim();
     final callback = arg.onManualSave;
-    if (name.isEmpty || callback == null) return false;
+    if (state.saving || name.isEmpty || callback == null) return false;
+    return _save(() => callback(name, null));
+  }
+
+  // 저장이 끝날 때까지 새 검색이나 범위 변경으로 응답을 무효화하지 않는다.
+  Future<bool> _save(Future<Result<void, Exception>> Function() write) async {
     final generation = ++_generation;
-    state = state.copyWith(saving: true, clearError: true);
-    final result = await callback(name, null);
+    state = state.copyWith(loading: false, saving: true, clearError: true);
+    final result = await write();
     if (generation != _generation) return false;
-    var succeeded = false;
-    result.when(
-      success: (_) {
-        succeeded = true;
-        state = state.copyWith(saving: false, clearError: true);
-      },
-      failure: (error) {
-        state = state.copyWith(saving: false, error: error.toString());
-      },
+    final saved = result is Success;
+    state = state.copyWith(
+      saving: false,
+      clearPendingUnassigned: saved,
+      clearError: saved,
+      error: saved ? null : PlaceSearchFailure.save,
     );
-    return succeeded;
+    return saved;
   }
 }
 
