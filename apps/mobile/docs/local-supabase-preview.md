@@ -2,7 +2,7 @@
 
 This is a native Flutter debug build. It has no frontend development server.
 The simulator app talks directly to the already-running local Supabase API at
-`http://127.0.0.1:56321`.
+`http://127.0.0.1:26321`.
 
 The local entry uses the normal `MyApp`, router, DI container, and
 repositories. Its only differences are:
@@ -10,7 +10,7 @@ repositories. Its only differences are:
 - local email/password auth replaces real OAuth for the test fixture;
 - Firebase, push, Kakao, and Google OAuth are not initialized;
 - cleartext HTTP is accepted only in a debug build and only for the exact
-  `127.0.0.1:56321` endpoint.
+  `127.0.0.1:26321` endpoint.
 
 From this worktree:
 
@@ -32,7 +32,7 @@ inside `/tmp/moyeo-mobile-global-94c524ca`, not a production account.
 Expected terminal evidence after startup:
 
 ```text
-Local Supabase session ready on 127.0.0.1:56321
+Local Supabase session ready on 127.0.0.1:26321
 ```
 
 The imported country/city catalog and normal app data paths work locally.

@@ -2,7 +2,7 @@ import 'dart:io';
 
 /// Confines default native Dart HTTP clients created in the preview's zone.
 final class NativePreviewHttp extends HttpOverrides {
-  NativePreviewHttp({this.port = 56321});
+  NativePreviewHttp({this.port = 26321});
 
   final int port;
 
