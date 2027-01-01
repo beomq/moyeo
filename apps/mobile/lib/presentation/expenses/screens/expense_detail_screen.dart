@@ -138,6 +138,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     final workspaceState = ref.watch(currentUserTripWorkspaceProvider(tripId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
+    final warningText = context.expenseLabel(colors.warning);
+    final visibilityText = context.expenseLabel(colors.textSecondary);
     final metrics = AdaptiveLayout.of(context);
     final access = _connected ? ref.watch(expenseAccessProvider(tripId)) : null;
     final row = access?.read.byExpenseId[expenseId];
@@ -405,7 +407,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                   Text(
                                     '이전 기록 · 기준 금액 수동 검토 필요',
                                     style: AppTextStyles.bodySmall.copyWith(
-                                      color: AppColors.of(context).warning,
+                                      color: warningText,
                                     ),
                                   )
                                 else if (originalCurrency != 'KRW')
@@ -415,10 +417,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                       color:
                                           approximateDisplay?.isAvailable ==
                                                   true
-                                              ? AppColors.of(
-                                                context,
-                                              ).textSecondary
-                                              : AppColors.of(context).warning,
+                                              ? colors.textSecondary
+                                              : warningText,
                                     ),
                                   ),
                               ],
@@ -431,7 +431,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                   color:
                                       currencyLedger.fx.kind == FxKind.reference
                                           ? colors.textSecondary
-                                          : colors.warning,
+                                          : warningText,
                                 ),
                               ),
                             ],
@@ -457,8 +457,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               color:
                                   expense.visibility ==
                                           ExpenseVisibility.private
-                                      ? colors.warning
-                                      : colors.textSecondary,
+                                      ? warningText
+                                      : visibilityText,
                             ),
                             Gaps.w8,
                             Expanded(
@@ -467,7 +467,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                     ? '이 경비는 작성자만 볼 수 있어요.'
                                     : '이 경비는 여행 멤버와 공유돼요.',
                                 style: AppTextStyles.caption.copyWith(
-                                  color: colors.textSecondary,
+                                  color: visibilityText,
                                 ),
                               ),
                             ),

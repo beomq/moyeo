@@ -5,6 +5,14 @@ import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/settlement_snapshot.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 
+extension ExpenseLabelColors on BuildContext {
+  // 밝은 바탕에서는 강조색만으로 작은 글자를 읽기 어렵다.
+  Color expenseLabel(Color accent) {
+    if (Theme.of(this).brightness == Brightness.dark) return accent;
+    return Color.alphaBlend(colors.textPrimary.withValues(alpha: 0.45), accent);
+  }
+}
+
 bool isLocalExpenseExcluded(Expense expense) =>
     expense.isDeposit ||
     expense.visibility == ExpenseVisibility.private ||
@@ -80,7 +88,7 @@ class ExpenseUsageBadge extends StatelessWidget {
     final tint = context.primaryTint;
     final (foreground, background) =
         isExcluded
-            ? (colors.warning, colors.warningLight)
+            ? (context.expenseLabel(colors.warning), colors.warningLight)
             : (tint.text, tint.fill);
     return _ExpenseBadge(
       icon: isExcluded ? Icons.remove_circle_outline : Icons.group_outlined,
@@ -109,7 +117,9 @@ class ExpenseVisibilityBadge extends StatelessWidget {
     return _ExpenseBadge(
       icon: isPrivate ? Icons.lock_outline : Icons.group_outlined,
       label: isPrivate ? '나만 보기' : '여행 멤버와 공유',
-      foreground: isPrivate ? colors.warning : colors.textSecondary,
+      foreground: context.expenseLabel(
+        isPrivate ? colors.warning : colors.textSecondary,
+      ),
       background: isPrivate ? colors.warningLight : colors.catBackground,
       compact: compact,
     );

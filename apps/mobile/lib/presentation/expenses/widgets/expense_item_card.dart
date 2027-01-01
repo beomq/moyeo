@@ -164,12 +164,11 @@ class ExpenseItemCard extends StatelessWidget {
             : status == 'settled'
             ? '정산 완료'
             : '정산 전';
-    final statusColor =
-        requiresLegacyReview || (row?.reasons.isNotEmpty ?? false)
-            ? colors.warning
-            : status == 'settled'
-            ? Colors.green
-            : Colors.orange;
+    final settled =
+        status == 'settled' &&
+        !requiresLegacyReview &&
+        (row?.reasons.isEmpty ?? true);
+    final statusColor = settled ? colors.success : colors.warning;
     final exponent =
         read?.catalog[originalCurrency]?.exponent ??
         _catalogExponent(originalCurrency);
@@ -267,7 +266,9 @@ class ExpenseItemCard extends StatelessWidget {
                                         style: AppTextStyles.caption.copyWith(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
-                                          color: statusColor,
+                                          color: context.expenseLabel(
+                                            statusColor,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -324,7 +325,9 @@ class ExpenseItemCard extends StatelessWidget {
                                         textAlign: TextAlign.end,
                                         style: AppTextStyles.caption.copyWith(
                                           fontSize: 11,
-                                          color: colors.warning,
+                                          color: context.expenseLabel(
+                                            colors.warning,
+                                          ),
                                         ),
                                       ),
                                     )
@@ -343,7 +346,9 @@ class ExpenseItemCard extends StatelessWidget {
                                               approximateDisplay?.isAvailable ==
                                                       true
                                                   ? colors.textSecondary
-                                                  : colors.warning,
+                                                  : context.expenseLabel(
+                                                    colors.warning,
+                                                  ),
                                         ),
                                       ),
                                     ),
