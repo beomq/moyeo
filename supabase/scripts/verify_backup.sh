@@ -7,25 +7,52 @@ export SUPABASE_EXPERIMENTAL_STACK_ENABLED=1
 
 backup="$(cd "$1" && pwd)"
 workdir="$(cd "$(mktemp -d)" && pwd -P)"
+stack=""
+destroy_stack() {
+  supabase stack destroy --yes --workdir "$stack" >/dev/null || echo "restore stack was not destroyed" >&2
+}
 cleanup() {
-  supabase stack destroy --yes --workdir "$workdir" >/dev/null || echo "restore stack was not destroyed" >&2
+  [ -z "$stack" ] || destroy_stack
   rm -rf "$workdir"
 }
 trap cleanup EXIT
 
-mkdir "$workdir/supabase"
-cat > "$workdir/supabase/config.toml" <<'TOML'
+# Three different ports that are free right now, as named by the system.
+free_ports() {
+  python3 -c '
+import socket
+held = [socket.socket() for _ in range(3)]
+for s in held:
+    s.bind(("127.0.0.1", 0))
+print(*(s.getsockname()[1] for s in held))'
+}
+
+# Nothing holds the ports until the stack listens on them, so an outgoing
+# connection can still take one in between. Then start over on others.
+for attempt in 1 2 3; do
+  ports="$(free_ports)"
+  read -r api_port db_port shadow_port <<<"$ports"
+  stack="$workdir/stack-$attempt"
+  mkdir -p "$stack/supabase"
+  cat > "$stack/supabase/config.toml" <<TOML
 project_id = "moyeo-restore-check"
 [api]
-port = 57321
+port = $api_port
 [db]
-port = 57322
-shadow_port = 57320
+port = $db_port
+shadow_port = $shadow_port
 major_version = 17
 TOML
-supabase start --runtime native --eager -x studio,analytics,realtime --workdir "$workdir" >/dev/null
+  if supabase start --runtime native --eager -x studio,analytics,realtime --workdir "$stack" >/dev/null; then
+    break
+  fi
+  echo "restore stack did not start on ports $ports (attempt $attempt of 3)" >&2
+  [ "$attempt" -lt 3 ] || exit 1
+  destroy_stack
+  stack=""
+done
 
-export PGHOST=127.0.0.1 PGPORT=57322 PGDATABASE=postgres PGUSER=supabase_admin PGPASSWORD=postgres
+export PGHOST=127.0.0.1 PGPORT="$db_port" PGDATABASE=postgres PGUSER=supabase_admin PGPASSWORD=postgres
 sql() { psql --no-psqlrc -v ON_ERROR_STOP=1 -qtA "$@"; }
 
 sql --single-transaction \

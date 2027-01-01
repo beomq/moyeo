@@ -1,5 +1,8 @@
 import { describe, expect, it, onTestFinished } from "bun:test";
-import { existsSync, lstatSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -101,6 +104,32 @@ describe("owned-fixture", () => {
 		} finally {
 			listener?.stop(true);
 		}
+	});
+
+	it.each([["01", 3], ["native", 1]] as const)("starts lane %s at most %i times and keeps nothing", (lane, attempts) => {
+		const bin = mkdtempSync(join(tmpdir(), "moyeo-qa-bin-"));
+		onTestFinished(() => rmSync(bin, { recursive: true, force: true }));
+		// The stand-in CLI refuses every start, as when a named port was taken in between.
+		writeFileSync(join(bin, "supabase"), `#!/bin/bash
+[ "$1" = start ] || { echo '{"stacks":[]}'; exit; }
+while [ "$1" != --workdir ]; do shift; done
+echo $(sed -n 's/^.*port = //p' "$2/supabase/config.toml") >> "${bin}/starts"
+exit 1
+`, { mode: 0o755 });
+		for (const name of ["psql", "pg_dump", "pg_restore"]) writeFileSync(join(bin, name), "#!/bin/bash\n", { mode: 0o755 });
+		const workspaces = () => readdirSync("/tmp").filter((name) => name.startsWith("moyeo-qa-")).sort();
+		const before = workspaces();
+		const run = Bun.spawnSync([process.execPath, "--no-env-file", "./supabase/scripts/moyeo_qa.ts", "prepare", "--lane", lane], {
+			env: { PATH: `${bin}:${process.env.PATH}`, HOME: process.env.HOME, SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1" },
+			stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 20_000,
+		});
+		expect(run.exitCode).toBe(1);
+		expect(run.stderr.toString().trim().split("\n").at(-1)).toBe("moyeo_qa: stack_start");
+		const starts = readFileSync(join(bin, "starts"), "utf8").trim().split("\n");
+		expect(starts.every((ports) => /^\d+ \d+ \d+$/.test(ports))).toBe(true);
+		expect(starts).toHaveLength(attempts);
+		expect(new Set(starts).size).toBe(attempts);
+		expect(workspaces()).toEqual(before);
 	});
 
 	const prepared = Bun.env[LOCAL_SUPABASE_WORKDIR_ENV];

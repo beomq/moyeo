@@ -552,6 +552,21 @@ async function prepare(lane: string, mode: "current" | "before" | "ci") {
 	requireQa(lanePattern.test(lane), "invalid_lane");
 	requireQa(mode === "current" || Bun.env.SUPABASE_EXPERIMENTAL_STACK_ENABLED === "1", "native_runtime_required");
 	preflight(Bun.env.SUPABASE_EXPERIMENTAL_STACK_ENABLED === "1");
+	// The named ports are free but not held until the stack listens, so an outgoing
+	// connection can take one in between. Only these two codes, which mean the failed
+	// attempt left nothing behind, allow another. The simulator's ports never change.
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await prepareStack(lane, mode);
+		} catch (error) {
+			const portLost = error instanceof QaError && ["port_unavailable", "stack_start"].includes(error.message);
+			if (!portLost || lane === "native" || attempt === 3) throw error;
+			console.error(`moyeo_qa: ${error.message} (attempt ${attempt} of 3)`);
+		}
+	}
+}
+
+async function prepareStack(lane: string, mode: "current" | "before" | "ci") {
 	const owner = await stageQaWorkspace(lane, mode === "ci" ? "current" : mode);
 	Bun.env[LOCAL_SUPABASE_WORKDIR_ENV] = owner.workdir;
 	try {
