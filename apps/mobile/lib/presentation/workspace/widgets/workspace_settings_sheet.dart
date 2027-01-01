@@ -11,6 +11,7 @@ import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart' show TripRemovalFailure;
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -956,6 +957,7 @@ Future<void> _removeTrip(
   final scope = ProviderScope.containerOf(context, listen: false);
   final viewer = ref.read(currentWorkspaceViewerProvider);
   final route = ModalRoute.of(context);
+  final tripRoute = ModalRoute.of(ref.context);
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
@@ -972,16 +974,44 @@ Future<void> _removeTrip(
       scope.read(tripListViewModelProvider.notifier)
         ..removeTrip(tripId)
         ..loadTrips();
-      if (route?.isCurrent != true) return;
-      final message = leavingUser == null ? '여행이 삭제되었습니다.' : '여행을 탈퇴했습니다.';
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      if (route?.isCurrent != true) {
+        // 같은 여행 아래에서만 열린 상세·정렬·사진·편집 창을 함께 닫는다.
+        // 다른 여행이나 목록으로 이미 옮겼다면 그 화면은 건드리지 않는다.
+        if (tripRoute != null &&
+            tripRoute.isActive &&
+            router.routerDelegate.state.pathParameters['tripId'] == tripId) {
+          navigator.popUntil((page) => page == tripRoute || page.isFirst);
+          return;
+        }
+        // 지금 보는 화면은 그대로 두고, 지운 여행의 관리 창만 치운다.
+        if (leavingUser == null && route is DialogRoute && route.isActive) {
+          navigator.removeRoute(route);
+        }
+        return;
+      }
+      final removal = leavingUser == null
+          ? WorkspaceRemoval.deleted
+          : WorkspaceRemoval.left;
+      messenger.showSnackBar(SnackBar(content: Text(removal.message)));
       router.go('/trips');
     },
     failure: (error) {
-      if (route?.isCurrent != true) return;
       final action = leavingUser == null ? '삭제' : '나가기';
-      final reason = error.toString().replaceFirst(RegExp('^Exception: '), '');
-      messenger.showSnackBar(SnackBar(content: Text('여행 $action 실패: $reason')));
+      final reason = error is TripRemovalFailure ? error : TripRemovalFailure.unknown;
+      // 관리 창이나 새로 연 화면 뒤에 실패 안내가 가려지지 않게 한다.
+      showDialog<void>(
+        context: navigator.overlay!.context,
+        builder: (context) => AlertDialog(
+          title: Text('여행 $action 실패'),
+          content: Text(reason.message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('확인'),
+            ),
+          ],
+        ),
+      );
     },
   );
 }
