@@ -11,6 +11,7 @@ import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/common_widgets/image_decode.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart' show TripRemovalFailure;
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -956,6 +957,7 @@ Future<void> _removeTrip(
   final scope = ProviderScope.containerOf(context, listen: false);
   final viewer = ref.read(currentWorkspaceViewerProvider);
   final route = ModalRoute.of(context);
+  final tripRoute = ModalRoute.of(ref.context);
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
@@ -973,6 +975,14 @@ Future<void> _removeTrip(
         ..removeTrip(tripId)
         ..loadTrips();
       if (route?.isCurrent != true) {
+        // 같은 여행 아래에서만 열린 상세·정렬·사진·편집 창을 함께 닫는다.
+        // 다른 여행이나 목록으로 이미 옮겼다면 그 화면은 건드리지 않는다.
+        if (tripRoute != null &&
+            tripRoute.isActive &&
+            router.routerDelegate.state.pathParameters['tripId'] == tripId) {
+          navigator.popUntil((page) => page == tripRoute || page.isFirst);
+          return;
+        }
         // 지금 보는 화면은 그대로 두고, 지운 여행의 관리 창만 치운다.
         if (leavingUser == null && route is DialogRoute && route.isActive) {
           navigator.removeRoute(route);
@@ -985,14 +995,15 @@ Future<void> _removeTrip(
       messenger.showSnackBar(SnackBar(content: Text(removal.message)));
       router.go('/trips');
     },
-    failure: (_) {
+    failure: (error) {
       final action = leavingUser == null ? '삭제' : '나가기';
+      final reason = error is TripRemovalFailure ? error : TripRemovalFailure.unknown;
       // 관리 창이나 새로 연 화면 뒤에 실패 안내가 가려지지 않게 한다.
       showDialog<void>(
         context: navigator.overlay!.context,
         builder: (context) => AlertDialog(
           title: Text('여행 $action 실패'),
-          content: const Text('결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+          content: Text(reason.message),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),

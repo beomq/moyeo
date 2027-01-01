@@ -37,6 +37,20 @@ class TripUnavailable implements Exception {
   String toString() => '존재하지 않는 여행이거나 접근 권한이 없습니다.';
 }
 
+enum TripRemovalFailure implements Exception {
+  owner('다른 멤버에게 여행장을 넘긴 뒤 나가 주세요.'),
+  permission('여행을 변경할 권한이 없어요. 멤버 권한을 확인해 주세요.'),
+  login('다시 로그인한 뒤 시도해 주세요.'),
+  unavailable('여행을 찾을 수 없거나 삭제 권한이 없어요. 로그인한 계정과 여행장 권한을 확인해 주세요.'),
+  unknown('결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+
+  const TripRemovalFailure(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Capture interested readers *before* a legacy mutation. A later subscriber
 /// (including a new session of the same account) must not inherit its commit.
 typedef WorkspaceCommit =
@@ -2098,8 +2112,16 @@ class TripRepository {
       }
       TripPictures.shared?.dropTripLater(tripId);
       return const Result.success(null);
+    } on PostgrestException catch (error) {
+      if (error.message == 'trip_must_have_exactly_one_owner') {
+        return const Result.failure(TripRemovalFailure.owner);
+      }
+      if (error.code == '42501') {
+        return const Result.failure(TripRemovalFailure.permission);
+      }
+      return const Result.failure(TripRemovalFailure.unknown);
     } catch (_) {
-      return Result.failure(Exception('여행 나가기 실패'));
+      return const Result.failure(TripRemovalFailure.unknown);
     }
   }
 
@@ -2130,7 +2152,7 @@ class TripRepository {
   Future<Result<void, Exception>> deleteTrip(String tripId) async {
     final userId = _currentUserIdReader();
     if (userId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return const Result.failure(TripRemovalFailure.login);
     }
 
     try {
@@ -2149,10 +2171,15 @@ class TripRepository {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
       }
       return const Result.success(null);
-    } on FunctionException {
-      return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
+    } on FunctionException catch (error) {
+      return Result.failure(switch (error.status) {
+        401 => TripRemovalFailure.login,
+        403 => TripRemovalFailure.permission,
+        404 => TripRemovalFailure.unavailable,
+        _ => TripRemovalFailure.unknown,
+      });
     } catch (_) {
-      return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
+      return const Result.failure(TripRemovalFailure.unknown);
     }
   }
 

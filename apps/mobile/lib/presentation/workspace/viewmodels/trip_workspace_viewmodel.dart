@@ -245,6 +245,10 @@ class _ViewerTripWorkspaceViewModel
     if (!isCurrent()) {
       return superseded();
     }
+    // 재초대로 같은 여행을 다시 연 경우 첫 서버 응답보다 먼저 탈퇴 표시를 지운다.
+    if (ref.read(workspaceReadStatusProvider(targetTripId)).removal != null) {
+      _publishStatus();
+    }
     final cachedWorkspace =
         cachedRaw == null || cachedRaw.trip.id != targetTripId
             ? null

@@ -465,6 +465,33 @@ void main() {
       }
     });
 
+    for (final (deleting, code, message, status, reason) in [
+      (false, 'P0001', 'trip_must_have_exactly_one_owner', 400, '여행장'),
+      (false, '42501', 'permission denied', 403, '권한'),
+      (true, '', 'not_found', 404, '권한'),
+      (true, '', 'operation_failed', 500, '확인하지 못했어요'),
+    ]) {
+      test('여행 종료 안내: $message', () async {
+        final fixture = _fixture(
+          responder: (_) async => _json(
+            deleting ? {'error': message} : {'message': message, 'code': code},
+            statusCode: status,
+          ),
+        );
+        addTearDown(fixture.client.dispose);
+        final result = deleting
+            ? await fixture.repository.deleteTrip('trip-1')
+            : await fixture.repository.leaveTrip(tripId: 'trip-1', userId: 'user-a');
+        result.when(
+          success: (_) => fail('거절된 요청'),
+          failure: (error) {
+            expect(error.toString(), contains(reason));
+            expect(error.toString(), isNot(contains(message)));
+          },
+        );
+      });
+    }
+
     test('trip deletion rejects a nonterminal lifecycle response', () async {
       final fixture = _fixture(
         responder:
