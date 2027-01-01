@@ -892,7 +892,9 @@ Future<void> leaveTripWorkspace(
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('여행을 탈퇴했습니다.')));
-          ref.read(tripListViewModelProvider.notifier).loadTrips();
+          ref.read(tripListViewModelProvider.notifier)
+            ..removeTrip(tripId)
+            ..loadTrips();
           context.go('/trips');
         }
       },
@@ -952,7 +954,9 @@ Future<void> deleteTripWorkspace(
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('여행이 삭제되었습니다.')));
-          ref.read(tripListViewModelProvider.notifier).loadTrips();
+          ref.read(tripListViewModelProvider.notifier)
+            ..removeTrip(tripId)
+            ..loadTrips();
           context.go('/trips');
         }
       },
