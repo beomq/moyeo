@@ -321,12 +321,15 @@ class _HistoryCard extends StatelessWidget {
         children: [
           DecoratedBox(
             decoration: BoxDecoration(
-              color: colors.primaryLight,
+              color: context.primaryTint.fill,
               borderRadius: AppDecorations.borderMedium,
             ),
             child: Padding(
               padding: AppSpacing.all12,
-              child: Icon(Icons.place_outlined, color: colors.primary),
+              child: Icon(
+                Icons.place_outlined,
+                color: context.primaryTint.text,
+              ),
             ),
           ),
           Gaps.w12,

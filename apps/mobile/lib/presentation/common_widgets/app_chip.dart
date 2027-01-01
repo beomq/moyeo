@@ -39,8 +39,8 @@ class AppChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final foreground = _foregroundColor(colors);
-    final background = _backgroundColor(colors);
+    final foreground = _foregroundColor(context);
+    final background = _backgroundColor(context);
     final border = _borderColor(colors);
     final effectiveOnTap = enabled && !isLoading ? onTap : null;
     final verticalPadding = compact ? AppSpacing.s6 : AppSpacing.s8;
@@ -123,18 +123,23 @@ class AppChip extends StatelessWidget {
     );
   }
 
-  Color _foregroundColor(AppColorsExtension colors) {
+  Color _foregroundColor(BuildContext context) {
+    final colors = context.colors;
     if (!enabled) return colors.textLight;
     if (variant == AppChipVariant.destructive) return colors.danger;
+    if (selected && variant == AppChipVariant.primary) {
+      return context.primaryTint.text;
+    }
     if (selected || variant == AppChipVariant.primary) return colors.primary;
     return colors.textSecondary;
   }
 
-  Color _backgroundColor(AppColorsExtension colors) {
+  Color _backgroundColor(BuildContext context) {
+    final colors = context.colors;
     if (selected) {
       return switch (variant) {
         AppChipVariant.destructive => colors.dangerLight,
-        AppChipVariant.primary => colors.primaryLight,
+        AppChipVariant.primary => context.primaryTint.fill,
         AppChipVariant.neutral => colors.catBackground,
       };
     }

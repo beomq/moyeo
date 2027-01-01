@@ -43,11 +43,16 @@ class PersonalVisitPrecisionSelector extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     foregroundColor:
-                        value == option.$1 ? colors.primary : colors.textSecondary,
+                        value == option.$1
+                            ? context.primaryTint.text
+                            : colors.textSecondary,
                     backgroundColor:
-                        value == option.$1 ? colors.primaryLight : colors.surface,
+                        value == option.$1
+                            ? context.primaryTint.fill
+                            : colors.surface,
                     side: BorderSide(
-                      color: value == option.$1 ? colors.primary : colors.border,
+                      color:
+                          value == option.$1 ? colors.primary : colors.border,
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.s8,

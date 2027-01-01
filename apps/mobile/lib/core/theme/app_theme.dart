@@ -154,6 +154,13 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
 
 // BuildContext 확장 헬퍼
 extension AppThemeContext on BuildContext {
+  /// 고른 것과 작은 그림의 옅은 바탕과 그 위의 강조색. 어두운 테마의 primaryLight는 밝은
+  /// 강조색이라 바탕이 아니라 글자에 쓴다.
+  ({Color fill, Color text}) get primaryTint =>
+      Theme.of(this).brightness == Brightness.dark
+          ? (fill: colors.catBackground, text: colors.primaryLight)
+          : (fill: colors.primaryLight, text: colors.primary);
+
   AppColorsExtension get colors =>
       Theme.of(this).extension<AppColorsExtension>()!;
 }
