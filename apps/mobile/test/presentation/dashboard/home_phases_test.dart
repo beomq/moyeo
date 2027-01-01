@@ -557,25 +557,32 @@ void main() {
   });
 
   group('여행 후', () {
-    for (final (label, tab) in [
-      ('남은 정산 확인하기', 2),
-      ('사진 보기', 3),
-      ('다녀온 일정 5곳 보기', 1),
-    ]) {
-      homeTest('$label: 홈은 미리 불러오지 않고 그 탭을 연다', (tester, server) async {
-        server.now = tokyo(30, 9);
-        await openHome(tester, server);
-        expect(_shownTitles(), ['여행을 마쳤어요']);
-        for (final name in ['trip_settlement_snapshot', 'trip_expense_page']) {
-          expect(server.calls, isNot(contains('rpc/$name')));
-        }
-        expect(server.calls, isNot(contains('photos')));
+    homeTest('사진만 한 번 읽고, 정산은 그 탭을 열 때 읽는다', (tester, server) async {
+      server.now = tokyo(30, 9);
+      await openHome(tester, server);
+      expect(_shownTitles(), ['여행을 마쳤어요']);
+      for (final name in ['trip_settlement_snapshot', 'trip_expense_page']) {
+        expect(server.calls, isNot(contains('rpc/$name')));
+      }
+      expect(server.calls['photos'], 1);
 
-        await _tap(tester, label);
+      await _tap(tester, '남은 정산 확인하기');
 
-        expect(_selectedTab(tester), tab);
-      });
-    }
+      expect(_selectedTab(tester), 2);
+
+      await _tap(tester, '사진');
+
+      expect(_selectedTab(tester), 3);
+      expect(server.calls['photos'], 1);
+    });
+
+    homeTest('다녀온 날과 곳을 차례로 보여 주고 사진이 없으면 모두 보기가 없다', (tester, server) async {
+      server.now = tokyo(30, 9);
+      await openHome(tester, server);
+      expect(find.text('2일 차'), findsOneWidget);
+      expect(find.textContaining('아침 식사, 우에노 공원, 아메요코 시장'), findsOneWidget);
+      expect(find.textContaining('모두 보기'), findsNothing);
+    });
 
     homeTest('일정이 없던 여행은 다녀왔다고 하지 않는다', (tester, server) async {
       server
@@ -583,8 +590,8 @@ void main() {
         ..schedules = [];
       await openHome(tester, server);
 
-      expect(find.text('일정 보기'), findsOneWidget);
-      expect(find.textContaining('다녀온 일정'), findsNothing);
+      expect(_shownTitles(), ['여행을 마쳤어요']);
+      expect(find.textContaining('일 차'), findsNothing);
     });
   });
 
@@ -636,7 +643,7 @@ void main() {
   final phases = [
     (tokyo(15, 9), '출발 준비', ['일정 5곳, 이틀은 비어 있어요']),
     (tokyo(28, 17), '다음 일정', ['전체보기', '오늘 일정 5개 자세히 보기']),
-    (tokyo(30, 9), '여행을 마쳤어요', ['남은 정산 확인하기', '사진 보기', '다녀온 일정 5곳 보기']),
+    (tokyo(30, 9), '여행을 마쳤어요', ['남은 정산 확인하기']),
   ];
   for (final (now, title, buttons) in phases) {
     homeTest('$title: 조회만 하는 사람에게는 초대와 공금 버튼이 없다', (tester, server) async {

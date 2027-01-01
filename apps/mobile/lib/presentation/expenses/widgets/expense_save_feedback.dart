@@ -100,8 +100,8 @@ class ExpenseReadRecovery extends ConsumerWidget {
     if (close) {
       // 본문 대신 공통 안내에서 다시 조회해도 저장된 입력창을 닫는다.
       ref.listen(readStatus, (previous, next) {
-        if (previous?.failed.isNotEmpty == true &&
-            next.failed.isEmpty &&
+        if (previous?.blocking.isNotEmpty == true &&
+            next.blocking.isEmpty &&
             next.loaded.containsAll(expenseSection) &&
             viewer != null &&
             viewer == ref.read(currentWorkspaceViewerProvider) &&
@@ -123,7 +123,7 @@ class ExpenseReadRecovery extends ConsumerWidget {
           final vm = ref.read(
             currentUserTripWorkspaceProvider(tripId).notifier,
           );
-          if (status.failed.isNotEmpty) {
+          if (status.blocking.isNotEmpty) {
             await vm.retryFailedReads();
             return;
           }

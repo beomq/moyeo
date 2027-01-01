@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/layout/adaptive_layout.dart';
@@ -22,6 +24,7 @@ import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart'
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_departure_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_finished_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_card.dart';
+import 'package:moyeo/presentation/dashboard/widgets/dashboard_look_back.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_next_schedule_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_today_schedules_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
@@ -87,6 +90,10 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     final viewer = ref.read(currentWorkspaceViewerProvider);
     final id = widget.workspace.trip.id;
     final vm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
+    // 사진은 많으면 늦게 오고, 못 읽어도 홈의 나머지와 상관없어 기다리지 않는다.
+    if (widget.timing.phase == TripPhase.after) {
+      unawaited(vm.refreshSections({WorkspaceSection.photos}));
+    }
     final result = await vm.refreshSections({
       WorkspaceSection.metadata,
       WorkspaceSection.members,
@@ -131,12 +138,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
           onViewAllSchedules: widget.onViewAllSchedules,
         );
       case TripPhase.after:
-        return DashboardFinishedCard(
-          workspace: widget.workspace,
-          onViewExpenses: widget.onViewExpenses,
-          onViewPhotos: widget.onViewPhotos,
-          onViewAllSchedules: widget.onViewAllSchedules,
-        );
+        return DashboardFinishedCard(onViewExpenses: widget.onViewExpenses);
       case TripPhase.unknown:
         return null;
     }
@@ -238,6 +240,13 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                                   )
                                   : null,
                         ),
+                        if (widget.timing.phase == TripPhase.after) ...[
+                          Gaps.h24,
+                          DashboardLookBack(
+                            workspace: widget.workspace,
+                            onViewPhotos: widget.onViewPhotos,
+                          ),
+                        ],
                         gap,
                         DashboardDdayHeader(workspace: widget.workspace),
                         gap,

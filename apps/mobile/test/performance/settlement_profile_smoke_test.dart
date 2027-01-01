@@ -148,7 +148,8 @@ void main() {
       ]);
       expect(events.last['target'], 'home');
       expect(events.first['calls'], 8);
-      expect(events[1]['calls'], 14);
+      // 마친 여행의 홈이 사진을 먼저 읽어, 사진 탭은 더 읽지 않는다.
+      expect(events[1]['calls'], 15);
       expect(events.skip(5).map((e) => e['calls']), everyElement(16));
       expect(events.first['calls'], greaterThan(0));
       expect(events.first['responseBytes'], greaterThan(0));

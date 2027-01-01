@@ -23,7 +23,7 @@ Future<void> _readBudget(
     return;
   }
   final vm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
-  final failed = ref.read(workspaceReadStatusProvider(id)).failed;
+  final failed = ref.read(workspaceReadStatusProvider(id)).blocking;
   if (failed.isNotEmpty && !failed.contains(WorkspaceSection.expenses)) {
     await vm.retryFailedReads();
     return;
@@ -74,7 +74,7 @@ class DashboardBudgetCard extends ConsumerWidget {
     if (!status.canWrite(WorkspaceSection.expenses)) {
       return OutlinedButton(
         onPressed: () => _readBudget(ref, workspace.trip.id),
-        child: Text(status.failed.isNotEmpty ? '여행 정보 다시 불러오기' : '공금 예산 현황 보기'),
+        child: Text(status.blocking.isNotEmpty ? '여행 정보 다시 불러오기' : '공금 예산 현황 보기'),
       );
     }
     final totals = ref.watch(publicExpenseTotalsProvider(workspace.trip.id));
