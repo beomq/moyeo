@@ -8,6 +8,7 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/data/repositories/expense_mutation_repository.dart'
     show ExpenseWriteError;
+import 'package:moyeo/data/repositories/settlement_batch_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart'
     show WorkspaceSection;
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
@@ -18,7 +19,6 @@ import 'package:moyeo/presentation/expenses/viewmodels/settlement_batch_viewmode
 import 'package:moyeo/presentation/expenses/widgets/settle_flow.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_blocker_list.dart';
-import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -72,16 +72,14 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
     if (batch == null ||
         batch.id != batchId ||
         !_settling(batch) ||
-        batch.remainingTransfers.isEmpty) {
+        askable(batch, settleLines(batch, null)).isEmpty) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('그사이 정산이 바뀌어 글을 보내지 않았어요.')));
       return;
     }
-    final lines = [
-      for (final line in settleLines(batch, null))
-        if (batch.remainingTransfers.contains(line.record)) line,
-    ];
+    final lines = askable(batch, settleLines(batch, null));
+    if (lines.isEmpty) return;
     try {
       await Share.share(
         settleMessage(access, lines),
@@ -130,7 +128,7 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
             action.busy && access == null ||
             access != null && !access.read.complete);
     final snapshot = access?.read.snapshot;
-    final batch = snapshot == null ? null : _shown(snapshot);
+    final batch = snapshot == null ? null : _shown(snapshot, preview);
     final lines = settleLines(batch, preview);
     return Scaffold(
       backgroundColor: colors.background,
@@ -156,6 +154,7 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
           ].join('\n'),
           action: '정산 내역 보기',
           onAction: _openRecords,
+          more: access == null ? const [] : _ownerSteps(context, access, batch),
         ),
         (final access?, _)
             when access.read.complete &&
@@ -165,13 +164,42 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
             children: [SettlementBlockerList(access: access)],
           ),
+        (final access?, _)
+            when batch == null &&
+                preview == null &&
+                !failed &&
+                (snapshot?.start?.leftOpen.isNotEmpty == true ||
+                    leftOutNotes(context, access).isNotEmpty) =>
+          ListView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+            children: [
+              Text(
+                '남은 사람끼리 주고받을 돈이 없어요',
+                style: AppTextStyles.titleLarge.copyWith(
+                  color: colors.textPrimary,
+                ),
+              ),
+              if (snapshot!.start!.leftOpen case final items
+                  when items.isNotEmpty) ...[
+                Gaps.h16,
+                LeftOpenMoney(
+                  access: access,
+                  items: items,
+                  money: _money(snapshot.baseCurrency, snapshot.exponent!),
+                ),
+              ],
+              ...leftOutNotes(context, access),
+            ],
+          ),
         (final access?, _) when batch != null || preview != null => _body(
           context,
           access,
           lines,
         ),
         (final access?, _)
-            when access.read.complete && !failed && !_waiting(access) =>
+            when access.read.complete &&
+                !failed &&
+                (!_waiting(access) || access.read.snapshot.knowsLeavers) =>
           AppEmptyState(
             icon: Icons.account_balance_wallet_outlined,
             title: '정산할 경비가 없어요',
@@ -200,11 +228,82 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
       (access.read.snapshot.pending?.expenseCount ?? 0) > 0;
 
   /// 진행 중인 정산. 없으면 새로 나눌 경비가 먼저고, 그것도 없을 때 지난 정산이다.
-  static SettlementBatch? _shown(SettlementSnapshot s) =>
+  static SettlementBatch? _shown(SettlementSnapshot s, BatchPreview? preview) =>
       s.batch ??
-      ((s.pending?.expenseCount ?? 0) > 0
+      (preview != null ||
+              s.start?.leftOpen.isNotEmpty == true ||
+              // 누가 떠난 여행에서는 미리보기만이 나눌 것이 있는지 안다.
+              (s.complete || !s.knowsLeavers) &&
+                  (s.pending?.expenseCount ?? 0) > 0
           ? null
           : s.batchHistory.where((b) => b.state == 'closed').firstOrNull);
+
+  static String Function(BigInt) _money(String currency, int exponent) =>
+      (minor) => settleMoney(minor, currency, exponent);
+
+  /// 여행장만 하는 일. 무엇을 할 수 있는지는 서버가 정산마다 말해 준다.
+  List<Widget> _ownerSteps(
+    BuildContext context,
+    ExpenseAccess access,
+    SettlementBatch batch,
+  ) {
+    final action = ref.watch(settlementBatchProvider(widget.tripId));
+    final active = identical(access.read.snapshot.batch, batch);
+    final gone = batch.transfers.any((t) => !t.fromHere || !t.toHere);
+    // 모두 남아 있으면 하던 대로 이어 간다. 취소는 지난 정산에서 한다.
+    if (!active || !(gone || batch.canFinish) || !hasBatchWriteProof(access)) {
+      return const [];
+    }
+    final small = AppTextStyles.bodySmall.copyWith(
+      color: context.colors.textSecondary,
+    );
+    return [
+      if (batch.canFinish) ...[
+        Gaps.h16,
+        Text(
+          batch.cancellationRequired
+              ? '돌려줬다는 답이 오지 않아도 여기서 마무리할 수 있어요.'
+              : '여행을 떠난 사람이 있어요. 다 받지 못했어도 여기서 마무리할 수 있어요.',
+          textAlign: TextAlign.center,
+          style: small,
+        ),
+        if (leftByFinishing(batch) case final items when items.isNotEmpty) ...[
+          Gaps.h8,
+          LeftOpenMoney(
+            access: access,
+            items: items,
+            money: _money(batch.currency, batch.exponent),
+            note: LeftOpenMoney.finishing,
+          ),
+        ],
+        Gaps.h8,
+        CustomButton.outlined(
+          text: '여기서 마무리',
+          enabled: action.allows(finishIntent(batch)),
+          onPressed:
+              () => _once(() => finishSettling(context, ref, access, batch)),
+        ),
+      ],
+      if (batch.canCancel) ...[
+        if (!batch.canFinish) ...[
+          Gaps.h16,
+          Text(
+            '여행을 떠난 사람이 있어요. 이 정산을 취소하면 남은 사람끼리 다시 정산할 수 있어요.',
+            textAlign: TextAlign.center,
+            style: small,
+          ),
+        ],
+        TextButton(
+          onPressed:
+              action.allows(cancelIntent(batch))
+                  ? () =>
+                      _once(() => cancelSettling(context, ref, access, batch))
+                  : null,
+          child: const Text('정산 취소하기'),
+        ),
+      ],
+    ];
+  }
 
   Widget _body(
     BuildContext context,
@@ -213,21 +312,28 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
   ) {
     final colors = context.colors;
     final s = access.read.snapshot;
-    final batch = _shown(s);
     final preview =
         ref
             .watch(batchSheetPreviewProvider((widget.tripId, access.viewer)))
             .asData
             ?.value;
+    final batch = _shown(s, preview);
     final action = ref.watch(settlementBatchProvider(widget.tripId));
-    final names = SettlementMemberLabels.of(access.workspace);
+    final names = SettleNames(access);
     final me = access.viewer.userId;
-    String money(BigInt v) => settleMoney(v, s.baseCurrency, s.exponent!);
+    final money = _money(
+      batch?.currency ?? s.baseCurrency,
+      batch?.exponent ?? s.exponent!,
+    );
     final started = batch != null;
+    // 마무리한 정산에서 받지 못한 돈은 따로 해결하기로 한 것이라 남은 돈이 아니다.
     final left = [
       for (final line in lines)
-        if (line.record?.received != true) line,
+        if (batch == null || batch.remainingTransfers.contains(line.record))
+          line,
     ];
+    final ask = batch == null ? const <SettleLine>[] : askable(batch, lines);
+    final leftOpen = batch?.leftOpen ?? preview?.leftOpen ?? const <LeftOpen>[];
     final done = started && left.isEmpty;
     final mine = left.fold(
       BigInt.zero,
@@ -244,7 +350,7 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
         MediaQuery.sizeOf(context).width /
             MediaQuery.textScalerOf(context).scale(1) >=
         340;
-    Widget person(String id) => AppAvatar(
+    Widget person(String? id) => AppAvatar(
       name: names.label(id),
       avatarUrl: access.members[id]?.avatarUrl,
       radius: 18,
@@ -282,7 +388,9 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
           Gaps.h24,
         ],
         Text(
-          done
+          done && batch.finishedAt != null
+              ? '정산을 마무리했어요'
+              : done
               ? '정산이 끝났어요'
               : mine.isNegative
               ? '내가 보낼 돈'
@@ -305,6 +413,16 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
             ),
           ),
         Gaps.h24,
+        if (started && leftOpen.isNotEmpty) ...[
+          LeftOpenMoney(access: access, items: leftOpen, money: money),
+          Gaps.h24,
+        ],
+        if (started)
+          if (leftOutNotes(context, access) case final out
+              when out.isNotEmpty) ...[
+            ...out,
+            Gaps.h24,
+          ],
         _Step(
           number: 1,
           title: '금액 확인',
@@ -371,8 +489,18 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
                 '그 뒤에 적은 경비 ${s.pending!.expenseCount}건은 이 정산이 끝나면 나눌 수 있어요.',
                 style: small,
               ),
+            if (!started) ...leftOutNotes(context, access),
             if (!started && preview != null) ...[
               Gaps.h12,
+              if (leftOpen.isNotEmpty) ...[
+                LeftOpenMoney(
+                  access: access,
+                  items: leftOpen,
+                  money: money,
+                  note: LeftOpenMoney.starting,
+                ),
+                Gaps.h12,
+              ],
               if (preview.canOpen)
                 CustomButton(
                   text: lines.isEmpty ? '주고받을 돈 없이 마치기' : '이 금액으로 정산하기',
@@ -393,7 +521,9 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
           done: done,
           now: started && !done,
           children: [
-            if (started && !done) ...[
+            if (started && !done && ask.isEmpty)
+              Text('남은 돈의 보낼 사람이나 받을 사람이 여행을 떠나 보낼 글이 없어요.', style: small)
+            else if (started && !done) ...[
               Align(
                 alignment: Alignment.centerLeft,
                 child: Container(
@@ -411,7 +541,7 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
                     ),
                   ),
                   child: Text(
-                    settleMessage(access, lines),
+                    settleMessage(access, ask),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: colors.textPrimary,
                     ),
@@ -510,27 +640,42 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
                             ),
                           )
                         else
-                          Text('아직이에요', style: small),
+                          Flexible(
+                            child: Text(
+                              line.record?.reversed == true
+                                  ? '돌려줬어요'
+                                  : done
+                                  ? '따로 해결해요'
+                                  : line.from == me &&
+                                      line.record?.toHere == false
+                                  ? '받을 사람이 떠났어요'
+                                  : '아직이에요',
+                              textAlign: TextAlign.end,
+                              style: small,
+                            ),
+                          ),
                       ],
                     ),
                   ),
           ],
         ),
+        if (batch != null) ..._ownerSteps(context, access, batch),
       ],
     );
   }
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice(this.text, {this.action, this.onAction});
+  const _Notice(this.text, {this.action, this.onAction, this.more = const []});
 
   final String text;
   final String? action;
   final VoidCallback? onAction;
+  final List<Widget> more;
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: AppSpacing.all24,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -551,6 +696,7 @@ class _Notice extends StatelessWidget {
               onPressed: () => onAction?.call(),
             ),
           ],
+          ...more,
         ],
       ),
     ),

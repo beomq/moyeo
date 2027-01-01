@@ -29,6 +29,8 @@ final class SettlementSnapshot {
         json.containsKey('batch_history') ? json['batch_history'] : const [],
       ),
       _pending = _freeze(json['pending']),
+      _start = _freeze(json['start']),
+      knowsLeavers = json.containsKey('start'),
       activeBatch = switch (_freeze(json['active_batch'])) {
         null when json.containsKey('active_batch') => null,
         final Map<String, dynamic> batch => batch,
@@ -50,6 +52,10 @@ final class SettlementSnapshot {
   final Map<String, dynamic>? activeBatch;
   final Object? _history;
   final Object? _pending;
+  final Object? _start;
+
+  /// 서버가 떠난 사람을 빼고 정산할 줄 안다.
+  final bool knowsLeavers;
 
   // Older readers use only the presence of activeBatch to prevent rematching.
   // Decode the frozen M06 payload once, only for consumers of the typed view.
@@ -58,6 +64,8 @@ final class SettlementSnapshot {
     _history,
     batch,
   );
+  late final SettlementStart? start =
+      _start == null ? null : SettlementStart._(_object(_start));
   late final SettlementPending? pending =
       _pending == null ? null : SettlementPending._(_object(_pending));
 

@@ -157,6 +157,9 @@ final class _BatchProof {
     if (raw == null || (raw.length == 1 && raw.containsKey('id'))) return null;
     try {
       final batch = snapshot.batch!;
+      // 떠난 사람을 빼고 시작한 정산은 이체만으로 몫을 맞춰 볼 수 없다. 할 수 있는
+      // 일은 서버가 따로 말해 준다.
+      if (batch.live && !snapshot.complete) return null;
       if (batch.state == 'review') {
         reasons.add(batch.reviewReason!);
         return null;

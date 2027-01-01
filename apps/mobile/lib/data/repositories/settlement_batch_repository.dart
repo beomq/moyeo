@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:moyeo/core/util/settlement_projection.dart';
+import 'package:moyeo/data/models/settlement_snapshot.dart' show LeftOpen;
 import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
 import 'package:moyeo/data/repositories/settlement_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -19,15 +20,27 @@ enum BatchOperation {
   open('open_settlement_batch'),
   confirm('confirm_settlement_transfer'),
   cancel('request_batch_cancel'),
-  reverse('ack_batch_reversal');
+  reverse('ack_batch_reversal'),
+
+  /// 여기서 마무리. 받지 못한 돈은 따로 해결할 돈으로 남는다.
+  finish('finish_settlement_batch');
 
   const BatchOperation(this.rpc);
   final String rpc;
 }
 
 final class BatchPreview {
-  const BatchPreview._(this.read, this.ids, this.routes, this.canOpen);
+  const BatchPreview._(
+    this.read,
+    this.ids,
+    this.routes,
+    this.canOpen, [
+    this.leftOpen = const [],
+  ]);
   final SettlementRead read;
+
+  /// 시작하면 따로 해결할 돈으로 적힐 것.
+  final List<LeftOpen> leftOpen;
   final List<String> ids;
   final List<SettlementMinorTransfer> routes;
   final bool canOpen;
@@ -38,6 +51,9 @@ final class BatchPreview {
     SettlementRead read,
   ) {
     final s = read.snapshot;
+    if (s.knowsLeavers && !s.complete) {
+      return BatchPreview._withoutLeavers(value, trip, read);
+    }
     final routes = read.projection?.transfers;
     final pending = s.pending;
     if (!read.current ||
@@ -116,6 +132,115 @@ final class BatchPreview {
       value['can_open'] as bool,
     );
   }
+
+  /// 누가 떠난 여행의 미리보기. 떠난 사람의 몫은 앱이 가진 경비로 맞춰 볼 수 없어,
+  /// 대신 이체가 미리보기의 사람별 금액과 1도 다르지 않은지와, 따로 해결할 돈이
+  /// 화면에 보인 것과 같은지를 본다.
+  factory BatchPreview._withoutLeavers(
+    Object? value,
+    String trip,
+    SettlementRead read,
+  ) {
+    final s = read.snapshot;
+    final start = s.start;
+    if (!read.current ||
+        !read.complete ||
+        start == null ||
+        !start.ready ||
+        value is! Map ||
+        value['trip_id'] != trip ||
+        _unsigned(value['revision']) != s.revision ||
+        value['base_currency'] != s.baseCurrency ||
+        value['exponent'] != s.exponent ||
+        value['can_open'] is! bool) {
+      throw const FormatException('미리보기와 지금 경비 기록이 일치하지 않아요.');
+    }
+    final ids = value['expense_ids'],
+        balances = value['balances'],
+        transfers = value['transfers'],
+        left = value['left_open'];
+    if (ids is! List ||
+        balances is! List ||
+        transfers is! List ||
+        left is! List ||
+        ids.isEmpty ||
+        ids.length != value['expense_count'] ||
+        ids.toSet().length != ids.length ||
+        !ids.every(
+          (id) => validExpenseId(id) && read.byExpenseId.containsKey(id),
+        )) {
+      throw const FormatException('정산 대상 경비가 일치하지 않아요.');
+    }
+    var paidTotal = BigInt.zero, owedTotal = BigInt.zero;
+    final net = <String, BigInt>{};
+    for (final entry in balances) {
+      final user = entry is Map ? entry['user_id'] : null;
+      final paid = entry is Map ? _unsigned(entry['paid_minor']) : null,
+          owed = entry is Map ? _unsigned(entry['owed_minor']) : null;
+      if (user is! String ||
+          net.containsKey(user) ||
+          paid == null ||
+          owed == null ||
+          entry['net_minor'] != '${paid - owed}') {
+        throw const FormatException('멤버별로 정산하지 않은 몫이 일치하지 않아요.');
+      }
+      net[user] = paid - owed;
+      paidTotal += paid;
+      owedTotal += owed;
+    }
+    if (paidTotal != owedTotal ||
+        _unsigned(value['outstanding_minor']) != paidTotal) {
+      throw const FormatException('정산하지 않은 몫의 합계가 일치하지 않아요.');
+    }
+    final routes = <SettlementMinorTransfer>[];
+    for (final row in transfers) {
+      final from = row is Map ? row['from_user_id'] : null,
+          to = row is Map ? row['to_user_id'] : null;
+      final amount = row is Map ? _unsigned(row['amount_minor']) : null;
+      if (from is! String ||
+          to is! String ||
+          from == to ||
+          !net.containsKey(from) ||
+          !net.containsKey(to) ||
+          amount == null ||
+          amount == BigInt.zero) {
+        throw const FormatException('정산 대상 이체가 일치하지 않아요.');
+      }
+      net[from] = net[from]! + amount;
+      net[to] = net[to]! - amount;
+      routes.add((fromUserId: from, toUserId: to, amountMinor: amount));
+    }
+    if (value['zero_net'] != routes.isEmpty ||
+        net.values.any((rest) => rest != BigInt.zero)) {
+      throw const FormatException('정산 대상 이체가 일치하지 않아요.');
+    }
+    final shown = [
+      for (final row in left)
+        if (row is Map)
+          (
+            fromUserId: row['from_user_id'],
+            toUserId: row['to_user_id'],
+            amountMinor: _unsigned(row['amount_minor']),
+          ),
+    ];
+    if (!listEquals<Object>(shown, [
+      for (final item in start.leftOpen)
+        (
+          fromUserId: item.fromUserId as Object?,
+          toUserId: item.toUserId as Object?,
+          amountMinor: item.amountMinor as BigInt?,
+        ),
+    ])) {
+      throw const FormatException('따로 해결할 돈이 지금 경비 기록과 일치하지 않아요.');
+    }
+    return BatchPreview._(
+      read,
+      List.unmodifiable(ids.cast<String>()),
+      List.unmodifiable(routes),
+      value['can_open'] as bool,
+      start.leftOpen,
+    );
+  }
 }
 
 /// All wire arguments and receipt expectations belong to the shown version.
@@ -183,14 +308,31 @@ class SettlementBatchRepository {
   const SettlementBatchRepository(this.client);
   final SupabaseClient client;
 
-  Future<BatchPreview> preview(String trip, SettlementRead read) async =>
-      BatchPreview.checked(
-        await client
-            .rpc('preview_trip_settlement', params: {'p_trip_id': trip})
-            .timeout(const Duration(seconds: 20)),
-        trip,
-        read,
-      );
+  /// 남은 사람끼리 나눌 돈이 없으면 `null`이다.
+  Future<BatchPreview?> preview(String trip, SettlementRead read) async {
+    final Object? value;
+    try {
+      value = await client
+          .rpc('preview_trip_settlement', params: {'p_trip_id': trip})
+          .timeout(const Duration(seconds: 20));
+    } on PostgrestException catch (e) {
+      if (e.message == 'nothing_pending' && read.snapshot.knowsLeavers) {
+        return null;
+      }
+      rethrow;
+    }
+    return BatchPreview.checked(value, trip, read);
+  }
+
+  /// 그사이 다른 사람이 정산을 바꿔 서버가 거절한 것.
+  static const _changed = {
+    'stale',
+    'batch_state',
+    'batch_review',
+    'batch_active',
+    'nothing_received',
+    'nobody_left',
+  };
 
   Future<void> execute(BatchCommand command) async {
     try {
@@ -200,7 +342,7 @@ class SettlementBatchRepository {
             .timeout(const Duration(seconds: 20)),
       );
     } on PostgrestException catch (e) {
-      if (e.message == 'stale') throw ExpenseWriteError.stale;
+      if (_changed.contains(e.message)) throw ExpenseWriteError.stale;
       if (e.code == 'P0001' || e.code == '42501') {
         throw ExpenseWriteError.denied;
       }

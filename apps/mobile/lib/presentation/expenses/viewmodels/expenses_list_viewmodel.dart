@@ -35,7 +35,14 @@ class ExpensePageGroups {
     }
     for (final row in read.rows) {
       all.add(row.expense);
-      if (!row.isShared || row.reasons.isNotEmpty) continue;
+      if (!row.isShared || read.questions(row).isNotEmpty) continue;
+      if (row.batchId == null && row.reasons.isNotEmpty) {
+        // 떠난 사람이 있어도 정산할 수 있는 경비.
+        if (read.snapshot.start?.notCounted.contains(row.expense.id) != true) {
+          outstanding.add(row.expense);
+        }
+        continue;
+      }
       switch (row.settlementKind) {
         case SettlementKind.open:
           outstanding.add(row.expense);
@@ -43,7 +50,7 @@ class ExpensePageGroups {
           if (row.legacyClosed || closed.contains(row.batchId)) {
             settled.add(row.expense);
           } else if (active != null && active.id == row.batchId &&
-              read.projection?.status == SettlementProjectionStatus.activeBatch) {
+              (active.live || read.projection?.status == SettlementProjectionStatus.activeBatch)) {
             // The checked source rows retain their parent status until the
             // final reversal unlocks them, even while the batch is active.
             (active.closedAt != null ? settled : outstanding).add(row.expense);
