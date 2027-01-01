@@ -69,6 +69,7 @@ const baseline = [
 	"photo_cleanup_test.sql",
 	"policy_boundaries_test.sql",
 	"release_authorization_rls_test.sql",
+	"removed_member_invite_test.sql",
 	"send_push_security_test.sql",
 	"trip_invite_preview_test.sql",
 	"trip_member_consent_test.sql",
