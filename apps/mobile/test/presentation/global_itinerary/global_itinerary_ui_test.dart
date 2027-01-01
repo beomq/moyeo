@@ -165,6 +165,47 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
   });
 
+  testWidgets('종류를 한국어로 골라도 저장된 분류 코드로 거른다', (tester) async {
+    final gateway = _gateway(
+      stops: [_stop('milan', 0, '밀라노')],
+      schedules: [
+        for (final (title, code) in [
+          ('대성당', 'landmark'),
+          ('점심', 'restaurant'),
+          ('시장', 'shopping'),
+          ('기차역', 'transport'),
+        ])
+          _schedule(id: code, title: title, stopId: 'milan', category: code),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          globalItineraryGatewayProvider.overrideWithValue(gateway),
+          currentUserProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          home: const GlobalItineraryScreen(tripId: 'trip'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final filter = find.byKey(const Key('global-itinerary-category-filter'));
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('itinerary-option-restaurant')));
+    await tester.pumpAndSettle();
+    expect(find.text('점심'), findsOneWidget);
+    expect(find.text('대성당'), findsNothing);
+    expect(find.text('음식점'), findsOneWidget);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    expect(find.text('관광지'), findsOneWidget);
+    expect(find.text('교통'), findsOneWidget);
+    expect(find.text('쇼핑'), findsOneWidget);
+  });
+
   testWidgets('renders undated, all-day, and one cross-stop movement once', (
     tester,
   ) async {
@@ -1158,6 +1199,7 @@ GooglePlaceSearchResult _placeResult(String name, {String? cityId}) =>
 GlobalSchedule _schedule({
   required String id,
   required String title,
+  String category = '관광',
   String status = 'confirmed',
   String? date,
   String? time,
@@ -1169,7 +1211,7 @@ GlobalSchedule _schedule({
   tripId: 'trip',
   placeId: null,
   title: title,
-  description: '{"memo":"kept","category":"관광"}',
+  description: '{"memo":"kept","category":"$category"}',
   startAt: null,
   endAt: null,
   sortOrder: 1,

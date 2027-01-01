@@ -20,6 +20,8 @@ import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.
 import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_search_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/itinerary_selection_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
+    show placeCategoryLabel;
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:uuid/uuid.dart';
 
@@ -375,7 +377,8 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
   );
 
   Widget _categoryFilter(GlobalItineraryState state, List<String> categories) {
-    final label = state.category == 'all' ? '모든 종류' : state.category;
+    final label =
+        state.category == 'all' ? '모든 종류' : _categoryLabel(state.category);
     return Semantics(
       button: true,
       label: '장소 종류 필터, 현재 $label',
@@ -436,7 +439,10 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
       options: [
         const ItinerarySelectionOption(value: 'all', label: '모든 종류'),
         for (final category in categories)
-          ItinerarySelectionOption(value: category, label: category),
+          ItinerarySelectionOption(
+            value: category,
+            label: _categoryLabel(category),
+          ),
       ],
     );
     if (selected == null || !mounted) return;
@@ -556,6 +562,10 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
     final order = left.sortOrder.compareTo(right.sortOrder);
     return order != 0 ? order : left.id.compareTo(right.id);
   }
+
+  // 예전 일정에는 분류 코드 대신 '관광' 같은 이름이 들어 있다.
+  static String _categoryLabel(String value) =>
+      RegExp(r'[가-힣]').hasMatch(value) ? value : placeCategoryLabel(value);
 
   static String _categoryOf(GlobalSchedule schedule) {
     try {

@@ -447,8 +447,10 @@ class _StopEditSheetState extends State<_StopEditSheet> {
             key: const Key('stop-timezone'),
             controller: _timezone,
             decoration: const InputDecoration(
-              labelText: 'IANA 시간대 (선택)',
-              hintText: '예: Europe/Rome',
+              labelText: '현지 시간대 (선택)',
+              hintText: '예: Asia/Tokyo',
+              helperText: '예: 도쿄는 Asia/Tokyo',
+              helperMaxLines: 2,
               border: OutlineInputBorder(),
             ),
           ),

@@ -192,7 +192,7 @@ class _ManualDialogState extends State<_ManualDialog> {
           onChanged: (v) => setState(() => label = v.trim()),
           decoration: const InputDecoration(
             labelText: '도시 또는 지역 원문',
-            hintText: '예: Lake Como',
+            hintText: '예: 도쿄',
           ),
         ),
         Gaps.h12,
@@ -200,8 +200,10 @@ class _ManualDialogState extends State<_ManualDialog> {
           key: const Key('manual-city-timezone'),
           onChanged: (v) => zone = v.trim(),
           decoration: const InputDecoration(
-            labelText: 'IANA 시간대 (선택)',
-            hintText: '예: Europe/Rome',
+            labelText: '현지 시간대 (선택)',
+            hintText: '예: Asia/Tokyo',
+            helperText: '예: 도쿄는 Asia/Tokyo',
+            helperMaxLines: 2,
           ),
         ),
       ],
