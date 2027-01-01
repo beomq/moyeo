@@ -27,12 +27,13 @@ class GooglePlaceInfo {
 }
 
 class GooglePlaceSearchSection extends ConsumerStatefulWidget {
-  final String tripTitle;
+  /// 함께 보낼 수 있는 도시. 고른 것만 보내고, 고른 것은 늘 보인다.
+  final List<String> cities;
   final ValueChanged<GooglePlaceInfo?> onPlaceSelected;
 
   const GooglePlaceSearchSection({
     super.key,
-    required this.tripTitle,
+    required this.cities,
     required this.onPlaceSelected,
   });
 
@@ -47,10 +48,63 @@ class _GooglePlaceSearchSectionState
   List<dynamic> _searchResults = [];
   bool _isSearching = false;
 
+  /// 함께 찾을 도시. 고르지 않았으면 첫 도시이고, 빼면 빈 글이다.
+  String? _city;
+
+  /// 마지막으로 찾았지만 결과가 없던 말.
+  String? _notFound;
+  String get _searchCity => _city ?? widget.cities.firstOrNull ?? '';
+
   @override
   void dispose() {
     _googleSearchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _search() async {
+    final query = _googleSearchController.text.trim();
+    if (query.isEmpty) return;
+
+    setState(() {
+      _isSearching = true;
+      _searchResults = [];
+      _notFound = null;
+    });
+
+    final city = _searchCity;
+    final searchQuery =
+        city.isEmpty || query.contains(city) ? query : '$city $query';
+
+    try {
+      final result = await ref
+          .read(tripRepositoryProvider)
+          .searchGooglePlaces(searchQuery);
+
+      result.when(
+        success: (results) {
+          if (!mounted) return;
+          setState(() {
+            _searchResults = results;
+            _notFound = results.isEmpty ? searchQuery : null;
+          });
+        },
+        failure: (e) {
+          throw e;
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSearching = false;
+        });
+      }
+    }
   }
 
   InputDecoration _inputDeco(String hintText) {
@@ -108,67 +162,19 @@ class _GooglePlaceSearchSectionState
                 child: TextField(
                   controller: _googleSearchController,
                   decoration: _inputDeco('예: 야끼니꾸, 온천, 신사 등...'),
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _isSearching ? null : _search(),
+                  onChanged:
+                      (_) =>
+                          _notFound == null
+                              ? null
+                              : setState(() => _notFound = null),
                   style: AppTextStyles.caption,
                 ),
               ),
               Gaps.w8,
               ElevatedButton(
-                onPressed:
-                    _isSearching
-                        ? null
-                        : () async {
-                          final query = _googleSearchController.text.trim();
-                          if (query.isEmpty) return;
-
-                          final prefix =
-                              widget.tripTitle
-                                  .replaceAll(RegExp(r'\s*여행\s*$'), '')
-                                  .trim();
-
-                          setState(() {
-                            _isSearching = true;
-                            _searchResults = [];
-                          });
-
-                          final searchQuery =
-                              prefix.isNotEmpty && !query.startsWith(prefix)
-                                  ? '$prefix $query'
-                                  : query;
-
-                          try {
-                            final result = await ref
-                                .read(tripRepositoryProvider)
-                                .searchGooglePlaces(searchQuery);
-
-                            result.when(
-                              success: (results) {
-                                if (!mounted) return;
-                                setState(() {
-                                  _searchResults = results;
-                                });
-                              },
-                              failure: (e) {
-                                throw e;
-                              },
-                            );
-                          } catch (_) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    '장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.',
-                                  ),
-                                ),
-                              );
-                            }
-                          } finally {
-                            if (mounted) {
-                              setState(() {
-                                _isSearching = false;
-                              });
-                            }
-                          }
-                        },
+                onPressed: _isSearching ? null : _search,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.buttonBackground,
                   padding: const EdgeInsets.symmetric(
@@ -200,6 +206,46 @@ class _GooglePlaceSearchSectionState
               ),
             ],
           ),
+          if (widget.cities.isNotEmpty) ...[
+            Gaps.h4,
+            Wrap(
+              spacing: AppSpacing.s8,
+              children: [
+                for (final city in widget.cities)
+                  FilterChip(
+                    label: Text('$city에서 찾기'),
+                    labelStyle: AppTextStyles.caption.copyWith(
+                      color:
+                          city == _searchCity
+                              ? context.primaryTint.text
+                              : colors.textSecondary,
+                    ),
+                    selected: city == _searchCity,
+                    showCheckmark: true,
+                    checkmarkColor: context.primaryTint.text,
+                    selectedColor: context.primaryTint.fill,
+                    backgroundColor: Colors.transparent,
+                    side: BorderSide(
+                      color: isDark ? colors.borderDark : colors.border,
+                    ),
+                    onSelected: (on) => setState(() => _city = on ? city : ''),
+                  ),
+              ],
+            ),
+          ],
+          if (_notFound case final asked?) ...[
+            Gaps.h8,
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                "'$asked' 검색 결과가 없어요. "
+                '${asked == _googleSearchController.text.trim() ? '' : '도시를 빼거나 '}이름을 바꿔 다시 찾아 보세요.',
+                style: AppTextStyles.caption.copyWith(
+                  color: colors.textPrimary,
+                ),
+              ),
+            ),
+          ],
           if (_searchResults.isNotEmpty) ...[
             Gaps.h8,
             Container(
