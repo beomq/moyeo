@@ -8,6 +8,18 @@ import '../support/golden_fonts.dart';
 import 'invite_router_fixture.dart';
 
 void main() {
+  testWidgets('초대 거절: 잘못된 링크에서 여행 목록으로 빠져나온다', (tester) async {
+    final app = InviteFixture(stored: false);
+    await app.pump(tester);
+    app.router.go('/invite/bad-token');
+    await tester.pumpAndSettle();
+    expect(find.text('쓸 수 없는 초대 링크예요.'), findsOneWidget);
+    await tester.tap(find.text('여행 목록으로'));
+    await tester.pumpAndSettle();
+    expect(app.path, '/trips');
+    expect(app.calls, isEmpty);
+  });
+
   setUpAll(loadGoldenFonts);
   for (final stored in [false, true]) {
     testWidgets('로그인 뒤에도 직접 눌러야 참여한다 (보관: $stored)', (tester) async {
