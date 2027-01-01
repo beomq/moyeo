@@ -105,6 +105,7 @@ class _Writer implements TripRepository {
 
   @override
   Future<Result<void, Exception>> createSchedule({
+    required String scheduleId,
     required String tripId,
     required String title,
     required String description,

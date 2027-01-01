@@ -11,10 +11,14 @@ import 'package:moyeo/data/providers/itinerary_provider.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
+import 'package:uuid/uuid.dart';
 
 class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
   late TripRepository _tripRepository;
   int _generation = 0;
+
+  /// 저장됐는지 모르는 일정의 번호. 같은 내용을 다시 등록하면 같은 번호를 쓴다.
+  final _unanswered = <String, ({String scheduleId, String placeId})>{};
 
   @override
   List<ScheduleItem> build(String arg) {
@@ -254,6 +258,15 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
     String category = '',
   }) async {
     final viewer = ref.read(currentWorkspaceViewerProvider);
+    // 순서는 목록이 바뀌면 달라지므로 넣지 않는다.
+    final attempt = jsonEncode([
+      viewer?.userId, title, memo, startAt, status, category,
+      placeName, placeAddress, placeLat, placeLng, placeCategory, placeMemo,
+    ]);
+    final ids = _unanswered[attempt] ??= (
+      scheduleId: const Uuid().v4(),
+      placeId: const Uuid().v4(),
+    );
     try {
       String? placeId;
       if (placeName != null &&
@@ -262,6 +275,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
           placeLng != null &&
           placeCategory != null) {
         final placeResult = await _tripRepository.createPlace(
+          placeId: ids.placeId,
           tripId: tripId,
           name: placeName,
           address: placeAddress,
@@ -281,6 +295,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
         return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       final result = await _tripRepository.createSchedule(
+        scheduleId: ids.scheduleId,
         tripId: tripId,
         title: title,
         description: jsonEncode({
@@ -293,6 +308,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
         status: status,
         placeId: placeId,
       );
+      if (result is Success<void, Exception>) _unanswered.remove(attempt);
 
       if (result is Success<void, Exception> &&
           viewer == ref.read(currentWorkspaceViewerProvider)) {

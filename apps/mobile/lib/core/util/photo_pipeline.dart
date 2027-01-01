@@ -3,7 +3,6 @@ import 'package:exif/exif.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:moyeo/core/util/place_data.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:uuid/uuid.dart';
 
 class PhotoExif {
   final DateTime? takenAt;
@@ -108,8 +107,6 @@ class PhotoPipeline {
     }
     throw PlaceRemovalException();
   }
-
-  static const _uuid = Uuid();
 
   // 1. EXIF 데이터 읽기
   static Future<PhotoExif> readExif(File file) async {
@@ -235,9 +232,9 @@ class PhotoPipeline {
   // 3. 업로드 경로 플랜 생성
   static PhotoUploadPlan buildUploadPlan({
     required String tripId,
+    required String photoId,
     required String originalFileName,
   }) {
-    final photoId = _uuid.v4();
     final ext = originalFileName.split('.').last.toLowerCase();
 
     // HEIC는 flutter_image_compress 등을 거쳐도 원본 저장은 HEIC 확장자로 진행하므로 확장자 보존

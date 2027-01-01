@@ -403,6 +403,7 @@ void main() {
 
       final place = _success(
         await fixture.repository.createPlace(
+          placeId: 'place-1',
           tripId: 'trip-1',
           name: 'Gyeongbokgung',
           address: 'Seoul',
@@ -419,6 +420,7 @@ void main() {
       expect(place.destinationId, 'destination-1');
       expect(place.providerPlaceId, 'google-place-1');
       expect(jsonDecode(fixture.transport.requests.single.body), {
+        'id': 'place-1',
         'trip_id': 'trip-1',
         'name': 'Gyeongbokgung',
         'address': 'Seoul',
@@ -472,6 +474,7 @@ void main() {
 
         final place = _success(
           await fixture.repository.createPlace(
+            placeId: 'place-1',
             tripId: 'trip-1',
             name: 'Provided location',
             address: '',
@@ -493,6 +496,45 @@ void main() {
       });
     }
 
+    test('duplicate place retry reads only the own place', () async {
+      final fixture = _fixture([
+        _duplicateResponse(),
+        _jsonResponse({
+          'code': 'PGRST116',
+          'message': 'no rows',
+          'details': null,
+          'hint': null,
+        }, statusCode: 406),
+      ]);
+      addTearDown(fixture.dispose);
+      await _authenticate(fixture.client);
+
+      _expectFailure(
+        await fixture.repository.createPlace(
+          placeId: 'place-1',
+          tripId: 'trip-1',
+          name: 'Gyeongbokgung',
+          address: 'Seoul',
+          latitude: 37.5796,
+          longitude: 126.977,
+          category: 'landmark',
+          memo: '',
+          destinationId: null,
+          provider: 'google_places',
+          providerPlaceId: 'google-place-1',
+        ),
+      );
+
+      final read = fixture.transport.requests.last;
+      expect(read.method, 'GET');
+      expect(read.url.queryParameters, {
+        'select': '*',
+        'id': 'eq.place-1',
+        'trip_id': 'eq.trip-1',
+        'created_by': 'eq.user-1',
+      });
+    });
+
     test('rejects non-finite coordinates before place transport', () async {
       final fixture = _fixture([]);
       addTearDown(fixture.dispose);
@@ -500,6 +542,7 @@ void main() {
 
       _expectFailure(
         await fixture.repository.createPlace(
+          placeId: 'place-1',
           tripId: 'trip-1',
           name: 'Unknown',
           address: '',

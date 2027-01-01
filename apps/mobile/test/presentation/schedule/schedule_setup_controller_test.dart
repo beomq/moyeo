@@ -223,6 +223,7 @@ GlobalItineraryGateway _gateway({
       }) => throw UnimplementedError(),
   createPlace:
       ({
+        required placeId,
         required tripId,
         required name,
         required address,

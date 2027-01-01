@@ -48,6 +48,7 @@ final class GlobalItineraryGateway {
   })
   createSchedule;
   final Future<Result<GlobalPlace, Exception>> Function({
+    required String placeId,
     required String tripId,
     required String name,
     required String address,

@@ -304,6 +304,7 @@ void main() {
         final itinerary = ItineraryRepository(client: ownerClient);
         final unassignedPlace = _success(
           await itinerary.createPlace(
+            placeId: const Uuid().v4(),
             tripId: tripId,
             name: 'Unassigned fixture',
             address: '',
@@ -318,6 +319,7 @@ void main() {
         );
         final zeroPlace = _success(
           await itinerary.createPlace(
+            placeId: const Uuid().v4(),
             tripId: tripId,
             name: 'Explicit zero fixture',
             address: '',
