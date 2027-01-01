@@ -178,6 +178,7 @@ class _GlobalTripCreateScreenState
         ),
       ),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             Expanded(
@@ -289,15 +290,17 @@ class _GlobalTripCreateScreenState
               ),
             ),
             Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.s20,
-                vertical:
-                    keyboardOpen
-                        ? AppSpacing.s4
-                        : partialSave
-                        ? AppSpacing.s8
-                        : AppSpacing.s16,
-              ),
+              padding:
+                  EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s20,
+                    vertical:
+                        keyboardOpen
+                            ? AppSpacing.s4
+                            : partialSave
+                            ? AppSpacing.s8
+                            : AppSpacing.s16,
+                  ) +
+                  EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
               decoration: BoxDecoration(
                 color: colors.surface,
                 border: Border(top: BorderSide(color: colors.border)),

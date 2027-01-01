@@ -35,9 +35,13 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
   bool _visitedProfile = false;
   Set<String> _lastPrecachedUrls = const {};
 
-  void _openDialog(Widget dialog) {
+  void _openDialog(Widget dialog, {bool useSafeArea = true}) {
     if (ModalRoute.of(context)?.isCurrent != true) return;
-    showDialog<void>(context: context, builder: (_) => dialog);
+    showDialog<void>(
+      context: context,
+      useSafeArea: useSafeArea,
+      builder: (_) => dialog,
+    );
   }
 
   Widget _actions(AdaptiveLayoutMetrics metrics) => _constrainListItem(
@@ -45,7 +49,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
       child: TripListActions(
-        onCreate: () => _openDialog(const AddTripDialog()),
+        onCreate: () => _openDialog(const AddTripDialog(), useSafeArea: false),
         onJoin: () => _openDialog(const TripInviteDialog()),
       ),
     ),

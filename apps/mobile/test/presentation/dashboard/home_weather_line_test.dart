@@ -71,6 +71,16 @@ void main() {
     }
   }
 
+  testWidgets('날씨 창의 바탕은 화면 끝까지 채우고 예보는 안전 영역 안에 둔다', (tester) async {
+    await pumpHome(tester, homeState(), size: const Size(390, 844));
+    await tester.tap(weather);
+    await tester.pumpAndSettle();
+
+    expect(tester.getBottomLeft(sheet).dy, 844);
+    final list = find.descendant(of: sheet, matching: find.byType(ListView));
+    expect(tester.getBottomLeft(list).dy, lessThanOrEqualTo(844 - 34));
+  });
+
   testWidgets('각 칸의 읽기 이름과 누르기가 서로 다른 창에 연결된다', (tester) async {
     await pumpHome(tester, homeState());
     for (final (card, label, title) in [
