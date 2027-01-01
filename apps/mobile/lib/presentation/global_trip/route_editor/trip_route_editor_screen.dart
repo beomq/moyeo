@@ -138,9 +138,7 @@ class TripRouteEditorScreen extends ConsumerWidget {
             onPressed: state.mutating ? null : () => _exit(context),
           ),
           title: Text(
-            MediaQuery.sizeOf(context).width < 360
-                ? '여행 관리'
-                : '여행 관리: 방문 도시와 날짜',
+            MediaQuery.sizeOf(context).width < 360 ? '여행 관리' : '방문 도시와 날짜',
           ),
           actions: [
             AppIconButton(
@@ -554,15 +552,18 @@ class _StopCard extends StatelessWidget {
               ],
             ),
           ),
+          Gaps.w8,
           AppIconButton(
             icon: Icons.edit_calendar_outlined,
             tooltip: '구간 수정',
+            enabled: enabled,
             onPressed: enabled ? onEdit : null,
           ),
           AppIconButton(
             icon: Icons.delete_outline,
             tooltip: '구간 삭제',
             variant: AppIconButtonVariant.destructive,
+            enabled: enabled,
             onPressed: enabled ? onDelete : null,
           ),
         ],

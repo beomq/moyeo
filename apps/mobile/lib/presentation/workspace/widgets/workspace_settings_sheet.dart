@@ -815,11 +815,11 @@ String _stopSummary(int index, TripStop stop) {
           : destination?.rawLabel?.trim().isNotEmpty == true
           ? destination!.rawLabel!.trim()
           : country;
-  final dates =
-      stop.localStartDate == null || stop.localEndDate == null
-          ? '날짜 미정'
-          : '${stop.localStartDate} - ${stop.localEndDate}';
-  return '${index + 1}. $country · $place · $dates';
+  final name = '${index + 1}. $country · $place';
+  if (stop.localStartDate == null || stop.localEndDate == null) {
+    return '$name · 날짜 미정';
+  }
+  return '$name\n${stop.localStartDate} - ${stop.localEndDate}';
 }
 
 /// What leaving would leave open, from what the app has already read.
