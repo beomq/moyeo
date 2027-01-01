@@ -65,12 +65,14 @@ class AppChip extends StatelessWidget {
             Icon(icon, size: compact ? 16 : 18, color: foreground),
             Gaps.w6,
           ],
-          Text(
-            label,
-            style: AppTextStyles.caption.copyWith(
-              color: foreground,
-              fontSize: compact ? 12 : 13,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              style: AppTextStyles.caption.copyWith(
+                color: foreground,
+                fontSize: compact ? 12 : 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -104,6 +106,7 @@ class AppChip extends StatelessWidget {
             minHeight: minInteractiveSize,
           ),
           child: Center(
+            widthFactor: 1,
             child: TouchTarget(
               child: PressInk(
                 onTap: effectiveOnTap,

@@ -159,12 +159,14 @@ void main() {
         findsOneWidget,
       );
 
+      final nickname = find.byKey(const ValueKey('share-nickname-control'));
       await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('share-nickname-control')),
+        nickname.hitTestable(),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.byKey(const ValueKey('share-nickname-control')));
+      await tester.pumpAndSettle();
+      await tester.tap(nickname.hitTestable());
       await tester.pump();
       expect(
         find.descendant(
