@@ -127,6 +127,41 @@ void main() {
     }
   }
 
+  for (final role in ['viewer', 'editor']) {
+    final guest = role == 'viewer';
+    rowTest('넣을 단추가 없는 사람에게 넣어 보라고 하지 않는다: $role', (t, server) async {
+      server
+        ..role = role
+        ..empty = true
+        ..schedules = [];
+      await server.open(t, const Size(390, 844), 1, false);
+      void says(String toGuest, String toMate, String? button) {
+        expect(find.text(toGuest), guest ? findsOneWidget : findsNothing);
+        expect(find.text(toMate), guest ? findsNothing : findsOneWidget);
+        if (button != null) {
+          expect(
+            find.byTooltip(button),
+            guest ? findsNothing : findsOneWidget,
+          );
+        }
+      }
+
+      const waits = '여행장이나 메이트가 넣으면 여기에 보여요.';
+      says(waits, '일정 탭에서 새로운 경로를 추가해 보세요!', null);
+      await _visit(t, '일정');
+      says(waits, '첫 번째 일정을 추가해보세요.', '일정 추가');
+      await t.tap(find.text('가고 싶은 곳'));
+      await t.pumpAndSettle();
+      says(waits, '가고 싶은 장소를 추가하고 투표를 시작해보세요.', '일정 추가');
+      await _visit(t, '사진');
+      says(
+        '업로드된 사진이 없어요.\n여행장이나 메이트가 올리면 여기에 보여요.',
+        '업로드된 사진이 없어요.\n첫 번째 추억을 공유해 보세요!',
+        '사진 추가',
+      );
+    });
+  }
+
   for (final entry in _tabs.entries) {
     final tab = entry.key;
     final add = find.byTooltip(entry.value);

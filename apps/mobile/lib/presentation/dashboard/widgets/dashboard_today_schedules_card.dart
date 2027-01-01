@@ -12,11 +12,15 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
   final DateTime now;
   final VoidCallback? onViewAllSchedules;
 
+  /// 일정을 넣을 수 있는 사람인지.
+  final bool canAdd;
+
   const DashboardTodaySchedulesCard({
     super.key,
     required this.workspace,
     required this.now,
     this.onViewAllSchedules,
+    required this.canAdd,
   });
 
   @override
@@ -124,7 +128,9 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                     ),
                     Gaps.h4,
                     Text(
-                      '일정 탭에서 새로운 경로를 추가해 보세요!',
+                      canAdd
+                          ? '일정 탭에서 새로운 경로를 추가해 보세요!'
+                          : '여행장이나 메이트가 넣으면 여기에 보여요.',
                       textAlign: TextAlign.center,
                       style: AppTextStyles.caption.copyWith(
                         fontSize: 11,

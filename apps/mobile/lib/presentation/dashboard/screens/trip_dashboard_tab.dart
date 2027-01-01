@@ -241,6 +241,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                             workspace: widget.workspace,
                             now: widget.timing.now,
                             onViewAllSchedules: widget.onViewAllSchedules,
+                            canAdd: canManage,
                           ),
                         ],
                         if (!_canHaveForecast) ...[gap, summary],

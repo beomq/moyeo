@@ -34,7 +34,10 @@ class ScheduleListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (selectedSchedules.isEmpty) {
-      return _EmptyScheduleState(isWishlist: isWishlistSelected);
+      return _EmptyScheduleState(
+        isWishlist: isWishlistSelected,
+        isViewer: isViewer,
+      );
     }
 
     if (isWishlistSelected) {
@@ -115,7 +118,10 @@ class ScheduleListView extends ConsumerWidget {
 class _EmptyScheduleState extends StatelessWidget {
   final bool isWishlist;
 
-  const _EmptyScheduleState({this.isWishlist = false});
+  const _EmptyScheduleState({required this.isWishlist, required this.isViewer});
+
+  /// 넣을 단추가 없는 사람. 넣어 보라고 하지 않고 언제 보이는지 말한다.
+  final bool isViewer;
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +157,12 @@ class _EmptyScheduleState extends StatelessWidget {
             ),
             Gaps.h6,
             Text(
-              isWishlist ? '가고 싶은 장소를 추가하고 투표를 시작해보세요.' : '첫 번째 일정을 추가해보세요.',
+              isViewer
+                  ? '여행장이나 메이트가 넣으면 여기에 보여요.'
+                  : isWishlist
+                  ? '가고 싶은 장소를 추가하고 투표를 시작해보세요.'
+                  : '첫 번째 일정을 추가해보세요.',
+              textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,
               ),
