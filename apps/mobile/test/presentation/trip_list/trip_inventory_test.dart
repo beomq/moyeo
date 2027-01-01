@@ -283,6 +283,43 @@ void main() {
       expect((await _successWhere(c, (_) => true)).trips, isEmpty);
     });
 
+    testWidgets('저장 여행: 나간 직후 갱신이 실패해도 다시 켜면 내 목록에서만 빠진다', (tester) async {
+      final kept = _trip('B', '남은 여행', '2026-12-20', '2026-12-24');
+      final trips = [_trip('A', '나간 여행', '2026-12-18', '2026-12-23'), kept];
+      await tester.runAsync(() async {
+        await save(trips, viewer: _viewerB);
+        repo.respond(trips);
+        final c = _container(repo, viewer: () => _viewerA);
+        final vm = c.read(tripListViewModelProvider.notifier);
+        await _settledList(c);
+        await vm.pendingCacheWrite;
+        expect(await LocalCacheHelper.readTripList(_viewerA.userId), trips);
+        repo.offline = true;
+        vm.removeTrip('A');
+        await vm.loadTrips();
+        await vm.pendingCacheWrite;
+        expect(_sections(c.read(tripListViewModelProvider)).trips, [kept]);
+        expect(await LocalCacheHelper.readTripList(_viewerB.userId), trips);
+      });
+      await _openList(tester, repo);
+      expect(find.text('남은 여행'), findsOneWidget);
+      expect(find.text('나간 여행'), findsNothing);
+    });
+
+    test('저장 여행: 목록을 열지 않고 바로 나가도 저장한 파일에서 빠진다', () async {
+      await save(_inventory);
+      repo.offline = true;
+      final c = _container(repo, viewer: () => _viewerA);
+      final vm = c.read(tripListViewModelProvider.notifier);
+      vm.removeTrip('live-a');
+      await vm.loadTrips();
+      await vm.pendingCacheWrite;
+      expect(
+        _sections(await restart(_viewerA)).trips,
+        _inventory.where((trip) => trip.id != 'live-a'),
+      );
+    });
+
     test('나간 여행은 새 목록을 기다리지 않고 빠지고, 저장본에서도 되살아나지 않는다', () async {
       await save(_inventory);
       final c = _container(repo, viewer: () => _viewerA);

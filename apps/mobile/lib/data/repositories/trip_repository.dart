@@ -293,10 +293,18 @@ class TripRepository {
         );
       }
 
-      final results = await Future.wait<dynamic>([
-        has(WorkspaceSection.metadata)
-            ? _client.from('trips').select('*').eq('id', tripId).maybeSingle()
-            : Future.value(null),
+      // 다른 조회가 실패해도 여행 조회가 정상적으로 빈 답을 줬는지 구별한다.
+      var tripMissing = false;
+      Future<Map<String, dynamic>?> readTrip() async {
+        if (!has(WorkspaceSection.metadata)) return null;
+        final row =
+            await _client.from('trips').select('*').eq('id', tripId).maybeSingle();
+        tripMissing = row == null;
+        return row;
+      }
+
+      final reads = <Future<dynamic>>[
+        readTrip(),
         has(WorkspaceSection.members)
             ? _loadAcceptedTripMemberRows(tripId)
             : Future.value([]),
@@ -321,7 +329,17 @@ class TripRepository {
               'id,trip_id,name,category,target_price::text,actual_price::text,'
               'currency,memo,image_url,is_purchased,created_by,created_at,updated_at',
         ),
-      ]);
+      ];
+
+      final List<dynamic> results;
+      try {
+        results = await Future.wait(reads);
+      } on Exception {
+        if (tripMissing && valid()) {
+          return Result.failure(const TripUnavailable());
+        }
+        rethrow;
+      }
 
       if (!valid()) {
         return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));

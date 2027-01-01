@@ -52,6 +52,7 @@ class TripListViewModel extends Notifier<TripListState> {
     ref.onDispose(() {
       _requestSequence++;
       _lastTrips = null;
+      _pendingCacheWrite = null;
     });
     Future.microtask(() {
       if (_requestSequence == build) loadTrips();
@@ -89,15 +90,7 @@ class TripListViewModel extends Notifier<TripListState> {
         TripPictures.shared?.keepOnlyTripsLater({for (final t in trips) t.id});
         state = _buildSuccessState(trips);
         if (viewer == null || !current()) return;
-        _lastTrips = trips;
-        _pendingCacheWrite = LocalCacheHelper.saveTripList(
-          viewer.userId,
-          trips,
-          isCurrent:
-              () =>
-                  identical(_lastTrips, trips) &&
-                  ref.read(currentWorkspaceViewerProvider) == viewer,
-        );
+        _saveList(viewer, trips);
       },
       failure: (error) async {
         final previous =
@@ -116,10 +109,25 @@ class TripListViewModel extends Notifier<TripListState> {
     );
   }
 
-  Future<List<Trip>?> _readSaved(String userId) async =>
-      (await LocalCacheHelper.readTripList(
-        userId,
-      ))?.where((trip) => !_removedTrips.contains(trip.id)).toList();
+  void _saveList(WorkspaceViewerIdentity viewer, List<Trip> trips) {
+    _lastTrips = trips;
+    _pendingCacheWrite = LocalCacheHelper.saveTripList(
+      viewer.userId,
+      trips,
+      isCurrent:
+          () =>
+              identical(_lastTrips, trips) &&
+              ref.read(currentWorkspaceViewerProvider) == viewer,
+    );
+  }
+
+  Future<List<Trip>?> _readSaved(String userId) async {
+    // 바로 여행에 들어가 나간 경우, 파일을 고치는 읽기와 경합하지 않는다.
+    if (_removedTrips.isNotEmpty) await _pendingCacheWrite;
+    return (await LocalCacheHelper.readTripList(
+      userId,
+    ))?.where((trip) => !_removedTrips.contains(trip.id)).toList();
+  }
 
   Future<void> _showSaved(String userId, bool Function() waiting) async {
     final saved = await _readSaved(userId);
@@ -131,16 +139,37 @@ class TripListViewModel extends Notifier<TripListState> {
   /// 나가거나 지운 여행을 새 목록을 기다리지 않고 바로 뺀다.
   void removeTrip(String tripId) {
     _removedTrips.add(tripId);
-    List<Trip> without(List<Trip> trips) => [
-      for (final trip in trips)
-        if (trip.id != tripId) trip,
-    ];
-    if (_lastTrips case final trips?) _lastTrips = without(trips);
-    state.whenOrNull(
-      success:
-          (trips, _, _, _, _, _, fromCache) =>
-              state = _buildSuccessState(without(trips), fromCache: fromCache),
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    final shown = state.whenOrNull(
+      success: (trips, _, _, _, _, _, fromCache) => (trips, fromCache),
     );
+    final known = _lastTrips ?? shown?.$1;
+    if (known != null) {
+      final kept = known.where((trip) => trip.id != tripId).toList();
+      if (viewer != null) _saveList(viewer, kept);
+      if (shown != null) {
+        state = _buildSuccessState(kept, fromCache: shown.$2);
+      }
+      return;
+    }
+    if (viewer == null) return;
+
+    // 목록을 거치지 않고 여행을 연 경우다. 새 목록이나 다른 계정으로
+    // 바뀌었다면 먼저 시작한 파일 읽기로 덮지 않는다.
+    late final Future<void> removal;
+    removal = LocalCacheHelper.readTripList(viewer.userId).then((saved) async {
+      if (saved == null ||
+          _pendingCacheWrite != removal ||
+          ref.read(currentWorkspaceViewerProvider) != viewer) {
+        return;
+      }
+      _saveList(viewer, [
+        for (final trip in saved)
+          if (!_removedTrips.contains(trip.id)) trip,
+      ]);
+      await _pendingCacheWrite;
+    });
+    _pendingCacheWrite = removal;
   }
 
   TripListState _buildSuccessState(List<Trip> trips, {bool fromCache = false}) {

@@ -432,7 +432,13 @@ class _ViewerTripWorkspaceViewModel
             ? ensureSections(requested)
             : _identityChanged();
       }
-      if (result is Failure) return result;
+      if (result is Failure) {
+        // 홈을 기다리다 읽지 못한 탭도 재시도 대상이다. 이미 방문한 탭은
+        // 다시 눌러도 최초 조회를 시작하지 않는다.
+        _failed.addAll(requested.difference(_loaded));
+        _publishStatus();
+        return result;
+      }
       requested = _needed(requested);
       if (requested.isEmpty) return result;
     }
