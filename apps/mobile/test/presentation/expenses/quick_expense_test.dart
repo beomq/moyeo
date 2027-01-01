@@ -3,16 +3,22 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/expenses/screens/add_expense_screen.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/reference_rate.dart';
 import 'package:moyeo/presentation/expenses/widgets/quick_expense_sheet.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
 import 'expense_mutation_fixture.dart';
 
@@ -48,21 +54,41 @@ void main() {
     Future<void> Function(WidgetTester tester, ExpenseFixture h, _Rates rates)
     body, {
     void Function(ExpenseFixture h, _Rates rates)? arrange,
+    DateTime? now,
   }) => testWidgets(name, (tester) async {
     final rates = _Rates();
     await http.runWithClient(() async {
       final h =
           (await tester.runAsync(
-            () async => ExpenseFixture(now: DateTime(2026, 12, 20, 12)),
+            () async => ExpenseFixture(now: now ?? DateTime(2026, 12, 20, 12)),
           ))!;
       arrange?.call(h, rates);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('목록')),
+          ),
+          GoRoute(
+            path: '/trips/:tripId/expense/add',
+            builder:
+                (_, state) => AddExpenseScreen(
+                  tripId: state.pathParameters['tripId']!,
+                  draft: state.extra as ExpenseDraft?,
+                ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
       await h.open();
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: h.box,
-          child: MaterialApp(
+          child: MaterialApp.router(
             theme: lightTheme,
-            home: const Scaffold(body: Text('목록')),
+            supportedLocales: const [Locale('ko', 'KR')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            routerConfig: router,
           ),
         ),
       );
@@ -171,6 +197,101 @@ void main() {
     expect(find.text('10.25'), findsOneWidget);
     expect(find.text('기록하기').hitTestable(), findsOneWidget);
   }, arrange: (h, _) => h.stale = true);
+
+  sheetTest('저장하는 동안에는 닫히지 않아 거절된 것을 알린다', (tester, h, _) async {
+    await fill(tester);
+    h.hold = Completer<void>();
+    await tester.tap(find.text('기록하기'));
+    await tester.pump();
+    final amount = find.byKey(const Key('quick-amount'));
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pump(const Duration(seconds: 1));
+    expect(amount, findsOneWidget);
+    for (final from in [
+      tester.getTopLeft(find.byType(BottomSheet)) + const Offset(200, 10),
+      tester.getCenter(amount),
+    ]) {
+      await tester.flingFrom(from, const Offset(0, 400), 2000);
+      await tester.pump(const Duration(seconds: 1));
+      expect(amount, findsOneWidget);
+    }
+    h.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('내역이 변경됐어요'), findsOneWidget);
+    // 답이 온 뒤에는 전처럼 닫힌다.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(amount, findsNothing);
+  }, arrange: (h, _) => h.stale = true);
+
+  sheetTest('오늘이 아닌 날로 적히면 그날을 보여 주고 바꿀 수 있다', (tester, h, _) async {
+    await fill(tester);
+    await tester.tap(find.text('12월 20일 일요일로 적어요 · 바꾸기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('21'));
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('12월 21일 월요일로 적어요 · 바꾸기'), findsOneWidget);
+    await save(tester);
+    expect(h.writes.single.$2['p_expense_date'], '2026-12-21');
+  }, now: DateTime(2026, 12, 5));
+
+  sheetTest('오늘로 적을 때는 날짜를 묻지 않는다', (tester, h, _) async {
+    await fill(tester);
+    expect(find.textContaining('로 적어요'), findsNothing);
+    await save(tester);
+    expect(h.writes.single.$2['p_expense_date'], '2026-12-20');
+  });
+
+  for (final edited in [false, true]) {
+    sheetTest('긴 화면으로 가도 적던 것이 남는다 · 환율 ${edited ? '고침' : '그대로'}', (
+      tester,
+      h,
+      _,
+    ) async {
+      await fill(tester);
+      await tester.tap(find.bySemanticsLabel('나눌 사람 동행인'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('날짜, 메모, 개인 지출까지 적기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('편의점'), findsOneWidget);
+      expect(find.text('10.25'), findsOneWidget);
+      final rate = find.widgetWithText(TextField, '1300');
+      if (edited) await tester.enterText(rate, '1310');
+      await tester.ensureVisible(find.text('등록 완료'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('등록 완료'));
+      await tester.pumpAndSettle();
+      final sent = h.writes.single.$2;
+      expect(sent['p_title'], '편의점');
+      expect(sent['p_original_currency'], 'USD');
+      expect(sent['p_participant_ids'], unorderedEquals([writer, payer]));
+      expect(sent['p_fx_kind'], edited ? 'manual_actual' : 'reference');
+      expect(sent['p_provider'], edited ? isNull : 'ExchangeRate-API');
+    });
+  }
+
+  sheetTest('나눌 사람이 떠나면 남은 사람끼리 한 번에 나눈다', (tester, h, _) async {
+    await fill(tester);
+    h
+      ..payerDeparted = true
+      ..revision += 1;
+    await h.box
+        .read(currentUserTripWorkspaceProvider(journey).notifier)
+        .refreshSections({...expenseSection, WorkspaceSection.members});
+    await tester.pumpAndSettle();
+    expect(find.text('나눌 사람이 여행을 떠났어요.'), findsOneWidget);
+    await save(tester);
+    expect(h.writes, isEmpty);
+    await tester.tap(find.text('남은 2명이 나누기'));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(
+      h.writes.single.$2['p_participant_ids'],
+      unorderedEquals([writer, debtor]),
+    );
+  });
 
   sheetTest('저장한 뒤 다시 읽지 못하면 또 적지 않고 새로고침을 보여 준다', (tester, h, _) async {
     await fill(tester);

@@ -31,7 +31,20 @@ import 'package:moyeo/presentation/expenses/widgets/expense_not_found_state.dart
 import 'package:moyeo/presentation/expenses/widgets/expense_payer_dropdown.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
 
+/// 짧은 창에서 적던 것. 긴 화면으로 넘어와도 다시 적지 않게 한다.
+typedef ExpenseDraft =
+    ({
+      String title,
+      String amount,
+      String currency,
+      String expenseDate,
+      String? paidBy,
+      List<String> splitMemberIds,
+      FxSnapshot? fx,
+    });
+
 class AddExpenseScreen extends ConsumerStatefulWidget {
+  final ExpenseDraft? draft;
   final String tripId;
   final String? scheduleId;
   final String? expenseId;
@@ -41,6 +54,7 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
     required this.tripId,
     this.scheduleId,
     this.expenseId,
+    this.draft,
   });
 
   bool get isEditMode => expenseId != null;
@@ -123,6 +137,26 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             .where((m) => m.status == 'accepted')
             .map((member) => member.id)
             .toList();
+    if (widget.draft case final draft?) {
+      form
+        ..initializeForCreate(
+          currency: draft.currency,
+          expenseDate: draft.expenseDate,
+          paidBy: draft.paidBy,
+          splitMemberIds: draft.splitMemberIds,
+        )
+        ..selectCurrency(
+          draft.currency,
+          baseCurrency: workspace.trip.baseCurrency,
+        );
+      _titleController.text = draft.title;
+      _amountController.text = draft.amount;
+      _fxRateController.text =
+          draft.currency == workspace.trip.baseCurrency
+              ? '1'
+              : _quote(draft, workspace.trip.baseCurrency);
+      return;
+    }
     form.initializeForCreate(
       currency: workspace.trip.baseCurrency,
       expenseDate: initialTripDateKey(
@@ -140,6 +174,22 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           (result) =>
               result.when(success: _applyCurrencyDefaults, failure: (_) {}),
         );
+  }
+
+  String _quote(ExpenseDraft draft, String base) => FxQuote.toQuote(
+    draft.fx?.rate ?? '',
+    draft.currency,
+    base,
+  );
+
+  /// 가져온 기준 환율을 고치지 않았을 때만 기준 환율이다.
+  FxSnapshot? _reference(String currency, String base) {
+    final draft = widget.draft;
+    return draft != null &&
+            draft.currency == currency &&
+            _fxRateController.text.trim() == _quote(draft, base)
+        ? draft.fx
+        : null;
   }
 
   void _applyCurrencyDefaults(ExpenseCurrencyDefaults defaults) {
@@ -765,7 +815,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         ),
                         Gaps.h8,
                         Text(
-                          formState.visibility == ExpenseVisibility.private ||
+                          widget.draft?.fx != null &&
+                                  widget.draft!.currency == formState.currency
+                              ? '받아 온 기준 환율이에요. 고치면 직접 넣은 환율로 저장해요.'
+                              : formState.visibility ==
+                                      ExpenseVisibility.private ||
                                   widget.isEditMode
                               ? '기준 통화로 환산할 양수 환율이 필요해요.'
                               : '환율을 모르면 비워 두세요. 합계에서 빼고 저장한 뒤 나중에 환율을 정할 수 있어요.',
@@ -911,6 +965,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                     title: _titleController.text,
                                     amount: _amountController.text,
                                     rate: _fxRateController.text,
+                                    reference: _reference(
+                                      formState.currency,
+                                      base,
+                                    ),
                                     note: _noteController.text,
                                     decimals: decimals,
                                   ),

@@ -229,6 +229,7 @@ GoRouter buildAppRouter(
                     tripId: tripId,
                     scheduleId: scheduleId,
                     expenseId: expenseId,
+                    draft: state.extra as ExpenseDraft?,
                   );
                 },
               ),

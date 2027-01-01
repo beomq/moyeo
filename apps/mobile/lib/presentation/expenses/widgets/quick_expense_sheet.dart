@@ -10,6 +10,8 @@ import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/presentation/common_widgets/app_chip.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/screens/add_expense_screen.dart'
+    show ExpenseDraft;
 import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
@@ -19,7 +21,7 @@ import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dar
 import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
     show scheduleClockProvider;
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
-    show getTripDays, initialTripDateKey;
+    show dateKey, getTripDays, initialTripDateKey, weekdayKo;
 
 const _places = ['편의점', '식사', '카페', '교통', '쇼핑', '입장료'];
 
@@ -30,7 +32,6 @@ Future<void> showQuickExpenseSheet(
   context: context,
   useSafeArea: true,
   isScrollControlled: true,
-  showDragHandle: true,
   backgroundColor: context.colors.surface,
   builder: (_) => _QuickExpense(tripId: tripId),
 );
@@ -121,6 +122,42 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
 
   @override
   Widget build(BuildContext context) {
+    final saving = ref.watch(
+      expenseFormViewModelProvider(_key).select((s) => s.isSaving),
+    );
+    void hold(Object _) {}
+    // 저장하는 동안 닫히면 거절된 것을 알릴 곳이 없다. 바깥을 누르거나 아래로
+    // 끌어도 답이 올 때까지 남는다.
+    return PopScope(
+      canPop: !saving,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: saving ? hold : null,
+        onVerticalDragUpdate: saving ? hold : null,
+        onVerticalDragEnd: saving ? hold : null,
+        child: AbsorbPointer(
+          absorbing: saving,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 32,
+                height: 4,
+                margin: const EdgeInsets.symmetric(vertical: 22),
+                decoration: BoxDecoration(
+                  color: context.colors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Flexible(child: _window(context)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _window(BuildContext context) {
     final colors = context.colors;
     final access = ref.watch(expenseAccessProvider(widget.tripId));
     final state = ref.watch(expenseFormViewModelProvider(_key));
@@ -230,6 +267,17 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
       ),
     );
 
+    final trip = access.workspace.trip;
+    final date = state.expenseDate!;
+    final written = DateTime.parse(date);
+    final elsewhere = date != dateKey(ref.read(scheduleClockProvider)());
+    final notice =
+        state.reselectPayer
+            ? '낸 사람이 여행을 떠났어요. 다시 골라 주세요.'
+            : state.reselectBeneficiaries
+            ? '나눌 사람이 여행을 떠났어요.'
+            : state.saveNotice;
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -283,7 +331,30 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                         color: colors.textSecondary,
                       ),
                     ),
-                    Gaps.h16,
+                    if (elsewhere)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            foregroundColor: context.primaryTint.text,
+                          ),
+                          onPressed:
+                              () => _pickDate(
+                                written,
+                                getTripDays(trip.startDate, trip.endDate),
+                              ),
+                          icon: const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            '${written.month}월 ${written.day}일 ${weekdayKo(written)}요일로 적어요 · 바꾸기',
+                          ),
+                        ),
+                      )
+                    else
+                      Gaps.h16,
                     Wrap(
                       spacing: AppSpacing.s8,
                       runSpacing: AppSpacing.s8,
@@ -367,8 +438,7 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (state.memberNotice ?? state.saveNotice
-                      case final notice?) ...[
+                  if (notice != null) ...[
                     Semantics(
                       liveRegion: true,
                       child: Text(
@@ -379,6 +449,14 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                       ),
                     ),
                     Gaps.h8,
+                    if (state.reselectBeneficiaries && sharers > 0) ...[
+                      CustomButton.outlined(
+                        text: '남은 $sharers명이 나누기',
+                        size: ButtonSize.medium,
+                        onPressed: form.keepRemainingSharers,
+                      ),
+                      Gaps.h8,
+                    ],
                   ],
                   CustomButton(
                     text: '기록하기',
@@ -399,11 +477,27 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                     },
                   ),
                   TextButton(
-                    onPressed: () {
-                      final router = GoRouter.of(context);
-                      Navigator.of(context).pop();
-                      router.push('/trips/${widget.tripId}/expense/add');
-                    },
+                    // 결과를 모르는 채 넘어가 다시 적으면 두 번 적힌다.
+                    onPressed:
+                        state.unknownResult
+                            ? null
+                            : () {
+                              final router = GoRouter.of(context);
+                              final ExpenseDraft draft = (
+                                title: _title.text,
+                                amount: _amount.text,
+                                currency: state.currency,
+                                expenseDate: date,
+                                paidBy: state.paidBy,
+                                splitMemberIds: state.splitMemberIds,
+                                fx: fx,
+                              );
+                              Navigator.of(context).pop();
+                              router.push(
+                                '/trips/${widget.tripId}/expense/add',
+                                extra: draft,
+                              );
+                            },
                     child: const Text('날짜, 메모, 개인 지출까지 적기'),
                   ),
                 ],
@@ -413,6 +507,22 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickDate(DateTime written, List<DateTime> days) async {
+    if (days.isEmpty) return;
+    final picked = await showDatePicker(
+      context: context,
+      helpText: '쓴 날짜 선택',
+      initialDate: written,
+      firstDate: days.first,
+      lastDate: days.last,
+      locale: const Locale('ko', 'KR'),
+    );
+    if (!mounted || picked == null) return;
+    ref
+        .read(expenseFormViewModelProvider(_key).notifier)
+        .selectExpenseDate(dateKey(picked));
   }
 
   List<String> _destinations() =>

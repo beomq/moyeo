@@ -149,6 +149,15 @@ class ExpenseFormViewModel
     );
   }
 
+  /// 나눌 사람이 여행을 떠났을 때 남은 사람끼리 나누기로 한다.
+  void keepRemainingSharers() {
+    if (state.splitMemberIds.isEmpty) return;
+    state = state.copyWith(
+      reselectBeneficiaries: false,
+      validationMessage: null,
+    );
+  }
+
   void showValidation(String message) =>
       state = state.copyWith(validationMessage: message);
 
