@@ -125,7 +125,7 @@ void main() {
           expect(ledger.expenseId, expense.id);
           expect(ledger.baseCurrency, 'KRW');
           expect(ledger.baseAmountMinor, BigInt.from(30000));
-          expect(find.text('받을 금액: ₩20,000').hitTestable(), findsOneWidget);
+          expect(find.text('20,000원').hitTestable(), findsOneWidget);
           final cards = find.descendant(
             of: find.byWidget(tab),
             matching: find.byType(ExpenseItemCard),

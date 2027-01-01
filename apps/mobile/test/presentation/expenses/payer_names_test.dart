@@ -86,14 +86,14 @@ void main() {
   testWidgets('receipt reserves an existing numbered name', (t) async {
     final h = (await t.runAsync(() async => NumberedReceipt()))!;
     await mountNames(t, h);
-    await press(t, find.text('묶음 정산 · 수령 내역'));
-    await press(t, find.text('돈을 받았어요'));
+    await press(t, find.text('정산하기'));
+    await press(t, find.text('받았어요'));
     await captureNames(t, 'receipt');
     _noIds();
     expect(h.writes, isEmpty);
     expect(find.textContaining('동행인 (1) → 동행인 (1)'), findsNothing);
-    expect(find.textContaining('동행인 (2) → 동행인 (1) · 1,025원'), findsOneWidget);
-    await press(t, find.text('확인하고 기록'));
+    expect(find.textContaining('동행인 (2)에게 1,025원을'), findsOneWidget);
+    await press(t, find.widgetWithText(FilledButton, '받았어요'));
     expect(h.writes.single.$1, 'confirm_settlement_transfer');
     expect(h.writes.single.$2['p_transfer_id'], id(74));
     expect(h.applied, hasLength(1));

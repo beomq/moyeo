@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/core/util/open_shares.dart';
@@ -11,8 +10,9 @@ import 'package:moyeo/data/repositories/settlement_repository.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
 import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
-import 'package:moyeo/core/theme/press_mark.dart';
 
+import '../../common_widgets/app_card.dart';
+import 'settle_flow.dart';
 import 'settlement_member_labels.dart';
 
 class _Board {
@@ -123,79 +123,41 @@ class ExpensesSettlementCard extends ConsumerWidget {
     final net = board?.net;
     final known = net != null;
     final transfers = board?.routes ?? const <SettlementMinorTransfer>[];
-    String amount(BigInt v) => formatSettlementAmount(p!, v);
     final stopped = p != null && p.reasons.contains('departed')
         ? _departureNote(data!, actor!) : null;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final caption = AppTextStyles.caption.copyWith(color: Colors.white);
+    final colors = context.colors;
+    final accent = context.primaryTint.text;
     final dashboard = ref.watch(tripDashboardViewModelProvider(workspace.trip.id));
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: dark ? const [Color(0xFF1E3A8A), Color(0xFF172554)]
-              : const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-          begin: Alignment.topLeft, end: Alignment.bottomRight,
-        ),
-        borderRadius: AppDecorations.borderXLarge,
-        boxShadow: [BoxShadow(color: dark ? Colors.black.withValues(alpha: .4)
-            : Colors.blue.withValues(alpha: .25), blurRadius: 16,
-          offset: const Offset(0, 8))],
-      ),
-      padding: AppSpacing.all20,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('${names.label(actor, fallback: '여행자')}님의 정산 현황', style: caption),
-            DecoratedBox(decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .18),
-              borderRadius: BorderRadius.circular(20)),
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                child: Text(known ? '경비 기록 확인됨' : '합계 확인 필요', style: caption))),
-          ]),
-        Gaps.h10,
-        Text(net == null ? '정산 합계 확인 필요' :
-          '${net.isNegative ? '보낼 금액' : net > BigInt.zero ? '받을 금액' : '주고받을 돈'}: ${amount(net.abs())}',
-          style: AppTextStyles.titleLarge.copyWith(fontSize: 22,
-            fontWeight: FontWeight.w700, color: Colors.white)),
-        if (net != null && net != BigInt.zero && p!.baseCurrency != 'KRW')
-          Text(ApproximateCurrencyDisplay.resolve(originalAmountMinor: net.abs(),
-              originalExponent: p.exponent!, originalCurrency: p.baseCurrency,
-              displayCurrency: 'KRW', ratesBaseCurrency: dashboard.userBaseCurrency,
-              rates: dashboard.rates).label, style: caption),
-        for (final t in transfers)
-          if (t.toUserId == actor || t.fromUserId == actor) ...[
-            Divider(color: Colors.white.withValues(alpha: .15), height: 16),
-            Wrap(spacing: 12, children: [
-              Text(t.toUserId == actor
-                  ? 'From. ${names.label(t.fromUserId)} (받기)'
-                  : 'To. ${names.label(t.toUserId)} (보내기)', style: caption),
-              Text(amount(t.amountMinor), style: caption),
-            ]),
-          ],
-        if (stopped != null)
-          Text(stopped, style: caption)
-        else if (!known)
-          Text('이전 정산 또는 경비 기록 확인 필요', style: caption),
-        if (board?.note case final note?) Text(note, style: caption),
-        if ((board?.pendingCount ?? 0) > 0)
-          Text('새 지출 대기 ${board!.pendingCount}건', style: caption),
-        if ((board?.historyCount ?? 0) > 0)
-          Text('묶음 이력 ${board!.historyCount}건', style: caption),
-        if (current && onOpen != null) ...[
-          Gaps.h16,
-          SizedBox(width: double.infinity, child: ElevatedButton.icon(
-            onPressed: () {
-              if (data.current && ref.read(currentUserProvider)?.id == actor &&
-                  ref.read(currentWorkspaceViewerProvider)?.userId == actor) {
-                onOpen!();
-              }
-            }, icon: const Icon(Icons.receipt_long_outlined, size: 16),
-            label: const Text('묶음 정산 · 수령 내역'),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.of(context).surface,
-              foregroundColor: AppColors.of(context).primary,
-              shape: RoundedRectangleBorder(borderRadius: AppDecorations.borderMedium)).withPressMark(context),
-          )),
-        ],
+    final note = stopped ?? (known ? null : board?.note ?? '정산 내역을 확인해 주세요.');
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+      onTap: current ? onOpen : null,
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(net == null ? '정산' : net.isNegative ? '내가 보낼 돈'
+              : net > BigInt.zero ? '내가 받을 돈' : '주고받을 돈이 없어요',
+            style: AppTextStyles.bodySmall.copyWith(
+              fontWeight: FontWeight.w600, color: colors.textSecondary)),
+          if (net != null && net != BigInt.zero)
+            Text(settleMoney(net.abs(), p!.baseCurrency, p.exponent!),
+              style: AppTextStyles.titleLarge.copyWith(color: colors.primary)),
+          if (net != null && net != BigInt.zero && p!.baseCurrency != 'KRW')
+            Text(ApproximateCurrencyDisplay.resolve(originalAmountMinor: net.abs(),
+                originalExponent: p.exponent!, originalCurrency: p.baseCurrency,
+                displayCurrency: 'KRW', ratesBaseCurrency: dashboard.userBaseCurrency,
+                rates: dashboard.rates).label,
+              style: AppTextStyles.bodySmall.copyWith(color: colors.textSecondary)),
+          if (note != null) Text(note, style: AppTextStyles.bodySmall)
+          else if (transfers.isNotEmpty)
+            Text('${[for (final t in transfers) names.label(t.toUserId == actor ? t.fromUserId : t.toUserId)].join(', ')}${net!.isNegative ? '에게' : '에게서'}',
+              style: AppTextStyles.bodySmall.copyWith(color: colors.textSecondary)),
+          if (data?.snapshot.activeBatch != null && (board?.pendingCount ?? 0) > 0)
+            Text('그 뒤에 적은 경비 ${board!.pendingCount}건',
+              style: AppTextStyles.bodySmall.copyWith(color: colors.textSecondary)),
+        ])),
+        Text('정산하기', style: AppTextStyles.bodySmall.copyWith(
+          fontWeight: FontWeight.w700, color: accent)),
+        Icon(Icons.chevron_right, color: accent),
       ]),
     );
   }

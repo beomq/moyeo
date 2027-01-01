@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/expenses/screens/settle_screen.dart';
 import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
 import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart';
@@ -401,21 +402,300 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('동행인 (1)님의 정산 현황'), findsOneWidget);
-    expect(find.text('From. 동행인 (2) (받기)'), findsOneWidget);
+    expect(find.text('내가 받을 돈'), findsOneWidget);
+    expect(find.text('동행인 (2)에게서'), findsOneWidget);
     await capture(tester, 'normalized-board');
-    await tap(tester, '묶음 정산 · 수령 내역');
-    const route = '동행인 (2) → 동행인 (1) · 1,025원';
-    expect(find.textContaining(route), findsOneWidget);
-    await tap(tester, '돈을 받았어요');
-    expect(find.textContaining(route), findsOneWidget);
+    await tap(tester, '정산하기');
+    expect(find.textContaining('동행인 (2) → 동행인 (1) 1,025원'), findsOneWidget);
+    await tap(tester, '받았어요');
+    expect(find.textContaining('동행인 (2)에게 1,025원을'), findsOneWidget);
     await capture(tester, 'normalized-confirmation');
     expect(find.textContaining(payer), findsNothing);
     expect(find.textContaining(debtor), findsNothing);
     expect(h.writes, isEmpty);
-    await tap(tester, '확인하고 기록');
+    await tester.tap(find.widgetWithText(FilledButton, '받았어요'));
+    await tester.pumpAndSettle();
     expect(h.writes.single.$2['p_transfer_id'], id(74));
   });
+  Future<void> openSettle(WidgetTester tester, ExpenseFixture h) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: h.box,
+        child: MaterialApp(
+          theme: lightTheme,
+          home: SettleScreen(tripId: journey),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('정산 화면은 이름이 같은 두 사람의 금액을 소수 자리까지 따로 적는다', (tester) async {
+    final h =
+        (await tester.runAsync(() async {
+          final fixture = PreviewFixture(
+            [(debtor, payer, 1000), (writer, payer, 2050)],
+            user: payer,
+            currency: 'USD',
+            names: {debtor: '동명이인', writer: '동명이인', payer: '결제자'},
+          );
+          await fixture.open();
+          return fixture;
+        }))!;
+    final names = SettlementMemberLabels.of(h.access.workspace);
+    await openSettle(tester, h);
+    expect(find.text('30.50 USD'), findsOneWidget);
+    for (final (who, amount) in [
+      (debtor, '10.00 USD'),
+      (writer, '20.50 USD'),
+    ]) {
+      expect(
+        find.descendant(
+          of:
+              find
+                  .ancestor(
+                    of: find.text(names.label(who)),
+                    matching: find.byType(Row),
+                  )
+                  .first,
+          matching: find.text(amount),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(names.label(debtor), isNot(names.label(writer)));
+    expect(find.text('정산은 여행장이 시작할 수 있어요.'), findsOneWidget);
+    expect(h.writes, isEmpty);
+  });
+
+  group('답을 잃어도 두 번 정산하지 않는다', () {
+    Future<BatchFixture> settling(
+      WidgetTester tester, {
+      String? user,
+      String stage = 'pending',
+    }) async {
+      final h =
+          (await tester.runAsync(() async {
+            final fixture = BatchFixture(user: user, stage: stage);
+            await fixture.open();
+            return fixture;
+          }))!;
+      await openSettle(tester, h);
+      return h;
+    }
+
+    Future<void> yes(WidgetTester tester, String label) async {
+      await tester.tap(find.widgetWithText(FilledButton, label));
+      await tester.pumpAndSettle();
+    }
+
+    const unknown = '기록됐는지 확인하지 못했어요';
+
+    testWidgets('정산 시작을 다시 눌러도 같은 요청이라 정산은 하나다', (tester) async {
+      final h = await settling(tester);
+      h.lose = true;
+      await tap(tester, '이 금액으로 정산하기');
+      await yes(tester, '정산 시작');
+      expect(find.textContaining(unknown), findsOneWidget);
+      expect(h.applied, hasLength(1));
+
+      await tap(tester, '이 금액으로 정산하기');
+      await yes(tester, '정산 시작');
+      expect(h.writes, hasLength(2));
+      expect(h.writes.last.$2, h.writes.first.$2);
+      expect(h.applied, hasLength(1));
+      expect(find.textContaining(unknown), findsNothing);
+      expect(find.text('이 금액으로 정산하기'), findsNothing);
+      expect(find.text('이 글 보내기'), findsOneWidget);
+    });
+
+    testWidgets('나갔다 다시 들어와 눌러도 받은 돈은 한 번만 기록한다', (tester) async {
+      final h = await settling(tester, user: payer, stage: 'open');
+      h.lose = true;
+      await tap(tester, '받았어요');
+      await yes(tester, '받았어요');
+      await tester.pumpWidget(const SizedBox());
+      await openSettle(tester, h);
+      expect(find.textContaining(unknown), findsOneWidget);
+
+      await tap(tester, '받았어요');
+      await yes(tester, '받았어요');
+      expect(h.writes, hasLength(2));
+      expect(h.writes.last.$2, h.writes.first.$2);
+      expect(h.applied, hasLength(1));
+      expect(find.text('정산이 끝났어요'), findsOneWidget);
+    });
+
+    testWidgets('받은 돈이 기록됐는지 모르는 동안은 보내 달라는 글을 보내지 않는다', (tester) async {
+      final shared = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/share'),
+        (call) async {
+          shared.add(call.arguments['text'] as String);
+          return 'done';
+        },
+      );
+      final h = await settling(tester, user: payer, stage: 'open');
+      h.lose = true;
+      await tap(tester, '받았어요');
+      await yes(tester, '받았어요');
+      await tap(tester, '이 글 보내기');
+      expect(shared, isEmpty);
+
+      await tap(tester, '다시 확인하기');
+      expect(h.writes, hasLength(1));
+      expect(find.text('정산이 끝났어요'), findsOneWidget);
+      expect(find.text('이 글 보내기'), findsNothing);
+    });
+
+    testWidgets('글을 보내기 직전에 다시 읽어 그사이 받은 돈은 달라고 하지 않는다', (tester) async {
+      final shared = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/share'),
+        (call) async {
+          shared.add(call.arguments['text'] as String);
+          return 'done';
+        },
+      );
+      final h = await settling(tester, stage: 'open');
+      await tester.ensureVisible(find.text('이 글 보내기'));
+      await tester.pumpAndSettle();
+      final send = tester.getCenter(find.text('이 글 보내기'));
+      await tester.tapAt(send);
+      await tester.tapAt(send);
+      await tester.pumpAndSettle();
+      expect(shared.single, contains('동행인 → 결제자 1,025원'));
+
+      h.offline = true;
+      await tap(tester, '이 글 보내기');
+      expect(shared, hasLength(1));
+      h.offline = false;
+    });
+
+    testWidgets('그사이 모두 받았으면 글을 보내지 않고 끝났다고 한다', (tester) async {
+      final shared = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/share'),
+        (call) async {
+          shared.add(call.arguments['text'] as String);
+          return 'done';
+        },
+      );
+      final h = await settling(tester, stage: 'open');
+      // 받은 사람이 자기 휴대폰에서 받았다고 눌렀다.
+      h
+        ..stage = 'closed'
+        ..version = 2
+        ..revision += 1;
+      await tap(tester, '이 글 보내기');
+      expect(shared, isEmpty);
+      expect(find.text('정산이 끝났어요'), findsOneWidget);
+    });
+
+    for (final (what, stage, reason, words) in [
+      ('취소됐으면', 'cancelling', null, '정산을 취소하고 있어요'),
+      ('멤버가 떠났으면', 'review', 'departed', '멤버나 경비를 먼저 확인해야'),
+    ]) {
+      testWidgets('그사이 $what 돈을 보내 달라는 글을 보내지 않는다', (tester) async {
+        final shared = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/share'),
+          (call) async {
+            shared.add(call.arguments['text'] as String);
+            return 'done';
+          },
+        );
+        final h = await settling(tester, stage: 'open');
+        h
+          ..stage = stage
+          ..reviewReason = reason
+          ..version = 2
+          ..revision += 1;
+        await tap(tester, '이 글 보내기');
+        expect(shared, isEmpty);
+        expect(find.text('그사이 정산이 바뀌어 글을 보내지 않았어요.'), findsOneWidget);
+        expect(find.textContaining(words), findsOneWidget);
+      });
+    }
+
+    for (final (who, stage, press, confirm) in [
+      (payer, 'open', '받았어요', '받았어요'),
+      (writer, 'pending', '이 금액으로 정산하기', '정산 시작'),
+    ]) {
+      testWidgets('다른 사람이 먼저 바꿔 $confirm 거절되면 기록하지 않았다고 한다', (tester) async {
+        final h = await settling(tester, user: who, stage: stage);
+        h.stale = true;
+        await tap(tester, press);
+        // 거절된 뒤 내역을 다시 읽는 동안 화면은 기다리는 그림으로 바뀐다.
+        h.page = Completer<void>();
+        await tester.tap(find.widgetWithText(FilledButton, confirm));
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        h.page!.complete();
+        await tester.pumpAndSettle();
+        expect(h.applied, isEmpty);
+        expect(find.textContaining('방금 누른 것은 기록하지 않았어요'), findsOneWidget);
+
+        h
+          ..stale = false
+          ..page = null;
+        await tap(tester, press);
+        await yes(tester, confirm);
+        expect(h.applied, hasLength(1));
+        expect(find.textContaining('기록하지 않았어요'), findsNothing);
+      });
+    }
+
+    testWidgets('연달아 눌러도 확인 창과 기록은 하나다', (tester) async {
+      final h = await settling(tester, user: payer, stage: 'open');
+      final button = tester.getCenter(find.text('받았어요'));
+      await tester.tapAt(button);
+      await tester.tapAt(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      final confirm = tester.getCenter(
+        find.widgetWithText(FilledButton, '받았어요'),
+      );
+      await tester.tapAt(confirm);
+      await tester.tapAt(confirm);
+      await tester.pumpAndSettle();
+      expect(h.writes, hasLength(1));
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+  });
+
+  testWidgets('확인이 필요한 옛 경비가 있으면 그것이 까닭이라고 말한다', (tester) async {
+    final h =
+        (await tester.runAsync(() async {
+          final fixture = BatchFixture()..legacy = true;
+          await fixture.open();
+          return fixture;
+        }))!;
+    await openSettle(tester, h);
+    expect(find.textContaining('확인이 필요한 경비가 있어'), findsOneWidget);
+    expect(find.text('정산 내역을 불러오지 못했어요.'), findsNothing);
+  });
+
+  testWidgets('정산을 취소하는 동안 끝났다고 하지 않고 내역으로 보낸다', (tester) async {
+    final h =
+        (await tester.runAsync(() async {
+          final fixture = BatchFixture(user: payer, stage: 'cancelling');
+          await fixture.open();
+          return fixture;
+        }))!;
+    await openSettle(tester, h);
+    expect(find.text('정산이 끝났어요'), findsNothing);
+    await tester.tap(find.text('정산 내역 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('돈을 돌려줬어요'), findsOneWidget);
+    expect(h.writes, isEmpty);
+  });
+
   testWidgets(
     'receiver-only: viewer can open grouped receipt history without writing',
     (tester) async {
@@ -446,13 +726,15 @@ void main() {
       await tester.pumpAndSettle();
       final entry = find.descendant(
         of: find.byType(ExpensesSettlementCard),
-        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        matching: find.text('정산하기'),
       );
       expect(entry, findsOneWidget);
       await tester.ensureVisible(entry);
       await tester.tap(entry);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text('받은 돈 표시'), findsOneWidget);
+      // 위의 합계와 사람 한 줄.
+      expect(find.text('1,025원'), findsNWidgets(2));
       await capture(tester, 'board-entry');
       expect(h.writes, isEmpty);
     },
