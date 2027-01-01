@@ -184,7 +184,6 @@ class _WorkspaceHeaderHarnessState extends State<_WorkspaceHeaderHarness> {
         WorkspaceSliverHeader(
           workspace: widget.workspace,
           dDayText: 'D-8',
-          scrollController: _scrollController,
           selectedIndex: _selectedIndex,
           onTabSelected: (index) {
             setState(() {

@@ -34,7 +34,6 @@ const String _leaveActionLabel = '여행 나가기';
 class WorkspaceSliverHeader extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
   final String dDayText;
-  final ScrollController scrollController;
   final int selectedIndex;
   final ValueChanged<int> onTabSelected;
 
@@ -42,7 +41,6 @@ class WorkspaceSliverHeader extends ConsumerStatefulWidget {
     super.key,
     required this.workspace,
     required this.dDayText,
-    required this.scrollController,
     required this.selectedIndex,
     required this.onTabSelected,
   });
@@ -53,40 +51,7 @@ class WorkspaceSliverHeader extends ConsumerStatefulWidget {
 }
 
 class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
-  late final ValueNotifier<double> _scrollNotifier;
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _retryNotice;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollNotifier = ValueNotifier<double>(_currentOffset);
-    widget.scrollController.addListener(_onScroll);
-  }
-
-  @override
-  void didUpdateWidget(covariant WorkspaceSliverHeader oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.scrollController != widget.scrollController) {
-      oldWidget.scrollController.removeListener(_onScroll);
-      widget.scrollController.addListener(_onScroll);
-      _onScroll();
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.scrollController.removeListener(_onScroll);
-    _scrollNotifier.dispose();
-    super.dispose();
-  }
-
-  double get _currentOffset =>
-      widget.scrollController.hasClients ? widget.scrollController.offset : 0.0;
-
-  void _onScroll() {
-    if (!mounted) return;
-    _scrollNotifier.value = _currentOffset;
-  }
 
   void _showRetryNotice(String tripId, WorkspaceViewerIdentity viewer) {
     if (_retryNotice != null) return;
@@ -239,389 +204,374 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
         );
         final double infoHeight = expandedHeight - contentBottom - infoTop;
 
-        return ValueListenableBuilder<double>(
-          valueListenable: _scrollNotifier,
-          builder: (context, scrollOffset, child) {
-            final colors = AppColors.of(context);
-            String coverUrl = "";
-            String coverRef = "";
-            Map<String, dynamic> descMap = {};
-            try {
-              if (trip.description.startsWith("{")) {
-                descMap = jsonDecode(trip.description);
-                final path = descMap['coverImageUrl'] ?? "";
-                if (path.isNotEmpty) {
-                  if (path.startsWith('/api/places/photo')) {
-                    // 서명이 필요한 Google Places 사진: PlacePhotoImage가 교환한다.
-                    coverRef = path;
-                  } else {
-                    coverUrl = path;
-                  }
-                }
+        final colors = AppColors.of(context);
+        String coverUrl = "";
+        String coverRef = "";
+        Map<String, dynamic> descMap = {};
+        try {
+          if (trip.description.startsWith("{")) {
+            descMap = jsonDecode(trip.description);
+            final path = descMap['coverImageUrl'] ?? "";
+            if (path.isNotEmpty) {
+              if (path.startsWith('/api/places/photo')) {
+                // 서명이 필요한 Google Places 사진: PlacePhotoImage가 교환한다.
+                coverRef = path;
+              } else {
+                coverUrl = path;
               }
-            } catch (_) {}
+            }
+          }
+        } catch (_) {}
 
-            final String country = descMap['country'] ?? '';
-            final String city = descMap['city'] ?? '';
-            // 상태를 알 수 없으면 배지와 구분점을 함께 뺀다.
-            final String statusSuffix =
-                widget.dDayText.isEmpty ? '' : ' • ${widget.dDayText}';
+        final String country = descMap['country'] ?? '';
+        final String city = descMap['city'] ?? '';
+        // 상태를 알 수 없으면 배지와 구분점을 함께 뺀다.
+        final String statusSuffix =
+            widget.dDayText.isEmpty ? '' : ' • ${widget.dDayText}';
 
-            final double statusBarHeight = MediaQuery.of(context).padding.top;
-            final double collapsedTitleInset =
-                horizontalInset + _headerActionHeight + AppSpacing.s8;
-            final double collapsedTitleRightInset =
-                isIdentityResolved
-                    ? horizontalInset +
-                        AppSpacing.s16 +
-                        labelledActions.last.width +
-                        (compactMember
-                            ? _headerActionHeight
-                            : labelledActions.first.width)
-                    : collapsedTitleInset;
+        final double statusBarHeight = MediaQuery.of(context).padding.top;
+        final double collapsedTitleInset =
+            horizontalInset + _headerActionHeight + AppSpacing.s8;
+        final double collapsedTitleRightInset =
+            isIdentityResolved
+                ? horizontalInset +
+                    AppSpacing.s16 +
+                    labelledActions.last.width +
+                    (compactMember
+                        ? _headerActionHeight
+                        : labelledActions.first.width)
+                : collapsedTitleInset;
 
-            // 스크롤 오프셋을 기반으로 비율을 직접 도출합니다.
-            final double collapseDistance = expandedHeight - toolbarHeight;
-            final double scrollRatio = (scrollOffset / collapseDistance).clamp(
-              0.0,
-              1.0,
-            );
+        // 폭이 바뀌어 위치를 보정한 프레임에서도 맞도록 배치에 쓰는 위치로 잰다.
+        // 접힌 뒤에도 버튼 줄과 탭 줄은 남으므로 그만큼은 접히지 않는다.
+        final double collapseDistance =
+            expandedHeight - toolbarHeight - tabBarHeight;
+        final double scrollRatio = (constraints.scrollOffset / collapseDistance)
+            .clamp(0.0, 1.0);
 
-            // 스크롤 높이 상태바 포함 여부 동적 체크
-            final bool hasStatusBar = statusBarHeight > 0.0;
-            final double actualStatusBarHeight =
-                hasStatusBar ? statusBarHeight : 0.0;
+        // 스크롤 높이 상태바 포함 여부 동적 체크
+        final bool hasStatusBar = statusBarHeight > 0.0;
+        final double actualStatusBarHeight =
+            hasStatusBar ? statusBarHeight : 0.0;
 
-            // 이미지는 스크롤이 60% 이상 진행되면 완전히 사라지게 합니다.
-            final double imageOpacity = (1.0 - (scrollRatio / 0.6)).clamp(
-              0.0,
-              1.0,
-            );
+        // 이미지는 스크롤이 60% 이상 진행되면 완전히 사라지게 합니다.
+        final double imageOpacity = (1.0 - (scrollRatio / 0.6)).clamp(0.0, 1.0);
 
-            return SliverAppBar(
-              pinned: true,
-              expandedHeight: expandedHeight,
-              toolbarHeight: toolbarHeight,
-              elevation: 0.0,
-              backgroundColor: Colors.transparent,
-              automaticallyImplyLeading: false,
-              flexibleSpace: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // 기본 배경 - 프리미엄 다크 네이비 그라데이션 (접혔을 때 85% 투명도를 줘서 뒤쪽 콘텐츠가 뽀얗게 비치도록 유도)
-                  Opacity(
-                    opacity: 1.0 - (scrollRatio * 0.15),
-                    child: Container(
+        return SliverAppBar(
+          pinned: true,
+          expandedHeight: expandedHeight,
+          toolbarHeight: toolbarHeight,
+          elevation: 0.0,
+          backgroundColor: Colors.transparent,
+          automaticallyImplyLeading: false,
+          flexibleSpace: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 기본 배경 - 프리미엄 다크 네이비 그라데이션 (접혔을 때 85% 투명도를 줘서 뒤쪽 콘텐츠가 뽀얗게 비치도록 유도)
+              Opacity(
+                opacity: 1.0 - (scrollRatio * 0.15),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0xFF0F172A),
+                        Color(0xFF1E293B),
+                      ], // Slate-Indigo 계열의 프리미엄 다크 모드 톤
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                ),
+              ),
+              // 커버 이미지 레이어 (스크롤 비율에 따라 페이드아웃, 로컬 file:// 대응)
+              if (coverRef.isNotEmpty)
+                Opacity(
+                  opacity: imageOpacity,
+                  child: PlacePhotoImage(
+                    coverImage: coverRef,
+                    width: constraints.crossAxisExtent,
+                    height: expandedHeight,
+                    fit: BoxFit.cover,
+                    fallback: Container(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [
-                            Color(0xFF0F172A),
-                            Color(0xFF1E293B),
-                          ], // Slate-Indigo 계열의 프리미엄 다크 모드 톤
+                          colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                       ),
                     ),
                   ),
-                  // 커버 이미지 레이어 (스크롤 비율에 따라 페이드아웃, 로컬 file:// 대응)
-                  if (coverRef.isNotEmpty)
-                    Opacity(
-                      opacity: imageOpacity,
-                      child: PlacePhotoImage(
-                        coverImage: coverRef,
-                        width: constraints.crossAxisExtent,
-                        height: expandedHeight,
-                        fit: BoxFit.cover,
-                        fallback: Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else if (coverUrl.isNotEmpty)
-                    Opacity(
-                      opacity: imageOpacity,
-                      child: TripCoverImage(
-                        tripId: trip.id,
-                        imageUrl: coverUrl,
-                        width: constraints.crossAxisExtent,
-                        height: expandedHeight,
-                        fit: BoxFit.cover,
-                        errorWidget: Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    Opacity(
-                      opacity: imageOpacity,
-                      child: Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Color(0xFF1E3A8A),
-                              Color(0xFF3B82F6),
-                            ], // 기본 블루 계열 그라데이션
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                      ),
-                    ),
-                  // 어두운 그라데이션 오버레이 필터
-                  // 펼쳐졌을 때는 가독성을 챙기고, 접혔을 때는 불필요한 과도한 어둠 대신 자연스러운 베일만 유지
-                  Opacity(
-                    opacity: 1.0 - (scrollRatio * 0.3),
-                    child: Container(
-                      decoration: BoxDecoration(
+                )
+              else if (coverUrl.isNotEmpty)
+                Opacity(
+                  opacity: imageOpacity,
+                  child: TripCoverImage(
+                    tripId: trip.id,
+                    imageUrl: coverUrl,
+                    width: constraints.crossAxisExtent,
+                    height: expandedHeight,
+                    fit: BoxFit.cover,
+                    errorWidget: Container(
+                      decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [
-                            Colors.black.withValues(alpha: 0.35),
-                            Colors.black.withValues(alpha: 0.65),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
                       ),
                     ),
                   ),
-                  // 글래스모피즘 블러 효과 (임계값 미만에서만 동작, 이상에서는 정적 그라데이션으로 전환)
-                  if (scrollRatio > 0.0 &&
-                      scrollRatio < kHeaderBlurCollapseThreshold)
-                    ClipRect(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: scrollRatio * 16.0,
-                          sigmaY: scrollRatio * 16.0,
-                        ),
-                        child: Container(
-                          color: const Color(0xFF0F172A).withValues(
-                            alpha: scrollRatio * 0.35,
-                          ), // 접힐수록 다크 네이비 틴트를 한 겹 더 입혀 깊이감 형성
-                        ),
-                      ),
-                    ),
-                  // SliverAppBar의 bottom은 이미 가로 안전 여백을 소비한다.
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    height: tabBarHeight,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.background,
-                        border: Border(
-                          bottom: BorderSide(
-                            color: colors.border,
-                            width: WorkspaceTabBar.dividerWidth,
-                          ),
-                        ),
+                )
+              else
+                Opacity(
+                  opacity: imageOpacity,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Color(0xFF1E3A8A),
+                          Color(0xFF3B82F6),
+                        ], // 기본 블루 계열 그라데이션
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
                     ),
                   ),
-                  // 아래 영역: 사진과 함께 정보 (D-Day 배지, 여행 타이틀, 날짜) - 스크롤에 따라 페이드아웃 (35% 시점에 조기 페이드아웃)
-                  Positioned(
-                    bottom: contentBottom,
-                    left: safe.left + gutter + horizontalInset,
-                    right: safe.right + gutter + horizontalInset,
-                    height: infoHeight,
-                    child: Opacity(
-                      opacity: (1.0 - (scrollRatio / 0.35)).clamp(0.0, 1.0),
-                      child: _TripInfoBlock(
-                        status: widget.dDayText,
-                        title: trip.title,
-                        dates: tripDates,
-                      ),
-                    ),
-                  ),
-                  // 상단 컨트롤 바 영역: 뒤로가기 및 우측 설정/권한/수정 버튼들 배치 (Y축 상태바 아래에 정밀 정렬)
-                  Positioned(
-                    top: actualStatusBarHeight + _headerActionTop,
-                    left: safe.left + gutter + horizontalInset,
-                    right: safe.right + gutter + horizontalInset,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _HeaderActionButton(
-                          label: '뒤로가기',
-                          icon: Icons.arrow_back_ios_new_rounded,
-                          showLabel: false,
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Flex(
-                              direction:
-                                  stackActions
-                                      ? Axis.vertical
-                                      : Axis.horizontal,
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment:
-                                  stackActions
-                                      ? CrossAxisAlignment.end
-                                      : CrossAxisAlignment.center,
-                              spacing: AppSpacing.s8,
-                              children: [
-                                if (isIdentityResolved) ...[
-                                  _HeaderActionButton(
-                                    label: _memberActionLabel,
-                                    showLabel: !compactMember,
-                                    icon: Icons.manage_accounts_outlined,
-                                    onPressed:
-                                        () => Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder:
-                                                (context) =>
-                                                    MemberManagementScreen(
-                                                      tripId:
-                                                          widget
-                                                              .workspace
-                                                              .trip
-                                                              .id,
-                                                    ),
-                                          ),
-                                        ),
-                                  ),
-                                  if (canManageTrip)
-                                    _HeaderActionButton(
-                                      label: _manageActionLabel,
-                                      icon: Icons.edit_outlined,
-                                      onPressed: _openManagement,
-                                    )
-                                  else
-                                    _HeaderActionButton(
-                                      label: _leaveActionLabel,
-                                      icon: Icons.exit_to_app,
-                                      isDestructive: true,
-                                      onPressed:
-                                          () => leaveTripWorkspace(
-                                            context,
-                                            ref,
-                                            widget.workspace.trip.id,
-                                          ),
-                                    ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
+                ),
+              // 어두운 그라데이션 오버레이 필터
+              // 펼쳐졌을 때는 가독성을 챙기고, 접혔을 때는 불필요한 과도한 어둠 대신 자연스러운 베일만 유지
+              Opacity(
+                opacity: 1.0 - (scrollRatio * 0.3),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black.withValues(alpha: 0.35),
+                        Colors.black.withValues(alpha: 0.65),
                       ],
-                    ),
-                  ),
-                  // 접혔을 때 상단 고급 매거진풍 타이틀 (2줄 서브메타+메인 레이어 구조, 스무스 페이드인 - 65% 이상에서 페이드인 시작)
-                  Positioned(
-                    top: actualStatusBarHeight,
-                    left: safe.left + gutter + collapsedTitleInset,
-                    right: safe.right + gutter + collapsedTitleRightInset,
-                    height: kToolbarHeight,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: ((scrollRatio - 0.65) / 0.35).clamp(0.0, 1.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            // 1층: 소형 메타 텍스트 (위치 정보 또는 일정 정보 + D-day)
-                            if (city.isNotEmpty || country.isNotEmpty)
-                              Text(
-                                '${city.isNotEmpty ? city : country}$statusSuffix',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.65),
-                                  letterSpacing: 0.8,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              )
-                            else
-                              Text(
-                                '${trip.startDate} — ${trip.endDate}$statusSuffix',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.65),
-                                  letterSpacing: 0.8,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            Gaps.h2,
-                            // 2층: 웅장한 볼드 타이틀
-                            Text(
-                              trip.title,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: -0.3,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black26,
-                                    offset: Offset(0, 1),
-                                    blurRadius: 3,
-                                  ),
-                                ],
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  // 접혔을 때 상단바 밑부분에 얹어질 정교한 은그라데이션 한 줄 선 (탭바와의 경계를 세련되게 장식)
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: Opacity(
-                      opacity: scrollRatio,
-                      child: Container(
-                        height: 0.5,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withValues(alpha: 0.0),
-                              Colors.white.withValues(alpha: 0.12),
-                              Colors.white.withValues(alpha: 0.0),
-                            ],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              bottom: PreferredSize(
-                preferredSize: Size.fromHeight(tabBarHeight),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: gutter),
-                  child: ColoredBox(
-                    color: colors.background,
-                    child: WorkspaceTabBar(
-                      selectedIndex: widget.selectedIndex,
-                      onTabSelected: widget.onTabSelected,
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                     ),
                   ),
                 ),
               ),
-            );
-          },
+              // 글래스모피즘 블러 효과 (임계값 미만에서만 동작, 이상에서는 정적 그라데이션으로 전환)
+              if (scrollRatio > 0.0 &&
+                  scrollRatio < kHeaderBlurCollapseThreshold)
+                ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: scrollRatio * 16.0,
+                      sigmaY: scrollRatio * 16.0,
+                    ),
+                    child: Container(
+                      color: const Color(0xFF0F172A).withValues(
+                        alpha: scrollRatio * 0.35,
+                      ), // 접힐수록 다크 네이비 틴트를 한 겹 더 입혀 깊이감 형성
+                    ),
+                  ),
+                ),
+              // SliverAppBar의 bottom은 이미 가로 안전 여백을 소비한다.
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: tabBarHeight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.background,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: colors.border,
+                        width: WorkspaceTabBar.dividerWidth,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // 아래 영역: 사진과 함께 정보 (D-Day 배지, 여행 타이틀, 날짜) - 스크롤에 따라 페이드아웃 (35% 시점에 조기 페이드아웃)
+              Positioned(
+                bottom: contentBottom,
+                left: safe.left + gutter + horizontalInset,
+                right: safe.right + gutter + horizontalInset,
+                height: infoHeight,
+                child: Opacity(
+                  opacity: (1.0 - (scrollRatio / 0.35)).clamp(0.0, 1.0),
+                  child: _TripInfoBlock(
+                    status: widget.dDayText,
+                    title: trip.title,
+                    dates: tripDates,
+                  ),
+                ),
+              ),
+              // 상단 컨트롤 바 영역: 뒤로가기 및 우측 설정/권한/수정 버튼들 배치 (Y축 상태바 아래에 정밀 정렬)
+              Positioned(
+                top: actualStatusBarHeight + _headerActionTop,
+                left: safe.left + gutter + horizontalInset,
+                right: safe.right + gutter + horizontalInset,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _HeaderActionButton(
+                      label: '뒤로가기',
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      showLabel: false,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Flex(
+                          direction:
+                              stackActions ? Axis.vertical : Axis.horizontal,
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment:
+                              stackActions
+                                  ? CrossAxisAlignment.end
+                                  : CrossAxisAlignment.center,
+                          spacing: AppSpacing.s8,
+                          children: [
+                            if (isIdentityResolved) ...[
+                              _HeaderActionButton(
+                                label: _memberActionLabel,
+                                showLabel: !compactMember,
+                                icon: Icons.manage_accounts_outlined,
+                                onPressed:
+                                    () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder:
+                                            (context) => MemberManagementScreen(
+                                              tripId: widget.workspace.trip.id,
+                                            ),
+                                      ),
+                                    ),
+                              ),
+                              if (canManageTrip)
+                                _HeaderActionButton(
+                                  label: _manageActionLabel,
+                                  icon: Icons.edit_outlined,
+                                  onPressed: _openManagement,
+                                )
+                              else
+                                _HeaderActionButton(
+                                  label: _leaveActionLabel,
+                                  icon: Icons.exit_to_app,
+                                  isDestructive: true,
+                                  onPressed:
+                                      () => leaveTripWorkspace(
+                                        context,
+                                        ref,
+                                        widget.workspace.trip.id,
+                                      ),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // 접혔을 때 상단 고급 매거진풍 타이틀 (2줄 서브메타+메인 레이어 구조, 스무스 페이드인 - 65% 이상에서 페이드인 시작)
+              Positioned(
+                top: actualStatusBarHeight,
+                left: safe.left + gutter + collapsedTitleInset,
+                right: safe.right + gutter + collapsedTitleRightInset,
+                height: kToolbarHeight,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: ((scrollRatio - 0.65) / 0.35).clamp(0.0, 1.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // 1층: 소형 메타 텍스트 (위치 정보 또는 일정 정보 + D-day)
+                        if (city.isNotEmpty || country.isNotEmpty)
+                          Text(
+                            '${city.isNotEmpty ? city : country}$statusSuffix',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.65),
+                              letterSpacing: 0.8,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        else
+                          Text(
+                            '${trip.startDate} — ${trip.endDate}$statusSuffix',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.65),
+                              letterSpacing: 0.8,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        Gaps.h2,
+                        // 2층: 웅장한 볼드 타이틀
+                        Text(
+                          trip.title,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black26,
+                                offset: Offset(0, 1),
+                                blurRadius: 3,
+                              ),
+                            ],
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // 접혔을 때 상단바 밑부분에 얹어질 정교한 은그라데이션 한 줄 선 (탭바와의 경계를 세련되게 장식)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: Opacity(
+                  opacity: scrollRatio,
+                  child: Container(
+                    height: 0.5,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.12),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          bottom: PreferredSize(
+            preferredSize: Size.fromHeight(tabBarHeight),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: ColoredBox(
+                color: colors.background,
+                child: WorkspaceTabBar(
+                  selectedIndex: widget.selectedIndex,
+                  onTabSelected: widget.onTabSelected,
+                ),
+              ),
+            ),
+          ),
         );
       },
     );

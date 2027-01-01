@@ -874,7 +874,6 @@ void main() {
             WorkspaceSliverHeader(
               workspace: h.access.workspace,
               dDayText: 'D-1',
-              scrollController: controller,
               selectedIndex: 2,
               onTabSelected: (_) {},
             ),

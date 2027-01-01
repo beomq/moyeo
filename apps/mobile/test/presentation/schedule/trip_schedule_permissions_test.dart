@@ -186,7 +186,6 @@ Future<ProviderContainer> _mount(
                     (context, _) => [
                       WorkspaceSliverHeader(
                         workspace: shown,
-                        scrollController: scroll,
                         dDayText: '',
                         selectedIndex: 1,
                         onTabSelected: (_) {},

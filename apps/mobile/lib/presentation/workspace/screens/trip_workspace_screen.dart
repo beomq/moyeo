@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,6 +69,15 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// 튕긴 목록이 움직이는 동안 바깥 스크롤은 헤더까지 누르지 못하게 막는다.
+  /// 손을 뗀 뒤에는 막지 않는다. 움직이는 목록은 안쪽 스크롤이 따로 막는다.
+  bool _keepHeaderPressable(ScrollUpdateNotification update) {
+    if (update.dragDetails == null) {
+      _scrollController.position.context.setIgnorePointer(false);
+    }
+    return false;
   }
 
   void _select(int index) {
@@ -236,26 +246,33 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
                 resizeToAvoidBottomInset: _selectedIndex == 0,
                 // 여행 전체의 알림도 추가 행 위에 뜨도록 Scaffold가 자리를 맡는다.
                 bottomNavigationBar: rows[_selectedIndex],
-                body: NestedScrollView(
-                  key: PageStorageKey(widget.key),
-                  controller: _scrollController,
-                  headerSliverBuilder:
-                      (context, innerBoxIsScrolled) => [
-                        _ReservePinnedHeader(
-                          child: WorkspaceSliverHeader(
-                            workspace: workspace,
-                            dDayText: tripStatusLabel(timing) ?? '',
-                            scrollController: _scrollController,
-                            selectedIndex: _selectedIndex,
-                            onTabSelected: _select,
+                body: NotificationListener<ScrollUpdateNotification>(
+                  onNotification: _keepHeaderPressable,
+                  child: NestedScrollView(
+                    key: PageStorageKey(widget.key),
+                    controller: _scrollController,
+                    physics: _HeaderScrollPhysics(
+                      list: ScrollConfiguration.of(
+                        context,
+                      ).getScrollPhysics(context),
+                    ),
+                    headerSliverBuilder:
+                        (context, innerBoxIsScrolled) => [
+                          _ReservePinnedHeader(
+                            child: WorkspaceSliverHeader(
+                              workspace: workspace,
+                              dDayText: tripStatusLabel(timing) ?? '',
+                              selectedIndex: _selectedIndex,
+                              onTabSelected: _select,
+                            ),
                           ),
-                        ),
-                      ],
-                  // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
-                  body: MediaQuery.removePadding(
-                    context: context,
-                    removeTop: true,
-                    child: _buildTabContent(workspace, status, timing, rows),
+                        ],
+                    // 헤더가 상단을 맡고, 탭 본문은 양옆을 한 번만 피한다.
+                    body: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: _buildTabContent(workspace, status, timing, rows),
+                    ),
                   ),
                 ),
               ),
@@ -326,14 +343,60 @@ class _ReservePinnedHeader extends SingleChildRenderObjectWidget {
 }
 
 class _RenderReservedHeader extends RenderProxySliver {
+  double? _range;
+
   @override
   void performLayout() {
     super.performLayout();
     final header = geometry!;
-    // A pinned app bar keeps painting after its layout extent reaches zero.
-    // Keep the original scroll budget and the inner positions intact.
-    geometry = header.copyWith(layoutExtent: header.paintExtent);
+    final range = header.scrollExtent - header.maxScrollObstructionExtent;
+    final before = _range;
+    _range = range;
+    // Unfolding makes the expanded header taller. A header that was fully
+    // collapsed stays so, instead of reopening by the difference.
+    if (before != null &&
+        before != range &&
+        constraints.scrollOffset != range &&
+        constraints.scrollOffset >= before - precisionErrorTolerance) {
+      geometry = SliverGeometry(
+        scrollOffsetCorrection: range - constraints.scrollOffset,
+      );
+      return;
+    }
+    // The pinned part never scrolls away, and the body starts below it rather
+    // than under it. Counting it as scroll distance would leave the body still
+    // for that long, and counting it as an obstruction would make reveals
+    // reopen the header.
+    geometry = header.copyWith(
+      layoutExtent: header.paintExtent,
+      scrollExtent: range,
+      maxScrollObstructionExtent: 0,
+    );
   }
+
+  // The controls stay on screen, so focusing one never needs to scroll.
+  @override
+  double childScrollOffset(RenderObject child) => constraints.scrollOffset;
+}
+
+/// NestedScrollView slows the header down with Android's friction even where
+/// the lists use iOS's, so a fling changed speed on its way from one to the
+/// other. Only the friction is taken from [list]; the header still stops at
+/// its ends.
+class _HeaderScrollPhysics extends ScrollPhysics {
+  const _HeaderScrollPhysics({required this.list, super.parent});
+
+  final ScrollPhysics list;
+
+  @override
+  _HeaderScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _HeaderScrollPhysics(list: list, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) => list.createBallisticSimulation(position, velocity);
 }
 
 /// 헤더 배지에 쓰는 여행 상태. 시기를 모르면 상태를 지어내지 않고 `null`을

@@ -110,7 +110,6 @@ void main() {
                 WorkspaceSliverHeader(
                   workspace: _workspace,
                   dDayText: 'D-8',
-                  scrollController: controller,
                   selectedIndex: 0,
                   onTabSelected: (_) {},
                 ),
@@ -167,7 +166,6 @@ void main() {
                 WorkspaceSliverHeader(
                   workspace: _workspace,
                   dDayText: 'D-8',
-                  scrollController: controller,
                   selectedIndex: 0,
                   onTabSelected: (_) {},
                 ),
@@ -610,7 +608,6 @@ class _HeaderHarnessState extends State<_HeaderHarness> {
               WorkspaceSliverHeader(
                 workspace: _workspace,
                 dDayText: 'D-8',
-                scrollController: _scrollController,
                 selectedIndex: 0,
                 onTabSelected: (_) {},
               ),
