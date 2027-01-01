@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,7 +55,11 @@ class _Invites extends CurrentUserTripWorkspaceViewModel {
   }
 }
 
-Future<void> _open(WidgetTester tester, _Invites invites) async {
+Future<void> _open(
+  WidgetTester tester,
+  _Invites invites, {
+  ThemeData? theme,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.reset);
@@ -73,7 +78,7 @@ Future<void> _open(WidgetTester tester, _Invites invites) async {
         currentUserTripWorkspaceProvider.overrideWith(() => invites),
       ],
       child: MaterialApp(
-        theme: lightTheme,
+        theme: theme ?? lightTheme,
         home: const Scaffold(body: DashboardDdayHeader(workspace: _workspace)),
       ),
     ),
@@ -130,6 +135,30 @@ void main() {
       expect(parseInviteInput(copied.single)?.token, 'abcdefghijklmnopqrstuv');
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('초대 링크를 복사했어요.').hitTestable(), findsOneWidget);
+    });
+  }
+
+  for (final theme in [lightTheme, darkTheme]) {
+    testWidgets('고른 권한의 글자가 바탕과 구분된다 · ${theme.brightness.name}', (
+      tester,
+    ) async {
+      await _open(tester, _Invites(), theme: theme);
+      await tester.tap(find.text('멤버 초대'));
+      await tester.pumpAndSettle();
+      for (final label in ['같이 고치기', '보기만']) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        final element = tester.element(find.text(label));
+        final light = [
+          (element.widget as Text).style!.color!.computeLuminance(),
+          element.colors.surface.computeLuminance(),
+        ];
+        expect(
+          (light.reduce(max) + .05) / (light.reduce(min) + .05),
+          greaterThanOrEqualTo(4.5),
+          reason: label,
+        );
+      }
     });
   }
 

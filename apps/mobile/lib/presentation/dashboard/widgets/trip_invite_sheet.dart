@@ -155,7 +155,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
                                           : FontWeight.w500,
                                   color:
                                       _role == role
-                                          ? colors.primary
+                                          ? context.primaryTint.text
                                           : colors.textSecondary,
                                 ),
                               ),
