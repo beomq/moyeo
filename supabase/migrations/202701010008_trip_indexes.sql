@@ -16,8 +16,9 @@ create index schedules_place_idx on public.schedules (place_id) where place_id i
 create index photos_schedule_idx on public.photos (schedule_id) where schedule_id is not null;
 create index photos_place_idx on public.photos (place_id) where place_id is not null;
 
--- Unique constraints on these tables already begin with the same column.
-drop index public.schedule_votes_schedule_id_idx;
-drop index public.personal_visit_destinations_journey_idx;
+-- Unique constraints on these tables already begin with the same column. The
+-- first index is not on every database, production among them.
+drop index if exists public.schedule_votes_schedule_id_idx;
+drop index if exists public.personal_visit_destinations_journey_idx;
 
 commit;
