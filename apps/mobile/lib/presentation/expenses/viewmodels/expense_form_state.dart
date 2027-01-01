@@ -89,6 +89,7 @@ class ExpenseFormState {
     this.currencySelectionTouched = false,
     this.isSaving = false,
     this.intent,
+    this.stored = false,
     this.saved = false,
     this.validationMessage,
   });
@@ -107,6 +108,9 @@ class ExpenseFormState {
   final bool currencySelectionTouched;
   final bool isSaving;
   final ExpenseCommand? intent;
+
+  /// 서버가 저장했다고 답했다. 목록을 다시 읽는 것은 아직일 수 있다.
+  final bool stored;
   final bool saved;
   final String? validationMessage;
 
@@ -158,6 +162,7 @@ class ExpenseFormState {
     bool? currencySelectionTouched,
     bool? isSaving,
     ExpenseCommand? intent,
+    bool? stored,
     bool? saved,
     Object? validationMessage = _unset,
   }) {
@@ -181,6 +186,7 @@ class ExpenseFormState {
           currencySelectionTouched ?? this.currencySelectionTouched,
       isSaving: isSaving ?? this.isSaving,
       intent: intent ?? this.intent,
+      stored: stored ?? this.stored,
       saved: saved ?? this.saved,
       validationMessage:
           identical(validationMessage, _unset)

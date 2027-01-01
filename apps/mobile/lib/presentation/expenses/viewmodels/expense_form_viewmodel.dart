@@ -250,6 +250,9 @@ class ExpenseFormViewModel
             onUnknown: (pending) {
               if (active) _unconfirmed = pending;
             },
+            onStored: () {
+              if (active) state = state.copyWith(stored: true);
+            },
           );
       if (active) {
         _unconfirmed = null;

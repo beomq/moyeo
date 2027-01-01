@@ -123,11 +123,11 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
   @override
   Widget build(BuildContext context) {
     final saving = ref.watch(
-      expenseFormViewModelProvider(_key).select((s) => s.isSaving),
+      expenseFormViewModelProvider(_key).select((s) => s.isSaving && !s.stored),
     );
     void hold(Object _) {}
     // 저장하는 동안 닫히면 거절된 것을 알릴 곳이 없다. 바깥을 누르거나 아래로
-    // 끌어도 답이 올 때까지 남는다.
+    // 끌어도 저장의 답이 올 때까지만 남는다. 목록을 다시 읽는 것은 기다리지 않는다.
     return PopScope(
       canPop: !saving,
       child: GestureDetector(
@@ -173,6 +173,39 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
         ),
       ),
     );
+    if (state.stored && !state.saved) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                '경비를 저장했어요.',
+                style: AppTextStyles.titleLarge.copyWith(
+                  fontSize: 20,
+                  color: colors.textPrimary,
+                ),
+              ),
+            ),
+            Gaps.h8,
+            Text(
+              '목록을 새로 읽고 있어요. 닫아도 괜찮아요.',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+            Gaps.h20,
+            CustomButton.outlined(
+              text: '닫기',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      );
+    }
     if (state.saved || access == null) {
       return SizedBox(
         height: 320,

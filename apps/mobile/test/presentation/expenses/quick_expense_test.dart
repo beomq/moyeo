@@ -224,6 +224,35 @@ void main() {
     expect(amount, findsNothing);
   }, arrange: (h, _) => h.stale = true);
 
+  for (final way in ['바깥', '끌기', '닫기']) {
+    sheetTest('저장의 답이 온 뒤에는 목록을 읽지 못해도 닫을 수 있다 · $way', (tester, h, _) async {
+      await fill(tester);
+      h.page = Completer<void>();
+      await save(tester);
+      expect(h.writes, hasLength(1));
+      expect(find.text('경비를 저장했어요.'), findsOneWidget);
+      expect(find.text('기록하기'), findsNothing);
+      switch (way) {
+        case '바깥':
+          await tester.tapAt(const Offset(20, 20));
+        case '끌기':
+          await tester.flingFrom(
+            tester.getCenter(find.text('경비를 저장했어요.')),
+            const Offset(0, 400),
+            2000,
+          );
+        case _:
+          await tester.tap(find.text('닫기'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      h.page!.complete();
+      await tester.pumpAndSettle();
+      expect(h.writes, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   sheetTest('오늘이 아닌 날로 적히면 그날을 보여 주고 바꿀 수 있다', (tester, h, _) async {
     await fill(tester);
     await tester.tap(find.text('12월 20일 일요일로 적어요 · 바꾸기'));
