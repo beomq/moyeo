@@ -282,23 +282,27 @@ class _InclusionControls extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
       child: Column(
         children: [
-          _switch('지도', state.includeMap, notifier.setIncludeMap),
+          _switch(context, '지도', state.includeMap, notifier.setIncludeMap),
           _switch(
+            context,
             '국가 수',
             state.includeCountryCount,
             notifier.setIncludeCountryCount,
           ),
           _switch(
+            context,
             '여행 수',
             state.includeJourneyCount,
             notifier.setIncludeJourneyCount,
           ),
           _switch(
+            context,
             '서비스 이름',
             state.includeServiceName,
             notifier.setIncludeServiceName,
           ),
           _switch(
+            context,
             state.nickname == null ? '닉네임 (설정된 닉네임 없음)' : '닉네임 포함',
             state.includeNickname,
             state.nickname == null ? null : notifier.setIncludeNickname,
@@ -310,6 +314,7 @@ class _InclusionControls extends ConsumerWidget {
   }
 
   Widget _switch(
+    BuildContext context,
     String title,
     bool value,
     ValueChanged<bool>? onChanged, {
@@ -318,6 +323,8 @@ class _InclusionControls extends ConsumerWidget {
     constraints: const BoxConstraints(minHeight: 44),
     child: SwitchListTile(
       overlayColor: PressMark.none,
+      inactiveThumbColor:
+          onChanged == null ? null : context.colors.textSecondary,
       key: key,
       title: Text(title),
       value: value,
