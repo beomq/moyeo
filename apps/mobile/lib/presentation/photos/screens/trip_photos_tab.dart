@@ -284,6 +284,10 @@ class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
       return const Center(child: LoadingIndicator(message: '사진을 불러오는 중...'));
     }
     final photos = widget.workspace.photos;
+    final me = ref.watch(currentUserProvider)?.id;
+    final isGuest = widget.workspace.members.any(
+      (m) => m.id == me && m.role == 'viewer',
+    );
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -355,7 +359,9 @@ class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                     ),
                                     Gaps.h12,
                                     Text(
-                                      '업로드된 사진이 없어요.\n첫 번째 추억을 공유해 보세요!',
+                                      isGuest
+                                          ? '업로드된 사진이 없어요.\n여행장이나 메이트가 올리면 여기에 보여요.'
+                                          : '업로드된 사진이 없어요.\n첫 번째 추억을 공유해 보세요!',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: colors.textSecondary,
