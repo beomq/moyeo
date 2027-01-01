@@ -165,77 +165,81 @@ class ScheduleReorderScreen extends ConsumerWidget {
             ),
           ],
         ),
-        body:
-            flatList.isEmpty
-                ? Center(
-                  child: Text(
-                    '확정된 일정이 없어요.',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: colors.textLight,
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child:
+              flatList.isEmpty
+                  ? Center(
+                    child: Text(
+                      '확정된 일정이 없어요.',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: colors.textLight,
+                      ),
                     ),
-                  ),
-                )
-                : ReorderableListView.builder(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.s16,
-                    AppSpacing.s8,
-                    AppSpacing.s16,
-                    AppSpacing.s24,
-                  ),
-                  buildDefaultDragHandles: false,
-                  itemCount: flatList.length,
-                  onReorder: (oldIndex, newIndex) async {
-                    if (controller.saving || oldIndex == newIndex) return;
-                    final movedItem = flatList[oldIndex];
-                    final schedule = movedItem.schedule;
-                    if (schedule == null) return;
+                  )
+                  : ReorderableListView.builder(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.s16,
+                      AppSpacing.s8,
+                      AppSpacing.s16,
+                      AppSpacing.s24,
+                    ),
+                    buildDefaultDragHandles: false,
+                    itemCount: flatList.length,
+                    onReorder: (oldIndex, newIndex) async {
+                      if (controller.saving || oldIndex == newIndex) return;
+                      final movedItem = flatList[oldIndex];
+                      final schedule = movedItem.schedule;
+                      if (schedule == null) return;
 
-                    final target = _dropTarget(flatList, oldIndex, newIndex);
-                    final message = await controller.reorderToDay(
-                      scheduleId: schedule.id,
-                      targetDayKey: target.targetDayKey,
-                      targetPosition: target.targetPosition,
-                      tripStartDate: tripStartDate,
-                    );
-                    if (context.mounted && message != null) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(message)));
-                    }
-                  },
-                  proxyDecorator: (child, index, animation) {
-                    return AnimatedBuilder(
-                      animation: animation,
-                      builder: (context, child) {
-                        return Material(
-                          elevation: 0,
-                          color: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                          clipBehavior: Clip.antiAlias,
-                          child: child,
-                        );
-                      },
-                      child: child,
-                    );
-                  },
-                  itemBuilder: (context, index) {
-                    final item = flatList[index];
-                    if (item.isHeader) {
-                      return _DayHeaderRow(
-                        key: ValueKey('header_${item.dayKey}'),
-                        dayKey: item.dayKey,
+                      final target = _dropTarget(flatList, oldIndex, newIndex);
+                      final message = await controller.reorderToDay(
+                        scheduleId: schedule.id,
+                        targetDayKey: target.targetDayKey,
+                        targetPosition: target.targetPosition,
+                        tripStartDate: tripStartDate,
                       );
-                    }
-                    final schedule = item.schedule!;
-                    return _ReorderRow(
-                      key: ValueKey(schedule.id),
-                      index: index,
-                      item: schedule,
-                      enabled: !saving,
-                    );
-                  },
-                ),
+                      if (context.mounted && message != null) {
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(message)));
+                      }
+                    },
+                    proxyDecorator: (child, index, animation) {
+                      return AnimatedBuilder(
+                        animation: animation,
+                        builder: (context, child) {
+                          return Material(
+                            elevation: 0,
+                            color: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            borderRadius: BorderRadius.circular(14),
+                            clipBehavior: Clip.antiAlias,
+                            child: child,
+                          );
+                        },
+                        child: child,
+                      );
+                    },
+                    itemBuilder: (context, index) {
+                      final item = flatList[index];
+                      if (item.isHeader) {
+                        return _DayHeaderRow(
+                          key: ValueKey('header_${item.dayKey}'),
+                          dayKey: item.dayKey,
+                        );
+                      }
+                      final schedule = item.schedule!;
+                      return _ReorderRow(
+                        key: ValueKey(schedule.id),
+                        index: index,
+                        item: schedule,
+                        enabled: !saving,
+                      );
+                    },
+                  ),
+        ),
       ),
     );
   }

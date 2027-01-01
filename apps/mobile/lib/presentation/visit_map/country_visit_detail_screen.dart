@@ -41,36 +41,40 @@ class CountryVisitDetailScreen extends ConsumerWidget {
                 : '국가 방문 기록',
           ),
         ),
-        body: switch (state.status) {
-          VisitMapLoadStatus.loading => const Center(
-            child: LoadingIndicator(message: '국가 방문 기록을 불러오는 중...'),
-          ),
-          VisitMapLoadStatus.error => AppErrorState(
-            message: state.errorMessage ?? '국가 방문 기록을 불러오지 못했어요.',
-            onRetry: ref.read(visitMapControllerProvider.notifier).load,
-          ),
-          VisitMapLoadStatus.data
-              when !state.countryVisitCounts.containsKey(iso2) =>
-            AppEmptyState(
-              icon: Icons.public_rounded,
-              title: '방문 기록 없음',
-              actionLabel: '돌아가기',
-              onAction: () {
-                if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                } else {
-                  (onReturnToMap ?? onOpenHistory)?.call();
-                }
-              },
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: switch (state.status) {
+            VisitMapLoadStatus.loading => const Center(
+              child: LoadingIndicator(message: '국가 방문 기록을 불러오는 중...'),
             ),
-          VisitMapLoadStatus.data => _CountryDetailContent(
-            key: ValueKey((ref.watch(visitMapAccountKeyProvider), iso2)),
-            state: state,
-            iso2: iso2,
-            onOpenJourney: onOpenJourney,
-            onOpenHistory: onOpenHistory,
-          ),
-        },
+            VisitMapLoadStatus.error => AppErrorState(
+              message: state.errorMessage ?? '국가 방문 기록을 불러오지 못했어요.',
+              onRetry: ref.read(visitMapControllerProvider.notifier).load,
+            ),
+            VisitMapLoadStatus.data
+                when !state.countryVisitCounts.containsKey(iso2) =>
+              AppEmptyState(
+                icon: Icons.public_rounded,
+                title: '방문 기록 없음',
+                actionLabel: '돌아가기',
+                onAction: () {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                  } else {
+                    (onReturnToMap ?? onOpenHistory)?.call();
+                  }
+                },
+              ),
+            VisitMapLoadStatus.data => _CountryDetailContent(
+              key: ValueKey((ref.watch(visitMapAccountKeyProvider), iso2)),
+              state: state,
+              iso2: iso2,
+              onOpenJourney: onOpenJourney,
+              onOpenHistory: onOpenHistory,
+            ),
+          },
+        ),
       ),
     );
   }

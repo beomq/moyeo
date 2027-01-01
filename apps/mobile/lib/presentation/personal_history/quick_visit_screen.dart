@@ -54,149 +54,161 @@ class _QuickVisitScreenState extends ConsumerState<QuickVisitScreen> {
         backgroundColor: colors.background,
         title: Text(widget.visit == null ? '빠르게 기록' : '빠른 기록 수정'),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.s24),
-              children: [
-                AppCard(
-                  color: colors.infoLight,
-                  child: Text(
-                    widget.visit == null
-                        ? '같은 여행에서 방문한 도시를 함께 선택해 주세요. 날짜는 나중에 추가할 수 있어요.'
-                        : '이전 빠른 기록의 방문 횟수를 수정할 수 있어요.',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-                Gaps.h20,
-                Text('방문 도시', style: AppTextStyles.titleMedium),
-                Gaps.h12,
-                if (state.rows.isEmpty)
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.s24),
+                children: [
                   AppCard(
+                    color: colors.infoLight,
                     child: Text(
-                      '도시를 선택해 주세요. 국가는 도시에서 자동으로 기록돼요.',
+                      widget.visit == null
+                          ? '같은 여행에서 방문한 도시를 함께 선택해 주세요. 날짜는 나중에 추가할 수 있어요.'
+                          : '이전 빠른 기록의 방문 횟수를 수정할 수 있어요.',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: colors.textSecondary,
                       ),
                     ),
                   ),
-                ...state.rows.map(
-                  (row) => Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.s8),
-                    child:
-                        widget.visit == null
-                            ? AppCard(
-                              padding: AppSpacing.all16,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.place_outlined,
-                                    color: colors.primary,
-                                  ),
-                                  Gaps.w12,
-                                  Expanded(
-                                    child: Text(
-                                      row.destination.label,
-                                      style: AppTextStyles.bodyMedium.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                            : _QuickRow(
-                              row: row,
-                              enabled: !state.isSubmitting,
-                              onDecrease:
-                                  () => ref
-                                      .read(
-                                        quickVisitControllerProvider.notifier,
-                                      )
-                                      .changeCount(row.destination.cityId!, -1),
-                              onIncrease:
-                                  () => ref
-                                      .read(
-                                        quickVisitControllerProvider.notifier,
-                                      )
-                                      .changeCount(row.destination.cityId!, 1),
-                            ),
-                  ),
-                ),
-                if (widget.visit == null) ...[
-                  Gaps.h4,
-                  CustomButton.outlined(
-                    text:
-                        state.rows.isEmpty
-                            ? '도시 선택'
-                            : '도시 수정 · ${state.rows.length}개',
-                    icon: Icons.add_location_alt_outlined,
-                    enabled:
-                        widget.onPickDestinations != null &&
-                        !state.isSubmitting,
-                    onPressed: _pick,
-                  ),
-                ],
-                if (state.validationMessage != null ||
-                    state.errorMessage != null) ...[
+                  Gaps.h20,
+                  Text('방문 도시', style: AppTextStyles.titleMedium),
                   Gaps.h12,
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      state.validationMessage ?? state.errorMessage!,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: colors.danger,
+                  if (state.rows.isEmpty)
+                    AppCard(
+                      child: Text(
+                        '도시를 선택해 주세요. 국가는 도시에서 자동으로 기록돼요.',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-                if (widget.visit != null &&
-                    widget.onAddDateInformation != null) ...[
-                  Gaps.h24,
-                  CustomButton.outlined(
-                    text: '날짜 정보 추가',
-                    icon: Icons.calendar_month_outlined,
-                    onPressed:
-                        () => widget.onAddDateInformation!(widget.visit!),
-                  ),
-                  Gaps.h8,
-                  Text(
-                    '빠른 기록 1회를 상세 여행으로 옮겨요.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.caption.copyWith(
-                      color: colors.textSecondary,
+                  ...state.rows.map(
+                    (row) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+                      child:
+                          widget.visit == null
+                              ? AppCard(
+                                padding: AppSpacing.all16,
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.place_outlined,
+                                      color: colors.primary,
+                                    ),
+                                    Gaps.w12,
+                                    Expanded(
+                                      child: Text(
+                                        row.destination.label,
+                                        style: AppTextStyles.bodyMedium
+                                            .copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                              : _QuickRow(
+                                row: row,
+                                enabled: !state.isSubmitting,
+                                onDecrease:
+                                    () => ref
+                                        .read(
+                                          quickVisitControllerProvider.notifier,
+                                        )
+                                        .changeCount(
+                                          row.destination.cityId!,
+                                          -1,
+                                        ),
+                                onIncrease:
+                                    () => ref
+                                        .read(
+                                          quickVisitControllerProvider.notifier,
+                                        )
+                                        .changeCount(
+                                          row.destination.cityId!,
+                                          1,
+                                        ),
+                              ),
                     ),
                   ),
+                  if (widget.visit == null) ...[
+                    Gaps.h4,
+                    CustomButton.outlined(
+                      text:
+                          state.rows.isEmpty
+                              ? '도시 선택'
+                              : '도시 수정 · ${state.rows.length}개',
+                      icon: Icons.add_location_alt_outlined,
+                      enabled:
+                          widget.onPickDestinations != null &&
+                          !state.isSubmitting,
+                      onPressed: _pick,
+                    ),
+                  ],
+                  if (state.validationMessage != null ||
+                      state.errorMessage != null) ...[
+                    Gaps.h12,
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        state.validationMessage ?? state.errorMessage!,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colors.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (widget.visit != null &&
+                      widget.onAddDateInformation != null) ...[
+                    Gaps.h24,
+                    CustomButton.outlined(
+                      text: '날짜 정보 추가',
+                      icon: Icons.calendar_month_outlined,
+                      onPressed:
+                          () => widget.onAddDateInformation!(widget.visit!),
+                    ),
+                    Gaps.h8,
+                    Text(
+                      '빠른 기록 1회를 상세 여행으로 옮겨요.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s24,
-                AppSpacing.s12,
-                AppSpacing.s24,
-                AppSpacing.s12,
-              ),
-              child: CustomButton(
-                text:
-                    state.isSubmitting
-                        ? '저장 중'
-                        : widget.visit == null
-                        ? '1개 여행으로 저장'
-                        : '빠른 기록 저장',
-                enabled: state.rows.isNotEmpty,
-                isLoading: state.isSubmitting,
-                onPressed: ref.read(quickVisitControllerProvider.notifier).save,
               ),
             ),
-          ),
-        ],
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s24,
+                  AppSpacing.s12,
+                  AppSpacing.s24,
+                  AppSpacing.s12,
+                ),
+                child: CustomButton(
+                  text:
+                      state.isSubmitting
+                          ? '저장 중'
+                          : widget.visit == null
+                          ? '1개 여행으로 저장'
+                          : '빠른 기록 저장',
+                  enabled: state.rows.isNotEmpty,
+                  isLoading: state.isSubmitting,
+                  onPressed:
+                      ref.read(quickVisitControllerProvider.notifier).save,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

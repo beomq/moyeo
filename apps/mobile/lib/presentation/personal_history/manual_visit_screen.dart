@@ -93,214 +93,221 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
             ),
         ],
       ),
-      body:
-          state.status == ManualVisitSaveStatus.loading
-              ? const Center(
-                child: LoadingIndicator(message: '방문 기록을 준비하는 중...'),
-              )
-              : state.status == ManualVisitSaveStatus.error &&
-                  state.destinations.isEmpty &&
-                  (widget.journey != null || widget.journeyId != null)
-              ? AppErrorState(
-                message: state.errorMessage ?? '방문 기록을 불러오지 못했어요.',
-                onRetry:
-                    () => ref
-                        .read(manualVisitControllerProvider.notifier)
-                        .initialize(
-                          widget.journey,
-                          journeyId: widget.journeyId,
-                        ),
-              )
-              : Column(
-                children: [
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.s24,
-                        AppSpacing.s16,
-                        AppSpacing.s24,
-                        AppSpacing.s24,
-                      ),
-                      children: [
-                        _PrivacyBanner(readOnly: _readOnly),
-                        Gaps.h24,
-                        _sectionTitle(context, '방문 목적지'),
-                        Gaps.h12,
-                        if (state.destinations.isEmpty)
-                          AppCard(
-                            padding: AppSpacing.all16,
-                            child: Text(
-                              '국가를 먼저 선택해 주세요. 도시는 선택 사항이에요.',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          )
-                        else
-                          ...state.destinations.map(
-                            (destination) => Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.s8,
-                              ),
-                              child: AppCard(
-                                padding: AppSpacing.all16,
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.place_outlined,
-                                      color: colors.primary,
-                                    ),
-                                    Gaps.w12,
-                                    Expanded(
-                                      child: Text(
-                                        destination.label,
-                                        style: AppTextStyles.bodyMedium
-                                            .copyWith(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child:
+            state.status == ManualVisitSaveStatus.loading
+                ? const Center(
+                  child: LoadingIndicator(message: '방문 기록을 준비하는 중...'),
+                )
+                : state.status == ManualVisitSaveStatus.error &&
+                    state.destinations.isEmpty &&
+                    (widget.journey != null || widget.journeyId != null)
+                ? AppErrorState(
+                  message: state.errorMessage ?? '방문 기록을 불러오지 못했어요.',
+                  onRetry:
+                      () => ref
+                          .read(manualVisitControllerProvider.notifier)
+                          .initialize(
+                            widget.journey,
+                            journeyId: widget.journeyId,
                           ),
-                        if (!_readOnly && !_isConversion) ...[
-                          Gaps.h4,
-                          CustomButton.outlined(
-                            text:
-                                state.destinations.isEmpty
-                                    ? '목적지 선택'
-                                    : '목적지 수정 · ${state.destinations.length}개',
-                            icon: Icons.add_location_alt_outlined,
-                            enabled: widget.onPickDestinations != null,
-                            onPressed: _pickDestinations,
-                          ),
-                          if (widget.onPickDestinations == null) ...[
-                            Gaps.h8,
-                            Text(
-                              '국가·도시 선택 화면을 연결해 주세요.',
-                              style: AppTextStyles.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ],
-                        Gaps.h24,
-                        _sectionTitle(context, '전체 여행 기간'),
-                        Gaps.h12,
-                        if (_readOnly)
-                          AppCard(
-                            padding: AppSpacing.all16,
-                            child: Text(
-                              _displayPeriod(_resolvedJourney!.period),
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          )
-                        else ...[
-                          PersonalVisitPrecisionSelector(
-                            value: state.precision,
-                            keyPrefix: 'visit-precision',
-                            enabled: !state.isSubmitting,
-                            onChanged: ref
-                                .read(manualVisitControllerProvider.notifier)
-                                .setPrecision,
-                          ),
-                          if (state.precision ==
-                              PersonalVisitDatePrecision.unknown) ...[
-                            Gaps.h8,
-                            Text(
-                              '기존 기록에 날짜 정보가 없어요. 단위를 선택해 날짜를 추가할 수 있어요.',
-                              style: AppTextStyles.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ],
-                          if (state.precision !=
-                              PersonalVisitDatePrecision.unknown) ...[
-                            Gaps.h12,
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _PeriodPickerButton(
-                                    key: const ValueKey('visit-start'),
-                                    label: '시작',
-                                    value: state.startInput,
-                                    enabled: !state.isSubmitting,
-                                    onPressed: () => _pickDate(start: true),
-                                  ),
-                                ),
-                                Gaps.w12,
-                                Expanded(
-                                  child: _PeriodPickerButton(
-                                    key: const ValueKey('visit-end'),
-                                    label: '종료',
-                                    value: state.endInput,
-                                    enabled: !state.isSubmitting,
-                                    onPressed: () => _pickDate(start: false),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                        if (state.validationMessage != null ||
-                            state.errorMessage != null) ...[
-                          Gaps.h12,
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              state.validationMessage ?? state.errorMessage!,
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: colors.danger,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (state.status ==
-                            ManualVisitSaveStatus.duplicate) ...[
-                          Gaps.h16,
-                          _DuplicateWarning(
-                            onCancel:
-                                ref
-                                    .read(
-                                      manualVisitControllerProvider.notifier,
-                                    )
-                                    .dismissDuplicate,
-                            onAddAnyway: () => _save(addAnyway: true),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (!_readOnly)
-                    SafeArea(
-                      top: false,
-                      child: Padding(
+                )
+                : Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.s24,
-                          AppSpacing.s12,
+                          AppSpacing.s16,
                           AppSpacing.s24,
-                          AppSpacing.s12,
+                          AppSpacing.s24,
                         ),
-                        child: CustomButton(
-                          text:
-                              state.isSubmitting
-                                  ? '저장 중'
-                                  : _isConversion
-                                  ? '상세 여행으로 전환'
-                                  : '방문 기록 저장',
-                          isLoading: state.isSubmitting,
-                          enabled:
-                              state.status != ManualVisitSaveStatus.duplicate,
-                          onPressed: _save,
-                        ),
+                        children: [
+                          _PrivacyBanner(readOnly: _readOnly),
+                          Gaps.h24,
+                          _sectionTitle(context, '방문 목적지'),
+                          Gaps.h12,
+                          if (state.destinations.isEmpty)
+                            AppCard(
+                              padding: AppSpacing.all16,
+                              child: Text(
+                                '국가를 먼저 선택해 주세요. 도시는 선택 사항이에요.',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            )
+                          else
+                            ...state.destinations.map(
+                              (destination) => Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.s8,
+                                ),
+                                child: AppCard(
+                                  padding: AppSpacing.all16,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.place_outlined,
+                                        color: colors.primary,
+                                      ),
+                                      Gaps.w12,
+                                      Expanded(
+                                        child: Text(
+                                          destination.label,
+                                          style: AppTextStyles.bodyMedium
+                                              .copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (!_readOnly && !_isConversion) ...[
+                            Gaps.h4,
+                            CustomButton.outlined(
+                              text:
+                                  state.destinations.isEmpty
+                                      ? '목적지 선택'
+                                      : '목적지 수정 · ${state.destinations.length}개',
+                              icon: Icons.add_location_alt_outlined,
+                              enabled: widget.onPickDestinations != null,
+                              onPressed: _pickDestinations,
+                            ),
+                            if (widget.onPickDestinations == null) ...[
+                              Gaps.h8,
+                              Text(
+                                '국가·도시 선택 화면을 연결해 주세요.',
+                                style: AppTextStyles.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                          Gaps.h24,
+                          _sectionTitle(context, '전체 여행 기간'),
+                          Gaps.h12,
+                          if (_readOnly)
+                            AppCard(
+                              padding: AppSpacing.all16,
+                              child: Text(
+                                _displayPeriod(_resolvedJourney!.period),
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            )
+                          else ...[
+                            PersonalVisitPrecisionSelector(
+                              value: state.precision,
+                              keyPrefix: 'visit-precision',
+                              enabled: !state.isSubmitting,
+                              onChanged:
+                                  ref
+                                      .read(
+                                        manualVisitControllerProvider.notifier,
+                                      )
+                                      .setPrecision,
+                            ),
+                            if (state.precision ==
+                                PersonalVisitDatePrecision.unknown) ...[
+                              Gaps.h8,
+                              Text(
+                                '기존 기록에 날짜 정보가 없어요. 단위를 선택해 날짜를 추가할 수 있어요.',
+                                style: AppTextStyles.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                            if (state.precision !=
+                                PersonalVisitDatePrecision.unknown) ...[
+                              Gaps.h12,
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _PeriodPickerButton(
+                                      key: const ValueKey('visit-start'),
+                                      label: '시작',
+                                      value: state.startInput,
+                                      enabled: !state.isSubmitting,
+                                      onPressed: () => _pickDate(start: true),
+                                    ),
+                                  ),
+                                  Gaps.w12,
+                                  Expanded(
+                                    child: _PeriodPickerButton(
+                                      key: const ValueKey('visit-end'),
+                                      label: '종료',
+                                      value: state.endInput,
+                                      enabled: !state.isSubmitting,
+                                      onPressed: () => _pickDate(start: false),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                          if (state.validationMessage != null ||
+                              state.errorMessage != null) ...[
+                            Gaps.h12,
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                state.validationMessage ?? state.errorMessage!,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: colors.danger,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (state.status ==
+                              ManualVisitSaveStatus.duplicate) ...[
+                            Gaps.h16,
+                            _DuplicateWarning(
+                              onCancel:
+                                  ref
+                                      .read(
+                                        manualVisitControllerProvider.notifier,
+                                      )
+                                      .dismissDuplicate,
+                              onAddAnyway: () => _save(addAnyway: true),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                ],
-              ),
+                    if (!_readOnly)
+                      SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.s24,
+                            AppSpacing.s12,
+                            AppSpacing.s24,
+                            AppSpacing.s12,
+                          ),
+                          child: CustomButton(
+                            text:
+                                state.isSubmitting
+                                    ? '저장 중'
+                                    : _isConversion
+                                    ? '상세 여행으로 전환'
+                                    : '방문 기록 저장',
+                            isLoading: state.isSubmitting,
+                            enabled:
+                                state.status != ManualVisitSaveStatus.duplicate,
+                            onPressed: _save,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+      ),
     );
   }
 
