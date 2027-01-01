@@ -145,19 +145,29 @@ void main() {
       await _open(tester, _Invites(), theme: theme);
       await tester.tap(find.text('멤버 초대'));
       await tester.pumpAndSettle();
-      for (final label in ['같이 고치기', '보기만']) {
-        await tester.tap(find.text(label));
+      for (final chosen in ['같이 고치기', '보기만']) {
+        await tester.tap(find.text(chosen));
         await tester.pumpAndSettle();
-        final element = tester.element(find.text(label));
-        final light = [
-          (element.widget as Text).style!.color!.computeLuminance(),
-          element.colors.surface.computeLuminance(),
-        ];
-        expect(
-          (light.reduce(max) + .05) / (light.reduce(min) + .05),
-          greaterThanOrEqualTo(4.5),
-          reason: label,
-        );
+        for (final label in ['같이 고치기', '보기만']) {
+          final element = tester.element(find.text(label));
+          final colors = element.colors;
+          final behind =
+              label == chosen
+                  ? colors.surface
+                  : Color.alphaBlend(
+                    colors.primary.withValues(alpha: .08),
+                    colors.surface,
+                  );
+          final light = [
+            (element.widget as Text).style!.color!.computeLuminance(),
+            behind.computeLuminance(),
+          ];
+          expect(
+            (light.reduce(max) + .05) / (light.reduce(min) + .05),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label, 고른 것 $chosen',
+          );
+        }
       }
     });
   }
