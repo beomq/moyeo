@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
@@ -186,6 +187,24 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
     final workspaceState = ref.watch(
       currentUserTripWorkspaceProvider(widget.tripId),
     );
+    // 다른 화면에서 나가기·삭제가 끝난 뒤 돌아와도 다시 로딩하지 않는다.
+    if (status.removal case final removal?) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(removal.message),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => context.go('/trips'),
+                child: const Text('여행 목록으로'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final memo = ref.watch(currentUserWorkspaceMemoProvider(widget.tripId));
     final retainedWorkspace = status.unavailable ? null : memo?.workspace;
     final displayState = workspaceState.when(

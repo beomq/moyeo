@@ -972,16 +972,35 @@ Future<void> _removeTrip(
       scope.read(tripListViewModelProvider.notifier)
         ..removeTrip(tripId)
         ..loadTrips();
-      if (route?.isCurrent != true) return;
-      final message = leavingUser == null ? '여행이 삭제되었습니다.' : '여행을 탈퇴했습니다.';
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      if (route?.isCurrent != true) {
+        // 지금 보는 화면은 그대로 두고, 지운 여행의 관리 창만 치운다.
+        if (leavingUser == null && route is DialogRoute && route.isActive) {
+          navigator.removeRoute(route);
+        }
+        return;
+      }
+      final removal = leavingUser == null
+          ? WorkspaceRemoval.deleted
+          : WorkspaceRemoval.left;
+      messenger.showSnackBar(SnackBar(content: Text(removal.message)));
       router.go('/trips');
     },
-    failure: (error) {
-      if (route?.isCurrent != true) return;
+    failure: (_) {
       final action = leavingUser == null ? '삭제' : '나가기';
-      final reason = error.toString().replaceFirst(RegExp('^Exception: '), '');
-      messenger.showSnackBar(SnackBar(content: Text('여행 $action 실패: $reason')));
+      // 관리 창이나 새로 연 화면 뒤에 실패 안내가 가려지지 않게 한다.
+      showDialog<void>(
+        context: navigator.overlay!.context,
+        builder: (context) => AlertDialog(
+          title: Text('여행 $action 실패'),
+          content: const Text('결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('확인'),
+            ),
+          ],
+        ),
+      );
     },
   );
 }

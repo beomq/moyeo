@@ -45,15 +45,16 @@ class _Trips extends TripRepository {
         currentUserIdReader: () => profileViewer,
       );
 
+  final reply = Completer<Result<void, Exception>>();
+
   @override
-  Future<Result<void, Exception>> deleteTrip(String tripId) async =>
-      const Result.success(null);
+  Future<Result<void, Exception>> deleteTrip(String tripId) => reply.future;
 
   @override
   Future<Result<void, Exception>> leaveTrip({
     required String tripId,
     required String userId,
-  }) async => const Result.success(null);
+  }) => reply.future;
 }
 
 class _List extends TripListViewModel {
@@ -67,13 +68,20 @@ class _List extends TripListViewModel {
 }
 
 void main() {
-  for (final leaving in [true, false]) {
+  for (final (leaving, covered) in [
+    for (final leave in [true, false])
+      for (final result in [null, true, false]) (leave, result),
+  ]) {
     final action = leaving ? '나가기' : '삭제';
-    testWidgets('$action 성공 후 여행 화면이 먼저 닫혀도 목록에 반영한다', (tester) async {
+    final name = covered == null
+        ? '$action 성공 후 여행 화면이 먼저 닫혀도 목록에 반영한다'
+        : '다른 화면에서 $action 결과 확인: 성공 $covered';
+    testWidgets(name, (tester) async {
       final server = (await tester.runAsync(() async => HomeServer()))!;
       addTearDown(server.dispose);
       if (leaving) server.role = 'viewer';
       final cache = _Cache();
+      final trips = _Trips();
       final list = _List();
       final router = GoRouter(
         routes: [
@@ -109,7 +117,7 @@ void main() {
               scheduleClockProvider.overrideWithValue(() => server.now),
               weatherNowProvider.overrideWithValue(server.now),
               weatherHttpClientProvider.overrideWithValue(server),
-              tripRepositoryProvider.overrideWithValue(_Trips()),
+              tripRepositoryProvider.overrideWithValue(trips),
               tripListViewModelProvider.overrideWith(() => list),
             ],
             child: MaterialApp.router(theme: lightTheme, routerConfig: router),
@@ -124,8 +132,34 @@ void main() {
           await tester.pumpAndSettle();
         }
         await tester.tap(find.widgetWithText(TextButton, action));
+        await tester.pumpAndSettle();
+        if (covered != null) {
+          if (leaving) {
+            await tester.tap(find.byIcon(Icons.manage_accounts_outlined));
+          } else {
+            // 삭제할 때는 관리 창도 살아 있으므로 그 위에 화면을 연다.
+            final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+            unawaited(nav.push(MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Center(child: Text('다른 화면'))),
+            )));
+          }
+          await tester.pumpAndSettle();
+        }
+        trips.reply.complete(
+          covered == false
+              ? Result.failure(Exception('offline'))
+              : const Result.success(null),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
+        if (covered == false) {
+          await tester.pumpAndSettle();
+          expect(cache.deleting, isFalse);
+          expect(list.removed, isEmpty);
+          expect(find.textContaining('$action 실패').hitTestable(), findsOneWidget);
+          expect(find.textContaining('offline'), findsNothing);
+          return;
+        }
         expect(cache.deleting, isTrue);
         expect(find.byType(WorkspaceTabBar), findsNothing);
         cache.finish.complete();
@@ -134,6 +168,17 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
         expect(list.removed, [profileTrip]);
+        if (covered == true) {
+          expect(find.text('전체 목록'), findsNothing);
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.pump(const Duration(seconds: 30));
+          expect(find.byType(CircularProgressIndicator), findsNothing);
+          expect(find.text(leaving ? '여행을 탈퇴했습니다.' : '여행이 삭제되었습니다.'), findsOneWidget);
+          await tester.tap(find.text('여행 목록으로'));
+          await tester.pumpAndSettle();
+        }
         expect(find.text('전체 목록'), findsOneWidget);
       }, () => server);
     });

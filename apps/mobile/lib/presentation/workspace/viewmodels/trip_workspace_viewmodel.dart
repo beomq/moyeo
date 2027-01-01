@@ -30,12 +30,21 @@ const _homeSections = {
   WorkspaceSection.votes,
 };
 
+enum WorkspaceRemoval {
+  left('여행을 탈퇴했습니다.'),
+  deleted('여행이 삭제되었습니다.');
+
+  const WorkspaceRemoval(this.message);
+  final String message;
+}
+
 class WorkspaceReadStatus {
   const WorkspaceReadStatus({
     this.loaded = const {},
     this.failed = const {},
     this.saved = false,
     this.unavailable = false,
+    this.removal,
   });
   final Set<WorkspaceSection> loaded;
   final Set<WorkspaceSection> failed;
@@ -43,6 +52,7 @@ class WorkspaceReadStatus {
 
   /// 서버가 더는 볼 수 없는 여행이라고 답했다.
   final bool unavailable;
+  final WorkspaceRemoval? removal;
   bool get photosLoaded => loaded.contains(WorkspaceSection.photos);
   bool get readOnly => loaded.isEmpty || failed.isNotEmpty;
   bool canWrite(WorkspaceSection section) => !readOnly && loaded.contains(section);
@@ -81,13 +91,14 @@ class _ViewerTripWorkspaceViewModel
     return ++_revision;
   }
 
-  void _publishStatus() {
+  void _publishStatus({WorkspaceRemoval? removal}) {
     ref.read(workspaceReadStatusProvider(_key.tripId).notifier).state =
         WorkspaceReadStatus(
           loaded: Set.unmodifiable(_loaded),
           failed: Set.unmodifiable(_failed),
           saved: _committed.intersection(_failed).isNotEmpty,
           unavailable: _unavailable,
+          removal: removal,
         );
   }
 
@@ -565,18 +576,20 @@ class _ViewerTripWorkspaceViewModel
       tripId: _key.tripId,
       userId: userId,
     );
-    return _finishRemoval(result, generation);
+    return _finishRemoval(result, generation, WorkspaceRemoval.left);
   }
 
   Future<Result<void, Exception>> deleteTrip() async {
     final generation = _currentGeneration();
     if (generation == null) return _identityChanged();
     final result = await _tripRepository.deleteTrip(_key.tripId);
-    return _finishRemoval(result, generation);
+    return _finishRemoval(result, generation, WorkspaceRemoval.deleted);
   }
 
   Future<Result<void, Exception>> _finishRemoval(
-    Result<void, Exception> result, int generation,
+    Result<void, Exception> result,
+    int generation,
+    WorkspaceRemoval removal,
   ) async {
     if (_currentGeneration() != generation) return _identityChanged();
     return result.when(
@@ -586,7 +599,7 @@ class _ViewerTripWorkspaceViewModel
         _committed.clear();
         _failed.clear();
         _pendingWrites.clear();
-        _publishStatus();
+        _publishStatus(removal: removal);
         ref.invalidate(myPageStatsProvider);
         ref.invalidate(settlementProvider(_key.tripId));
         ref.invalidate(tripCurrencyRevisionProvider(_key.tripId));
