@@ -138,108 +138,112 @@ class _PartialAttendanceScreenState
 
     return Scaffold(
       appBar: AppBar(title: const Text('내 여행 날짜')),
-      body: ListView(
-        padding: AppSpacing.all24,
-        children: [
-          AppCard(
-            color: context.colors.infoLight,
-            padding: AppSpacing.all16,
-            child: Text(
-              '참여할 날짜만 선택하면 겹치는 방문 도시를 자동으로 보여드려요. 이 설정은 실제 방문 기록과 경비 분담 인원을 바꾸지 않아요.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: context.colors.textPrimary,
-              ),
-            ),
-          ),
-          if (!canEdit) ...[
-            Gaps.h12,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: ListView(
+          padding: AppSpacing.all24,
+          children: [
             AppCard(
-              color: context.colors.warningLight,
-              padding: AppSpacing.all12,
-              child: const Text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있어요.'),
-            ),
-          ],
-          if (state.error case final error?) ...[
-            Gaps.h12,
-            Text(
-              error,
-              key: const Key('attendance-server-error'),
-              style: TextStyle(color: context.colors.danger),
-            ),
-          ],
-          Gaps.h24,
-          Text('내 일정', style: AppTextStyles.titleMedium),
-          Gaps.h8,
-          Wrap(
-            spacing: AppSpacing.s8,
-            children: [
-              AppChip(
-                label: '여행 일정과 같아요',
-                selected: state.followsTrip,
-                enabled: canEdit,
-                onTap: controller.followTrip,
+              color: context.colors.infoLight,
+              padding: AppSpacing.all16,
+              child: Text(
+                '참여할 날짜만 선택하면 겹치는 방문 도시를 자동으로 보여드려요. 이 설정은 실제 방문 기록과 경비 분담 인원을 바꾸지 않아요.',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.colors.textPrimary,
+                ),
               ),
-              AppChip(
-                label: '날짜 직접 선택',
-                selected: !state.followsTrip,
-                enabled: canEdit,
-                onTap: () => _pickDates(workspace.trip, state),
+            ),
+            if (!canEdit) ...[
+              Gaps.h12,
+              AppCard(
+                color: context.colors.warningLight,
+                padding: AppSpacing.all12,
+                child: const Text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있어요.'),
               ),
             ],
-          ),
-          if (!state.followsTrip) ...[
-            Gaps.h12,
-            OutlinedButton.icon(
-              key: const Key('personal-itinerary-date-range'),
-              onPressed:
-                  canEdit ? () => _pickDates(workspace.trip, state) : null,
-              icon: const Icon(Icons.date_range_outlined),
-              label: Text(rangeLabel),
-            ),
-            Text(
-              '${workspace.trip.startDate}부터 ${workspace.trip.endDate} 안에서 선택해 주세요.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: context.colors.textSecondary,
+            if (state.error case final error?) ...[
+              Gaps.h12,
+              Text(
+                error,
+                key: const Key('attendance-server-error'),
+                style: TextStyle(color: context.colors.danger),
               ),
-            ),
-          ],
-          Gaps.h24,
-          Text('참여 도시', style: AppTextStyles.titleMedium),
-          Gaps.h8,
-          AppCard(
-            key: const Key('personal-itinerary-inferred-cities'),
-            padding: AppSpacing.all16,
-            child:
-                inferred.isEmpty
-                    ? const Text('선택한 날짜와 겹치는 날짜 확정 도시가 없어요.')
-                    : Wrap(
-                      spacing: AppSpacing.s8,
-                      runSpacing: AppSpacing.s8,
-                      children: [
-                        for (final stop in inferred)
-                          Chip(label: Text(_stopLabel(stop))),
-                      ],
-                    ),
-          ),
-          if (unknownCount > 0) ...[
+            ],
+            Gaps.h24,
+            Text('내 일정', style: AppTextStyles.titleMedium),
             Gaps.h8,
-            Text(
-              '날짜 미정 도시 $unknownCount곳은 참여 도시로 추정하지 않았어요.',
-              key: const Key('personal-itinerary-unknown-stops'),
-              style: AppTextStyles.bodySmall.copyWith(
-                color: context.colors.textSecondary,
+            Wrap(
+              spacing: AppSpacing.s8,
+              children: [
+                AppChip(
+                  label: '여행 일정과 같아요',
+                  selected: state.followsTrip,
+                  enabled: canEdit,
+                  onTap: controller.followTrip,
+                ),
+                AppChip(
+                  label: '날짜 직접 선택',
+                  selected: !state.followsTrip,
+                  enabled: canEdit,
+                  onTap: () => _pickDates(workspace.trip, state),
+                ),
+              ],
+            ),
+            if (!state.followsTrip) ...[
+              Gaps.h12,
+              OutlinedButton.icon(
+                key: const Key('personal-itinerary-date-range'),
+                onPressed:
+                    canEdit ? () => _pickDates(workspace.trip, state) : null,
+                icon: const Icon(Icons.date_range_outlined),
+                label: Text(rangeLabel),
               ),
+              Text(
+                '${workspace.trip.startDate}부터 ${workspace.trip.endDate} 안에서 선택해 주세요.',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.colors.textSecondary,
+                ),
+              ),
+            ],
+            Gaps.h24,
+            Text('참여 도시', style: AppTextStyles.titleMedium),
+            Gaps.h8,
+            AppCard(
+              key: const Key('personal-itinerary-inferred-cities'),
+              padding: AppSpacing.all16,
+              child:
+                  inferred.isEmpty
+                      ? const Text('선택한 날짜와 겹치는 날짜 확정 도시가 없어요.')
+                      : Wrap(
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s8,
+                        children: [
+                          for (final stop in inferred)
+                            Chip(label: Text(_stopLabel(stop))),
+                        ],
+                      ),
+            ),
+            if (unknownCount > 0) ...[
+              Gaps.h8,
+              Text(
+                '날짜 미정 도시 $unknownCount곳은 참여 도시로 추정하지 않았어요.',
+                key: const Key('personal-itinerary-unknown-stops'),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.colors.textSecondary,
+                ),
+              ),
+            ],
+            Gaps.h24,
+            CustomButton(
+              key: const Key('save-my-attendance'),
+              text: '내 여행 날짜 저장',
+              enabled: canEdit && !state.saving && state.changed,
+              isLoading: state.saving,
+              onPressed: () => _save(workspace.trip),
             ),
           ],
-          Gaps.h24,
-          CustomButton(
-            key: const Key('save-my-attendance'),
-            text: '내 여행 날짜 저장',
-            enabled: canEdit && !state.saving && state.changed,
-            isLoading: state.saving,
-            onPressed: () => _save(workspace.trip),
-          ),
-        ],
+        ),
       ),
     );
   }

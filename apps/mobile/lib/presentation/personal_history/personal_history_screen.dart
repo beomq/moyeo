@@ -35,79 +35,84 @@ class PersonalHistoryScreen extends ConsumerWidget {
         backgroundColor: colors.background,
         title: const Text('나의 방문 기록'),
       ),
-      body: switch (state.status) {
-        PersonalHistoryLoadStatus.loading => const Center(
-          child: LoadingIndicator(message: '방문 기록을 불러오는 중...'),
-        ),
-        PersonalHistoryLoadStatus.error => AppErrorState(
-          message: state.errorMessage ?? '방문 기록을 불러오지 못했어요.',
-          onRetry: ref.read(personalHistoryControllerProvider.notifier).load,
-        ),
-        PersonalHistoryLoadStatus.data =>
-          state.items.isEmpty && state.quickVisits.isEmpty
-              ? AppEmptyState(
-                icon: Icons.public_rounded,
-                title: '아직 방문 기록이 없어요',
-                subtitle: '국가만 기억나도 과거 여행을 기록할 수 있어요.',
-                actionLabel: onAddManual == null ? null : '과거 여행 추가',
-                onAction: onAddManual,
-              )
-              : RefreshIndicator(
-                onRefresh:
-                    ref.read(personalHistoryControllerProvider.notifier).load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.s24,
-                    AppSpacing.s16,
-                    AppSpacing.s24,
-                    AppSpacing.s32,
-                  ),
-                  itemCount: state.items.length + state.quickVisits.length + 1,
-                  separatorBuilder: (_, _) => Gaps.h12,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return _HistoryHeader(
-                        detailedCount: state.items.length,
-                        quickCount: state.quickVisits.fold(
-                          0,
-                          (sum, visit) => sum + visit.undatedVisitCount,
-                        ),
-                        onAddManual: onAddManual,
-                        onOrganizeLegacyQuickVisits:
-                            state.quickVisits.isEmpty
-                                ? null
-                                : onOrganizeLegacyQuickVisits,
-                      );
-                    }
-                    final quickIndex = index - 1;
-                    if (quickIndex < state.quickVisits.length) {
-                      final visit = state.quickVisits[quickIndex];
-                      return _QuickHistoryCard(
-                        visit: visit,
-                        deleting: state.deletingJourneyId == visit.cityId,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: switch (state.status) {
+          PersonalHistoryLoadStatus.loading => const Center(
+            child: LoadingIndicator(message: '방문 기록을 불러오는 중...'),
+          ),
+          PersonalHistoryLoadStatus.error => AppErrorState(
+            message: state.errorMessage ?? '방문 기록을 불러오지 못했어요.',
+            onRetry: ref.read(personalHistoryControllerProvider.notifier).load,
+          ),
+          PersonalHistoryLoadStatus.data =>
+            state.items.isEmpty && state.quickVisits.isEmpty
+                ? AppEmptyState(
+                  icon: Icons.public_rounded,
+                  title: '아직 방문 기록이 없어요',
+                  subtitle: '국가만 기억나도 과거 여행을 기록할 수 있어요.',
+                  actionLabel: onAddManual == null ? null : '과거 여행 추가',
+                  onAction: onAddManual,
+                )
+                : RefreshIndicator(
+                  onRefresh:
+                      ref.read(personalHistoryControllerProvider.notifier).load,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.s24,
+                      AppSpacing.s16,
+                      AppSpacing.s24,
+                      AppSpacing.s32,
+                    ),
+                    itemCount:
+                        state.items.length + state.quickVisits.length + 1,
+                    separatorBuilder: (_, _) => Gaps.h12,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return _HistoryHeader(
+                          detailedCount: state.items.length,
+                          quickCount: state.quickVisits.fold(
+                            0,
+                            (sum, visit) => sum + visit.undatedVisitCount,
+                          ),
+                          onAddManual: onAddManual,
+                          onOrganizeLegacyQuickVisits:
+                              state.quickVisits.isEmpty
+                                  ? null
+                                  : onOrganizeLegacyQuickVisits,
+                        );
+                      }
+                      final quickIndex = index - 1;
+                      if (quickIndex < state.quickVisits.length) {
+                        final visit = state.quickVisits[quickIndex];
+                        return _QuickHistoryCard(
+                          visit: visit,
+                          deleting: state.deletingJourneyId == visit.cityId,
+                          onTap:
+                              onOpenQuickVisit == null
+                                  ? null
+                                  : () => onOpenQuickVisit!(visit),
+                          onDelete:
+                              () => _confirmQuickDelete(context, ref, visit),
+                        );
+                      }
+                      final item =
+                          state.items[quickIndex - state.quickVisits.length];
+                      return _HistoryCard(
+                        item: item,
+                        deleting: state.deletingJourneyId == item.journey.id,
                         onTap:
-                            onOpenQuickVisit == null
+                            onOpenJourney == null
                                 ? null
-                                : () => onOpenQuickVisit!(visit),
-                        onDelete:
-                            () => _confirmQuickDelete(context, ref, visit),
+                                : () => onOpenJourney!(item.journey),
+                        onDelete: () => _confirmDelete(context, ref, item),
                       );
-                    }
-                    final item =
-                        state.items[quickIndex - state.quickVisits.length];
-                    return _HistoryCard(
-                      item: item,
-                      deleting: state.deletingJourneyId == item.journey.id,
-                      onTap:
-                          onOpenJourney == null
-                              ? null
-                              : () => onOpenJourney!(item.journey),
-                      onDelete: () => _confirmDelete(context, ref, item),
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-      },
+        },
+      ),
     );
   }
 

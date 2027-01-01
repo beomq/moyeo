@@ -16,7 +16,11 @@ class AddScheduleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.of(context).background,
-      body: AddScheduleDialog(tripId: tripId, initialDay: initialDay),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: AddScheduleDialog(tripId: tripId, initialDay: initialDay),
+      ),
     );
   }
 }

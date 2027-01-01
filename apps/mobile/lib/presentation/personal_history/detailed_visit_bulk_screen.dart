@@ -41,114 +41,122 @@ class DetailedVisitBulkScreen extends ConsumerWidget {
         backgroundColor: colors.background,
         title: const Text('날짜와 함께 자세히 기록'),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.s24),
-              children: [
-                AppCard(
-                  color: colors.infoLight,
-                  child: Text(
-                    '여행마다 목적지와 기간을 입력하고 한 번에 저장해요.',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-                Gaps.h20,
-                if (state.rows.isEmpty)
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.s24),
+                children: [
                   AppCard(
+                    color: colors.infoLight,
                     child: Text(
-                      '상세 여행 행을 추가해 주세요.',
+                      '여행마다 목적지와 기간을 입력하고 한 번에 저장해요.',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: colors.textSecondary,
                       ),
                     ),
-                  )
-                else
-                  ...state.rows.indexed.map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-                      child: _DetailedJourneyCard(
-                        index: entry.$1,
-                        row: entry.$2,
-                        enabled: !state.isSubmitting,
-                        onEditDestinations:
-                            () => _editDestinations(context, ref, entry.$2),
-                        onRemove:
-                            () => ref
-                                .read(
-                                  detailedVisitBulkControllerProvider.notifier,
-                                )
-                                .remove(entry.$2.id),
-                        onPrecision:
-                            (precision) => ref
-                                .read(
-                                  detailedVisitBulkControllerProvider.notifier,
-                                )
-                                .setPrecision(entry.$2.id, precision),
-                        onPickStart:
-                            () => _pickPeriod(
-                              context,
-                              ref,
-                              entry.$2,
-                              start: true,
-                            ),
-                        onPickEnd:
-                            () => _pickPeriod(
-                              context,
-                              ref,
-                              entry.$2,
-                              start: false,
-                            ),
+                  ),
+                  Gaps.h20,
+                  if (state.rows.isEmpty)
+                    AppCard(
+                      child: Text(
+                        '상세 여행 행을 추가해 주세요.',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    )
+                  else
+                    ...state.rows.indexed.map(
+                      (entry) => Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+                        child: _DetailedJourneyCard(
+                          index: entry.$1,
+                          row: entry.$2,
+                          enabled: !state.isSubmitting,
+                          onEditDestinations:
+                              () => _editDestinations(context, ref, entry.$2),
+                          onRemove:
+                              () => ref
+                                  .read(
+                                    detailedVisitBulkControllerProvider
+                                        .notifier,
+                                  )
+                                  .remove(entry.$2.id),
+                          onPrecision:
+                              (precision) => ref
+                                  .read(
+                                    detailedVisitBulkControllerProvider
+                                        .notifier,
+                                  )
+                                  .setPrecision(entry.$2.id, precision),
+                          onPickStart:
+                              () => _pickPeriod(
+                                context,
+                                ref,
+                                entry.$2,
+                                start: true,
+                              ),
+                          onPickEnd:
+                              () => _pickPeriod(
+                                context,
+                                ref,
+                                entry.$2,
+                                start: false,
+                              ),
+                        ),
                       ),
                     ),
+                  CustomButton.outlined(
+                    text: '상세 여행 행 추가',
+                    icon: Icons.add_rounded,
+                    enabled: onPickDestinations != null && !state.isSubmitting,
+                    onPressed: () => _addJourney(context, ref),
                   ),
-                CustomButton.outlined(
-                  text: '상세 여행 행 추가',
-                  icon: Icons.add_rounded,
-                  enabled: onPickDestinations != null && !state.isSubmitting,
-                  onPressed: () => _addJourney(context, ref),
-                ),
-                if (state.validationMessage != null ||
-                    state.errorMessage != null) ...[
-                  Gaps.h12,
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      state.validationMessage ?? state.errorMessage!,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: colors.danger,
+                  if (state.validationMessage != null ||
+                      state.errorMessage != null) ...[
+                    Gaps.h12,
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        state.validationMessage ?? state.errorMessage!,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colors.danger,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s24,
-                AppSpacing.s12,
-                AppSpacing.s24,
-                AppSpacing.s12,
-              ),
-              child: CustomButton(
-                text:
-                    state.isSubmitting
-                        ? '저장 중'
-                        : '상세 여행 ${state.rows.length}개 저장',
-                isLoading: state.isSubmitting,
-                enabled: state.rows.isNotEmpty,
-                onPressed:
-                    ref.read(detailedVisitBulkControllerProvider.notifier).save,
               ),
             ),
-          ),
-        ],
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s24,
+                  AppSpacing.s12,
+                  AppSpacing.s24,
+                  AppSpacing.s12,
+                ),
+                child: CustomButton(
+                  text:
+                      state.isSubmitting
+                          ? '저장 중'
+                          : '상세 여행 ${state.rows.length}개 저장',
+                  isLoading: state.isSubmitting,
+                  enabled: state.rows.isNotEmpty,
+                  onPressed:
+                      ref
+                          .read(detailedVisitBulkControllerProvider.notifier)
+                          .save,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

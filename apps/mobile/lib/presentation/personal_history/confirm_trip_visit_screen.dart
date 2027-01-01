@@ -39,85 +39,90 @@ class ConfirmTripVisitScreen extends ConsumerWidget {
         backgroundColor: colors.background,
         title: const Text('방문 기록 가져오기'),
       ),
-      body: switch (state.status) {
-        ConfirmTripVisitStatus.loading => const Center(
-          child: LoadingIndicator(message: '참석한 방문지를 확인하는 중...'),
-        ),
-        ConfirmTripVisitStatus.error when state.stops.isEmpty => AppErrorState(
-          message: state.errorMessage ?? '여행 방문지를 불러오지 못했어요.',
-          onRetry: ref.read(provider.notifier).load,
-        ),
-        _ =>
-          state.stops.isEmpty
-              ? AppEmptyState(
-                icon: Icons.how_to_reg_outlined,
-                title: '가져올 수 있는 방문지가 없어요',
-                subtitle: '방문 구간의 참석 여부를 먼저 확인해 주세요.',
-              )
-              : Column(
-                children: [
-                  Expanded(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.s24,
-                        AppSpacing.s16,
-                        AppSpacing.s24,
-                        AppSpacing.s24,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: switch (state.status) {
+          ConfirmTripVisitStatus.loading => const Center(
+            child: LoadingIndicator(message: '참석한 방문지를 확인하는 중...'),
+          ),
+          ConfirmTripVisitStatus.error when state.stops.isEmpty =>
+            AppErrorState(
+              message: state.errorMessage ?? '여행 방문지를 불러오지 못했어요.',
+              onRetry: ref.read(provider.notifier).load,
+            ),
+          _ =>
+            state.stops.isEmpty
+                ? AppEmptyState(
+                  icon: Icons.how_to_reg_outlined,
+                  title: '가져올 수 있는 방문지가 없어요',
+                  subtitle: '방문 구간의 참석 여부를 먼저 확인해 주세요.',
+                )
+                : Column(
+                  children: [
+                    Expanded(
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s24,
+                          AppSpacing.s16,
+                          AppSpacing.s24,
+                          AppSpacing.s24,
+                        ),
+                        itemCount: state.stops.length + 1,
+                        separatorBuilder: (_, _) => Gaps.h12,
+                        itemBuilder: (context, index) {
+                          if (index == 0) return const _ImportExplanation();
+                          final item = state.stops[index - 1];
+                          return _StopSelectionCard(
+                            item: item,
+                            onChanged:
+                                (selected) => ref
+                                    .read(provider.notifier)
+                                    .toggle(item.stop.id, selected),
+                          );
+                        },
                       ),
-                      itemCount: state.stops.length + 1,
-                      separatorBuilder: (_, _) => Gaps.h12,
-                      itemBuilder: (context, index) {
-                        if (index == 0) return const _ImportExplanation();
-                        final item = state.stops[index - 1];
-                        return _StopSelectionCard(
-                          item: item,
-                          onChanged:
-                              (selected) => ref
-                                  .read(provider.notifier)
-                                  .toggle(item.stop.id, selected),
-                        );
-                      },
                     ),
-                  ),
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.s24,
-                        AppSpacing.s12,
-                        AppSpacing.s24,
-                        AppSpacing.s12,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (state.errorMessage != null) ...[
-                            Text(
-                              state.errorMessage!,
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: colors.danger,
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s24,
+                          AppSpacing.s12,
+                          AppSpacing.s24,
+                          AppSpacing.s12,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (state.errorMessage != null) ...[
+                              Text(
+                                state.errorMessage!,
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: colors.danger,
+                                ),
                               ),
+                              Gaps.h8,
+                            ],
+                            CustomButton(
+                              text:
+                                  state.isSubmitting
+                                      ? '가져오는 중'
+                                      : '${state.selectedStopIds.length}개 방문지 가져오기',
+                              isLoading: state.isSubmitting,
+                              enabled: state.selectedStopIds.isNotEmpty,
+                              onPressed:
+                                  ref.read(provider.notifier).importSelected,
                             ),
-                            Gaps.h8,
                           ],
-                          CustomButton(
-                            text:
-                                state.isSubmitting
-                                    ? '가져오는 중'
-                                    : '${state.selectedStopIds.length}개 방문지 가져오기',
-                            isLoading: state.isSubmitting,
-                            enabled: state.selectedStopIds.isNotEmpty,
-                            onPressed:
-                                ref.read(provider.notifier).importSelected,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-      },
+                  ],
+                ),
+        },
+      ),
     );
   }
 }

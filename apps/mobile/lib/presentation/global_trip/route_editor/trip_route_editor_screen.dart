@@ -156,129 +156,141 @@ class TripRouteEditorScreen extends ConsumerWidget {
             Gaps.w8,
           ],
         ),
-        body:
-            state.loading
-                ? const Center(child: CircularProgressIndicator())
-                : state.error != null && state.stops.isEmpty
-                ? AppErrorState(message: state.error!, onRetry: controller.load)
-                : Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: metrics.contentMaxWidth,
-                    ),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.cloud_done_outlined,
-                                size: 16,
-                                color: colors.textSecondary,
-                              ),
-                              Gaps.w8,
-                              Flexible(
-                                child: Text(
-                                  '변경 사항은 자동 저장돼요.',
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (state.error != null)
-                          Container(
-                            width: double.infinity,
-                            padding: AppSpacing.all12,
-                            color: colors.dangerLight,
-                            child: Text(
-                              state.error!,
-                              style: TextStyle(color: colors.danger),
-                            ),
-                          ),
-                        if (state.hasOverlap)
-                          Container(
-                            key: const Key('stop-overlap-warning'),
-                            margin: AppSpacing.all24,
-                            padding: AppSpacing.all16,
-                            decoration: BoxDecoration(
-                              color: colors.warningLight,
-                              borderRadius: AppDecorations.borderLarge,
-                              border: Border.all(color: colors.warning),
-                            ),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child:
+              state.loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : state.error != null && state.stops.isEmpty
+                  ? AppErrorState(
+                    message: state.error!,
+                    onRetry: controller.load,
+                  )
+                  : Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: metrics.contentMaxWidth,
+                      ),
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                             child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
-                                  Icons.warning_amber_outlined,
-                                  color: colors.warning,
+                                  Icons.cloud_done_outlined,
+                                  size: 16,
+                                  color: colors.textSecondary,
                                 ),
-                                Gaps.w12,
-                                const Expanded(
+                                Gaps.w8,
+                                Flexible(
                                   child: Text(
-                                    '같은 날짜에 두 도시가 함께 표시돼요. 이동일의 구간 중첩은 허용돼요.',
+                                    '변경 사항은 자동 저장돼요.',
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        Expanded(
-                          child:
-                              state.stops.isEmpty
-                                  ? Center(
+                          if (state.error != null)
+                            Container(
+                              width: double.infinity,
+                              padding: AppSpacing.all12,
+                              color: colors.dangerLight,
+                              child: Text(
+                                state.error!,
+                                style: TextStyle(color: colors.danger),
+                              ),
+                            ),
+                          if (state.hasOverlap)
+                            Container(
+                              key: const Key('stop-overlap-warning'),
+                              margin: AppSpacing.all24,
+                              padding: AppSpacing.all16,
+                              decoration: BoxDecoration(
+                                color: colors.warningLight,
+                                borderRadius: AppDecorations.borderLarge,
+                                border: Border.all(color: colors.warning),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.warning_amber_outlined,
+                                    color: colors.warning,
+                                  ),
+                                  Gaps.w12,
+                                  const Expanded(
                                     child: Text(
-                                      '아직 여행 구간이 없어요.',
-                                      style: AppTextStyles.bodyMedium.copyWith(
-                                        color: colors.textSecondary,
-                                      ),
+                                      '같은 날짜에 두 도시가 함께 표시돼요. 이동일의 구간 중첩은 허용돼요.',
                                     ),
-                                  )
-                                  : ReorderableListView.builder(
-                                    padding: AppSpacing.all24,
-                                    buildDefaultDragHandles: false,
-                                    itemCount: state.stops.length,
-                                    onReorder:
-                                        state.mutating || !state.canMutate
-                                            ? (_, __) {}
-                                            : controller.reorder,
-                                    itemBuilder: (context, index) {
-                                      final stop = state.stops[index];
-                                      return _StopCard(
-                                        key: ValueKey(stop.id),
-                                        index: index,
-                                        stop: stop,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          Expanded(
+                            child:
+                                state.stops.isEmpty
+                                    ? Center(
+                                      child: Text(
+                                        '아직 여행 구간이 없어요.',
+                                        style: AppTextStyles.bodyMedium
+                                            .copyWith(
+                                              color: colors.textSecondary,
+                                            ),
+                                      ),
+                                    )
+                                    : ReorderableListView.builder(
+                                      padding: AppSpacing.all24,
+                                      buildDefaultDragHandles: false,
+                                      itemCount: state.stops.length,
+                                      onReorder:
+                                          state.mutating || !state.canMutate
+                                              ? (_, __) {}
+                                              : controller.reorder,
+                                      itemBuilder: (context, index) {
+                                        final stop = state.stops[index];
+                                        return _StopCard(
+                                          key: ValueKey(stop.id),
+                                          index: index,
+                                          stop: stop,
+                                          enabled:
+                                              !state.mutating &&
+                                              state.canMutate,
+                                          onEdit:
+                                              () => _edit(context, ref, stop),
+                                          onDelete:
+                                              () => _delete(context, ref, stop),
+                                        );
+                                      },
+                                    ),
+                          ),
+                          Padding(
+                            padding: AppSpacing.all24,
+                            child: LayoutBuilder(
+                              builder:
+                                  (context, constraints) =>
+                                      CustomButton.outlined(
+                                        key: const Key('add-trip-stop'),
+                                        text:
+                                            constraints.maxWidth < 300
+                                                ? '도시 구간 추가'
+                                                : '도시 검색해서 구간 추가',
+                                        icon: Icons.add_location_alt_outlined,
                                         enabled:
                                             !state.mutating && state.canMutate,
-                                        onEdit: () => _edit(context, ref, stop),
-                                        onDelete:
-                                            () => _delete(context, ref, stop),
-                                      );
-                                    },
-                                  ),
-                        ),
-                        Padding(
-                          padding: AppSpacing.all24,
-                          child: LayoutBuilder(
-                            builder:
-                                (context, constraints) => CustomButton.outlined(
-                                  key: const Key('add-trip-stop'),
-                                  text:
-                                      constraints.maxWidth < 300
-                                          ? '도시 구간 추가'
-                                          : '도시 검색해서 구간 추가',
-                                  icon: Icons.add_location_alt_outlined,
-                                  enabled: !state.mutating && state.canMutate,
-                                  onPressed: () => _add(context, ref),
-                                ),
+                                        onPressed: () => _add(context, ref),
+                                      ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
+        ),
       ),
     );
   }
