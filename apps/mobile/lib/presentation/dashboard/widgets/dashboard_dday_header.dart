@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/config.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
-import '../../../../core/theme/app_borders.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
@@ -12,6 +9,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel
 import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/dashboard/widgets/trip_invite_sheet.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
 String _memberRole(TripMember member) => switch (member.role) {
@@ -36,67 +34,6 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
       resolveTripMemberAccess(widget.workspace, _currentUserId);
   bool get _isViewer => _memberAccess.isViewer;
   String get _treasurerId => resolveTripTreasurerId(widget.workspace);
-
-  Future<void> _handleInviteShare(String role) async {
-    if (_currentUserId == null) return;
-    try {
-      final result = await ref
-          .read(
-            currentUserTripWorkspaceProvider(widget.workspace.trip.id).notifier,
-          )
-          .createTripInvite(role: role);
-
-      await result.when<Future<void>>(
-        success: (token) async {
-          if (!mounted) return;
-          final inviteLink = Config.tripInviteDeepLink(token);
-
-          try {
-            await Clipboard.setData(ClipboardData(text: inviteLink));
-          } on PlatformException {
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('초대 링크 복사에 실패했어요. 다시 시도해 주세요.')),
-            );
-            return;
-          }
-
-          if (mounted) {
-            showDialog(
-              context: context,
-              builder: (context) {
-                final dialogColors = AppColors.of(context);
-                return AlertDialog(
-                  backgroundColor: dialogColors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppDecorations.borderLarge,
-                  ),
-                  title: const Text('초대 링크 복사 완료 🔗'),
-                  content: Text(
-                    '초대 링크를 복사했어요. 함께 갈 사람에게 붙여 넣어 보내 주세요.\n\n'
-                    '앱 초대 링크:\n$inviteLink',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('확인'),
-                    ),
-                  ],
-                );
-              },
-            );
-          }
-        },
-        failure: (e) async => throw e,
-      );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('초대 링크 생성에 실패했어요. 다시 시도해 주세요.')),
-        );
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +78,11 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                 if (!_isViewer)
                   TouchTarget(
                     child: PressInk(
-                      onTap: () => _showInviteDialog(context),
+                      onTap:
+                          () => showTripInviteSheet(
+                            context,
+                            widget.workspace.trip,
+                          ),
                       decoration: BoxDecoration(
                         color:
                             isDark
@@ -281,211 +222,6 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
           ],
         ),
       ),
-    );
-  }
-
-  void _showInviteDialog(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    String selectedRole = 'editor';
-    final colors = AppColors.of(context);
-    showDialog(
-      context: context,
-      builder:
-          (dialogContext) => StatefulBuilder(
-            builder: (context, setStateDialog) {
-              Widget buildRoleOption({
-                required String role,
-                required String title,
-                required String desc,
-              }) {
-                final isSelected = selectedRole == role;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-                  child: PressInk(
-                    onTap: () {
-                      setStateDialog(() {
-                        selectedRole = role;
-                      });
-                    },
-                    decoration: BoxDecoration(
-                      color:
-                          isSelected
-                              ? AppColors.of(
-                                context,
-                              ).primary.withValues(alpha: 0.08)
-                              : AppColors.of(context).surface,
-                      borderRadius: AppDecorations.borderLarge,
-                      border: Border.all(
-                        color:
-                            isSelected
-                                ? AppColors.of(context).primary
-                                : AppColors.of(context).border,
-                        width: isSelected ? AppBorders.widthThick : 1.0,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: AppSpacing.all16,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: AppTextStyles.bodyMedium.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color:
-                                        isSelected
-                                            ? colors.primary
-                                            : colors.textPrimary,
-                                  ),
-                                ),
-                                Gaps.h6,
-                                Text(
-                                  desc,
-                                  style: AppTextStyles.caption.copyWith(
-                                    fontSize: 11,
-                                    color: colors.textSecondary,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Gaps.w12,
-                          Icon(
-                            isSelected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                            color:
-                                isSelected
-                                    ? colors.primary
-                                    : (isDark
-                                        ? Colors.grey.shade700
-                                        : Colors.grey.shade300),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              return Dialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                backgroundColor: colors.surface,
-                insetPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s24,
-                ),
-                child: TouchArea(
-                  padding: AppSpacing.all24,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.person_add_alt_1_rounded,
-                                color: AppColors.of(context).primary,
-                                size: 24,
-                              ),
-                              Gaps.w8,
-                              Text('멤버 초대', style: AppTextStyles.titleMedium),
-                            ],
-                          ),
-                          TouchTarget(
-                            child: PressInk(
-                              onTap: () => Navigator.pop(dialogContext),
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.close,
-                                color: colors.textSecondary,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Gaps.h8,
-                      Text(
-                        '초대할 링크의 권한을 선택해 주세요.',
-                        style: AppTextStyles.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                      Gaps.h20,
-                      buildRoleOption(
-                        role: 'editor',
-                        title: '메이트 (편집 권한)',
-                        desc: '일정, 장소, 경비, 사진 추가 및 삭제 등 모든 편집 권한을 가져요.',
-                      ),
-                      buildRoleOption(
-                        role: 'viewer',
-                        title: '게스트 (조회 권한)',
-                        desc: '일정을 조회하고 사진을 볼 수 있으나, 추가/삭제 및 다운로드는 제한돼요.',
-                      ),
-                      Gaps.h20,
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.pop(dialogContext),
-                              style: OutlinedButton.styleFrom(
-                                padding: AppSpacing.v14,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                side: BorderSide(color: colors.border),
-                              ),
-                              child: Text(
-                                '취소',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Gaps.w12,
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.pop(dialogContext);
-                                _handleInviteShare(selectedRole);
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colors.buttonBackground,
-                                padding: AppSpacing.v14,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: Text(
-                                '초대 링크 복사',
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
     );
   }
 }

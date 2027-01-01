@@ -25,10 +25,10 @@ void main() {
     await app.open();
     final invite = button(find.text('멤버 초대'));
     await app.edges(invite, (side) async {
-      expect(find.text('초대할 링크의 권한을 선택해 주세요.'), findsOneWidget, reason: side);
+      expect(find.text('멤버 초대하기'), findsOneWidget, reason: side);
       await app.back();
     });
-    await app.closeEdges(() => app.tap(invite));
+    await app.closeEdges(() => app.tap(invite), window: BottomSheet);
 
     await app.tap(find.text('공금 예산 현황 보기'));
     final treasurer = button(find.text('총무 설정'));

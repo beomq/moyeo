@@ -206,17 +206,18 @@ void main() {
       final invite = button(find.text('멤버 초대'));
       await app.reacts(invite, radius: 20);
       await app.tap(invite);
-      expect(find.text('초대할 링크의 권한을 선택해 주세요.'), findsOneWidget);
-      for (final role in ['게스트 (조회 권한)', '메이트 (편집 권한)']) {
-        final option = button(find.textContaining(role));
-        await app.reacts(option, radius: 16);
+      expect(find.text('멤버 초대하기'), findsOneWidget);
+      for (final (role, meaning) in [
+        ('보기만', '게스트로 들어와요.'),
+        ('같이 고치기', '메이트로 들어와요.'),
+      ]) {
+        final option = button(find.text(role));
+        await app.reacts(option, radius: 12);
         await app.tap(option);
+        expect(find.textContaining(meaning), findsOneWidget);
         expect(
-          find.descendant(
-            of: option,
-            matching: find.byIcon(Icons.radio_button_checked),
-          ),
-          findsOneWidget,
+          tester.getSemantics(find.text(role)),
+          isSemantics(isButton: true, isSelected: true, hasTapAction: true),
         );
       }
       await app.everyPlaceReacts('초대 역할');
