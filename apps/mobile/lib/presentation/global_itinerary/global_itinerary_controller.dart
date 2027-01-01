@@ -11,6 +11,23 @@ import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
 
+/// 검색 창에서 같은 후보를 다시 선택하면 첫 일정과 장소를 그대로 쓴다.
+final class WishlistDraft {
+  WishlistDraft({
+    required this.scheduleId,
+    required this.place,
+    required this.title,
+    required this.stopId,
+  });
+
+  final String scheduleId;
+  final GooglePlaceSearchResult? place;
+  final String title;
+  final String? stopId;
+  String? _placeId;
+  int? _sortOrder;
+}
+
 final class GlobalItineraryState {
   const GlobalItineraryState({
     this.isLoading = false,
@@ -128,20 +145,16 @@ class GlobalItineraryController
     );
   }
 
-  Future<Result<void, Exception>> addWishlistPlace({
-    required String scheduleId,
-    required GooglePlaceSearchResult? place,
-    required String title,
-    required String? stopId,
-  }) async {
+  Future<Result<void, Exception>> addWishlistPlace(WishlistDraft draft) async {
     final generation = ++_generation;
     state = state.copyWith(isSaving: true, clearError: true);
-    String? placeId;
+    final place = draft.place;
+    final stopId = draft.stopId;
     final stop =
         stopId == null
             ? null
             : state.stops.where((item) => item.id == stopId).firstOrNull;
-    if (place != null && place.providerPlaceId != null) {
+    if (draft._placeId == null && place != null && place.providerPlaceId != null) {
       final placeResult = await _gateway.createPlace(
         tripId: arg,
         name: place.name,
@@ -156,7 +169,7 @@ class GlobalItineraryController
       );
       Exception? error;
       placeResult.when(
-        success: (saved) => placeId = saved.id,
+        success: (saved) => draft._placeId = saved.id,
         failure: (exception) => error = exception,
       );
       if (generation != _generation) {
@@ -168,17 +181,17 @@ class GlobalItineraryController
       }
     }
     final scheduleResult = await _gateway.createSchedule(
-      scheduleId: scheduleId,
+      scheduleId: draft.scheduleId,
       tripId: arg,
-      title: title,
+      title: draft.title,
       description: jsonEncode({
         'memo': place?.address ?? '',
         'links': <String>[],
         'category': place?.category ?? 'etc',
       }),
-      sortOrder: state.schedules.length + 1,
+      sortOrder: draft._sortOrder ??= state.schedules.length + 1,
       status: 'wishlist',
-      placeId: placeId,
+      placeId: draft._placeId,
       stopId: stopId,
       localStartDate: null,
       localStartTime: null,
@@ -196,7 +209,11 @@ class GlobalItineraryController
           (saved) =>
               state = state.copyWith(
                 isSaving: false,
-                schedules: [...state.schedules, saved],
+                schedules: [
+                  for (final item in state.schedules)
+                    if (item.id != saved.id) item,
+                  saved,
+                ],
                 clearError: true,
               ),
       failure: (error) {

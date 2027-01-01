@@ -459,23 +459,27 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
 
   Future<void> _openPlaceSearch(List<TripStop> stops) async {
     final editor = _editor;
-    final scheduleId = const Uuid().v4();
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    final drafts = <(String?, String?, String), WishlistDraft>{};
     Future<Result<void, Exception>> save(
       String title,
       GooglePlaceSearchResult? place,
       String? stopId,
     ) async {
-      if (editor == null || editor != _editor) {
+      if (editor == null || editor != _editor ||
+          viewer != ref.read(currentWorkspaceViewerProvider)) {
         return const Result.failure(_EditAccessChanged());
       }
+      final key = (stopId, place?.provider, place?.providerPlaceId ?? title);
+      final draft = drafts[key] ??= WishlistDraft(
+        scheduleId: const Uuid().v4(),
+        place: place,
+        title: title,
+        stopId: stopId,
+      );
       return ref
           .read(globalItineraryControllerProvider(widget.tripId).notifier)
-          .addWishlistPlace(
-            scheduleId: scheduleId,
-            place: place,
-            title: title,
-            stopId: stopId,
-          );
+          .addWishlistPlace(draft);
     }
 
     await ContextualPlaceSearchSheet.show(
