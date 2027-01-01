@@ -199,7 +199,16 @@ void main() {
             expect(texts.any((s) => s.startsWith('이전 기록')), isTrue);
           } else {
             expect(texts, contains(original));
-            if (detail) expect(texts, contains('KRW $base'));
+            if (detail) {
+              final stored = switch (base) {
+                3255 => '3,255',
+                13330 => '13,330',
+                13325 => '13,325',
+                9007199254740993 => '9,007,199,254,740,993',
+                _ => '$base',
+              };
+              expect(texts, contains('KRW $stored'));
+            }
           }
           final estimates = texts.where(
             (s) => s.startsWith('약 ') || s == 'KRW 환산 정보 없음',

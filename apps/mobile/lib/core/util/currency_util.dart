@@ -140,11 +140,24 @@ class CurrencyUtil {
   }
 
   static String formatAmountWithCode(double amount, String currency) =>
-      '$currency ${formatAmount(amount, currency)}';
+      currency == 'KRW'
+          ? _roundedWon(amount, withCode: true)
+          : '$currency ${formatAmount(amount, currency)}';
 
-  static String formatWon(BigInt won) {
+  static String _roundedWon(double amount, {required bool withCode}) {
+    final won = FxQuote.krwCeiling(
+      amount: amount.toString(),
+      sourceRate: 1,
+      krwRate: 1,
+    );
+    return won == null ? 'KRW 환산 정보 없음' : formatWon(won, withCode: withCode);
+  }
+
+  static String formatWon(BigInt won, {bool withCode = false}) {
     final digits = won.abs().toString();
-    final result = StringBuffer(won.isNegative ? '-₩' : '₩');
+    final result = StringBuffer(withCode ? 'KRW ' : '');
+    if (won.isNegative) result.write('-');
+    if (!withCode) result.write('₩');
     for (var i = 0; i < digits.length; i++) {
       if (i > 0 && (digits.length - i) % 3 == 0) result.write(',');
       result.write(digits[i]);
@@ -158,14 +171,7 @@ class CurrencyUtil {
   /// Ceiling is a KRW display rule, not a change to stored minor units.
   static String formatAmount(double amount, String currency) {
     if (!amount.isFinite) return '$currency 환산 정보 없음';
-    if (currency == 'KRW') {
-      final won = FxQuote.krwCeiling(
-        amount: amount.toString(),
-        sourceRate: 1,
-        krwRate: 1,
-      );
-      return won == null ? 'KRW 환산 정보 없음' : formatWon(won);
-    }
+    if (currency == 'KRW') return _roundedWon(amount, withCode: false);
     final noDecimal = currency == 'JPY';
     final rounded =
         noDecimal

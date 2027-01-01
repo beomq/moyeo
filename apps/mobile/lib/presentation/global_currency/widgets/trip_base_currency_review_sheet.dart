@@ -216,7 +216,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
                         blockedLegacyCount > 0
                     ? null
                     : () => _change(context, actions),
-            child: Text(actionState.isSaving ? '변경 중...' : '기준통화 변경'),
+            child: Text(actionState.isSaving ? '변경 중...' : '기준 통화 변경'),
           ),
         ],
       ),

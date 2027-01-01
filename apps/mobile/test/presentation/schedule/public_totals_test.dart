@@ -446,12 +446,16 @@ void main() {
             find.textContaining('KRW 1025', findRichText: true),
             findsNothing,
           );
+          expect(
+            find.textContaining('KRW 1,025', findRichText: true),
+            findsNothing,
+          );
         } else {
           expect(find.textContaining('USD 10.25'), findsOneWidget);
           expect(find.textContaining('KWD 0.001'), findsOneWidget);
           expect(find.text('비공개 원문'), findsNothing);
           if (surface == 'detail') {
-            expect(find.text('KRW 1026'), findsOneWidget);
+            expect(find.text('KRW 1,026'), findsOneWidget);
             expect(find.textContaining('약 ₩1,025'), findsOneWidget);
           }
         }

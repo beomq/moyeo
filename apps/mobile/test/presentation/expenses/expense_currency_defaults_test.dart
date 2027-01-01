@@ -4,6 +4,7 @@ import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
+import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
 void main() {
   test(
@@ -37,6 +38,17 @@ void main() {
   test('same-symbol original currencies remain distinguishable by code', () {
     expect(CurrencyUtil.formatAmountWithCode(1000, 'JPY'), 'JPY ¥1,000');
     expect(CurrencyUtil.formatAmountWithCode(1000, 'CNY'), 'CNY ¥1,000.00');
+  });
+
+  test('원금은 원장 유무와 관계없이 같고 큰 원 단위도 끝자리까지 보인다', () {
+    final legacy = CurrencyUtil.formatAmountWithCode(45000, 'KRW');
+    expect(legacy, formatMinorAmount(BigInt.from(45000), 'KRW', 0));
+    expect(CurrencyUtil.formatAmountWithCode(1.3, 'KRW'), 'KRW 2');
+    expect(
+      formatMinorAmount(BigInt.parse('-9007199254740993'), 'KRW', 0),
+      'KRW -9,007,199,254,740,993',
+    );
+    expect(formatMinorAmount(BigInt.one, 'KWD', 3), 'KWD 0.001');
   });
 
   test('minor boundary conversion preserves fractional originals', () {

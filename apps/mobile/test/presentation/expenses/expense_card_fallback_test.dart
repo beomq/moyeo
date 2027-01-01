@@ -63,7 +63,7 @@ void main() {
         );
         expect(find.text(status), findsOneWidget);
         expect(find.text(usage), findsOneWidget);
-        expect(find.text('KRW ₩12,000'), findsOneWidget);
+        expect(find.text('KRW 12,000'), findsOneWidget);
         expect(
           find.text(visibility == private ? '나만 보기' : '여행 멤버와 공유'),
           findsOneWidget,
