@@ -192,7 +192,7 @@ void main() {
     );
 
     expect(find.textContaining('기준통화'), findsNothing);
-    expect(find.text('JPY 1000'), findsOneWidget);
+    expect(find.text('JPY 1,000'), findsOneWidget);
     expect(find.text('약 ₩10,000'), findsOneWidget);
   });
 
@@ -230,7 +230,7 @@ void main() {
         ),
       );
 
-      expect(find.text('JPY 1000'), findsOneWidget);
+      expect(find.text('JPY 1,000'), findsOneWidget);
       expect(find.text('약 ₩10,000'), findsOneWidget);
       expect(find.text('USD 0.10'), findsNothing);
     },

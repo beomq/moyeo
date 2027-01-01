@@ -195,9 +195,9 @@ void main() {
           expect(
             texts,
             contains(switch (major) {
-              '100' => 'JPY ¥100',
-              '1' => r'USD $1.00',
-              _ => r'USD $10.25',
+              '100' => 'JPY 100',
+              '1' => 'USD 1.00',
+              _ => 'USD 10.25',
             }),
           );
           expect(

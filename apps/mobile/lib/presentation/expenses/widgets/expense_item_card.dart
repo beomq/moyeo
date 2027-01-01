@@ -298,6 +298,7 @@ class ExpenseItemCard extends StatelessWidget {
                                         ? CurrencyUtil.formatAmountWithCode(
                                           expense.totalAmount,
                                           expense.currency,
+                                          exponent: exponent,
                                         )
                                         : exponent == null
                                         ? '원금 통화 단위 확인 필요'

@@ -117,7 +117,7 @@ void main() {
           rate: DecimalRate.parse(card.fx.rate),
         ),
       );
-      expect(find.text('JPY 31000'), findsOneWidget);
+      expect(find.text('JPY 31,000'), findsOneWidget);
       expect(find.text('약 ₩268,667'), findsOneWidget);
       expect(find.text('KWD 0.001'), findsOneWidget);
       expect(find.text('1 KWD = 1,300,000 KRW'), findsOneWidget);
