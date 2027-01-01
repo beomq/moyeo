@@ -421,6 +421,7 @@ class _Writer implements TripRepository {
 
   @override
   Future<Result<String, Exception>> createPlace({
+    String? placeId,
     required String tripId,
     required String name,
     required String address,
