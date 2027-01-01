@@ -459,7 +459,6 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                                 _HeaderActionButton(
                                   label: _leaveActionLabel,
                                   icon: Icons.exit_to_app,
-                                  isDestructive: true,
                                   onPressed:
                                       () => leaveTripWorkspace(
                                         context,
@@ -678,14 +677,12 @@ class _HeaderActionButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
-    this.isDestructive = false,
     this.showLabel = true,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
-  final bool isDestructive;
   final bool showLabel;
 
   static const TextStyle _labelStyle = TextStyle(
@@ -711,10 +708,7 @@ class _HeaderActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor =
-        isDestructive
-            ? Colors.red.withValues(alpha: 0.8)
-            : Colors.white.withValues(alpha: 0.2);
+    final backgroundColor = Colors.white.withValues(alpha: 0.2);
 
     return Semantics(
       label: label,

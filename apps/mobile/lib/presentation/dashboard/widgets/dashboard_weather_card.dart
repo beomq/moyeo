@@ -37,8 +37,12 @@ class DashboardWeatherCard extends StatelessWidget {
     );
     final temp = state.currentTemp ?? firstDay?.maxTemp;
     final unavailable = state.weatherUnavailableReason != null;
+    final opensOn =
+        state.weatherForecasts[state.selectedWeatherStopId]?.opensOn;
     final reading =
-        unavailable
+        opensOn != null
+            ? '$opensOn부터 예보'
+            : unavailable
             ? '예보 제공 불가'
             : '${temp?.toStringAsFixed(0) ?? '-'}° ${current.text}';
     final count = state.weatherStops.length;

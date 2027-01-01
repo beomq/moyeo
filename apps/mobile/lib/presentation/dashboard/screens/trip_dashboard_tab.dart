@@ -288,7 +288,11 @@ class DashboardSummaryCards extends StatelessWidget {
               ? const BorderRadius.vertical(bottom: corner)
               : const BorderRadius.horizontal(right: corner),
     );
-    final reason = state.weatherLoading ? null : state.weatherUnavailableReason;
+    // 아직 먼 여행은 잘못된 것이 없다. 언제부터 보이는지는 날씨 칸이 말한다.
+    final early =
+        state.weatherForecasts[state.selectedWeatherStopId]?.opensOn != null;
+    final reason =
+        state.weatherLoading || early ? null : state.weatherUnavailableReason;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
