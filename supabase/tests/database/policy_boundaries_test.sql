@@ -74,7 +74,7 @@ create policy "receipts_update_canonical" on expected_access.receipts for update
 
 -- Internal RPC owners only.
 create policy profile_displays on expected_access.profiles for select to profile_reader_20261221
-  using (id in (select user_id from public.trip_members where status='accepted'));
+  using (exists (select from public.trip_members m where m.user_id = profiles.id and m.status = 'accepted'));
 create policy claim_lock_only on expected_access.trips as restrictive for update to trip_claim_20261221
   using (public.trip_role(id)='owner')
   with check(false);
@@ -140,26 +140,26 @@ create policy receipt_payer on expected_access.expenses for update to receipt_wr
 create policy settlement_visible on expected_access.expenses for select to settlement_reader_20261221
   using (trip_id in (select m.trip_id from public.trip_members m where m.user_id=(select private.settlement_actor()) and m.status='accepted') and (visibility='trip' or created_by=(select private.settlement_actor())));
 create policy batch_guard_participant on expected_access.expense_participants for select to batch_guard_20261221
-  using (expense_id in (select id from public.expenses));
+  using (exists (select from public.expenses e where e.id = expense_participants.expense_id));
 create policy command_share_lock on expected_access.expense_participants for update to settlement_command_20261221
-  using (expense_id in (select id from public.expenses))
+  using (exists (select from public.expenses e where e.id = expense_participants.expense_id))
   with check(false);
 create policy command_shares on expected_access.expense_participants for select to settlement_command_20261221, expense_editor_20261221,receipt_writer_20261221
-  using (expense_id in (select id from public.expenses));
+  using (exists (select from public.expenses e where e.id = expense_participants.expense_id));
 create policy editor_split_delete on expected_access.expense_participants for delete to expense_editor_20261221
-  using (expense_id in (select id from public.expenses where visibility='trip' and public.trip_role(trip_id) in ('owner','editor')));
+  using (exists (select from public.expenses e where e.id = expense_participants.expense_id and e.visibility = 'trip' and public.trip_role(e.trip_id) in ('owner', 'editor')));
 create policy editor_split_insert on expected_access.expense_participants for insert to expense_editor_20261221
-  with check(expense_id in (select id from public.expenses where visibility='trip' and public.trip_role(trip_id) in ('owner','editor')));
+  with check (exists (select from public.expenses e where e.id = expense_participants.expense_id and e.visibility = 'trip' and public.trip_role(e.trip_id) in ('owner', 'editor')));
 create policy erasure_share_delete on expected_access.expense_participants for delete to expense_eraser_20261221
   using (user_id=(select target from private.expense_erasure_scope where transaction_id=pg_current_xact_id_if_assigned()));
 create policy erasure_share_read on expected_access.expense_participants for select to expense_eraser_20261221
   using (user_id=(select target from private.expense_erasure_scope where transaction_id=pg_current_xact_id_if_assigned()));
 create policy profile_own_share on expected_access.expense_participants for select to profile_reader_20261221
-  using (user_id=(select private.settlement_actor()) and expense_id in (select id from public.expenses));
+  using (user_id = (select private.settlement_actor()) and exists (select from public.expenses e where e.id = expense_participants.expense_id));
 create policy receipt_payer_share on expected_access.expense_participants for update to receipt_writer_20261221
-  using (expense_id in (select id from public.expenses where visibility='trip' and paid_by=private.settlement_actor()));
+  using (exists (select from public.expenses e where e.id = expense_participants.expense_id and e.visibility = 'trip' and e.paid_by = private.settlement_actor()));
 create policy settlement_participants on expected_access.expense_participants for select to settlement_reader_20261221
-  using (expense_id in (select id from public.expenses));
+  using (exists (select from public.expenses e where e.id = expense_participants.expense_id));
 
 -- The two sets partition every policy on these tables. A mixed-role policy,
 -- an unknown role or an extra permissive policy cannot slip between them.
