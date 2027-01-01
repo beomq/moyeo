@@ -8,39 +8,29 @@ Future<String?> showCurrencySelectionBottomSheet({
   required List<String> currencies,
   required String? selectedCurrency,
   required String title,
-}) async {
-  final searchController = TextEditingController();
-  try {
-    return await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder:
-          (sheetContext) => _CurrencySelectionSheet(
-            currencies: List.unmodifiable(currencies),
-            selectedCurrency: selectedCurrency,
-            title: title,
-            searchController: searchController,
-          ),
-    );
-  } finally {
-    searchController.dispose();
-  }
-}
+}) => showModalBottomSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.transparent,
+  builder:
+      (sheetContext) => _CurrencySelectionSheet(
+        currencies: List.unmodifiable(currencies),
+        selectedCurrency: selectedCurrency,
+        title: title,
+      ),
+);
 
 class _CurrencySelectionSheet extends StatefulWidget {
   const _CurrencySelectionSheet({
     required this.currencies,
     required this.selectedCurrency,
     required this.title,
-    required this.searchController,
   });
 
   final List<String> currencies;
   final String? selectedCurrency;
   final String title;
-  final TextEditingController searchController;
 
   @override
   State<_CurrencySelectionSheet> createState() =>
@@ -48,7 +38,15 @@ class _CurrencySelectionSheet extends StatefulWidget {
 }
 
 class _CurrencySelectionSheetState extends State<_CurrencySelectionSheet> {
+  // 창이 닫히는 동안에도 검색 칸이 다시 그려진다.
+  final _searchController = TextEditingController();
   String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +90,7 @@ class _CurrencySelectionSheetState extends State<_CurrencySelectionSheet> {
                   Text(widget.title, style: AppTextStyles.titleMedium),
                   Gaps.h16,
                   TextField(
-                    controller: widget.searchController,
+                    controller: _searchController,
                     autofocus: false,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
