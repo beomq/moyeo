@@ -1,5 +1,6 @@
-/// The zone of every schedule that carries none of its own: the app writes
-/// those as Korean time.
+/// The offset every schedule without a zone of its own is stored with. It says
+/// how to get back the clock that was typed, not where that clock hangs: see
+/// PlaceClock.
 const legacyScheduleZone = 'Asia/Seoul';
 
 final _withOffset = RegExp(r'[T ]\d{2}:\d{2}.*(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$');

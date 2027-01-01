@@ -143,6 +143,12 @@ String scheduleTimeLabel(ScheduleItem schedule) {
   return _legacyCivilTime(schedule.startAt) ?? '시간 미정';
 }
 
+/// 시각까지 정한 일정인지.
+bool scheduleHasTime(ScheduleItem schedule) =>
+    _nonEmpty(schedule.localStartDate) != null
+        ? _nonEmpty(schedule.localStartTime) != null
+        : _legacyCivilTime(schedule.startAt) != null;
+
 String scheduleFullDateLabel(ScheduleItem schedule) {
   final day =
       _nonEmpty(schedule.localStartDate) ?? _legacyCivilDate(schedule.startAt);

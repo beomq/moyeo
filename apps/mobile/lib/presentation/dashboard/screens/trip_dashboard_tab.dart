@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/layout/adaptive_layout.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/util/place_clock.dart';
 import '../../../../core/util/trip_timing.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
@@ -28,6 +29,7 @@ import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart
 class TripDashboardTab extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
   final TripTiming timing;
+  final PlaceClock clock;
   final VoidCallback? onViewAllSchedules;
   final VoidCallback? onViewExpenses;
   final VoidCallback? onViewPhotos;
@@ -36,6 +38,7 @@ class TripDashboardTab extends ConsumerStatefulWidget {
     super.key,
     required this.workspace,
     required this.timing,
+    required this.clock,
     this.onViewAllSchedules,
     this.onViewExpenses,
     this.onViewPhotos,
@@ -115,7 +118,11 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
           onViewAllSchedules: widget.onViewAllSchedules,
         );
       case TripPhase.during:
-        final today = projectTodaySchedules(widget.workspace, now: timing.now);
+        final today = projectTodaySchedules(
+          widget.workspace,
+          now: timing.now,
+          clock: widget.clock,
+        );
         if (today.isEmpty) return null;
         return DashboardNextScheduleCard(
           workspace: widget.workspace,
@@ -240,6 +247,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                           DashboardTodaySchedulesCard(
                             workspace: widget.workspace,
                             now: widget.timing.now,
+                            clock: widget.clock,
                             onViewAllSchedules: widget.onViewAllSchedules,
                           ),
                         ],

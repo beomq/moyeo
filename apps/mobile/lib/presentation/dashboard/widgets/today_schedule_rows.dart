@@ -6,7 +6,7 @@ import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
 import 'package:moyeo/presentation/dashboard/widgets/whole_word_text.dart';
 
-/// 오늘 일정의 자세한 줄: 사진, 며칠째와 시각, 이름과 장소 종류, 시간대.
+/// 오늘 일정의 자세한 줄: 사진, 며칠째와 시각, 이름과 장소 종류.
 class TodayScheduleRows extends StatelessWidget {
   const TodayScheduleRows({
     super.key,
@@ -74,15 +74,6 @@ class TodayScheduleRows extends StatelessWidget {
                           color: colors.textPrimary,
                         ),
                       ),
-                      if (entry.schedule.timezone case final timezone?) ...[
-                        Gaps.h4,
-                        Text(
-                          timezone,
-                          style: AppTextStyles.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),

@@ -1,6 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/util/place_clock.dart';
+import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
+
+/// 서울 여행. 시간대를 적지 않은 일정은 여행하는 곳의 시계로 읽는다.
+final _inSeoul = PlaceClock([
+  const TripStop(
+    id: 'seoul',
+    tripId: 'trip',
+    destinationId: 'seoul',
+    position: 1,
+    localStartDate: null,
+    localEndDate: null,
+    timezone: 'Asia/Seoul',
+    visitKind: 'planned',
+    createdBy: null,
+    createdAt: '',
+    updatedAt: '',
+    destination: null,
+  ),
+]);
 
 void main() {
   test('today follows each recorded timezone and never assigns an undated item', () {
@@ -44,6 +64,7 @@ void main() {
         _schedule('day-before').copyWith(startAt: '2026-09-12T14:00:00+00:00'),
       ]),
       now: DateTime.utc(2026, 9, 12, 23),
+      clock: _inSeoul,
     );
     expect(result.map((entry) => entry.schedule.id), ['early', 'no-time']);
     expect(result.map((entry) => entry.timeLabel), ['07:00', '시간 미정']);
@@ -79,13 +100,21 @@ void main() {
     ]);
     final starts = DateTime.utc(2026, 9, 12, 9, 30, 45);
     final before = starts.subtract(const Duration(seconds: 1));
-    final result = projectTodaySchedules(workspace, now: before);
+    final result = projectTodaySchedules(
+      workspace,
+      now: before,
+      clock: _inSeoul,
+    );
 
     expect(result.map((entry) => entry.timeLabel), ['18:30', '18:30']);
     expect(result.map((entry) => entry.isAhead(before)), [true, true]);
     expect(result.map((entry) => entry.isAhead(starts)), [false, false]);
     expect(
-      nextScheduleChange(workspace, now: before)!.isAtSameMomentAs(starts),
+      nextScheduleChange(
+        workspace,
+        now: before,
+        clock: _inSeoul,
+      )!.isAtSameMomentAs(starts),
       isTrue,
     );
   });

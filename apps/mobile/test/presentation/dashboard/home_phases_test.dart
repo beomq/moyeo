@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/presentation/dashboard/screens/trip_dashboard_tab.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_tab_bar.dart';
@@ -189,7 +190,9 @@ void main() {
 
       expect(_shownTitles(), ['다음 일정']);
       expect(find.text('2일 차'), findsOneWidget);
-      expect(find.text('Asia/Tokyo'), findsOneWidget);
+      // 휴대폰도 도쿄에 있어 어느 시각인지 말할 것이 없다.
+      expect(find.textContaining('Asia/'), findsNothing);
+      expect(find.textContaining('현지 시각'), findsNothing);
       expect(find.text('아메요코 시장'), findsNothing);
       expect(
         tester.getSize(find.text('18:30')).height,
@@ -393,6 +396,84 @@ void main() {
       expect(_selectedTab(tester), 1);
     });
 
+    for (final (where, zone) in [
+      ('파리에 있는 사람', 'Europe/Paris'),
+      ('서울에 있는 친구', 'Asia/Seoul'),
+    ]) {
+      final there = zone == 'Europe/Paris';
+      homeTest('$where에게도 파리의 다음 일정은 같다', (tester, server) async {
+        server
+          ..cities = [('Europe/Paris', '2026-12-27', '2026-12-29')]
+          // 파리 28일 17:30, 서울은 이미 29일 01:30이다.
+          ..now = ZonedScheduleTime.atLocation(
+            DateTime.utc(2026, 12, 28, 16, 30),
+            zone,
+          )
+          ..schedules = [
+            typedVisit(1, '2026-12-28', '10:00', '루브르 박물관'),
+            typedVisit(2, '2026-12-28', '19:00', '에펠탑 야경'),
+            typedVisit(3, '2026-12-29', '01:00', '다음 날'),
+          ];
+        await openHome(tester, server);
+
+        expect(find.text('여행 중'), findsOneWidget);
+        expect(find.text('19:00'), findsOneWidget);
+        expect(_text('에펠탑 야경'), findsOneWidget);
+        expect(find.text('2일 차'), findsOneWidget);
+        final note = find.text('현지 시각');
+        expect(note, there ? findsNothing : findsOneWidget);
+
+        await _tap(tester, '전체보기');
+        expect(_text('루브르 박물관'), findsOneWidget);
+        expect(_text('다음 날'), findsNothing);
+        expect(
+          _text('시각은 현지 시각이에요.'),
+          there ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
+    homeTest('켜 둔 화면은 그곳의 자정에 여행이 끝난 것을 안다', (tester, server) async {
+      // 서울 30일 07:59:30은 파리 29일 23:59:30이다.
+      DateTime seoul(int second) => ZonedScheduleTime.atLocation(
+        DateTime.utc(2026, 12, 29, 22, 59, second),
+        'Asia/Seoul',
+      );
+      server
+        ..cities = [('Europe/Paris', '2026-12-27', '2026-12-29')]
+        ..now = seoul(30)
+        ..schedules = [];
+      await openHome(tester, server);
+      expect(find.text('여행 중'), findsOneWidget);
+
+      server.now = seoul(60);
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('여행 종료'), findsOneWidget);
+    });
+
+    homeTest('도시를 옮기는 날 저녁 일정은 도착한 도시의 시계로 남는다', (tester, server) async {
+      server
+        ..end = '2026-12-31'
+        ..cities = [
+          ('Europe/Paris', '2026-12-27', '2026-12-29'),
+          ('America/New_York', '2026-12-29', '2026-12-31'),
+        ]
+        ..now = ZonedScheduleTime.atLocation(
+          DateTime.utc(2026, 12, 29, 23),
+          'America/New_York',
+        )
+        ..schedules = [
+          typedVisit(1, '2026-12-29', '09:00', '파리 아침'),
+          typedVisit(2, '2026-12-29', '20:00', '뉴욕 저녁'),
+        ];
+      await openHome(tester, server);
+
+      expect(_shownTitles(), ['다음 일정']);
+      expect(_text('뉴욕 저녁'), findsOneWidget);
+      expect(_text('파리 아침'), findsNothing);
+      expect(find.text('현지 시각'), findsNothing);
+    });
+
     homeTest('자세히 보기는 지금 쓰는 줄을 펼치고 다시 접는다', (tester, server) async {
       await openHome(tester, server);
 
@@ -405,7 +486,7 @@ void main() {
       ]) {
         expect(find.text(row), findsOneWidget);
       }
-      expect(find.text('Asia/Tokyo'), findsNWidgets(5));
+      expect(find.textContaining('Asia/'), findsNothing);
       expect(_selectedTab(tester), 0);
 
       await _tap(tester, '오늘 일정 접기');

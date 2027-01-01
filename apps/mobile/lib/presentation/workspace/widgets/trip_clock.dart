@@ -2,19 +2,27 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/util/place_clock.dart';
 import 'package:moyeo/core/util/trip_timing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart'
+    show placeClockProvider;
 import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
     show scheduleClockProvider;
 
-/// 여행 화면 전체에 같은 지금을 건넨다. 일정이 시작하거나 날짜가 바뀌는 다음
+/// 여행 화면 전체에 같은 지금과 여행하는 곳의 시계를 건넨다. 일정이 시작하거나 날짜가 바뀌는 다음
 /// 순간에 한 번, 그리고 앱으로 돌아왔을 때 다시 그린다.
 class TripClock extends ConsumerStatefulWidget {
   const TripClock({super.key, required this.workspace, required this.builder});
 
   final TripWorkspace workspace;
-  final Widget Function(BuildContext context, TripTiming timing) builder;
+  final Widget Function(
+    BuildContext context,
+    TripTiming timing,
+    PlaceClock clock,
+  )
+  builder;
 
   @override
   ConsumerState<TripClock> createState() => _TripClockState();
@@ -39,16 +47,19 @@ class _TripClockState extends ConsumerState<TripClock> {
 
   void _look() => setState(() {});
 
-  void _waitForNextChange(TripTiming timing) {
+  void _waitForNextChange(TripTiming timing, PlaceClock clock) {
     _nextChange?.cancel();
     if (timing.phase == TripPhase.after || timing.phase == TripPhase.unknown) {
       return;
     }
     final now = timing.now;
     var next = DateTime(now.year, now.month, now.day + 1);
-    if (timing.phase == TripPhase.during) {
-      final schedule = nextScheduleChange(widget.workspace, now: now);
-      if (schedule != null && schedule.isBefore(next)) next = schedule;
+    for (final change in [
+      clock.nextMidnight(now),
+      if (timing.phase == TripPhase.during)
+        nextScheduleChange(widget.workspace, now: now, clock: clock),
+    ]) {
+      if (change != null && change.isBefore(next)) next = change;
     }
     _nextChange = Timer(next.difference(now), _look);
   }
@@ -56,12 +67,16 @@ class _TripClockState extends ConsumerState<TripClock> {
   @override
   Widget build(BuildContext context) {
     final trip = widget.workspace.trip;
+    final clock =
+        ref.watch(placeClockProvider(trip.id)).valueOrNull ?? PlaceClock.phone;
+    final now = ref.watch(scheduleClockProvider)();
     final timing = TripTiming.of(
       startDate: trip.startDate,
       endDate: trip.endDate,
-      now: ref.watch(scheduleClockProvider)(),
+      now: now,
+      there: clock.today(now),
     );
-    _waitForNextChange(timing);
-    return widget.builder(context, timing);
+    _waitForNextChange(timing, clock);
+    return widget.builder(context, timing, clock);
   }
 }

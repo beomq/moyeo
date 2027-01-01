@@ -1,15 +1,19 @@
 /// 여행의 시기. 시작일이나 종료일을 읽을 수 없으면 지어내지 않고 [unknown]이다.
 enum TripPhase { before, during, after, unknown }
 
-/// 여행 날짜와 휴대폰의 오늘로 정한 시기. 머리글 배지와 홈, 지도 기록이 모두 이
-/// 값을 받으므로 서로 다른 시기를 말할 수 없다.
+/// 여행 날짜와 오늘로 정한 시기. 머리글 배지와 홈, 지도 기록이 모두 이 값을
+/// 받으므로 서로 다른 시기를 말할 수 없다.
 final class TripTiming {
   const TripTiming._(this.now, this.phase, this.daysUntilStart);
 
+  /// [there]는 여행하는 곳의 오늘이고, 모르면 휴대폰의 오늘이다. 떠나는 날은 집의
+  /// 아침에 시작하므로 둘 가운데 먼저 온 날짜로 시작하고, 끝나는 날은 그곳의
+  /// 날짜로 본다.
   factory TripTiming.of({
     required String startDate,
     required String endDate,
     required DateTime now,
+    DateTime? there,
   }) {
     final start = calendarDay(startDate);
     final end = calendarDay(endDate);
@@ -17,7 +21,9 @@ final class TripTiming {
       return TripTiming._(now, TripPhase.unknown, 0);
     }
     // 시각과 서머타임이 일수에 섞이지 않도록 달력 날짜만 UTC 자정으로 센다.
-    final today = DateTime.utc(now.year, now.month, now.day);
+    final here = DateTime.utc(now.year, now.month, now.day);
+    final place = there ?? here;
+    final today = here.isAfter(place) ? here : place;
     if (today.isBefore(start)) {
       return TripTiming._(
         now,
@@ -27,7 +33,7 @@ final class TripTiming {
     }
     return TripTiming._(
       now,
-      today.isAfter(end) ? TripPhase.after : TripPhase.during,
+      place.isAfter(end) ? TripPhase.after : TripPhase.during,
       0,
     );
   }

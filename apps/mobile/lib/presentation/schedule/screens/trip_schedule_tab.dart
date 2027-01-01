@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
 import '../../../../core/util/result.dart';
+import '../../../../core/util/trip_timing.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_destination_currencies_provider.dart'
+    show placeClockProvider;
 import '../../../../data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -61,6 +65,9 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
   String? get _currentUserId => ref.read(currentUserProvider)?.id;
   late String _selectedDate;
   bool _visitedCityView = false;
+
+  /// 날짜를 직접 골랐다. 그 뒤로는 늦게 읽은 도시 때문에 옮기지 않는다.
+  bool _picked = false;
   bool _isOpeningReorder = false;
   bool _showCityView = false;
 
@@ -105,7 +112,10 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
     List<ScheduleItem> schedules,
   ) {
     if (days.isNotEmpty) {
-      return initialTripDateKey(days, ref.read(scheduleClockProvider)());
+      final now = ref.read(scheduleClockProvider)();
+      final clock =
+          ref.read(placeClockProvider(widget.workspace.trip.id)).valueOrNull;
+      return initialTripDateKey(days, clock?.today(now) ?? now);
     }
     if (schedules.any(
       (schedule) =>
@@ -114,6 +124,20 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       return undatedScheduleDateKey;
     }
     return 'wishlist';
+  }
+
+  /// 적힌 시각이 이 휴대폰의 시계와 다르게 읽히는 일정이 있는지.
+  bool _elsewhere(List<ScheduleItem> schedules) {
+    final clock =
+        ref.watch(placeClockProvider(widget.workspace.trip.id)).valueOrNull;
+    if (clock == null) return false;
+    final now = ref.watch(scheduleClockProvider)();
+    return schedules.any((item) {
+      final day = calendarDay(scheduleDateKey(item));
+      return day != null &&
+          scheduleHasTime(item) &&
+          clock.elsewhere(item, day, now);
+    });
   }
 
   void _openReorderScreen() {
@@ -275,6 +299,16 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       widget.workspace.trip.startDate,
       widget.workspace.trip.endDate,
     );
+    ref.listen(placeClockProvider(widget.workspace.trip.id), (before, after) {
+      if (_picked || before?.hasValue == true || !after.hasValue) return;
+      setState(
+        () =>
+            _selectedDate = _initialDateSelection(
+              days,
+              widget.workspace.schedules,
+            ),
+      );
+    });
     final outside =
         widget.workspace.schedules
             .where((item) => scheduleOutsideTrip(item, widget.workspace.trip))
@@ -335,8 +369,28 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
                               schedule.status == 'confirmed' &&
                               scheduleIsUndated(schedule),
                         ),
-                        onSelect: (day) => setState(() => _selectedDate = day),
+                        onSelect:
+                            (day) => setState(() {
+                              _picked = true;
+                              _selectedDate = day;
+                            }),
                       ),
+                      if (!isWishlistSelected &&
+                          _elsewhere(selectedSchedules))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.s20,
+                            AppSpacing.s4,
+                            AppSpacing.s20,
+                            AppSpacing.s8,
+                          ),
+                          child: Text(
+                            '시각은 현지 시각이에요.',
+                            style: AppTextStyles.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
                       Expanded(
                         child: ScheduleListView(
                           memo: memo,

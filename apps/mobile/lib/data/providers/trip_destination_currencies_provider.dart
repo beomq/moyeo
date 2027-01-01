@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/util/place_clock.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
@@ -41,6 +42,13 @@ final tripStopsProvider = Provider.autoDispose
       } catch (_) {
         return Result.failure(Exception('도시를 불러오지 못했어요.'));
       }
+    });
+
+/// 여행하는 곳의 시계. 도시를 읽지 못하면 휴대폰의 시계다.
+final placeClockProvider = FutureProvider.autoDispose
+    .family<PlaceClock, String>((ref, tripId) async {
+      final stops = await ref.watch(tripStopsProvider(tripId));
+      return stops.when(success: PlaceClock.new, failure: (_) => PlaceClock.phone);
     });
 
 /// Resolves destination currencies from the curated country metadata.
