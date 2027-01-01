@@ -197,10 +197,12 @@ class _AddLinkBottomSheetState extends ConsumerState<AddLinkBottomSheet> {
                         )
                         .loadWorkspace(widget.tripId);
                   },
-                  failure: (error) {
+                  failure: (_) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('링크 추가 실패: $error')),
+                        const SnackBar(
+                          content: Text('링크를 추가하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+                        ),
                       );
                     }
                   },

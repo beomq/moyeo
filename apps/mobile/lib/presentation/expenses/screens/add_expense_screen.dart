@@ -622,7 +622,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       Gaps.h10,
                       TextField(
                         controller: _titleController,
-                        decoration: _inputDeco('예: 홍대지 저녁 식사, 택시비'),
+                        decoration: _inputDeco('예: 흑돼지 저녁 식사, 택시비'),
                         style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.bold,
                         ),

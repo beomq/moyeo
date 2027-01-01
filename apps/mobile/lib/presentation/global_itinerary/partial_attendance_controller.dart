@@ -101,6 +101,8 @@ List<TripStop> inferPersonalItineraryStops({
 
 class PartialAttendanceController
     extends FamilyNotifier<PartialAttendanceState, String> {
+  static const _loadFailed = '내 여행 날짜를 불러오지 못했어요.';
+
   late GlobalItineraryGateway _gateway;
   int _generation = 0;
 
@@ -132,12 +134,12 @@ class PartialAttendanceController
     String? error;
     (results[0] as Result<List<TripStop>, Exception>).when(
       success: (value) => stops = value,
-      failure: (exception) => error = exception.toString(),
+      failure: (_) => error = _loadFailed,
     );
     if (results.length > 1) {
       (results[1] as Result<PersonalItineraryPreference?, Exception>).when(
         success: (value) => preference = value,
-        failure: (exception) => error ??= exception.toString(),
+        failure: (_) => error ??= _loadFailed,
       );
     }
     if (stops == null || error != null) {
@@ -219,7 +221,7 @@ class PartialAttendanceController
       failure: (exception) => failure = exception,
     );
     if (failure != null) {
-      state = state.copyWith(saving: false, error: failure.toString());
+      state = state.copyWith(saving: false, error: '내 여행 날짜를 저장하지 못했어요.');
       return Result.failure(failure!);
     }
     state = state.copyWith(

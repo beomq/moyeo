@@ -227,23 +227,25 @@ class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
             );
           }
         },
-        failure: (error) {
+        failure: (_) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  '사진 업로드 실패: ${error.toString().replaceAll('Exception: ', '')}',
-                ),
+              const SnackBar(
+                content: Text('사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.'),
               ),
             );
           }
         },
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted && current()) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('오류 발생: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '사진을 추가하지 못했어요. 카메라와 사진 접근을 허용했는지 확인하고 다시 시도해 주세요.',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) {

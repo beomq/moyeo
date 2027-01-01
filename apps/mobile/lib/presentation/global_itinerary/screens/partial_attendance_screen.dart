@@ -85,11 +85,11 @@ class _PartialAttendanceScreenState
         context,
       ).showSnackBar(const SnackBar(content: Text('내 여행 날짜를 저장했습니다.')));
     } else {
-      Exception? failure;
-      result.when(success: (_) {}, failure: (error) => failure = error);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('내 여행 날짜 저장 실패: $failure')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('내 여행 날짜를 저장하지 못했어요. 날짜를 확인하고 다시 시도해 주세요.'),
+        ),
+      );
     }
   }
 
@@ -160,7 +160,7 @@ class _PartialAttendanceScreenState
           if (state.error case final error?) ...[
             Gaps.h12,
             Text(
-              '서버 오류: $error',
+              error,
               key: const Key('attendance-server-error'),
               style: TextStyle(color: context.colors.danger),
             ),

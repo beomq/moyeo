@@ -50,6 +50,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
       _photoUploadProgress = '0 / ${images.length} 업로드 준비 중...';
     });
 
+    var uploaded = 0;
     try {
       for (int i = 0; i < images.length; i++) {
         final file = images[i];
@@ -67,7 +68,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
         if (!current()) return;
 
         result.when(
-          success: (_) {},
+          success: (_) => uploaded++,
           failure: (error) {
             throw error;
           },
@@ -84,11 +85,20 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
           context,
         ).showSnackBar(const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')));
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted && current()) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('사진 업로드 실패: $e')));
+        final total = images.length;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              uploaded == 0
+                  ? '사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.'
+                  : uploaded < total
+                  ? '사진 $total장 가운데 $uploaded장을 올렸어요. 나머지만 다시 올려 주세요.'
+                  : '사진은 올렸지만 목록을 새로 불러오지 못했어요.',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) {

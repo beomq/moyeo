@@ -83,10 +83,10 @@ class PlaceRatingsSection extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           ),
       error:
-          (err, stack) => Padding(
+          (_, _) => Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.s10),
             child: Text(
-              '평점을 불러오는 중 오류가 발생했습니다: $err',
+              '평점을 불러오지 못했어요.',
               style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,
               ),
@@ -149,9 +149,11 @@ class PlaceRatingsSection extends ConsumerWidget {
                         const SnackBar(content: Text('평점을 취소했습니다.')),
                       );
                     },
-                    failure: (error) {
+                    failure: (_) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('평점 취소 실패: $error')),
+                        const SnackBar(
+                          content: Text('평점을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+                        ),
                       );
                     },
                   );
@@ -164,9 +166,11 @@ class PlaceRatingsSection extends ConsumerWidget {
                         SnackBar(content: Text('장소에 평점 $starIndex점을 매겼습니다!')),
                       );
                     },
-                    failure: (error) {
+                    failure: (_) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('평점 저장 실패: $error')),
+                        const SnackBar(
+                          content: Text('평점을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+                        ),
                       );
                     },
                   );

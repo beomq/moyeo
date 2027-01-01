@@ -220,12 +220,12 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
             Navigator.pop(context);
           }
         },
-        failure: (error) {
+        failure: (_) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('일정 등록 실패: $error'),
-                duration: const Duration(seconds: 5),
+              const SnackBar(
+                content: Text('일정을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+                duration: Duration(seconds: 5),
               ),
             );
           }
@@ -235,9 +235,9 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
       debugPrint('일정 등록 오류: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('일정 등록 중 오류 발생: $e'),
-            duration: const Duration(seconds: 5),
+          const SnackBar(
+            content: Text('일정을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+            duration: Duration(seconds: 5),
           ),
         );
       }

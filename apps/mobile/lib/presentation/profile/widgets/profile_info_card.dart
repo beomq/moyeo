@@ -67,11 +67,13 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
       setState(() {
         _selectedImage = pickedFile;
       });
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('이미지 선택 중 오류 발생: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('이미지를 가져오지 못했어요. 카메라와 사진 접근을 허용했는지 확인하고 다시 시도해 주세요.'),
+          ),
+        );
       }
     }
   }
@@ -152,7 +154,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
             avatarUrl = path;
           },
           failure: (error) {
-            throw Exception('아바타 업로드 실패: $error');
+            throw error;
           },
         );
       }
@@ -174,14 +176,14 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
           }
         },
         failure: (error) {
-          throw Exception(error.toString().replaceAll('Exception: ', ''));
+          throw error;
         },
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('저장 실패: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('프로필을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        );
       }
     } finally {
       if (mounted) {

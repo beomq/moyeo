@@ -114,11 +114,11 @@ class _ConfirmWishlistBottomSheetState
           throw error;
         },
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('일정 확정 실패: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('일정으로 확정하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        );
       }
     }
   }

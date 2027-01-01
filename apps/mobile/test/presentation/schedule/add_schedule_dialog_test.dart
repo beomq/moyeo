@@ -14,6 +14,8 @@ import 'package:moyeo/presentation/schedule/widgets/add_schedule_dialog.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 
+const _refused = '일정을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.';
+
 void main() {
   for (final day in ['2026-03-07', 'wishlist']) {
     testWidgets('등록 중에는 한 번만 보내고 거절 뒤에는 수정한 값으로 재시도한다: $day', (tester) async {
@@ -73,7 +75,8 @@ void main() {
 
       repository.reply.complete(Result.failure(Exception('등록 거절')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('등록 거절'), findsOneWidget);
+      expect(find.text(_refused), findsOneWidget);
+      expect(find.textContaining('등록 거절'), findsNothing);
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       const revised = '서울숲에서 오래된 친구들과 저녁 식사 후 한강 산책을 하는 일정';
@@ -90,7 +93,8 @@ void main() {
       ));
       repository.reply.complete(Result.failure(Exception('재시도 거절')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('재시도 거절'), findsOneWidget);
+      expect(find.text(_refused), findsOneWidget);
+      expect(find.textContaining('재시도 거절'), findsNothing);
     });
   }
 }

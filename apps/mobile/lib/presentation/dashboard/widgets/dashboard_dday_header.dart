@@ -73,7 +73,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                   ),
                   title: const Text('초대 링크 복사 완료 🔗'),
                   content: Text(
-                    '동행 친구에게 초대 링크가 복사되었습니다.\n\n'
+                    '초대 링크를 복사했습니다. 함께 갈 사람에게 붙여 넣어 보내 주세요.\n\n'
                     '앱 초대 링크:\n$inviteLink',
                   ),
                   actions: [
@@ -89,10 +89,11 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
         },
         failure: (e) async => throw e,
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        final message = e.toString().replaceFirst('Exception: ', '');
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('초대 링크 생성에 실패했습니다. 다시 시도해 주세요.')),
+        );
       }
     }
   }

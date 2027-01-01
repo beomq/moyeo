@@ -2013,9 +2013,16 @@ class TripRepository {
       notify();
       return const Result.success(null);
     } on PostgrestException catch (e) {
-      return Result.failure(Exception('여행장 변경 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('여행장 변경 중 오류 발생: $e'));
+      return Result.failure(
+        Exception(switch (e.message) {
+          'trip_owner_required' => '여행장만 넘길 수 있어요.',
+          'trip_owner_transfer_target_not_accepted' =>
+            '지금 함께하는 멤버에게만 넘길 수 있어요.',
+          _ => '잠시 후 다시 시도해 주세요.',
+        }),
+      );
+    } catch (_) {
+      return Result.failure(Exception('잠시 후 다시 시도해 주세요.'));
     }
   }
 
@@ -2120,10 +2127,8 @@ class TripRepository {
       }
       notify();
       return const Result.success(null);
-    } on PostgrestException catch (e) {
-      return Result.failure(Exception('멤버 내보내기 실패: ${e.message}'));
-    } catch (e) {
-      return Result.failure(Exception('멤버 내보내기 중 오류 발생: $e'));
+    } catch (_) {
+      return Result.failure(Exception('잠시 후 다시 시도해 주세요.'));
     }
   }
 
