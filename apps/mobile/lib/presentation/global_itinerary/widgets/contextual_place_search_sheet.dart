@@ -228,7 +228,7 @@ class _ContextualPlaceSearchSheetState
                       ),
                       Gaps.h4,
                       Text(
-                        '${state.pendingUnassigned!.name}은 특정 구간에 자동 연결하지 않고 미배정으로 저장합니다.',
+                        '장소: ${state.pendingUnassigned!.name}\n특정 구간에 연결하지 않고 미배정으로 저장합니다.',
                         style: AppTextStyles.caption.copyWith(
                           color: colors.textSecondary,
                         ),
