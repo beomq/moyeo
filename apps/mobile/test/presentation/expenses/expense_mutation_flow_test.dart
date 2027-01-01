@@ -931,6 +931,49 @@ void main() {
     });
   }
 
+  for (final dark in [false, true]) {
+    testWidgets('지출 상세와 삭제 확인의 단추 대비와 취소 · dark=$dark', (tester) async {
+      final h = (await tester.runAsync(() async => ExpenseFixture()))!;
+      h.legacy = true;
+      await h.open();
+      await _mount(
+        tester,
+        h,
+        ExpenseDetailScreen(tripId: journey, expenseId: mealId),
+        dark: dark,
+      );
+
+      void checkAction(Finder scope, String label, Color background) {
+        final text = find.descendant(of: scope, matching: find.text(label));
+        final glyphs = find.descendant(
+          of: text,
+          matching: find.byType(RichText),
+        );
+        final ink = tester.widget<RichText>(glyphs).text.style!.color!;
+        final a = ink.computeLuminance() + .05;
+        final b = background.computeLuminance() + .05;
+        expect(a > b ? a / b : b / a, greaterThanOrEqualTo(4.5), reason: label);
+      }
+
+      final detail = find.byType(ExpenseDetailScreen);
+      final page = find.descendant(of: detail, matching: find.byType(Scaffold));
+      final background = tester.widget<Scaffold>(page).backgroundColor!;
+      for (final label in ['수정', '삭제', '정산 인원/금액 세부 편집']) {
+        checkAction(detail, label, background);
+      }
+      await _tap(tester, '삭제');
+      final dialog = find.byType(AlertDialog);
+      final theme = Theme.of(tester.element(dialog));
+      for (final label in ['삭제', '취소']) {
+        checkAction(dialog, label, theme.dialogTheme.backgroundColor!);
+      }
+      await _tap(tester, '취소');
+      expect(dialog, findsNothing);
+      expect(detail, findsOneWidget);
+      expect(h.writes, isEmpty);
+    });
+  }
+
   testWidgets('저장 후 재조회: 응답 대기 중 같은 버튼을 눌러도 한 번만 읽는다', (tester) async {
     final h = (await tester.runAsync(() async => ExpenseFixture(user: payer)))!;
     await _mount(

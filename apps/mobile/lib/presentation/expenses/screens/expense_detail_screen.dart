@@ -94,6 +94,14 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     if (close) context.pop();
   }
 
+  Color _deleteTextColor(BuildContext context) {
+    final colors = context.colors;
+    return Color.alphaBlend(
+      colors.textPrimary.withValues(alpha: 0.2),
+      colors.danger,
+    );
+  }
+
   Future<void> _deleteExpense(
     ExpenseAccess access,
     ExpenseDetailViewModel detail,
@@ -111,7 +119,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
               ),
               TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.red,
+                  foregroundColor: _deleteTextColor(context),
                 ).withPressMark(context),
                 onPressed: () => Navigator.pop(context, true),
                 child: Text('삭제'),
@@ -198,7 +206,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
               child: Text(
                 '수정',
                 style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.of(context).primary,
+                  color: context.primaryTint.text,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -213,7 +221,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 '삭제',
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.red,
+                  color: _deleteTextColor(context),
                 ),
               ),
             ),
@@ -515,7 +523,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                     : '정산 인원/금액 세부 편집',
                               ),
                               style: TextButton.styleFrom(
-                                foregroundColor: AppColors.of(context).primary,
+                                foregroundColor: context.primaryTint.text,
                                 textStyle: AppTextStyles.caption.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
