@@ -176,6 +176,23 @@ void main() {
       );
     });
 
+    test('changes a rating that was already given to the place', () async {
+      final fixture = _fixture();
+      addTearDown(fixture.dispose);
+
+      _successValue(await fixture.repository.upsertPlaceRating('place-1', 5));
+
+      // 한 사람은 한 장소에 평점 하나만 가진다. 이 열을 대지 않으면 서버가 두 번째 평점을 거절한다.
+      final request = _requestFor(fixture.transport, 'place_ratings');
+      expect(request.method, 'POST');
+      expect(request.url.queryParameters['on_conflict'], 'place_id,user_id');
+      expect(jsonDecode(request.body), {
+        'place_id': 'place-1',
+        'user_id': 'member-1',
+        'rating': 5,
+      });
+    });
+
     test('fails when the RLS-protected place lookup has no row', () async {
       // Given
       final fixture = _fixture(responses: {'places': const _StubResponse([])});
