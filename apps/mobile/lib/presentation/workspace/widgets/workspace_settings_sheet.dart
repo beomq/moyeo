@@ -88,9 +88,9 @@ void showWorkspaceSettingsDialog(
                   color: colors.textSecondary,
                   fontSize: 13,
                 ),
-                border: OutlineInputBorder(
+                enabledBorder: OutlineInputBorder(
                   borderRadius: AppDecorations.borderLarge,
-                  borderSide: BorderSide.none,
+                  borderSide: BorderSide(color: colors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: AppDecorations.borderLarge,
@@ -223,6 +223,7 @@ void showWorkspaceSettingsDialog(
                           buildDateSelector('시작일', startDate, () async {
                             final picked = await showDatePicker(
                               context: context,
+                              helpText: '여행 시작일 선택',
                               initialDate: startDate,
                               firstDate: DateTime(2020),
                               lastDate: DateTime(2030),
@@ -241,6 +242,7 @@ void showWorkspaceSettingsDialog(
                           buildDateSelector('종료일', endDate, () async {
                             final picked = await showDatePicker(
                               context: context,
+                              helpText: '여행 종료일 선택',
                               initialDate:
                                   endDate.isBefore(startDate)
                                       ? startDate

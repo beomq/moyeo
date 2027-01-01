@@ -14,6 +14,12 @@ import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 
+String _memberRole(TripMember member) => switch (member.role) {
+  'owner' => '여행장',
+  'editor' => '메이트',
+  _ => '게스트',
+};
+
 class DashboardDdayHeader extends ConsumerStatefulWidget {
   final TripWorkspace workspace;
 
@@ -181,10 +187,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                   final member = widget.workspace.members[index];
                   final isTreasurer = member.id == _treasurerId;
 
-                  String roleText = member.role == 'owner' ? '여행장' : '메이트';
-                  if (isTreasurer) {
-                    roleText = '총무';
-                  }
+                  final roleText = isTreasurer ? '총무' : _memberRole(member);
 
                   return Padding(
                     padding: const EdgeInsets.only(right: 18.0),
@@ -601,7 +604,7 @@ void showTreasurerSelectDialog(
                               ),
                             ),
                             subtitle: Text(
-                              member.role == 'owner' ? '여행장' : '메이트',
+                              _memberRole(member),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: colors.textSecondary,

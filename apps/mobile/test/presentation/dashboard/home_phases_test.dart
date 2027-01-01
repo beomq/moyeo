@@ -50,6 +50,21 @@ Future<void> _tap(WidgetTester tester, String label) async {
 void main() {
   setUpAll(loadGoldenFonts);
 
+  homeTest('총무 표시를 유지하고 편집자와 조회자를 구분한다', (tester, server) async {
+    await openHome(tester, server, size: const Size(390, 844));
+    await tester.ensureVisible(_members);
+    await tester.pumpAndSettle();
+
+    for (final (name, role) in [('하늘', '총무'), ('바다', '메이트'), ('유리', '게스트')]) {
+      final badge = find.descendant(of: _members, matching: find.text(role));
+      final member = find.descendant(of: _members, matching: find.text(name));
+      expect(
+        tester.getCenter(badge).dx,
+        closeTo(tester.getCenter(member).dx, 1),
+      );
+    }
+  });
+
   group('배지와 홈, 지도 기록이 같은 시기를 말한다', () {
     for (final (now, badge, title, ended) in [
       (tokyo(26, 23, 59), 'D-1', '출발 준비', false),
