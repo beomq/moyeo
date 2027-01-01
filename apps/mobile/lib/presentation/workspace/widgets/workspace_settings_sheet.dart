@@ -9,6 +9,7 @@ import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/common_widgets/image_decode.dart';
+import 'package:moyeo/presentation/common_widgets/viewer_feedback.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart' show TripRemovalFailure;
@@ -685,61 +686,46 @@ void showWorkspaceSettingsDialog(
                                   });
                                   return;
                                 }
-                                final viewer = ref.read(currentWorkspaceViewerProvider);
+                                final feedback = ViewerFeedback(hostContext);
+                                final tripId = workspace.trip.id;
+                                final target = ref.read(
+                                  currentUserTripWorkspaceProvider(tripId).notifier,
+                                );
                                 Navigator.pop(context);
 
-                                final result = await ref
-                                    .read(
-                                      currentUserTripWorkspaceProvider(
-                                        workspace.trip.id,
-                                      ).notifier,
-                                    )
-                                    .patchTripMetadata(
-                                      TripDetailsPatch(
-                                        title:
-                                            title == workspace.trip.title
-                                                ? latest.title
-                                                : title,
-                                        startDate: start,
-                                        endDate: end,
-                                        cover: switch (pickedImageFile) {
-                                          final File file => ReplaceTripCover(
-                                            file,
-                                          ),
-                                          null when isImageDeleted =>
-                                            const RemoveTripCover(),
-                                          null => const KeepTripCover(),
-                                        },
-                                      ),
-                                    );
+                                final result = await target.patchTripMetadata(
+                                  TripDetailsPatch(
+                                    title: title == workspace.trip.title
+                                        ? latest.title
+                                        : title,
+                                    startDate: start,
+                                    endDate: end,
+                                    cover: switch (pickedImageFile) {
+                                      final File file => ReplaceTripCover(file),
+                                      null when isImageDeleted =>
+                                        const RemoveTripCover(),
+                                      null => const KeepTripCover(),
+                                    },
+                                  ),
+                                );
 
-                                if (!hostContext.mounted ||
-                                    viewer != ref.read(currentWorkspaceViewerProvider)) {
-                                  return;
-                                }
+                                if (!feedback.current) return;
                                 result.when(
                                   success: (_) {
-                                    if (!ref.read(workspaceReadStatusProvider(
-                                      workspace.trip.id,
-                                    )).savedButRefreshFailed) {
-                                      ScaffoldMessenger.of(hostContext).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('여행 정보가 성공적으로 수정됐어요.'),
-                                        ),
-                                      );
+                                    final status = feedback.scope.read(
+                                      workspaceReadStatusProvider(tripId),
+                                    );
+                                    if (!status.savedButRefreshFailed) {
+                                      feedback.show('여행 정보가 성공적으로 수정됐어요.');
+                                    } else if (!hostContext.mounted) {
+                                      feedback.show('여행 정보는 저장했지만 새로 불러오지 못했어요.');
                                     }
                                   },
-                                  failure: (e) {
-                                    if (hostContext.mounted) {
-                                      ScaffoldMessenger.of(hostContext).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            '여행 정보 수정 실패: ${e.toString().replaceAll('Exception: ', '')}',
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  },
+                                  failure: (error) => feedback.show(
+                                    error is TripSaveUnconfirmed
+                                        ? error.toString()
+                                        : '여행 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+                                  ),
                                 );
                               },
                               style: ElevatedButton.styleFrom(
