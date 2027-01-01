@@ -822,10 +822,11 @@ String? _openSettlementWarning(WidgetRef ref, String tripId, String userId) {
   if (mine.isEmpty) return null;
   // The sum only when the settlement is on screen: asking for it here would
   // be a new request.
-  final book =
+  final read =
       ref.exists(settlementProvider(tripId))
-          ? ref.read(settlementProvider(tripId)).asData?.value.projection
+          ? ref.read(settlementProvider(tripId)).asData?.value
           : null;
+  final book = read?.projection;
   final net =
       book == null || book.status == SettlementProjectionStatus.review
           ? null
@@ -836,7 +837,12 @@ String? _openSettlementWarning(WidgetRef ref, String tripId, String userId) {
           : '\n${net.isNegative ? '보낼 금액' : '받을 금액'} '
               '${formatSettlementAmount(book!, net.abs())}';
   return '${openShareNames(mine)} 정산이 아직 안 끝났어요.$sum\n'
-      '지금 나가면 다시 들어올 때까지\n정산이 멈춰요.';
+      '${switch (read?.snapshot.knowsLeavers) {
+        // 정산을 아직 읽지 않았으면 어느 서버인지 모른다.
+        null => '지금 나가면 이 돈은\n앱에서 정산하지 못할 수 있어요.',
+        true => '지금 나가면 이 돈은 앱에서 정산하지 않고\n따로 해결할 돈으로 남을 수 있어요.',
+        false => '지금 나가면 다시 들어올 때까지\n정산이 멈춰요.',
+      }}';
 }
 
 Future<void> leaveTripWorkspace(

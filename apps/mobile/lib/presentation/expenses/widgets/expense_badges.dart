@@ -3,6 +3,7 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/settlement_snapshot.dart';
+import 'package:moyeo/data/repositories/settlement_repository.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 
 extension ExpenseLabelColors on BuildContext {
@@ -18,12 +19,18 @@ bool isLocalExpenseExcluded(Expense expense) =>
     expense.visibility == ExpenseVisibility.private ||
     ExpenseUsageX.fromPaymentType(expense.paymentType) != ExpenseUsage.shared;
 
-String expenseSettlementLabel(SettlementExpenseRow row) {
+String expenseSettlementLabel(SettlementExpenseRow row, SettlementRead read) {
   if (!row.isShared) return '정산 제외';
-  if (row.reasons.length == 1 && row.reasons.single == 'ambiguous_status') {
+  final questions = read.questions(row);
+  if (questions.length == 1 && questions.single == 'ambiguous_status') {
     return '기존 마감 확인 필요';
   }
-  if (row.reasons.isNotEmpty) return '정산 확인 필요';
+  if (questions.isNotEmpty) return '정산 확인 필요';
+  if (row.batchId == null && row.reasons.isNotEmpty) {
+    return read.snapshot.start?.notCounted.contains(row.expense.id) == true
+        ? '정산에서 빠짐'
+        : '정산 전';
+  }
   return switch (row.settlementKind) {
     SettlementKind.open => row.waiting ? '새 지출 대기' : '정산 전',
     SettlementKind.direct => '직접 수납 완료',

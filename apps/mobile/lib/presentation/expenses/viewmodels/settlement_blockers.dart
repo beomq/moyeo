@@ -40,14 +40,33 @@ List<SettlementBlocker> settlementBlockers(
   required String Function(String id) name,
 }) {
   final me = access.viewer.userId;
+  final start = access.read.snapshot.start;
   final found = <SettlementBlocker>[
     for (final row in access.read.rows)
       if (row.expense.visibility == ExpenseVisibility.trip &&
-          (row.reasons.isNotEmpty || _unconfirmed(row)))
+          (access.read.questions(row).isNotEmpty ||
+              start == null && _unconfirmed(row)))
         _row(access, row, me, name),
     for (final draft in drafts ?? const <ExpenseCurrencyDraft>[])
-      _draft(access, draft),
-    if (access.read.snapshot.reasons.contains('draft') &&
+      // 떠난 사람을 빼고 정산할 줄 아는 서버는 그 사람이 든 초안을 기다리지 않는다.
+      if (start == null || _everyoneIn(access, draft)) _draft(access, draft),
+    if (start != null)
+      for (final MapEntry(key: user, value: (expenses: _, drafts: count))
+          in start.waitingFor.entries)
+        if (count > 0 && (user != me || drafts == null || drafts.isEmpty))
+          (
+            title: '환율을 정하지 않은 경비 $count건',
+            why:
+                user == me
+                    ? '경비 탭에서 환율을 정해 주세요.'
+                    : '적은 사람인 ${name(user)}님이 경비 탭에서 환율을 정해야 해요. 무엇인지는 적은 사람에게만 보여요.',
+            stuck: false,
+            step: null,
+            expense: null,
+            draft: null,
+          ),
+    if (start == null &&
+        access.read.snapshot.reasons.contains('draft') &&
         (drafts == null || drafts.isEmpty))
       (
         title: '환율을 정하지 않은 경비',
@@ -129,6 +148,32 @@ SettlementBlocker _row(
         ? say('예전에 적은 경비라 금액을 한 번 확인해야 해요.', step: BlockerStep.confirmRecord)
         : say('예전에 적은 경비예요. 적은 사람인 ${name(e.createdBy)}님이 금액을 확인해야 해요.');
   }
+  final unfit = access.read.questions(row);
+  if (unfit.isNotEmpty && unfit.every(ExpenseAccess.unfitReasons.contains)) {
+    if (!here(e.createdBy)) {
+      return say(
+        '금액과 나눈 돈이 서로 맞지 않는데, 지울 수 있는 적은 사람이 여행을 떠났어요. $left',
+        stuck: true,
+      );
+    }
+    if (!everyone) {
+      return say(
+        '금액과 나눈 돈이 서로 맞지 않는데, 결제자나 나눈 사람이 여행을 떠나 지울 수 없어요. $left',
+        stuck: true,
+      );
+    }
+    if (const {'unsplit', 'unsettled'}.contains(e.settlementStatus)) {
+      final mine = access.canDelete(row);
+      return say(
+        mine
+            ? '금액과 나눈 돈이 서로 맞지 않아요. 지우고 새로 적으면 정산할 수 있어요.'
+            : e.createdBy == me
+            ? '금액과 나눈 돈이 서로 맞지 않아요. 여행장이 메이트로 바꿔 주면 지우고 새로 적을 수 있어요.'
+            : '금액과 나눈 돈이 서로 맞지 않아요. 적은 사람인 ${name(e.createdBy)}님이 지우고 새로 적어야 해요.',
+        step: mine ? BlockerStep.rewrite : null,
+      );
+    }
+  }
   if (row.reasons.length == 1 && row.reasons.single == 'ambiguous_status') {
     if (!here(e.paidBy)) {
       return say('돈을 받았는지 확인할 수 있는 사람은 결제자뿐인데 여행을 떠났어요. $left', stuck: true);
@@ -153,11 +198,11 @@ SettlementBlocker _row(
   return say('금액과 나눈 돈이 서로 맞지 않아 앱에서 확인할 수 없어요.', stuck: true);
 }
 
+bool _everyoneIn(ExpenseAccess access, ExpenseCurrencyDraft draft) =>
+    [draft.paidBy, ...draft.participantIds].every(access.members.containsKey);
+
 SettlementBlocker _draft(ExpenseAccess access, ExpenseCurrencyDraft draft) {
-  final everyone = [
-    draft.paidBy,
-    ...draft.participantIds,
-  ].every(access.members.containsKey);
+  final everyone = _everyoneIn(access, draft);
   final (why, step) = switch ((everyone, access.editor)) {
     (false, _) => (
       '결제자나 나눌 사람이 여행을 떠나 환율을 정할 수 없어요. 그 사람이 다시 들어오기 전에는 이 여행을 정산할 수 없어요.',

@@ -285,7 +285,36 @@ void main() {
       '확인할 수 있는 사람은 결제자뿐인데 여행을 떠났어요',
       null,
     ),
-    ('나눈 돈의 합이 다름', () => _Old(_Kind.sum), '서로 맞지 않아 앱에서 확인할 수 없어요', null),
+    (
+      '나눈 돈의 합이 다른 경비 · 적은 사람',
+      () => _Old(_Kind.sum),
+      '지우고 새로 적으면 정산할 수 있어요',
+      '경비 열기',
+    ),
+    (
+      '나눈 돈의 합이 다른 경비 · 다른 사람',
+      () => _Old(_Kind.sum, user: payer),
+      '적은 사람인 작성자님이 지우고 새로 적어야 해요',
+      null,
+    ),
+    (
+      '나눈 돈의 합이 다른 경비 · 적은 사람이 게스트',
+      () => _Old(_Kind.sum, role: 'viewer'),
+      '여행장이 메이트로 바꿔 주면 지우고 새로 적을 수 있어요',
+      null,
+    ),
+    (
+      '나눈 돈의 합이 다른 경비 · 적은 사람이 떠남',
+      () => _Old(_Kind.sum, user: payer, gone: writer),
+      '지울 수 있는 적은 사람이 여행을 떠났어요',
+      null,
+    ),
+    (
+      '나눈 돈의 합이 다른 경비 · 나눈 사람이 떠남',
+      () => _Old(_Kind.sum, gone: debtor),
+      '결제자나 나눈 사람이 여행을 떠나 지울 수 없어요',
+      null,
+    ),
     (
       '갚지 않은 사람이 떠남',
       () => _Old(_Kind.departed, gone: debtor),
@@ -307,7 +336,7 @@ void main() {
       null,
     ),
   ];
-  const stuck = {'떠남', '다름', '있음'};
+  const stuck = {'떠남', '있음'};
   for (final (name, make, why, button) in cases) {
     testWidgets('무엇이 막고 누가 푸는지 말한다: $name', (tester) async {
       final h = await open(tester, make);
@@ -330,6 +359,33 @@ void main() {
       expect(h.writes, isEmpty);
     });
   }
+
+  for (final (gone, can) in [(null, true), (debtor, false), (payer, false)]) {
+    testWidgets('맞지 않는 경비는 모두 남아 있을 때만 지울 수 있다: $can, $gone', (tester) async {
+      final h =
+          (await tester.runAsync(() async {
+            final fixture = _Old(_Kind.sum, gone: gone);
+            await fixture.open();
+            return fixture;
+          }))!;
+      final row = h.access.read.rows.single;
+      expect(h.access.canDelete(row), can);
+      expect(h.access.canEdit(row), isFalse);
+    });
+  }
+
+  testWidgets('맞지 않는 경비는 적은 사람이 경비를 열어 지우면 더는 막지 않는다', (tester) async {
+    final h = await open(tester, () => _Old(_Kind.sum));
+    await press(tester, find.text('경비 열기'));
+    final edit = find.text('수정');
+    expect(edit, findsNothing);
+    await press(tester, find.text('삭제'));
+    expect(h.writes, isEmpty);
+    await tester.tap(find.text('삭제').last);
+    await tester.pumpAndSettle();
+    expect(h.writes.single.$1, 'save_expense_change');
+    expect(h.writes.single.$2['p_command'], 'delete');
+  });
 
   testWidgets('경비 탭에서 와서 이전 기록을 확인하면 정산 화면으로 돌아와 시작할 수 있다', (tester) async {
     final h = await open(tester, () => _Old(_Kind.record), fromTab: true);

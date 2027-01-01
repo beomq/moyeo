@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
 import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.dart';
 
 import '../../core/util/settlement_wire_test.dart' show Json, id;
@@ -14,7 +15,8 @@ import 'expense_mutation_fixture.dart';
 
 /// The standing trip after one of the two people of an open share left.
 class _Fixture extends ExpenseFixture {
-  _Fixture({super.user, this.gone, this.meals = 1});
+  bool knowsLeavers = false;
+  _Fixture({super.user, super.warm, this.gone, this.meals = 1});
   final String? gone;
   final int meals;
 
@@ -53,6 +55,14 @@ class _Fixture extends ExpenseFixture {
         'public_count': meals,
         'visible_count': meals,
         'ledger_count': meals,
+        if (knowsLeavers)
+          'start': {
+            'ready': true,
+            'blockers': <String>[],
+            'waiting_for': <Json>[],
+            'not_counted': <String>[],
+            'left_open': <Json>[],
+          },
         if (gone != null) ...{
           'complete': false,
           'reasons': ['departed'],
@@ -75,6 +85,13 @@ Future<_Fixture> _opened(
 }) async =>
     (await tester.runAsync(() async {
       final h = make();
+      if (h.warm) {
+        // 저장해 둔 여행과 첫 화면만 읽었다.
+        await h.box
+            .read(currentUserTripWorkspaceProvider(journey).notifier)
+            .ensureHome();
+        return h;
+      }
       await h.open();
       if (book) {
         h.box.listen(settlementProvider(journey), (_, __) {});
@@ -102,7 +119,10 @@ Future<void> _board(WidgetTester tester, _Fixture Function() make) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _leave(WidgetTester tester, _Fixture Function() make) async {
+Future<void> _leave(
+  WidgetTester tester,
+  _Fixture Function() make,
+) async {
   final h = await _opened(tester, make, book: true);
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -166,6 +186,22 @@ void main() {
         findsOneWidget,
       );
       expect(find.widgetWithText(TextButton, '나가기'), findsOneWidget);
+    });
+  }
+
+  for (final (knows, read, words) in [
+    (false, true, '다시 들어올 때까지'),
+    (true, true, '따로 해결할 돈으로 남을 수 있어요'),
+    (true, false, '앱에서 정산하지 못할 수 있어요'),
+  ]) {
+    testWidgets('leaving says what this server does with the money: $words', (
+      tester,
+    ) async {
+      await _leave(
+        tester,
+        () => _Fixture(user: debtor, warm: !read)..knowsLeavers = knows,
+      );
+      expect(find.textContaining(words), findsOneWidget);
     });
   }
 

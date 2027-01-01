@@ -145,6 +145,36 @@ final class ExpenseAccess {
                 !s.isSettled && s.settledAt == null),
       );
 
+  /// 금액과 나눈 돈이 맞지 않는 경비는 고칠 수도 확인할 수도 없어, 적은 사람이 지우고
+  /// 새로 적는 길만 있다. 서버가 받는 것과 같은 조건이다.
+  bool canDelete(SettlementExpenseRow row) =>
+      canEdit(row) ||
+      editor &&
+          ownsRow(row) &&
+          row.expense.visibility == ExpenseVisibility.trip &&
+          row.expense.createdBy == viewer.userId &&
+          row.reasons.isNotEmpty &&
+          row.reasons.every(unfitReasons.contains) &&
+          row.settlementKind != SettlementKind.batch &&
+          const {
+            'unsplit',
+            'unsettled',
+          }.contains(row.expense.settlementStatus) &&
+          members.containsKey(row.expense.paidBy) &&
+          row.participants.keys.every(members.containsKey) &&
+          row.shares.every(
+            (s) =>
+                s.userId == row.expense.paidBy ||
+                !s.isSettled && s.settledAt == null,
+          );
+
+  static const unfitReasons = {
+    'legacy',
+    'sum_mismatch',
+    'missing_minor',
+    'currency_mismatch',
+  };
+
   bool canConfirmDirectReceipt(
     SettlementExpenseRow row,
     String target,
@@ -238,7 +268,9 @@ final class ExpenseAccess {
                   row,
                   kept: kept && args['p_decision'] == 'reopen',
                 )),
-      ExpenseOperation.change => row != null && canEdit(row),
+      ExpenseOperation.change =>
+        row != null &&
+            (args['p_command'] == 'delete' ? canDelete(row) : canEdit(row)),
       ExpenseOperation.personal =>
         editor &&
             (id == null ||

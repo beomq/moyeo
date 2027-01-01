@@ -158,7 +158,7 @@ class ExpenseItemCard extends StatelessWidget {
         requiresLegacyReview
             ? '이전 기록 검토'
             : row != null
-            ? expenseSettlementLabel(row)
+            ? expenseSettlementLabel(row, read!)
             : isLocalExpenseExcluded(expense)
             ? '정산 제외'
             : status == 'settled'
@@ -167,7 +167,7 @@ class ExpenseItemCard extends StatelessWidget {
     final settled =
         status == 'settled' &&
         !requiresLegacyReview &&
-        (row?.reasons.isEmpty ?? true);
+        (row == null || read!.questions(row).isEmpty);
     final statusColor = settled ? colors.success : colors.warning;
     final exponent =
         read?.catalog[originalCurrency]?.exponent ??

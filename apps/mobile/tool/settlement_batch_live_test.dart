@@ -104,9 +104,8 @@ void main() {
 
     await add(editor, viewer, owner, 30000);
     final before = await read(owner);
-    final preview = await SettlementBatchRepository(
-      owner,
-    ).preview(trip, before);
+    final preview =
+        (await SettlementBatchRepository(owner).preview(trip, before))!;
     expect(preview.canOpen, true);
     expect(preview.routes.map((t) => t.toUserId), [id(viewer), id(viewer)]);
     expect(preview.ids, hasLength(2));

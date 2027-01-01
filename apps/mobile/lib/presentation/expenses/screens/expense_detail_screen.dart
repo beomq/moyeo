@@ -17,6 +17,7 @@ import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_editor.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_detail_viewmodel.dart';
+import 'package:moyeo/data/repositories/settlement_repository.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_split_member_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
@@ -176,6 +177,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
         row.batchId == null &&
         ref.watch(keptClosureProvider(row)).asData?.value == true;
     final canEdit = row != null && access!.canEdit(row);
+    final canDelete = row != null && access!.canDelete(row);
     final canReview = row != null && access!.canReviewLedger(row);
     final detailKey = ExpenseDetailKey(tripId: tripId, expenseId: expenseId);
     final detailState = ref.watch(expenseDetailViewModelProvider(detailKey));
@@ -230,7 +232,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 ),
               ),
             ),
-          if (canEdit)
+          if (canDelete)
             TextButton(
               onPressed:
                   detailState.isSaving
@@ -599,7 +601,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                 bottom: AppSpacing.s8,
                               ),
                               child: Text(
-                                expenseSettlementLabel(row),
+                                expenseSettlementLabel(row, access.read),
                                 style: AppTextStyles.caption,
                               ),
                             ),
@@ -651,7 +653,11 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                         access.read.snapshot.baseCurrency,
                                         access.read.snapshot.exponent!,
                                       ),
-                              receiptStatus: _receiptStatus(row, share),
+                              receiptStatus: _receiptStatus(
+                                access.read,
+                                row,
+                                share,
+                              ),
                               onToggle:
                                   access.canConfirmDirectReceipt(
                                         row,
@@ -721,8 +727,12 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     );
   }
 
-  String _receiptStatus(SettlementExpenseRow row, SettlementShare share) {
-    if (row.reasons.isNotEmpty) return '정산 상태 확인 필요';
+  String _receiptStatus(
+    SettlementRead read,
+    SettlementExpenseRow row,
+    SettlementShare share,
+  ) {
+    if (read.questions(row).isNotEmpty) return '정산 상태 확인 필요';
     if (share.userId == row.expense.paidBy) return '결제인 본인 몫';
     final batch = row.settlementKind == SettlementKind.batch;
     // A batch locks the expense but only freezes its outstanding shares.

@@ -31,8 +31,11 @@ ExpenseAccess? checkedBatchAccess(
     if (active != null &&
         (active.state == 'open' || active.state == 'partial') &&
         (active.expenseIds.length != active.expenseCount ||
-            access.read.projection?.reasons.contains('batch_source_mismatch') ==
-                true)) {
+            !active.live &&
+                access.read.projection?.reasons.contains(
+                      'batch_source_mismatch',
+                    ) ==
+                    true)) {
       return null;
     }
     if ([
@@ -49,8 +52,15 @@ ExpenseAccess? checkedBatchAccess(
   return access;
 }
 
+/// 지금 정산을 시작하거나 이어 갈 수 있을 만큼 확인됐는지. 떠난 사람을 빼고 정산할
+/// 줄 아는 서버는 그것을 직접 말해 주므로 그 말만 따른다.
 bool hasBatchWriteProof(ExpenseAccess a) {
-  final pending = a.read.snapshot.pending;
+  final snapshot = a.read.snapshot;
+  if (snapshot.knowsLeavers) {
+    return _freshRecords(a) &&
+        (snapshot.batch != null || snapshot.start?.ready == true);
+  }
+  final pending = snapshot.pending;
   return a.read.current &&
       a.read.complete &&
       pending != null &&
@@ -58,6 +68,9 @@ bool hasBatchWriteProof(ExpenseAccess a) {
       a.read.snapshot.complete &&
       a.read.projection?.reasons.isEmpty == true;
 }
+
+bool _freshRecords(ExpenseAccess a) =>
+    a.read.current && a.read.complete && a.read.snapshot.pending != null;
 
 // Drop both subscriptions on session change, before the old modal rebuilds.
 final batchSheetReadProvider = Provider.autoDispose.family<
@@ -93,7 +106,8 @@ final batchSheetPreviewProvider = FutureProvider.autoDispose
       if (a == null ||
           !hasBatchWriteProof(a) ||
           a.read.snapshot.batch != null ||
-          (a.read.snapshot.pending?.expenseCount ?? 0) == 0) {
+          ((a.read.snapshot.pending?.expenseCount ?? 0) == 0 &&
+              (a.read.snapshot.complete || !a.read.snapshot.knowsLeavers))) {
         return null;
       }
       return ref.watch(_repository).preview(trip, a.read);
@@ -109,7 +123,10 @@ typedef BatchIntent =
     });
 
 BatchCommand? _authorize(ExpenseAccess a, BatchIntent i) {
-  if (!hasBatchWriteProof(a)) return null;
+  // 끝난 정산을 취소하는 것은 새로 시작할 수 있는지와 상관없다.
+  if (!(i.batch?.live == true ? _freshRecords(a) : hasBatchWriteProof(a))) {
+    return null;
+  }
   final s = a.read.snapshot;
   final owner = a.members[a.viewer.userId]?.role == 'owner';
   final b = i.batch, t = i.transfer, p = i.preview;
@@ -139,6 +156,9 @@ BatchCommand? _authorize(ExpenseAccess a, BatchIntent i) {
     if (i.operation == BatchOperation.cancel) {
       if (!owner || !b.canCancel || t != null || i.reason != null) return null;
       status = b.transfers.any((x) => x.received) ? 'cancelling' : 'cancelled';
+    } else if (i.operation == BatchOperation.finish) {
+      if (!owner || !b.canFinish || t != null || i.reason != null) return null;
+      status = 'closed';
     } else {
       if (t == null ||
           !identical(s.batch, b) ||
@@ -266,7 +286,12 @@ class SettlementBatchController
         actor.userId,
         arg,
       );
-      if (a == null || !hasBatchWriteProof(a)) return;
+      if (a == null ||
+          !(a.read.snapshot.knowsLeavers
+              ? _freshRecords(a)
+              : hasBatchWriteProof(a))) {
+        return;
+      }
       final snapshot = a.read.snapshot;
       final unchanged =
           held != null &&

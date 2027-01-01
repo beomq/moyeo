@@ -12,6 +12,7 @@ import 'package:moyeo/data/repositories/trip_repository.dart'
     show WorkspaceSection;
 import 'package:moyeo/presentation/expenses/viewmodels/settlement_batch_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
+import 'settle_flow.dart';
 import 'settlement_member_labels.dart';
 
 String _amount(BigInt minor, String currency, int exponent) {
@@ -118,7 +119,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
       if (confirmation case final c?) {
         final valid =
             a != null &&
-            hasBatchWriteProof(a) &&
+            (c.intent.batch?.live == true || hasBatchWriteProof(a)) &&
             a.viewer == c.shown.viewer &&
             identical(a.read, c.shown.read) &&
             a.members[a.viewer.userId]?.role ==
@@ -231,7 +232,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
     final s = a.read.snapshot;
     final b = s.batch, history = s.batchHistory, pending = s.pending;
     final trusted = hasBatchWriteProof(a);
-    final member = SettlementMemberLabels.of(a.workspace).label;
+    final member = SettleNames(a).label;
     String expenses(List<String> ids) =>
         ids.map((id) => _expenseTitle(a, id)).join(', ');
     String route(
@@ -284,15 +285,29 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
         retry,
       ]);
     }
+    List<Widget> aside(String note) => [
+      if (s.start?.leftOpen case final items? when items.isNotEmpty)
+        LeftOpenMoney(
+          access: a,
+          items: items,
+          money: (minor) => _amount(minor, s.baseCurrency, s.exponent!),
+          note: note,
+        ),
+      ...leftOutNotes(context, a),
+    ];
     if (trusted && b == null && pending != null && pending.expenseCount > 0) {
       final response = ref.watch(batchSheetPreviewProvider((tripId, a.viewer)));
       final p = response.asData?.value;
       if (response.hasError) {
         out.addAll([const Text('미리보기를 불러오지 못했어요.'), retry]);
       } else if (p == null) {
-        out.add(const Text('미리보기를 불러오고 있어요.'));
+        out.add(
+          Text(response.isLoading ? '미리보기를 불러오고 있어요.' : '남은 사람끼리 주고받을 돈이 없어요.'),
+        );
+        if (!response.isLoading) out.addAll(aside(LeftOpenMoney.after));
       } else {
         preview = p;
+        out.addAll(aside(LeftOpenMoney.starting));
         if (p.canOpen && a.members[a.viewer.userId]?.role == 'owner') {
           out.add(
             button(
@@ -309,7 +324,8 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
     } else if (trusted && b == null && history.isEmpty) {
       out.add(const Text('묶어서 정산할 경비가 없어요.'));
     }
-    if (preview == null && pending != null) {
+    // 떠난 사람이 있으면 이 합은 이번에 정산할 돈과 다르다.
+    if (preview == null && pending != null && (s.complete || !s.knowsLeavers)) {
       out.add(
         Text(
           '아직 정산하지 않은 경비 ${pending.expenseCount}건 · '
@@ -321,7 +337,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
       final stateLabel = switch (batch.state) {
         'open' => '아직 받은 기록이 없어요',
         'partial' => '일부는 받았다고 기록했어요',
-        'closed' => '정산 완료',
+        'closed' => batch.finishedAt == null ? '정산 완료' : '마무리했어요',
         'cancelling' => '취소 동의를 기다려요',
         'cancelled' => '취소 완료',
         _ => '확인 필요',
@@ -329,7 +345,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
       final scope =
           '이 묶음의 경비 ${batch.expenseCount}건 · ${expenses(batch.expenseIds)}';
       final allowed =
-          trusted &&
+          (batch.live || trusted) &&
           batch.tripId == a.tripId &&
           batch.reviewReason == null &&
           batch.expenseIds.length == batch.expenseCount;
@@ -363,6 +379,8 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
                 ? '받았다고 기록했어요'
                 : payable.contains(t)
                 ? '아직 받은 기록이 없어요'
+                : batch.finishedAt != null
+                ? '따로 해결할 돈으로 남겼어요'
                 : '지금은 보낼 돈이 아니에요';
         out.add(Text('$line\n$progress'));
         if (!allowed || t.toUserId != a.viewer.userId) continue;
@@ -394,6 +412,15 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
             );
           }
         }
+      }
+      if (batch.leftOpen.isNotEmpty) {
+        out.add(
+          LeftOpenMoney(
+            access: a,
+            items: batch.leftOpen,
+            money: (minor) => _amount(minor, batch.currency, batch.exponent),
+          ),
+        );
       }
       if (allowed &&
           batch.canCancel &&

@@ -16,7 +16,7 @@ import 'settle_flow.dart';
 import 'settlement_member_labels.dart';
 
 class _Board {
-  _Board(SettlementRead read, String actor, String tripId) {
+  _Board(SettlementRead read, String actor, String tripId, Set<String> members) {
     final p = read.projection;
     if (p == null) return;
     try {
@@ -32,6 +32,11 @@ class _Board {
       pendingCount = pending?.expenseCount;
       if (batch != null && batch.cancellationRequired) {
         note = '묶음 취소 동의 진행 중 · 반환 내역을 확인하세요.';
+        return;
+      }
+      // 떠난 사람을 빼고 정산할 줄 아는 서버는 할 수 있는 일을 직접 말해 준다.
+      if (snapshot.knowsLeavers && !snapshot.complete) {
+        _withoutLeavers(read, actor, members);
         return;
       }
       if (p.status == SettlementProjectionStatus.review) return;
@@ -60,6 +65,37 @@ class _Board {
       note = '묶음 정산 내역을 불러오지 못했어요. 다시 불러와 주세요.';
     }
   }
+
+  void _withoutLeavers(SettlementRead read, String actor, Set<String> members) {
+    final snapshot = read.snapshot;
+    final batch = snapshot.batch, start = snapshot.start;
+    if (batch != null && batch.reviewReason == null) {
+      final mine = [
+        for (final t in batch.remainingTransfers)
+          if (t.toUserId == actor || t.fromUserId == actor) t,
+      ];
+      net = mine.fold<BigInt>(BigInt.zero,
+        (sum, t) => t.toUserId == actor ? sum + t.amountMinor : sum - t.amountMinor);
+    } else if (start != null && !start.ready) {
+      note = '먼저 확인할 경비가 있어요.';
+    } else if (start != null && read.complete) {
+      // 떠난 사람과의 돈을 뺀 내 몫은 미리보기를 열어야 안다.
+      final splittable = read.rows.any((row) =>
+          row.isShared && row.batchId == null &&
+          !start.notCounted.contains(row.expense.id) &&
+          members.contains(row.expense.paidBy) &&
+          row.shares.any((s) => s.userId != row.expense.paidBy &&
+              !s.isSettled && members.contains(s.userId)));
+      if (splittable) {
+        note = '정산할 경비가 있어요.';
+      } else if (start.leftOpen.isNotEmpty) {
+        note = '여행을 떠난 사람과의 돈은 따로 해결해요.';
+      } else {
+        net = BigInt.zero;
+      }
+    }
+  }
+
   BigInt? net;
   List<SettlementMinorTransfer> routes = const [];
   String? note;
@@ -119,12 +155,14 @@ class ExpensesSettlementCard extends ConsumerWidget {
         ref.watch(currentWorkspaceViewerProvider)?.userId == actor;
     final p = current ? data.projection : null;
     final board = current && currencyComplete && workspace.trip.baseCurrency == p?.baseCurrency
-        ? _boardCache[data] ??= _Board(data, actor, workspace.trip.id) : null;
+        ? _boardCache[data] ??= _Board(data, actor, workspace.trip.id, {
+            for (final m in workspace.members) if (m.status == 'accepted') m.id,
+          }) : null;
     final net = board?.net;
     final known = net != null;
     final transfers = board?.routes ?? const <SettlementMinorTransfer>[];
-    final stopped = p != null && p.reasons.contains('departed')
-        ? _departureNote(data!, actor!) : null;
+    final stopped = p != null && !data!.snapshot.knowsLeavers && p.reasons.contains('departed')
+        ? _departureNote(data, actor!) : null;
     final colors = context.colors;
     final accent = context.primaryTint.text;
     final dashboard = ref.watch(tripDashboardViewModelProvider(workspace.trip.id));

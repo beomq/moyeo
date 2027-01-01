@@ -39,6 +39,26 @@ final class SettlementRead {
   late final SettlementProjection _projection;
   final bool complete;
 
+  /// 이 경비에 대해 아직 누가 답해야 하는 것. 떠난 사람을 빼고 정산할 줄 아는 서버는
+  /// 경비에 표시를 남겨 두고도 정산을 막지 않으므로, 막는다고 말한 것만 남긴다.
+  List<String> questions(SettlementExpenseRow row) {
+    if (!snapshot.knowsLeavers) return row.reasons;
+    if (row.batchId != null) return const [];
+    final asked = [
+      for (final reason in row.reasons)
+        if (reason != 'departed') reason,
+    ];
+    final start = snapshot.start;
+    if (start == null) return asked;
+    final payerAnswers = asked.every((reason) => reason == 'ambiguous_status');
+    final who = payerAnswers ? row.expense.paidBy : row.expense.createdBy;
+    return !start.notCounted.contains(row.expense.id) &&
+            asked.any(start.blockers.contains) &&
+            start.waitingFor.containsKey(who)
+        ? asked
+        : const [];
+  }
+
   bool get current => _owner.isCurrent() && identical(_owner._published, this);
   SettlementProjection? get projection => current ? _projection : null;
   bool canConfirmDirectReceipt(SettlementExpenseRow row) =>
