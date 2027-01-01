@@ -190,9 +190,7 @@ class _MemberManagementScreenState
         ref.read(memberManagementViewModelProvider.notifier).reset();
       } else if (next.status == MemberMutationStatus.memberTerminal) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('권한 변경 실패: ${next.errorMessage ?? '알 수 없는 오류'}'),
-          ),
+          const SnackBar(content: Text('권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.')),
         );
         ref.read(memberManagementViewModelProvider.notifier).reset();
       } else if (next.status == MemberMutationStatus.memberTimeout) {
@@ -333,9 +331,10 @@ class _MemberManagementScreenState
                     );
                   },
                   error:
-                      (msg) => Center(
+                      (_) => Center(
                         child: Text(
-                          '에러 발생: $msg',
+                          '멤버 정보를 불러오지 못했어요.\n뒤로 갔다가 다시 열어 주세요.',
+                          textAlign: TextAlign.center,
                           style: TextStyle(color: colors.danger),
                         ),
                       ),

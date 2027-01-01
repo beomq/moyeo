@@ -151,10 +151,14 @@ class _GooglePlaceSearchSectionState
                                 throw e;
                               },
                             );
-                          } catch (e) {
+                          } catch (_) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('장소 검색 실패: $e')),
+                                const SnackBar(
+                                  content: Text(
+                                    '장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.',
+                                  ),
+                                ),
                               );
                             }
                           } finally {

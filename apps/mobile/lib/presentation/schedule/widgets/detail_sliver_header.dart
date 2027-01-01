@@ -80,11 +80,11 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
           throw error;
         },
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('대표 이미지 업로드 실패: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('대표 이미지를 올리지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        );
       }
     } finally {
       if (mounted) {
@@ -107,9 +107,9 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
         context.pop();
       },
       failure:
-          (error) => ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('일정 삭제 실패: $error'))),
+          (_) => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+          ),
     );
   }
 

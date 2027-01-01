@@ -212,15 +212,15 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           );
 
       if (result is Failure && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('투표 처리 실패')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('투표를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('투표 처리 오류: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('투표를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        );
       }
     }
   }
@@ -256,15 +256,15 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
           );
 
       if (result is Failure && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('일정 삭제 실패')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        );
       }
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('일정 삭제 오류: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+      );
     }
   }
 
