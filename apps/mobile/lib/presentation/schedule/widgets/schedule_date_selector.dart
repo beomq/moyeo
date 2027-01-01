@@ -76,7 +76,6 @@ class _ScheduleDateSelectorState extends State<ScheduleDateSelector> {
   Widget build(BuildContext context) {
     final selectedDate = widget.selectedDate;
     final colors = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isWishlistSelected = selectedDate == 'wishlist';
 
     return Container(
@@ -129,9 +128,7 @@ class _ScheduleDateSelectorState extends State<ScheduleDateSelector> {
                                 color:
                                     isWishlistSelected
                                         ? Colors.white
-                                        : (isDark
-                                            ? colors.dangerLight
-                                            : colors.danger),
+                                        : colors.danger,
                                 size: 11,
                               ),
                               const SizedBox(height: 3),

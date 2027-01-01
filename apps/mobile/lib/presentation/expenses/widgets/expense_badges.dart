@@ -77,11 +77,17 @@ class ExpenseUsageBadge extends StatelessWidget {
             : isExcluded && usage == ExpenseUsage.shared
             ? '개인 지출 (정산 제외)'
             : usage.label;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (foreground, background) = switch ((isExcluded, dark)) {
+      (true, _) => (colors.warning, colors.warningLight),
+      (false, true) => (colors.primaryLight, colors.catBackground),
+      (false, false) => (colors.primary, colors.primaryLight),
+    };
     return _ExpenseBadge(
       icon: isExcluded ? Icons.remove_circle_outline : Icons.group_outlined,
       label: label,
-      foreground: isExcluded ? colors.warning : colors.primary,
-      background: isExcluded ? colors.warningLight : colors.primaryLight,
+      foreground: foreground,
+      background: background,
       compact: compact,
     );
   }

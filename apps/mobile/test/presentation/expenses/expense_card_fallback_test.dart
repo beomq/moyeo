@@ -3,12 +3,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/settlement_snapshot.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_badges.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 
 import '../../core/util/settlement_contract_test.dart' as fixture;
 
 void main() {
   const trip = ExpenseVisibility.trip, private = ExpenseVisibility.private;
+
+  for (final theme in [lightTheme, darkTheme]) {
+    testWidgets('공동 지출 배지의 글자가 바탕과 구분된다 · ${theme.brightness.name}', (
+      tester,
+    ) async {
+      final expense = SettlementExpenseRow.fromJson(
+        fixture.expense(3, 5),
+      ).expense.copyWith(paymentType: 'personal', visibility: trip);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(body: ExpenseUsageBadge(expense: expense)),
+        ),
+      );
+
+      final label = find.text('공동 지출 (정산 대상)');
+      final box = find.ancestor(of: label, matching: find.byType(DecoratedBox));
+      final decoration = tester.widget<DecoratedBox>(box.first).decoration;
+      final background = (decoration as BoxDecoration).color!;
+      final foreground = tester.widget<Text>(label).style!.color!;
+      final a = foreground.computeLuminance() + 0.05;
+      final b = background.computeLuminance() + 0.05;
+      expect(a > b ? a / b : b / a, greaterThanOrEqualTo(4.5));
+    });
+  }
+
   for (final (type, visibility, deposit, reviewed, status, usage) in [
     ('private', trip, false, false, '정산 제외', '개인 지출 (정산 제외)'),
     ('private', private, false, false, '정산 제외', '개인 지출 (정산 제외)'),
