@@ -61,6 +61,7 @@ final class StopWeatherForecast {
     this.currentWeatherCode,
     this.tomorrowWeatherCode,
     this.unavailableReason,
+    this.opensOn,
   });
 
   final List<DailyWeather> dailyWeather;
@@ -68,6 +69,10 @@ final class StopWeatherForecast {
   final int? currentWeatherCode;
   final int? tomorrowWeatherCode;
   final String? unavailableReason;
+
+  /// 아직 멀어서 예보가 없을 때, 첫 예보가 나오는 날(`12월 12일`). 고칠 것은 없고
+  /// 기다리면 된다.
+  final String? opensOn;
 
   bool get isUnavailable => unavailableReason != null;
 
@@ -208,7 +213,15 @@ Future<StopWeatherForecast> fetchOpenMeteoStopForecast(
     return StopWeatherForecast.unavailable('지난 체류 기간의 예보는 제공하지 않아요.');
   }
   if (requestedStart.isAfter(forecastEnd)) {
-    return StopWeatherForecast.unavailable('아직 예보를 제공할 수 없는 체류 기간이에요.');
+    final day = requestedStart.subtract(
+      const Duration(days: weatherForecastDays),
+    );
+    final opensOn =
+        '${day.year == today.year ? '' : '${day.year}년 '}${day.month}월 ${day.day}일';
+    return StopWeatherForecast(
+      unavailableReason: '$opensOn부터 예보를 볼 수 있어요.',
+      opensOn: opensOn,
+    );
   }
   final start = requestedStart.isBefore(today) ? today : requestedStart;
   final end = requestedEnd.isAfter(forecastEnd) ? forecastEnd : requestedEnd;

@@ -8,6 +8,8 @@ import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_car
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
 
 import '../../support/golden_fonts.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_weather_provider.dart';
+
 import 'home_weather_fixture.dart';
 
 void main() {
@@ -154,9 +156,35 @@ void main() {
     visible(find.byKey(const ValueKey('weather-period-visit-27')), longCity);
   });
 
-  for (final reason in [farFuture, failed, noCity, '등록된 도시를 불러오지 못했어요.']) {
+  testWidgets('아직 먼 여행은 예보가 언제부터인지만 말하고 확인하라고 하지 않는다', (tester) async {
+    const reason = '12월 12일부터 예보를 볼 수 있어요.';
+    for (final size in homeSizes) {
+      await pumpHome(
+        tester,
+        homeState(reason: reason).copyWith(
+          weatherForecasts: const {
+            'visit-27': StopWeatherForecast(
+              unavailableReason: reason,
+              opensOn: '12월 12일',
+            ),
+          },
+        ),
+        size: size,
+      );
+      expect(find.text('12월 12일부터 예보'), findsOneWidget);
+      expect(find.text('예보 제공 불가'), findsNothing);
+      expect(find.text('도시와 체류 기간을 확인해 주세요.'), findsNothing);
+      expect(find.text(reason), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(weather);
+    await tester.pumpAndSettle();
+    expect(find.text(reason), findsOneWidget);
+  });
+
+  for (final reason in [failed, noCity, '등록된 도시를 불러오지 못했어요.']) {
     testWidgets('예보 사유가 행 아래에 남고 도시가 있을 때만 창이 열린다: $reason', (tester) async {
-      final hasCity = reason == farFuture || reason == failed;
+      final hasCity = reason == failed;
       await pumpHome(
         tester,
         homeState(city: hasCity ? '도쿄' : '', reason: reason),

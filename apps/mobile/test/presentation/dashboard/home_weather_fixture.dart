@@ -20,7 +20,6 @@ const _trip = Trip(
 
 const duo = Size(466, 678);
 const homeSizes = [duo, Size(951, 669), Size(390, 844), Size(320, 568)];
-const farFuture = '아직 예보를 제공할 수 없는 체류 기간이에요.';
 const failed = '날씨 정보를 불러오지 못했어요.';
 const noCity = '등록된 도시가 없어 날씨를 제공할 수 없어요.';
 const longCity = '산타크루스데테네리페';

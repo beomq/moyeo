@@ -49,13 +49,12 @@ void main() {
         )).unavailableReason,
         contains('지난'),
       );
-      expect(
-        (await fetchOpenMeteoStopForecast(
-          _option('future', start: '2026-10-10', end: '2026-10-12'),
-          now,
-        )).unavailableReason,
-        contains('아직'),
+      final future = await fetchOpenMeteoStopForecast(
+        _option('future', start: '2026-10-10', end: '2026-10-12'),
+        now,
       );
+      expect(future.opensOn, '9월 25일');
+      expect(future.unavailableReason, '9월 25일부터 예보를 볼 수 있어요.');
       expect(
         (await fetchOpenMeteoStopForecast(
           _option('reversed', start: '2026-09-15', end: '2026-09-14'),
@@ -65,6 +64,27 @@ void main() {
       );
     },
   );
+
+  test('예보가 열리는 날에는 더 기다리라고 하지 않는다', () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"daily":{"time":["2026-10-10"],"weathercode":[1],'
+        '"temperature_2m_max":[20],"temperature_2m_min":[10]}}',
+        200,
+      ),
+    );
+    final option = _option('trip', start: '2026-10-10', end: '2026-10-12');
+    Future<String?> opensOn(DateTime now) async =>
+        (await fetchOpenMeteoStopForecast(option, now, client: client)).opensOn;
+    expect(await opensOn(DateTime.utc(2026, 9, 24, 12)), '9월 25일');
+    expect(await opensOn(DateTime.utc(2026, 9, 25, 12)), isNull);
+
+    final next = await fetchOpenMeteoStopForecast(
+      _option('next', start: '2027-03-20', end: '2027-03-21'),
+      DateTime.utc(2026, 9, 24, 12),
+    );
+    expect(next.opensOn, '2027년 3월 5일');
+  });
 
   test(
     'Open-Meteo receives catalog coordinates, stop dates, and city timezone',

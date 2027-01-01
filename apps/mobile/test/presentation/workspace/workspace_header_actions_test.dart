@@ -241,6 +241,8 @@ void main() {
       expect(_action('멤버 권한 관리'), findsOneWidget);
       expect(_action('여행 관리'), findsNothing);
       expect(_action('여행 나가기'), findsOneWidget);
+      // 막 초대받은 사람에게 나가기가 가장 센 단추여서는 안 된다.
+      expect(_fill(tester, '여행 나가기'), _fill(tester, '멤버 권한 관리'));
 
       await tester.pumpWidget(
         const _HeaderHarness(
@@ -477,6 +479,18 @@ void main() {
     },
   );
 }
+
+/// [label] 단추의 바탕색.
+Color? _fill(WidgetTester tester, String label) => tester
+    .widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text(label),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    )
+    .style
+    ?.backgroundColor
+    ?.resolve({});
 
 const _workspace = TripWorkspace(
   trip: Trip(
