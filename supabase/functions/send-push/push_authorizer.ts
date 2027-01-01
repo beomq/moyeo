@@ -1,21 +1,31 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { z } from "npm:zod@4.1.5";
 import {
-	pushMessageSchema,
 	type PushAuthorizer,
+	type PushMessage,
+	pushMessageSchema,
 } from "./push_contract.ts";
 
-const claimRowsSchema = z.array(pushMessageSchema);
+const claimRowsSchema = z.array(z.unknown());
+const deniedCode = "42501";
+
+/** All rows are claimed by now, so one that cannot be sent is left out alone. */
+function sendable(row: unknown): readonly PushMessage[] {
+	const parsed = pushMessageSchema.safeParse(row);
+	if (parsed.success) return [parsed.data];
+	console.error("send_push_notice_skipped");
+	return [];
+}
 
 type SupabaseAuthorizationConfig = {
 	readonly url: string;
-	readonly anonKey: string;
+	readonly serviceRoleKey: string;
 };
 
 export class PushAuthorizationUnavailableError extends Error {
 	override readonly name = "PushAuthorizationUnavailableError";
 
-	constructor(readonly reason: "invalid_claim_response") {
+	constructor(readonly reason: "claim_failed" | "invalid_claim_response") {
 		super(reason);
 	}
 }
@@ -23,24 +33,28 @@ export class PushAuthorizationUnavailableError extends Error {
 export function createSupabasePushAuthorizer(
 	config: SupabaseAuthorizationConfig,
 ): PushAuthorizer {
+	const service = createClient(config.url, config.serviceRoleKey, {
+		auth: { autoRefreshToken: false, persistSession: false },
+	});
 	return {
-		async authorize(accessToken, input) {
-			const client = createClient(config.url, config.anonKey, {
-				auth: { autoRefreshToken: false, persistSession: false },
-				global: { headers: { Authorization: `Bearer ${accessToken}` } },
+		async identify(accessToken) {
+			const { data, error } = await service.auth.getUser(accessToken);
+			return error === null ? data.user.id : null;
+		},
+		async claim(actorId, tripId) {
+			const { data, error } = await service.rpc("claim_trip_pushes", {
+				p_actor_id: actorId,
+				p_trip_id: tripId,
 			});
-			const { data, error } = await client.rpc("claim_push_event", {
-				p_trip_id: input.tripId,
-				p_event_type: input.eventType,
-				p_entity_id: input.entityId,
-				p_dedupe_key: input.dedupeKey,
-			});
-			if (error !== null) return { kind: "denied" };
+			if (error?.code === deniedCode) return { kind: "denied" };
+			if (error !== null) {
+				throw new PushAuthorizationUnavailableError("claim_failed");
+			}
 			const parsed = claimRowsSchema.safeParse(data);
 			if (!parsed.success) {
 				throw new PushAuthorizationUnavailableError("invalid_claim_response");
 			}
-			return { kind: "accepted", messages: parsed.data };
+			return { kind: "claimed", messages: parsed.data.flatMap(sendable) };
 		},
 	};
 }

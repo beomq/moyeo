@@ -69,6 +69,8 @@ const baseline = [
 	"lifecycle_service_ports_test.sql",
 	"photo_cleanup_test.sql",
 	"policy_boundaries_test.sql",
+	"push_events_test.sql",
+	"push_settlement_test.sql",
 	"push_texts_test.sql",
 	"receipt_expense_delete_test.sql",
 	"release_authorization_rls_test.sql",

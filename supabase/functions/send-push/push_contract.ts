@@ -1,59 +1,48 @@
 import { z } from "npm:zod@4.1.5";
 
-const EVENT_TYPES = [
-	"member_join",
-	"deposit_request",
-	"settlement",
-] as const;
-
-const tripIdSchema = z.uuid().brand<"TripId">();
-const entityIdSchema = z.uuid().brand<"EntityId">();
-const dedupeKeySchema = z
-	.string()
-	.min(1)
-	.max(80)
-	.regex(/^[A-Za-z0-9:_-]+$/u)
-	.brand<"DedupeKey">();
-
-const pushEventInputSchema = z
-	.object({
-		tripId: tripIdSchema,
-		eventType: z.enum(EVENT_TYPES),
-		entityId: entityIdSchema,
-		dedupeKey: dedupeKeySchema,
-	})
+const pushRequestSchema = z
+	.object({ tripId: z.uuid().brand<"TripId">() })
 	.strict()
 	.readonly();
 
 export const pushMessageSchema = z
 	.object({
+		notification_id: z.uuid(),
 		recipient_id: z.uuid(),
 		title: z.string().min(1).max(200),
 		body: z.string().max(500),
-		url: z.string().regex(/^\/trips\/[0-9a-f-]+(?:\/expenses)?$/u),
+		url: z.string().regex(/^\/trips\/[0-9a-f-]+(?:\?tab=expenses)?$/u),
 	})
 	.strict()
 	.readonly();
 
-export type PushEventInput = z.infer<typeof pushEventInputSchema>;
+export type PushRequest = z.infer<typeof pushRequestSchema>;
 export type PushMessage = z.infer<typeof pushMessageSchema>;
 
-export type AuthorizationOutcome =
+export type ClaimOutcome =
 	| { readonly kind: "denied" }
-	| { readonly kind: "accepted"; readonly messages: readonly PushMessage[] };
+	| { readonly kind: "claimed"; readonly messages: readonly PushMessage[] };
 
 export interface PushAuthorizer {
-	authorize(
-		accessToken: string,
-		input: PushEventInput,
-	): Promise<AuthorizationOutcome>;
+	identify(accessToken: string): Promise<string | null>;
+	/** Takes what the trip has not sent yet. What is taken is never handed out again. */
+	claim(actorId: string, tripId: PushRequest["tripId"]): Promise<ClaimOutcome>;
 }
 
 export interface PushDispatcher {
 	dispatch(messages: readonly PushMessage[]): Promise<void>;
 }
 
-export function parsePushEventInput(value: unknown): PushEventInput | null {
-	const parsed = pushEventInputSchema.safeParse(value);
+/** The project has no usable Firebase service account, so no phone can be reached. */
+export class PushNotConfiguredError extends Error {
+	override readonly name = "PushNotConfiguredError";
+
+	constructor(readonly reason: "missing_key" | "unreadable_key") {
+		super(reason);
+	}
+}
+
+export function parsePushRequest(value: unknown): PushRequest | null {
+	const parsed = pushRequestSchema.safeParse(value);
 	return parsed.success ? parsed.data : null;
 }

@@ -1,7 +1,8 @@
 import {
-	parsePushEventInput,
+	parsePushRequest,
 	type PushAuthorizer,
 	type PushDispatcher,
+	PushNotConfiguredError,
 } from "./push_contract.ts";
 
 const responseHeaders = {
@@ -14,7 +15,7 @@ const responseHeaders = {
 
 type PushHandlerDependencies = {
 	readonly authorizer: PushAuthorizer;
-	readonly createDispatcher: () => PushDispatcher;
+	readonly connect: () => Promise<PushDispatcher>;
 };
 
 function jsonResponse(body: object, status: number): Response {
@@ -43,6 +44,32 @@ async function parseRequestBody(request: Request): Promise<unknown | null> {
 	}
 }
 
+async function deliver(
+	dependencies: PushHandlerDependencies,
+	accessToken: string,
+	tripId: Parameters<PushAuthorizer["claim"]>[1],
+): Promise<Response> {
+	const actorId = await dependencies.authorizer.identify(accessToken);
+	if (actorId === null) return hiddenDenialResponse();
+	// Connect first: what is claimed cannot be claimed again, so nothing is taken
+	// while there is no way to deliver it.
+	const dispatcher = await dependencies.connect();
+	const outcome = await dependencies.authorizer.claim(actorId, tripId);
+	switch (outcome.kind) {
+		case "denied":
+			return hiddenDenialResponse();
+		case "claimed":
+			if (outcome.messages.length > 0) {
+				await dispatcher.dispatch(outcome.messages);
+			}
+			return jsonResponse({ accepted: true }, 202);
+		default: {
+			const exhaustive: never = outcome;
+			throw new TypeError(`unsupported_claim_outcome:${String(exhaustive)}`);
+		}
+	}
+}
+
 export function createPushHandler(
 	dependencies: PushHandlerDependencies,
 ): (request: Request) => Promise<Response> {
@@ -55,35 +82,23 @@ export function createPushHandler(
 		}
 		const accessToken = bearerToken(request);
 		if (accessToken === null) return hiddenDenialResponse();
-		const input = parsePushEventInput(await parseRequestBody(request));
+		const input = parsePushRequest(await parseRequestBody(request));
 		if (input === null) {
 			return jsonResponse({ error: "invalid_request" }, 400);
 		}
 
-		let outcome;
 		try {
-			outcome = await dependencies.authorizer.authorize(accessToken, input);
-		} catch {
-			// no-excuse-ok: catch — the HTTP boundary never discloses auth infrastructure details.
-			return jsonResponse({ error: "service_unavailable" }, 503);
-		}
-		switch (outcome.kind) {
-			case "denied":
-				return hiddenDenialResponse();
-			case "accepted":
-				if (outcome.messages.length > 0) {
-					try {
-						await dependencies.createDispatcher().dispatch(outcome.messages);
-					} catch {
-						// no-excuse-ok: catch — provider details and credentials stay server-side.
-						console.error("send_push_dispatch_failed");
-					}
-				}
-				return jsonResponse({ accepted: true }, 202);
-			default: {
-				const exhaustive: never = outcome;
-				throw new TypeError(`unsupported_push_outcome:${String(exhaustive)}`);
+			return await deliver(dependencies, accessToken, input.tripId);
+		} catch (error) {
+			// no-excuse-ok: catch — provider details and credentials stay server-side.
+			if (error instanceof PushNotConfiguredError) {
+				console.error(`send_push_not_configured:${error.reason}`);
+				return jsonResponse({ error: "push_not_configured" }, 503);
 			}
+			console.error(
+				`send_push_failed:${error instanceof Error ? error.name : "unknown"}`,
+			);
+			return jsonResponse({ error: "service_unavailable" }, 503);
 		}
 	};
 }

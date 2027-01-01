@@ -20,32 +20,6 @@ insert into public.trip_members (trip_id, user_id, role, status, joined_at) valu
   ('48000000-0000-4000-8000-000000000101', '48000000-0000-4000-8000-000000000002', 'editor', 'accepted', now()),
   ('48000000-0000-4000-8000-000000000101', '48000000-0000-4000-8000-000000000003', 'viewer', 'accepted', now());
 
-insert into public.expenses (
-  id, trip_id, title, total_amount, currency, fx_rate, paid_by, split_type,
-  expense_date, created_by, usage_type
-) values (
-  '48000000-0000-4000-8000-000000000201',
-  '48000000-0000-4000-8000-000000000101',
-  'server-owned request details',
-  1200,
-  'KRW',
-  1,
-  '48000000-0000-4000-8000-000000000003',
-  'equal',
-  date '2026-01-01',
-  '48000000-0000-4000-8000-000000000002',
-  'shared'
-);
-
-insert into public.expense_participants (
-  expense_id, user_id, amount, is_settled
-) values (
-  '48000000-0000-4000-8000-000000000201',
-  '48000000-0000-4000-8000-000000000002',
-  600,
-  false
-);
-
 create or replace function pg_temp.direct_notification_insert_allowed()
 returns boolean
 language plpgsql
@@ -65,19 +39,20 @@ exception when insufficient_privilege then
 end;
 $$;
 
-create or replace function pg_temp.push_claim_allowed(
-  p_trip_id uuid,
-  p_event_type text,
-  p_entity_id uuid,
-  p_dedupe_key text
-)
+create or replace function pg_temp.forged_request_allowed()
 returns boolean
 language plpgsql
 security invoker
 as $$
 begin
-  perform * from public.claim_push_event(
-    p_trip_id, p_event_type, p_entity_id, p_dedupe_key
+  insert into public.expenses (
+    trip_id, title, total_amount, currency, fx_rate, paid_by, split_type,
+    expense_date, created_by, usage_type, memo
+  ) values (
+    '48000000-0000-4000-8000-000000000101', 'forged', 1200, 'KRW', 1,
+    '48000000-0000-4000-8000-000000000001', 'equal', date '2026-01-01',
+    '48000000-0000-4000-8000-000000000003', 'shared',
+    '{"isDeposit":true,"isRequest":true}'
   );
   return true;
 exception when insufficient_privilege then
@@ -85,12 +60,8 @@ exception when insufficient_privilege then
 end;
 $$;
 
-select plan(14);
+select plan(6);
 
-select ok(
-  to_regprocedure('public.claim_push_event(uuid,text,uuid,text)') is not null,
-  'authenticated push event claim RPC exists'
-);
 select ok(
   not exists (
     select 1 from pg_catalog.pg_policies
@@ -101,14 +72,15 @@ select ok(
   'notifications has no direct insert policy'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.claim_push_event(uuid,text,uuid,text)', 'EXECUTE')
-    and not has_function_privilege('anon', 'public.claim_push_event(uuid,text,uuid,text)', 'EXECUTE'),
-  'only authenticated callers can execute the push claim RPC'
+  has_function_privilege('service_role', 'public.claim_trip_pushes(uuid,uuid)', 'EXECUTE')
+    and not has_function_privilege('authenticated', 'public.claim_trip_pushes(uuid,uuid)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.claim_trip_pushes(uuid,uuid)', 'EXECUTE'),
+  'only send-push takes what goes to the phones'
 );
 select ok(
-  not has_table_privilege('authenticated', 'public.push_event_claims', 'SELECT')
-    and not has_table_privilege('authenticated', 'public.push_event_claims', 'INSERT'),
-  'authenticated callers have no direct rate-limit or dedupe table access'
+  not has_table_privilege('anon', 'public.notification_settings', 'SELECT')
+    and not has_table_privilege('authenticated', 'public.notification_settings', 'DELETE'),
+  'the settings table is closed to signed-out callers'
 );
 
 set local role authenticated;
@@ -118,126 +90,20 @@ select is(
   false,
   'authenticated trip editor cannot directly forge a notification'
 );
-
-select set_config('request.jwt.claim.sub', '48000000-0000-4000-8000-000000000004', true);
-select is(
-  pg_temp.push_claim_allowed(
-    '48000000-0000-4000-8000-000000000101',
-    'member_join',
-    '48000000-0000-4000-8000-000000000004',
-    'outsider-claim'
-  ),
-  false,
-  'outsider cannot claim a known trip event'
-);
-
-select set_config('request.jwt.claim.sub', '48000000-0000-4000-8000-000000000002', true);
-select is(
-  (
-    select array_agg(recipient_id order by recipient_id)
-    from public.claim_push_event(
-      '48000000-0000-4000-8000-000000000101',
-      'member_join',
-      '48000000-0000-4000-8000-000000000002',
-      'editor-joined'
-    )
-  ),
-  array[
-    '48000000-0000-4000-8000-000000000001'::uuid,
-    '48000000-0000-4000-8000-000000000003'::uuid
-  ],
-  'member event recipients are derived from accepted trip membership'
-);
-reset role;
-select is(
-  (
-    select array_agg(distinct url)
-    from public.notifications
-    where dedupe_key like 'member_join:%:editor-joined'
-  ),
-  array['/trips/48000000-0000-4000-8000-000000000101'::text],
-  'member event stores only its canonical internal URL'
-);
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '48000000-0000-4000-8000-000000000002', true);
-select is(
-  (
-    select count(*)
-    from public.claim_push_event(
-      '48000000-0000-4000-8000-000000000101',
-      'member_join',
-      '48000000-0000-4000-8000-000000000002',
-      'editor-joined'
-    )
-  ),
-  0::bigint,
-  'duplicate event claim produces no second dispatch'
-);
-
 select set_config('request.jwt.claim.sub', '48000000-0000-4000-8000-000000000003', true);
 select is(
-  pg_temp.push_claim_allowed(
-    '48000000-0000-4000-8000-000000000101',
-    'deposit_request',
-    '48000000-0000-4000-8000-000000000201',
-    'viewer-forgery'
-  ),
+  pg_temp.forged_request_allowed(),
   false,
-  'viewer cannot forge a deposit request event'
+  'viewer cannot forge a deposit request'
 );
-
-select set_config('request.jwt.claim.sub', '48000000-0000-4000-8000-000000000003', true);
-select is(
-  (
-    select array_agg(recipient_id order by recipient_id)
-    from public.claim_push_event(
-      '48000000-0000-4000-8000-000000000101',
-      'settlement',
-      '48000000-0000-4000-8000-000000000002',
-      'viewer-settlement'
-    )
-  ),
-  array['48000000-0000-4000-8000-000000000002'::uuid],
-  'settlement recipient is derived from the authenticated payer and debtor'
-);
-
-select set_config('request.jwt.claim.sub', '48000000-0000-4000-8000-000000000001', true);
-select is(
-  (
-    select count(*)
-    from generate_series(1, 10) sequence
-    cross join lateral public.claim_push_event(
-      '48000000-0000-4000-8000-000000000101',
-      'member_join',
-      '48000000-0000-4000-8000-000000000001',
-      'rate-' || sequence::text
-    )
-  ),
-  20::bigint,
-  'first ten actor-trip events are dispatchable within the rate window'
-);
-select is(
-  (
-    select count(*)
-    from public.claim_push_event(
-      '48000000-0000-4000-8000-000000000101',
-      'member_join',
-      '48000000-0000-4000-8000-000000000001',
-      'rate-11'
-    )
-  ),
-  0::bigint,
-  'eleventh actor-trip event is rate limited'
-);
-
 reset role;
 select is(
   (
     select count(*) from public.notifications
-    where dedupe_key like 'member_join:%:editor-joined'
+    where trip_id = '48000000-0000-4000-8000-000000000101' and type = 'deposit_request'
   ),
-  2::bigint,
-  'dedupe keeps exactly one in-app notification per derived recipient'
+  0::bigint,
+  'a refused request tells nobody'
 );
 
 select * from finish();
