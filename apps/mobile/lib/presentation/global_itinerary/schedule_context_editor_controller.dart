@@ -216,7 +216,8 @@ class ScheduleContextEditorController
     final endZone = endStop?.timezone ??
         (endStop != null &&
                 endStop.id == (original.arrivalStopId ?? original.stopId)
-            ? original.endTimezone
+            ? original.endTimezone ??
+                (state.scope == ScheduleScopeKind.stop ? startZone : null)
             : null);
     if (!state.undated && startZone == null) {
       return _invalid(
