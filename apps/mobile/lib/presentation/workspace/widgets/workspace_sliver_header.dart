@@ -277,7 +277,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
               clockOverContent &&
                       Theme.of(context).brightness == Brightness.light
                   ? SystemUiOverlayStyle.dark
-                  : SystemUiOverlayStyle.light,
+                  : null,
           automaticallyImplyLeading: false,
           flexibleSpace: Stack(
             fit: StackFit.expand,

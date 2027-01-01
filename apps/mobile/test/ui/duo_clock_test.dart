@@ -39,4 +39,23 @@ void main() {
       },
     );
   });
+
+  testWidgets('일반 안드로이드의 여행 화면은 내비게이션 막대 색을 바꾸지 않는다', (t) async {
+    const path = '/trips/$profileTrip';
+    await onRoute(
+      t,
+      android: true,
+      path: path,
+      body: (router, server) async {
+        router.go(path);
+        await t.pumpAndSettle();
+        for (final offset in const [Offset.zero, Offset(0, -400)]) {
+          await t.drag(find.byType(NestedScrollView), offset);
+          await t.pumpAndSettle();
+          final bar = t.widget<SliverAppBar>(find.byType(SliverAppBar));
+          expect(bar.systemOverlayStyle, isNull);
+        }
+      },
+    );
+  });
 }
