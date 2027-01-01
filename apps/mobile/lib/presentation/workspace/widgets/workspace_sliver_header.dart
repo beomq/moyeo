@@ -18,8 +18,9 @@ import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 import 'package:moyeo/core/theme/press_mark.dart';
 
-/// 접은 iPhone Duo의 옆 열에서 시계와 상태 표시가 끝나는 높이.
-const double _sideClockBottom = 151;
+/// iPhone Duo의 옆 열에서 시각이 놓이는 높이. 가로로 펼치면 더 위에 있다.
+const double _sideTimePortrait = 93;
+const double _sideTimeLandscape = 40;
 
 /// 헤더 블러를 제거하는 스크롤 비율 임계값.
 /// 이 값 이상 접히면 BackdropFilter 블러를 끄고 정적 그라데이션만 유지한다.
@@ -258,11 +259,13 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
         final double actualStatusBarHeight =
             hasStatusBar ? statusBarHeight : 0.0;
 
-        // 접은 Duo처럼 시계가 옆 열에 있으면 머리가 접힌 뒤에는 본문 위에 놓인다.
+        // 시계가 옆 열에 있으면 머리가 접힌 뒤에 시각이 본문 위에 놓일 수 있다.
         final bool clockOverContent =
             MediaQuery.paddingOf(context).horizontal > 0 &&
             expandedHeight - tabBarHeight - constraints.scrollOffset <
-                _sideClockBottom;
+                (MediaQuery.orientationOf(context) == Orientation.portrait
+                    ? _sideTimePortrait
+                    : _sideTimeLandscape);
 
         // 이미지는 스크롤이 60% 이상 진행되면 완전히 사라지게 합니다.
         final double imageOpacity = (1.0 - (scrollRatio / 0.6)).clamp(0.0, 1.0);
