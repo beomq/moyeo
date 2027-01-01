@@ -262,7 +262,7 @@ class _ScopeControls extends ConsumerWidget {
               key: ValueKey('share-countries-cities'),
               value: VisitShareScope.countriesAndCities,
               title: Text('국가와 도시 공유'),
-              subtitle: Text('도시 핀과 도시 이름을 포함해요.'),
+              subtitle: Text('상세 기록에 위치가 있는 도시만 공유해요. 날짜 없는 빠른 기록은 제외돼요.'),
             ),
           ],
         ),

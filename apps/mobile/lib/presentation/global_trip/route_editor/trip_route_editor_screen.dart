@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/trip_range_calendar.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_icon_button.dart';
@@ -361,6 +362,7 @@ class _StopEditSheetState extends State<_StopEditSheet> {
   Future<void> _pickDates() async {
     final range = await showDateRangePicker(
       context: context,
+      calendarDelegate: const TripRangeCalendar(),
       initialDateRange: _selectedRange ?? _pickerInitialRange,
       firstDate: widget.tripBounds.start,
       lastDate: widget.tripBounds.end,

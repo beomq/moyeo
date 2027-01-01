@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:moyeo/data/models/trip_models.dart';
@@ -270,9 +271,17 @@ class _TripScheduleDetailScreenState
         );
 
         if (schedule.id.isEmpty) {
-          return Scaffold(
-            backgroundColor: colors.background,
-            body: const Center(child: Text('일정을 찾을 수 없거나 삭제되었습니다.')),
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarBrightness: Theme.of(context).brightness,
+              statusBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+            ),
+            child: Scaffold(
+              backgroundColor: colors.background,
+              body: const Center(child: Text('일정을 찾을 수 없거나 삭제되었습니다.')),
+            ),
           );
         }
 

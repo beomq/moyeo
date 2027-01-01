@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/theme/trip_range_calendar.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
@@ -56,6 +57,7 @@ class _PartialAttendanceScreenState
             : last;
     final range = await showDateRangePicker(
       context: context,
+      calendarDelegate: const TripRangeCalendar(),
       initialDateRange: DateTimeRange(start: initialStart, end: initialEnd),
       firstDate: first,
       lastDate: last,

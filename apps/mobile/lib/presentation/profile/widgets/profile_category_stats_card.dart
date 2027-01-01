@@ -62,7 +62,9 @@ class ProfileCategoryStatsCard extends StatelessWidget {
   }
 
   Widget _buildCategoryBreakdown(BuildContext context, MyPageStats stats) {
-    final List<Map<String, dynamic>> items = [];
+    final items =
+        stats.categorySpending.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
     final categoryColors = {
       '식비': const Color(0xFFEF4444),
       '쇼핑': const Color(0xFF10B981),
@@ -71,24 +73,30 @@ class ProfileCategoryStatsCard extends StatelessWidget {
       '기타': const Color(0xFF9CA3AF),
     };
 
-    stats.categorySpending.forEach((key, val) {
-      final percentage =
-          stats.totalSpending > 0
-              ? (val / stats.totalSpending * 100).round()
-              : 0;
-      items.add({'category': key, 'amount': val, 'percentage': percentage});
+    // 먼저 정수 부분을 배정하고, 남은 1%씩을 소수 부분이 큰 순서로 준다.
+    final shares = [
+      for (final item in items) item.value / stats.totalSpending * 100,
+    ];
+    final percentages = shares.map((share) => share.floor()).toList();
+    final remaining =
+        100 - percentages.fold<int>(0, (sum, value) => sum + value);
+    final order = List.generate(items.length, (index) => index)..sort((a, b) {
+      final difference = (shares[b] - percentages[b]).compareTo(
+        shares[a] - percentages[a],
+      );
+      return difference == 0 ? a.compareTo(b) : difference;
     });
-
-    items.sort(
-      (a, b) => (b['amount'] as double).compareTo(a['amount'] as double),
-    );
+    for (final index in order.take(remaining)) {
+      percentages[index]++;
+    }
 
     return Column(
       children:
-          items.map((item) {
-            final category = item['category'] as String;
-            final amount = item['amount'] as double;
-            final percentage = item['percentage'] as int;
+          items.indexed.map((entry) {
+            final (index, item) = entry;
+            final category = item.key;
+            final amount = item.value;
+            final percentage = percentages[index];
             final color = categoryColors[category] ?? const Color(0xFF9CA3AF);
 
             return Padding(
