@@ -445,7 +445,10 @@ void main() {
     test('leave requires exactly the current membership, never a debt delete', () async {
       for (final ids in [<String>[], ['user-b'], ['user-a', 'user-a'], ['user-a']]) {
         final fixture = _fixture(
-          responder: (_) async => _json([for (final id in ids) {'user_id': id}]),
+          responder: (request) async => _json([
+            for (final id in request.method == 'GET' ? ['user-a'] : ids)
+              {'user_id': id},
+          ]),
         );
         addTearDown(fixture.client.dispose);
         final result = await fixture.repository.leaveTrip(
@@ -456,14 +459,61 @@ void main() {
         } else {
           _expectFailure(result);
         }
-        final request = fixture.transport.requests.single;
-        expect(request.table, 'trip_members');
-        expect(request.method, 'DELETE');
-        expect(request.url.queryParameters, {
-          'select': 'user_id', 'user_id': 'eq.user-a', 'trip_id': 'eq.trip-1',
-        });
+        expect(fixture.transport.requests.map((r) => r.method), [
+          'DELETE', if (ids.isEmpty) 'GET',
+        ]);
+        for (final request in fixture.transport.requests) {
+          expect(request.table, 'trip_members');
+          expect(request.url.queryParameters, {
+            'select': 'user_id', 'user_id': 'eq.user-a', 'trip_id': 'eq.trip-1',
+          });
+        }
       }
     });
+
+    test('탈퇴가 반영되고 응답만 끊겼다면 다시 나갈 때 본인 부재를 확인한다', () async {
+      var member = true;
+      final fixture = _fixture(responder: (request) async {
+        if (request.method == 'DELETE' && member) {
+          member = false;
+          throw http.ClientException('lost reply');
+        }
+        return _json([if (member) {'user_id': 'user-a'}]);
+      });
+      addTearDown(fixture.client.dispose);
+      Future<Result<void, Exception>> leave() =>
+          fixture.repository.leaveTrip(tripId: 'trip-1', userId: 'user-a');
+
+      _expectFailure(await leave());
+      _expectSuccess(await leave());
+      expect(fixture.transport.requests.map((r) => r.method), [
+        'DELETE', 'DELETE', 'GET',
+      ]);
+    });
+
+    for (final scenario in ['조회 거절', '삭제 중 계정 변경', '조회 중 계정 변경', '잘못된 응답']) {
+      test('$scenario 때는 빈 삭제 결과를 탈퇴로 보지 않는다', () async {
+        late final _Fixture fixture;
+        fixture = _fixture(responder: (request) async {
+          final reading = request.method == 'GET';
+          if (reading && scenario == '조회 거절') {
+            return _json({'message': 'forbidden', 'code': '42501'}, statusCode: 403);
+          }
+          if (reading && scenario == '잘못된 응답') return _json({});
+          if (scenario == (reading ? '조회 중 계정 변경' : '삭제 중 계정 변경')) {
+            fixture.identity.value = 'user-b';
+          }
+          return _json([]);
+        });
+        addTearDown(fixture.client.dispose);
+        _expectFailure(await fixture.repository.leaveTrip(
+          tripId: 'trip-1', userId: 'user-a',
+        ));
+        expect(fixture.transport.requests.map((r) => r.method), [
+          'DELETE', if (scenario != '삭제 중 계정 변경') 'GET',
+        ]);
+      });
+    }
 
     for (final (deleting, code, message, status, reason) in [
       (false, 'P0001', 'trip_must_have_exactly_one_owner', 400, '여행장'),

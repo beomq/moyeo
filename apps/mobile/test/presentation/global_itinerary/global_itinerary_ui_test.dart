@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_destination.dart';
@@ -10,6 +13,7 @@ import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/repositories/itinerary_repository.dart' show ItineraryRepository;
 import 'package:moyeo/presentation/global_itinerary/contextual_place_search_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
@@ -26,6 +30,96 @@ import '../../support/golden_fonts.dart';
 
 void main() {
   setUpAll(loadGoldenFonts);
+
+  for (final same in [true, false]) {
+    testWidgets('후보 응답 유실 뒤 ${same ? '같은 장소' : '다른 장소'}를 선택한다', (tester) async {
+      var places = 0;
+      final schedules = <String, Map<String, dynamic>>{};
+      final attempts = <String>[];
+      final transport = MockClient((request) async {
+        http.Response json(Object data, [int status = 200]) => http.Response(
+          jsonEncode(data), status, request: request,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+        if (request.method == 'GET') {
+          final id = request.url.queryParameters['id']!.substring(3);
+          return json(schedules[id]!);
+        }
+        final row = jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>;
+        row['created_at'] = row['updated_at'] = '2026-06-04T00:00:00Z';
+        if (request.url.pathSegments.last == 'places') {
+          return json({...row, 'id': 'place-${++places}'});
+        }
+        final id = row['id'] as String;
+        attempts.add(row['place_id'] as String);
+        if (schedules.containsKey(id)) {
+          return json({'code': '23505', 'message': 'duplicate'}, 409);
+        }
+        schedules[id] = row;
+        if (attempts.length == 1) throw http.ClientException('lost reply');
+        return json(row);
+      });
+      final client = (await tester.runAsync(() async {
+        final client = SupabaseClient(
+          'https://test.invalid', 'fixture',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+          httpClient: transport,
+        );
+        await client.auth.recoverSession(jsonEncode({
+          'access_token': 'fixture', 'token_type': 'bearer',
+          'user': const User(id: 'me', appMetadata: {}, userMetadata: {},
+              aud: 'authenticated', createdAt: '2026-06-01T00:00:00Z').toJson(),
+        }));
+        return client;
+      }))!;
+      addTearDown(client.dispose);
+      await _openCity(tester, 'owner', writer: ItineraryRepository(client: client));
+      await _search(tester);
+      await tester.tap(find.text('이 구간에 선택'));
+      await tester.pumpAndSettle();
+      expect(schedules, hasLength(1));
+      expect(find.textContaining('저장하지 못했어요'), findsWidgets);
+      if (same) {
+        await tester.tap(find.text('이 구간에 선택'));
+      } else {
+        await tester.ensureVisible(find.text('미배정 저장 검토'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('미배정 저장 검토').hitTestable());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('미배정으로 저장'));
+      }
+      await tester.pumpAndSettle();
+      expect(attempts, ['place-1', same ? 'place-1' : 'place-2']);
+      expect(places, same ? 1 : 2);
+      expect(schedules, hasLength(same ? 1 : 2));
+      expect(find.byType(ContextualPlaceSearchSheet), findsNothing);
+      expect(find.text(same ? '두오모 성당' : '로마 광장'), findsOneWidget);
+    });
+  }
+
+  testWidgets('다시 로그인한 뒤에는 앞 세션의 후보를 다시 보내지 않는다', (tester) async {
+    final viewer = StateProvider((_) =>
+        const WorkspaceViewerIdentity(userId: 'me', generation: 1));
+    final writes = <String?>[];
+    await _openCity(
+      tester,
+      'owner',
+      viewer: viewer,
+      onCreate: (place, _, _) => writes.add(place),
+      acceptWrite: () async => false,
+    );
+    await _search(tester);
+    await tester.tap(find.text('이 구간에 선택'));
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(tester.element(find.byType(TripScheduleTab)));
+    scope.read(viewer.notifier).state =
+        const WorkspaceViewerIdentity(userId: 'me', generation: 2);
+    await tester.pump();
+    await tester.tap(find.text('이 구간에 선택'));
+    await tester.pumpAndSettle();
+    expect(writes, ['place']);
+    expect(find.byType(ContextualPlaceSearchSheet), findsOneWidget);
+  });
 
   for (final changeScope in [true, false]) {
     for (final accepted in [true, false]) {
@@ -536,12 +630,12 @@ void main() {
       );
       await notifier.load();
 
-      final result = await notifier.addWishlistPlace(
+      final result = await notifier.addWishlistPlace(WishlistDraft(
         scheduleId: 'caller-retained-id',
         place: null,
         title: '직접 입력 장소',
         stopId: null,
-      );
+      ));
 
       expect(result, isA<Success<void, Exception>>());
       final saved =
@@ -584,7 +678,7 @@ void main() {
       );
       await notifier.load();
 
-      final result = await notifier.addWishlistPlace(
+      final result = await notifier.addWishlistPlace(WishlistDraft(
         scheduleId: 'global-result-id',
         place: const GooglePlaceSearchResult(
           name: 'Null Island marker',
@@ -604,7 +698,7 @@ void main() {
         ),
         title: 'Null Island marker',
         stopId: null,
-      );
+      ));
 
       expect(result, isA<Success<void, Exception>>());
       expect(destination, isNull);
@@ -887,6 +981,8 @@ Future<void> _openCity(
   String role, {
   String status = 'accepted',
   String memberId = 'me',
+  ItineraryRepository? writer,
+  StateProvider<WorkspaceViewerIdentity>? viewer,
   void Function(String, String)? onSave,
   void Function(String?, String?, String)? onCreate,
   Future<bool> Function()? acceptWrite,
@@ -910,6 +1006,7 @@ Future<void> _openCity(
   );
   final gateway = _gateway(
     stops: [_stop('milan', 0, '밀라노')],
+    writer: writer,
     schedules: [
       _schedule(id: 'museum', title: '미술관 관람', date: '2026-06-04', stopId: 'milan'),
       _schedule(id: 'lake', title: '호수 산책', status: 'wishlist', stopId: 'milan'),
@@ -933,6 +1030,8 @@ Future<void> _openCity(
     ProviderScope(
       overrides: [
         currentUserProvider.overrideWithValue(me),
+        if (viewer != null)
+          currentWorkspaceViewerProvider.overrideWith((ref) => ref.watch(viewer)),
         currentUserTripWorkspaceProvider.overrideWith(
           () => _CityWorkspace(workspace),
         ),
@@ -963,6 +1062,7 @@ Future<void> _search(WidgetTester tester) async {
 GlobalItineraryGateway _gateway({
   required List<TripStop> stops,
   required List<GlobalSchedule> schedules,
+  ItineraryRepository? writer,
   void Function(String, String)? onSave,
   void Function(String?, String?, String)? onCreate,
   Future<bool> Function()? acceptWrite,
@@ -998,7 +1098,7 @@ GlobalItineraryGateway _gateway({
 }) => GlobalItineraryGateway(
   listStops: (_) async => Result.success(stops),
   listSchedules: (_) async => Result.success(schedules),
-  createSchedule:
+  createSchedule: writer?.createSchedule ??
       ({
         required scheduleId,
         required tripId,
@@ -1032,7 +1132,7 @@ GlobalItineraryGateway _gateway({
           arrival: arrivalStopId,
         ));
       },
-  createPlace: ({
+  createPlace: writer?.createPlace ?? ({
     required tripId,
     required name,
     required address,
