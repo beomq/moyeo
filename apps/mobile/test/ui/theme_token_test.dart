@@ -1,10 +1,51 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 
+import '../support/golden_fonts.dart';
+
 void main() {
+  setUpAll(loadGoldenFonts);
+
+  for (final theme in [lightTheme, darkTheme]) {
+    testWidgets('기간 선택 화면의 상태 표시줄이 바탕과 구분된다 · ${theme.brightness.name}', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding =
+          tester.view.viewPadding = const FakeViewPadding(top: 44);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(theme: theme, home: const Scaffold()),
+      );
+      final result = showDateRangePicker(
+        context: tester.element(find.byType(Scaffold)),
+        firstDate: DateTime(2026, 12, 27),
+        lastDate: DateTime(2027, 1, 2),
+      );
+      await tester.pumpAndSettle();
+
+      final view = tester.binding.renderViews.single;
+      final style = view.debugLayer!.find<SystemUiOverlayStyle>(
+        const Offset(195, 22),
+      );
+      expect(style?.statusBarBrightness, theme.brightness);
+      expect(
+        style?.statusBarIconBrightness,
+        theme.brightness == Brightness.light
+            ? Brightness.dark
+            : Brightness.light,
+      );
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(await result, isNull);
+    });
+  }
+
   test('theme source has no global ThemeMode color hack', () {
     final themeSource =
         File('lib/core/theme/app_theme.dart').readAsStringSync();
