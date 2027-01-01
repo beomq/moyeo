@@ -28,6 +28,30 @@ import 'package:moyeo/presentation/personal_history/quick_visit_screen.dart';
 import '../global_trip/picker_catalog.dart';
 
 void main() {
+  testWidgets('조회 실패: 방문 기록에서 서버 주소를 숨기고 다시 읽는다', (tester) async {
+    var reads = 0;
+    await _pump(
+      tester,
+      gateway: _gateway(
+        quickVisits: () async {
+          if (++reads == 1) {
+            return Result.failure(
+              Exception('ClientException: Failed host lookup: api.example.invalid'),
+            );
+          }
+          return const Result.success([]);
+        },
+      ),
+      child: const PersonalHistoryScreen(),
+    );
+    expect(find.textContaining('example.invalid'), findsNothing);
+    expect(find.textContaining('방문 기록을 불러오지 못했어요'), findsOneWidget);
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(find.text('아직 방문 기록이 없어요'), findsOneWidget);
+  });
+
   test(
     'country and literal identities survive picker conversion across countries',
     () {

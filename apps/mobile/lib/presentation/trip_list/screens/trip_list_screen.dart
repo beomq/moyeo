@@ -177,12 +177,12 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                   initial: () => _buildSkeletonBody(metrics),
                   loading: () => _buildSkeletonBody(metrics),
                   error:
-                      (message) => ListView(
+                      (_) => ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
                           _actions(metrics),
                           AppErrorState(
-                            message: message,
+                            message: '여행 목록을 불러오지 못했어요.',
                             onRetry: () => ref.read(tripListViewModelProvider.notifier).loadTrips(),
                           ),
                         ],

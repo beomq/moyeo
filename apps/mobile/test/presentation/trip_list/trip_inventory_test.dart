@@ -338,6 +338,21 @@ void main() {
       expect(find.text('지난 여행 29'), findsNothing);
     });
 
+    testWidgets('조회 실패: 저장본이 없으면 목록 오류를 안내하고 다시 읽는다', (tester) async {
+      await tester.runAsync(() async {
+        repo.hold().complete(
+          const Result.failure(FormatException('Invalid or repeated row')),
+        );
+      });
+      await _openList(tester, repo);
+      expect(find.textContaining('Invalid'), findsNothing);
+      expect(find.textContaining('여행 목록을 불러오지 못했어요'), findsOneWidget);
+      repo.respond([_trip('new', '다시 읽은 여행', '2026-12-19', '2026-12-24')]);
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(find.text('다시 읽은 여행'), findsOneWidget);
+    });
+
     testWidgets('다시 시도하는 동안에는 실패했다는 안내만 거둔다', (tester) async {
       repo.respond([_trip('old', '저장한 여행', '2026-12-19', '2026-12-24')]);
       final c = await _openList(tester, repo);

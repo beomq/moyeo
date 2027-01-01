@@ -178,21 +178,21 @@ class TripRouteEditorController
 
     List<TripStop>? stops;
     String? role;
-    Exception? error;
+    String? error;
     stopsResult.when(
       success: (value) => stops = value,
-      failure: (value) => error = value,
+      failure: (_) => error = '방문 도시와 날짜를 불러오지 못했어요.',
     );
     roleResult.when(
       success: (value) => role = value,
-      failure: (value) => error ??= value,
+      failure: (_) => error ??= '여행 멤버 정보를 확인하지 못했어요.',
     );
     state = state.copyWith(
       stops: stops,
       role: role,
       clearRole: role == null,
       loading: false,
-      error: error == null ? null : _message(error!),
+      error: error,
       clearError: error == null,
     );
   }
@@ -387,7 +387,12 @@ class TripRouteEditorController
         state = state.copyWith(stops: stops, mutating: false);
         _refreshWorkspace();
       },
-      failure: _fail,
+      failure: (_) {
+        state = state.copyWith(
+          mutating: false,
+          error: '변경은 저장했지만 방문 도시와 날짜를 다시 불러오지 못했어요.',
+        );
+      },
     );
   }
 

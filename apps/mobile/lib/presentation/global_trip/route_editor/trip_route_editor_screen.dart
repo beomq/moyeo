@@ -54,7 +54,7 @@ class TripRouteEditorScreen extends ConsumerWidget {
         initial: () => '여행 기간을 아직 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
         loading: () => '여행 기간을 불러오는 중이에요. 잠시 후 다시 시도해 주세요.',
         success: (_) => '여행 시작일과 종료일이 올바르지 않아 도시 기간을 선택할 수 없어요.',
-        error: (error) => '여행 기간을 확인할 수 없어요. $error',
+        error: (_) => '여행 기간을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.',
       );
       ScaffoldMessenger.of(
         context,

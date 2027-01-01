@@ -16,6 +16,21 @@ import 'package:moyeo/presentation/global_trip/route_editor/trip_route_editor_sc
 import 'fake_global_trip_gateway.dart';
 
 void main() {
+  testWidgets('조회 실패: 방문 도시를 다시 읽으면 오류 대신 구간을 보여 준다', (tester) async {
+    final router = _router(initialLocation: '/trips/trip-1/route');
+    addTearDown(router.dispose);
+    final gateway = _RetryGateway();
+    await _pumpEditorApp(tester, router: router, gateway: gateway);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('upstream'), findsNothing);
+    expect(find.textContaining('방문 도시와 날짜를 불러오지 못했어요'), findsOneWidget);
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+    expect(gateway.reads, 2);
+    expect(find.text('1  Zurich'), findsOneWidget);
+    expect(find.text('Europe/Zurich'), findsOneWidget);
+  });
+
   testWidgets('explicit back and Done return to the pushed route', (
     tester,
   ) async {
@@ -183,6 +198,18 @@ Future<void> _pumpEditorApp(
     child: MaterialApp.router(theme: lightTheme, routerConfig: router),
   ),
 );
+
+class _RetryGateway extends FakeGlobalTripGateway {
+  int reads = 0;
+
+  @override
+  Future<Result<List<TripStop>, Exception>> listStops(String tripId) async {
+    if (++reads == 1) {
+      return Result.failure(Exception('PostgrestException: upstream timeout'));
+    }
+    return Result.success([_stop()]);
+  }
+}
 
 class _PendingSaveGateway extends FakeGlobalTripGateway {
   final saveStarted = Completer<void>();
