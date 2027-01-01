@@ -565,11 +565,9 @@ describe("global trip participation", () => {
 				const revocation = await LocalSqlSession.open();
 				const revocationSignal = `PARTICIPATION_STATUS_REVOKED_${crypto.randomUUID()}`;
 				try {
+					// Clients change only a role, so the server itself takes the status back.
 					await revocation.send(`
 						begin;
-						set local role authenticated;
-						select set_config('request.jwt.claim.sub', '${ready.owner.id}', true);
-						select set_config('request.jwt.claim.role', 'authenticated', true);
 						update public.trip_members set status = 'pending'
 						where trip_id = '${ready.trip.id}' and user_id = '${ready.viewer.id}';
 						select '${revocationSignal}';
