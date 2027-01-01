@@ -45,6 +45,22 @@ void showWorkspaceSettingsDialog(
 
   final titleController = TextEditingController(text: workspace.trip.title);
   final hostContext = context;
+  final openedBy = ref.read(currentWorkspaceViewerProvider);
+  // 관리 창은 원래 화면보다 오래 남을 수 있다. 다른 창에서 돌아올 때도
+  // 원래 여행이 닫혔으면 관리 창만 닫고 그 뒤의 안내를 보여 준다.
+  bool keepSettings(BuildContext dialog) {
+    if (!dialog.mounted || ModalRoute.of(dialog)?.isCurrent != true) {
+      return false;
+    }
+    if (hostContext.mounted &&
+        ref.read(currentWorkspaceViewerProvider) == openedBy &&
+        !ref.read(workspaceReadStatusProvider(workspace.trip.id)).unavailable) {
+      return true;
+    }
+    Navigator.pop(dialog);
+    return false;
+  }
+
   final stopsFuture = ref
       .read(globalTripGatewayProvider)
       .listStops(workspace.trip.id);
@@ -221,6 +237,7 @@ void showWorkspaceSettingsDialog(
                       Row(
                         children: [
                           buildDateSelector('시작일', startDate, () async {
+                            if (!keepSettings(context)) return;
                             final picked = await showDatePicker(
                               context: context,
                               initialDate: startDate,
@@ -228,6 +245,7 @@ void showWorkspaceSettingsDialog(
                               lastDate: DateTime(2030),
                               locale: const Locale('ko', 'KR'),
                             );
+                            if (!context.mounted || !keepSettings(context)) return;
                             if (picked != null) {
                               setModalState(() {
                                 startDate = picked;
@@ -239,6 +257,7 @@ void showWorkspaceSettingsDialog(
                           }),
                           Gaps.w12,
                           buildDateSelector('종료일', endDate, () async {
+                            if (!keepSettings(context)) return;
                             final picked = await showDatePicker(
                               context: context,
                               initialDate:
@@ -249,6 +268,7 @@ void showWorkspaceSettingsDialog(
                               lastDate: DateTime(2030),
                               locale: const Locale('ko', 'KR'),
                             );
+                            if (!context.mounted || !keepSettings(context)) return;
                             if (picked != null) {
                               setModalState(() {
                                 endDate = picked;
@@ -338,6 +358,7 @@ void showWorkspaceSettingsDialog(
                             OutlinedButton.icon(
                               key: const Key('workspace-route-editor'),
                               onPressed: () async {
+                                if (!keepSettings(context)) return;
                                 Navigator.of(context).pop();
                                 if (!hostContext.mounted) return;
                                 await hostContext.push(
@@ -367,6 +388,7 @@ void showWorkspaceSettingsDialog(
                             OutlinedButton.icon(
                               key: const Key('workspace-personal-dates'),
                               onPressed: () async {
+                                if (!keepSettings(context)) return;
                                 Navigator.of(context).pop();
                                 if (!hostContext.mounted) return;
                                 await hostContext.push(
@@ -391,10 +413,12 @@ void showWorkspaceSettingsDialog(
                       Gaps.h6,
                       PressInk(
                         onTap: () async {
+                          if (!keepSettings(context)) return;
                           try {
                             final img =
                                 await sl<ImagePickerService>()
                                     .pickFromGallery();
+                            if (!context.mounted || !keepSettings(context)) return;
                             if (img != null) {
                               setModalState(() {
                                 pickedImageFile = img;
@@ -403,7 +427,7 @@ void showWorkspaceSettingsDialog(
                               });
                             }
                           } catch (e) {
-                            if (context.mounted) {
+                            if (context.mounted && keepSettings(context)) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('이미지 선택 실패: $e')),
                               );
@@ -614,12 +638,7 @@ void showWorkspaceSettingsDialog(
                           Expanded(
                             child: ElevatedButton(
                               onPressed: () async {
-                                // 볼 수 없는 여행이 되면 창을 연 화면이 사라지고
-                                // 뒤에 안내가 보인다.
-                                if (!hostContext.mounted) {
-                                  Navigator.pop(context);
-                                  return;
-                                }
+                                if (!keepSettings(context)) return;
                                 final title = titleController.text.trim();
                                 if (title.isEmpty) return;
                                 // 저장본으로 연 창일 수 있다. 바꾸지 않은 제목과 날짜는
@@ -752,14 +771,12 @@ void showWorkspaceSettingsDialog(
                       Gaps.h12,
                       ElevatedButton(
                         onPressed: () async {
-                          if (!hostContext.mounted) {
-                            Navigator.pop(context);
-                            return;
-                          }
+                          if (!keepSettings(context)) return;
                           await deleteTripWorkspace(
                             context,
                             ref,
                             workspace.trip.id,
+                            keepSettings,
                           );
                         },
                         style: ElevatedButton.styleFrom(
@@ -840,6 +857,7 @@ Future<void> leaveTripWorkspace(
 ) async {
   final currentUserId = ref.read(currentUserProvider)?.id;
   if (currentUserId == null) return;
+  final viewer = ref.read(currentWorkspaceViewerProvider);
   // 저장본만으로는 끝나지 않은 정산을 알 수 없다. 서버가 답한 뒤에만 나간다.
   final status = ref.read(workspaceReadStatusProvider(tripId));
   if (status.loaded.isEmpty) {
@@ -881,35 +899,11 @@ Future<void> leaveTripWorkspace(
         ),
   );
 
-  if (confirm == true) {
-    final result = await ref
-        .read(currentUserTripWorkspaceProvider(tripId).notifier)
-        .leaveTrip(currentUserId);
-
-    result.when(
-      success: (_) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('여행을 탈퇴했습니다.')));
-          ref.read(tripListViewModelProvider.notifier)
-            ..removeTrip(tripId)
-            ..loadTrips();
-          context.go('/trips');
-        }
-      },
-      failure: (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '여행 나가기 실패: ${e.toString().replaceAll('Exception: ', '')}',
-              ),
-            ),
-          );
-        }
-      },
-    );
+  if (confirm == true &&
+      context.mounted &&
+      viewer == ref.read(currentWorkspaceViewerProvider) &&
+      !ref.read(workspaceReadStatusProvider(tripId)).unavailable) {
+    await _removeTrip(context, ref, tripId, leavingUser: currentUserId);
   }
 }
 
@@ -917,6 +911,7 @@ Future<void> deleteTripWorkspace(
   BuildContext context,
   WidgetRef ref,
   String tripId,
+  bool Function(BuildContext) keepSettings,
 ) async {
   final confirm = await showDialog<bool>(
     context: context,
@@ -942,35 +937,49 @@ Future<void> deleteTripWorkspace(
         ),
   );
 
+  if (!context.mounted || !keepSettings(context)) return;
   if (confirm == true) {
-    final result =
-        await ref
-            .read(currentUserTripWorkspaceProvider(tripId).notifier)
-            .deleteTrip();
-
-    result.when(
-      success: (_) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('여행이 삭제되었습니다.')));
-          ref.read(tripListViewModelProvider.notifier)
-            ..removeTrip(tripId)
-            ..loadTrips();
-          context.go('/trips');
-        }
-      },
-      failure: (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '여행 삭제 실패: ${e.toString().replaceAll('Exception: ', '')}',
-              ),
-            ),
-          );
-        }
-      },
-    );
+    await _removeTrip(context, ref, tripId);
   }
+}
+
+Future<void> _removeTrip(
+  BuildContext context,
+  WidgetRef ref,
+  String tripId, {
+  String? leavingUser,
+}) async {
+  // 성공하면 저장 파일을 지우는 동안 헤더부터 사라진다. 헤더의 ref 대신
+  // 같은 계정의 목록에 반영하고, 다른 화면으로 옮겼다면 따라가지 않는다.
+  final scope = ProviderScope.containerOf(context, listen: false);
+  final viewer = ref.read(currentWorkspaceViewerProvider);
+  final route = ModalRoute.of(context);
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  final workspace = ref.read(currentUserTripWorkspaceProvider(tripId).notifier);
+  final result =
+      leavingUser == null
+          ? await workspace.deleteTrip()
+          : await workspace.leaveTrip(leavingUser);
+  if (!navigator.mounted || scope.read(currentWorkspaceViewerProvider) != viewer) {
+    return;
+  }
+  result.when(
+    success: (_) {
+      scope.read(tripListViewModelProvider.notifier)
+        ..removeTrip(tripId)
+        ..loadTrips();
+      if (route?.isCurrent != true) return;
+      final message = leavingUser == null ? '여행이 삭제되었습니다.' : '여행을 탈퇴했습니다.';
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      router.go('/trips');
+    },
+    failure: (error) {
+      if (route?.isCurrent != true) return;
+      final action = leavingUser == null ? '삭제' : '나가기';
+      final reason = error.toString().replaceFirst(RegExp('^Exception: '), '');
+      messenger.showSnackBar(SnackBar(content: Text('여행 $action 실패: $reason')));
+    },
+  );
 }

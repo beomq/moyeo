@@ -35,6 +35,7 @@ class _Server extends HomeServer {
   Completer<void>? hold;
   bool offline = false;
   bool removed = false;
+  bool failSchedules = false;
   String title = '도쿄와 요코하마 겨울 여행';
   List<Map<String, Object?>> votes = [];
 
@@ -66,6 +67,9 @@ class _Server extends HomeServer {
     final (rows, headline) = (votes, title);
     await hold?.future;
     if (name == 'trip_members') await holdMembers?.future;
+    if (failSchedules && name == 'schedules') {
+      return _reply(request, {'message': 'offline'}, 400);
+    }
     if (offline) return _reply(request, {'message': 'offline'}, 500);
     if (removed) return _reply(request, const []);
     if (name == 'schedule_votes') return _reply(request, rows);
@@ -184,6 +188,84 @@ Future<void> _visit(WidgetTester tester, String tab) async {
 }
 
 void main() {
+  for (final (tab, section, retry, content) in [
+    ('사진', WorkspaceSection.photos, '다시 시도', '공유된 사진 (0장)'),
+    ('위시리스트', WorkspaceSection.shopping, '위시리스트 다시 조회', '기념 엽서'),
+  ]) {
+    _screenTest('저장 여행: 홈을 기다리던 $tab도 홈 재시도 뒤 읽힌다', (tester, server) async {
+      final hold = server.hold = Completer<void>();
+      await _open(tester, server, settle: false);
+      await _visit(tester, tab);
+      final scope = ProviderScope.containerOf(tester.element(find.byType(WorkspaceTabBar)));
+      final status = workspaceReadStatusProvider(profileTrip);
+      server.offline = true;
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(scope.read(status).failed, contains(WorkspaceSection.metadata));
+      final canRetry = find.text(retry).hitTestable().evaluate().isNotEmpty;
+      await _visit(tester, '홈');
+      server.offline = false;
+      final reload = find.text('여행 정보 다시 조회');
+      await tester.ensureVisible(reload);
+      await tester.tap(reload);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await _visit(tester, tab);
+      await tester.pump(const Duration(seconds: 1));
+      expect(scope.read(status).loaded, contains(section));
+      expect(find.byType(CircularProgressIndicator).hitTestable(), findsNothing);
+      expect(find.text(content).hitTestable(), findsOneWidget);
+      expect(canRetry, isTrue);
+    });
+  }
+
+  for (final leaving in [false, true]) {
+    final action = leaving ? '나가기' : '삭제';
+    _screenTest('저장 여행: 마지막 $action 확인 중 여행이 사라지면 안내만 남는다', (
+      tester,
+      server,
+    ) async {
+      await _open(tester, server);
+      final scope = ProviderScope.containerOf(tester.element(find.byType(WorkspaceTabBar)));
+      final vm = scope.read(currentUserTripWorkspaceProvider(profileTrip).notifier);
+      await tester.tap(find.text(leaving ? '여행 나가기' : '여행 관리'));
+      await tester.pumpAndSettle();
+      if (!leaving) {
+        final delete = find.text('여행 삭제하기');
+        await tester.ensureVisible(delete);
+        await tester.tap(delete);
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(AlertDialog), findsOneWidget);
+      server.removed = true;
+      await vm.refreshSections({WorkspaceSection.metadata});
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkspaceTabBar), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, action));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(server.writes, isEmpty);
+      expect(find.text(_refused).hitTestable(), findsOneWidget);
+    }, role: leaving ? 'viewer' : 'owner');
+  }
+
+  for (final removed in [true, false]) {
+    _screenTest('저장 여행: 일정 조회 실패와 여행 응답을 구별한다 (삭제: $removed)', (
+      tester,
+      server,
+    ) async {
+      server
+        ..removed = removed
+        ..failSchedules = true;
+      await _open(tester, server);
+      final saved = await server.cache.readWorkspaceCache(_key);
+      expect(saved == null, removed);
+      expect(find.byType(WorkspaceTabBar), removed ? findsNothing : findsOneWidget);
+      expect(find.text(_refused), removed ? findsOneWidget : findsNothing);
+    });
+  }
+
   _screenTest('홈만 본 여행도 다시 열면 저장본이 먼저, 이어서 새 내용이 보인다', (tester, server) async {
     final hold = server.hold = Completer<void>();
     server.move();
