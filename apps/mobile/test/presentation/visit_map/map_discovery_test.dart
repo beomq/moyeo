@@ -71,7 +71,7 @@ void main() {
             ];
       expect(h.cities, hasLength(1023));
       await h.pump(tester, width: 320, scale: 1.35);
-      expect(find.text('검색 결과 87곳'), findsOneWidget);
+      expect(find.text('방문한 곳 87곳'), findsOneWidget);
       await capture(tester, 'catalog');
       final field = find.byType(TextField);
       Future<void> search(String text) async {
@@ -103,7 +103,7 @@ void main() {
       await capture(tester, 'empty-search');
       await tester.tap(find.byTooltip('검색어 지우기'));
       await tester.pumpAndSettle();
-      expect(find.text('검색 결과 87곳'), findsOneWidget);
+      expect(find.text('방문한 곳 87곳'), findsOneWidget);
       await search('일본');
       expect(find.text('검색 결과 1곳'), findsOneWidget);
       await search('도쿄');

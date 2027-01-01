@@ -236,7 +236,9 @@ class _VisitMapContentState extends ConsumerState<_VisitMapContent> {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    countryRows.isEmpty
+                    query.isEmpty
+                        ? '방문한 곳 ${countryRows.length}곳'
+                        : countryRows.isEmpty
                         ? '검색 결과가 없어요 (0곳)'
                         : '검색 결과 ${countryRows.length}곳',
                     style: AppTextStyles.bodySmall.copyWith(
