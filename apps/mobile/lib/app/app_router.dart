@@ -21,6 +21,29 @@ import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart'
 import 'package:moyeo/presentation/schedule/screens/schedule_reorder_screen.dart';
 import 'package:moyeo/presentation/invites/screens/invite_acceptance_screen.dart';
 
+class _InvalidInvite extends StatelessWidget {
+  const _InvalidInvite();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('쓸 수 없는 초대 링크예요.'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => context.go('/trips'),
+              child: const Text('여행 목록으로'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 String? _validatedInviteNext(Uri loginUri) {
   final next = loginUri.queryParameters['next'];
   if (next == null) return null;
@@ -126,22 +149,18 @@ GoRouter buildAppRouter(
       ),
       GoRoute(
         path: '/invite',
-        builder:
-            (context, state) =>
-                const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.'))),
+        builder: (context, state) => const _InvalidInvite(),
       ),
       GoRoute(
         path: '/trips/invite/:token',
-        builder:
-            (context, state) =>
-                const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.'))),
+        builder: (context, state) => const _InvalidInvite(),
       ),
       GoRoute(
         path: '/invite/:token',
         builder: (context, state) {
           final token = state.pathParameters['token'];
           if (token == null) {
-            return const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.')));
+            return const _InvalidInvite();
           }
           final canonical = Uri(
             scheme: 'com.beomseok.moyeo',
@@ -149,7 +168,7 @@ GoRouter buildAppRouter(
             path: '/invite/$token',
           );
           return parseNativeInviteLink(canonical) == null
-              ? const Scaffold(body: Center(child: Text('쓸 수 없는 초대 링크예요.')))
+              ? const _InvalidInvite()
               : InviteAcceptanceScreen(key: ValueKey(token), token: token);
         },
       ),

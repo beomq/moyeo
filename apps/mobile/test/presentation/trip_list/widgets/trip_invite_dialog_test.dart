@@ -18,6 +18,7 @@ import '../../../support/golden_fonts.dart';
 const _code = 'abcdefghijklmnopqrstuv';
 
 class _Trips implements TripRepository {
+  Exception? refusal;
   final attempts = <String>[];
   final refresh = Completer<void>();
   int reads = 0;
@@ -31,6 +32,7 @@ class _Trips implements TripRepository {
   @override
   Future<Result<String, Exception>> acceptTripInvite(String token) async {
     attempts.add(token);
+    if (refusal case final error?) return Result.failure(error);
     return token == _code
         ? const Result.success('tokyo')
         : Result.failure(Exception('만료된 초대'));
@@ -74,6 +76,35 @@ Future<void> _open(WidgetTester tester, _Trips trips) async {
 void main() {
   setUpAll(loadGoldenFonts);
 
+  for (final (name, error, reason) in [
+    ('expired', InviteRefusal.unavailable, '다시 초대해'),
+    ('email', InviteRefusal.emailMismatch, '초대받은 계정'),
+    ('format', null, '초대 코드 형식'),
+    ('network', Exception('PostgrestException: https://example.invalid'), '다시 시도'),
+  ]) {
+    testWidgets('초대 거절: $name 안내는 창 안에서 누를 수 있고 고치면 사라진다', (tester) async {
+      final trips = _Trips()..refusal = error;
+      await _open(tester, trips);
+      final field = find.byType(TextField);
+      await tester.enterText(field, name == 'format' ? 'TOKYO-1227' : _code);
+      await tester.tap(find.text('참여하기'));
+      await tester.pumpAndSettle();
+      final notice = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.textContaining(reason),
+      );
+      expect(notice.hitTestable(), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.textContaining('InviteRefusal'), findsNothing);
+      expect(find.textContaining('example.invalid'), findsNothing);
+      expect(trips.attempts, name == 'format' ? isEmpty : [_code]);
+      await tester.enterText(field, '다른 코드');
+      await tester.pump();
+      expect(notice, findsNothing);
+      expect(find.text('참여하기').hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets('목록을 새로 읽는 중 같은 위치를 다시 눌러도 초대는 한 번만 수락한다', (tester) async {
     final trips = _Trips();
     await _open(tester, trips);
@@ -103,6 +134,7 @@ void main() {
     await tester.tap(find.text('참여하기'));
     await tester.pumpAndSettle();
     expect(find.text('참여하지 못했어요. 만료된 초대'), findsOneWidget);
+    expect(find.text('참여하지 못했어요. 만료된 초대').hitTestable(), findsOneWidget);
     await tester.enterText(find.byType(TextField), '  $_code  ');
     await tester.tap(find.text('참여하기'));
     await tester.pumpAndSettle();

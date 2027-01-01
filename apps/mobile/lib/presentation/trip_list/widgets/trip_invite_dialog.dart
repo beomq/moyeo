@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
@@ -21,6 +22,19 @@ class TripInviteDialog extends ConsumerStatefulWidget {
 class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
   final _inviteController = TextEditingController();
   bool _isLoading = false;
+  String? _notice;
+
+  String _refusalMessage(Exception error) => switch (error) {
+    InviteRefusal.unavailable => '더는 쓸 수 없는 초대예요. 여행장에게 다시 초대해 달라고 해 주세요.',
+    InviteRefusal.emailMismatch => '초대받은 계정으로 로그인한 뒤 다시 참여해 주세요.',
+    // 예전 문자열 오류는 알려진 안내만 표시하고 서버 응답은 내보내지 않는다.
+    _ => switch (error.toString()) {
+      'Exception: 초대 코드 형식이 올바르지 않습니다.' =>
+        '초대 코드 형식을 확인해 주세요. 받은 링크를 그대로 넣어도 돼요.',
+      'Exception: 만료된 초대' => '참여하지 못했어요. 만료된 초대',
+      _ => '여행에 참여하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    },
+  };
 
   @override
   void dispose() {
@@ -101,6 +115,10 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
               Gaps.h16,
               TextField(
                 controller: _inviteController,
+                readOnly: _isLoading,
+                onChanged: (_) {
+                  if (_notice != null) setState(() => _notice = null);
+                },
                 maxLines: 1,
                 style: TextStyle(
                   color: isDark ? Colors.white : colors.textPrimary,
@@ -131,6 +149,19 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                   contentPadding: AppSpacing.all16,
                 ),
               ),
+              if (_notice case final message?) ...[
+                Gaps.h8,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: AppTextStyles.caption.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
               Gaps.h24,
               Row(
                 children: [
@@ -179,6 +210,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
 
                                 setState(() {
                                   _isLoading = true;
+                                  _notice = null;
                                 });
 
                                 final result = await ref
@@ -215,13 +247,9 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                     context.push('/trips/$newTripId');
                                   },
                                   failure: (error) async {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          '참여하지 못했어요. ${error.toString().replaceAll('Exception: ', '')}',
-                                        ),
-                                      ),
-                                    );
+                                    setState(() {
+                                      _notice = _refusalMessage(error);
+                                    });
                                   },
                                 );
 
