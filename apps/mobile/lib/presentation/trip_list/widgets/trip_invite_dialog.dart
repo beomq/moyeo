@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/viewer_feedback.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
@@ -213,30 +214,24 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                   _notice = null;
                                 });
 
-                                final result = await ref
-                                    .read(tripListViewModelProvider.notifier)
-                                    .acceptTripInvite(input);
-
-                                if (!mounted || !context.mounted) return;
+                                final feedback = ViewerFeedback(context);
                                 final route = ModalRoute.of(context);
-                                if (route == null || !route.isCurrent) return;
+                                final trips = ref.read(tripListViewModelProvider.notifier);
+                                final result = await trips.acceptTripInvite(input);
+                                if (!feedback.current) {
+                                  if (mounted) setState(() => _isLoading = false);
+                                  return;
+                                }
 
                                 await result.when<Future<void>>(
                                   success: (newTripId) async {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('여행에 참여했어요.'),
-                                      ),
-                                    );
-                                    await ref
-                                        .read(
-                                          tripListViewModelProvider.notifier,
-                                        )
-                                        .loadTrips();
+                                    feedback.show('여행에 참여했어요.');
+                                    await trips.loadTrips();
 
-                                    if (!mounted ||
+                                    if (!feedback.current ||
+                                        !mounted ||
                                         !context.mounted ||
-                                        !route.isCurrent) {
+                                        route?.isCurrent != true) {
                                       return;
                                     }
 
@@ -247,13 +242,17 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
                                     context.push('/trips/$newTripId');
                                   },
                                   failure: (error) async {
+                                    if (!mounted || route?.isActive != true) {
+                                      feedback.show(_refusalMessage(error));
+                                      return;
+                                    }
                                     setState(() {
                                       _notice = _refusalMessage(error);
                                     });
                                   },
                                 );
 
-                                if (mounted && route.isCurrent) {
+                                if (mounted && route?.isActive == true) {
                                   setState(() {
                                     _isLoading = false;
                                   });
