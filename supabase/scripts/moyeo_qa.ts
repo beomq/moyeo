@@ -46,7 +46,8 @@ function digest(text: string) {
 	return new Bun.CryptoHasher("sha256").update(text).digest("hex");
 }
 
-// Reserve all three sockets together. Never "try another" port for the simulator.
+// Reserve all three sockets together. Never "try another" port for the simulator:
+// its two are fixed in the app, below the range that outgoing connections take.
 function reservePorts(lane: string, expected?: Owner) {
 	const listeners: Bun.TCPSocketListener<undefined>[] = [];
 	function bind(requested = 0): number {
@@ -54,12 +55,12 @@ function reservePorts(lane: string, expected?: Owner) {
 			hostname: "127.0.0.1", port: requested, socket: { data(socket) { socket.end(); } },
 		});
 		listeners.push(listener);
-		return !requested && [56321, 56322].includes(listener.port) ? bind() : listener.port;
+		return listener.port;
 	}
 	try {
 		return {
-			apiPort: bind(expected?.apiPort ?? (lane === "native" ? 56321 : 0)),
-			dbPort: bind(expected?.dbPort ?? (lane === "native" ? 56322 : 0)),
+			apiPort: bind(expected?.apiPort ?? (lane === "native" ? 26321 : 0)),
+			dbPort: bind(expected?.dbPort ?? (lane === "native" ? 26322 : 0)),
 			shadowPort: bind(expected?.shadowPort),
 		};
 	} catch (error) {

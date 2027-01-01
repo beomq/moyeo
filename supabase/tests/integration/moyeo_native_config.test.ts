@@ -8,8 +8,8 @@ import { nativeDefines } from "./moyeo_native_config";
 
 it("rejects browser and remote targets, server keys, malformed and cross-run credentials", () => {
 	const stack = {
-		run: "abcdef123456789012345678", apiUrl: new URL("http://127.0.0.1:56321"),
-		dbPort: 56322, anonKey: "sb_publishable_synthetic",
+		run: "abcdef123456789012345678", apiUrl: new URL("http://127.0.0.1:26321"),
+		dbPort: 26322, anonKey: "sb_publishable_synthetic",
 	};
 	const user = (role: string) => ({
 		id: crypto.randomUUID(), credentials: {
@@ -20,8 +20,8 @@ it("rejects browser and remote targets, server keys, malformed and cross-run cre
 	const users = { owner: user("owner"), editor: user("editor"), viewer: user("viewer") };
 	const text = JSON.stringify({ version: 1, users });
 	expect(nativeDefines(stack, text, "owner")?.MOYEO_LOCAL_TEST_EMAIL === users.owner.credentials.email).toBe(true);
-	for (const target of ["http://localhost:56321", "http://127.0.0.1:54321", "https://example.invalid",
-		"http://127.0.0.1:56321/auth", "http://127.0.0.1:56321/?next=remote"]) {
+	for (const target of ["http://localhost:26321", "http://127.0.0.1:54321", "https://example.invalid",
+		"http://127.0.0.1:26321/auth", "http://127.0.0.1:26321/?next=remote"]) {
 		expect(nativeDefines({ ...stack, apiUrl: new URL(target) }, text, "owner")).toBeUndefined();
 	}
 	const jwt = (claims: string) => `e30.${Buffer.from(claims).toString("base64url")}.YQ`;
@@ -58,7 +58,7 @@ it("native-config refuses numeric lanes before querying any stack", async () => 
 
 it("native-config rejects arbitrary accounts and overrides before consulting status", () => {
 	for (const args of [["--actor"], ["--actor", "outsider"], ["--actor", "x@example.invalid"],
-		["--actor", "owner", "--actor", "editor"], ["--url", "http://localhost:56321"]]) {
+		["--actor", "owner", "--actor", "editor"], ["--url", "http://localhost:26321"]]) {
 		const result = cli("/tmp", "native-config", ...args);
 		expect(result.exitCode).toBe(1);
 		expect(result.stdout.byteLength).toBe(0);
@@ -71,8 +71,8 @@ if (prepared?.includes("-native-")) {
 	it("native-config issues separate private Flutter defines and authenticates only the selected actor", async () => {
 		expect(cli(prepared, "verify-owner").exitCode).toBe(0);
 		const stack = withOwnedStack(prepared, readLocalSupabaseStatus, (owned) => owned);
-		const origin = "http://127.0.0.1:56321";
-		expect(stack.apiUrl.origin === origin && stack.dbPort === 56322).toBe(true);
+		const origin = "http://127.0.0.1:26321";
+		expect(stack.apiUrl.origin === origin && stack.dbPort === 26322).toBe(true);
 		const fixture = z.object({ users: z.record(z.string(), z.object({ id: z.uuid() })) })
 			.parse(JSON.parse(readFileSync(join(prepared, "qa-fixture.json"), "utf8")));
 		const paths = new Set<string>();

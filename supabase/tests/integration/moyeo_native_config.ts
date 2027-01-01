@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const nativeActor = z.enum(["owner", "editor", "viewer"]);
-const origin = "http://127.0.0.1:56321";
+const origin = "http://127.0.0.1:26321";
 const fixtureUser = z.strictObject({
 	id: z.uuid(),
 	credentials: z.strictObject({
@@ -37,7 +37,7 @@ type NativeSource = {
 };
 
 export function nativeDefines(stack: NativeSource, text: string, actor: z.infer<typeof nativeActor>) {
-	if (stack.apiUrl.href !== `${origin}/` || stack.dbPort !== 56322 || !publicKey(stack.anonKey)) {
+	if (stack.apiUrl.href !== `${origin}/` || stack.dbPort !== 26322 || !publicKey(stack.anonKey)) {
 		return undefined;
 	}
 	const { users } = fixture.parse(JSON.parse(text));

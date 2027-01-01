@@ -68,7 +68,7 @@ describe("owned-fixture", () => {
 		const ports = [config.api.port, config.db.port, config.db.shadow_port];
 		expect(new Set(ports).size).toBe(3);
 		expect(ports).toEqual([first.apiPort, first.dbPort, first.shadowPort]);
-		expect(ports.some((port) => [56321, 56322].includes(port))).toBe(false);
+		expect(ports.some((port) => [26321, 26322].includes(port))).toBe(false);
 		expect(existsSync(join(root, ".temp"))).toBe(false);
 		for (const file of ["migrations/202609120002_curated_global_search.sql", "functions/accept-invite/index.ts"]) {
 			expect(readFileSync(join(root, file))).toEqual(readFileSync(join("supabase", file)));
@@ -92,10 +92,16 @@ describe("owned-fixture", () => {
 		}
 	});
 
+	// Linux takes the port of an outgoing connection from 32768 on, macOS from 49152 on.
+	it("keeps the simulator's ports where no outgoing connection can take them", async () => {
+		const owner = await workspace("native");
+		expect(Math.max(owner.apiPort, owner.dbPort)).toBeLessThan(32768);
+	});
+
 	it("refuses native setup if the dedicated DB port is already occupied", async () => {
 		let listener;
 		try {
-			listener = Bun.serve({ hostname: "127.0.0.1", port: 56322, fetch: () => new Response() });
+			listener = Bun.serve({ hostname: "127.0.0.1", port: 26322, fetch: () => new Response() });
 		} catch (error) {
 			if (!(error instanceof Error && "code" in error && error.code === "EADDRINUSE")) throw error;
 		}

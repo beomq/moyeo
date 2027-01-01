@@ -17,8 +17,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 const _expectedWorkdir = '/tmp/moyeo-mobile-global-94c524ca';
-const _expectedApiPort = 56321;
-const _expectedDbPort = 56322;
+const _expectedApiPort = 26321;
+const _expectedDbPort = 26322;
 
 void main() {
   test(

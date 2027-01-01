@@ -53,7 +53,7 @@ final class ClientConfig {
   /// release build cannot opt into cleartext transport. Production callers
   /// continue to use [validated], which accepts HTTPS only.
   ClientConfig validatedForLocalPreview({required bool isDebugBuild}) {
-    if (!isDebugBuild || supabaseUrl != 'http://127.0.0.1:56321') {
+    if (!isDebugBuild || supabaseUrl != 'http://127.0.0.1:26321') {
       throw const ConfigException(
         code: ConfigErrorCode.invalidSupabaseUrl,
         field: 'NEXT_PUBLIC_SUPABASE_URL',

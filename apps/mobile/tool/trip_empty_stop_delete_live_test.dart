@@ -26,8 +26,8 @@ void main() {
       final status =
           jsonDecode(statusProcess.stdout.toString()) as Map<String, dynamic>;
       final apiUrl = status['API_URL']! as String;
-      expect(Uri.parse(apiUrl).port, 56321);
-      expect(Uri.parse(status['DB_URL']! as String).port, 56322);
+      expect(Uri.parse(apiUrl).port, 26321);
+      expect(Uri.parse(status['DB_URL']! as String).port, 26322);
       final owner = _client(apiUrl, status['ANON_KEY'] as String);
       final service = _client(apiUrl, status['SERVICE_ROLE_KEY'] as String);
       String? tripId;
