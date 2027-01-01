@@ -64,13 +64,38 @@ void main() {
 
     expect(find.text('선택됨'), findsOneWidget);
     expect(find.text('삭제'), findsOneWidget);
-    expect(tester.getSize(find.byKey(const Key('selected-chip'))).height, 44);
+    final selected = tester.getRect(find.byKey(const Key('selected-chip')));
+    final disabled = tester.getRect(find.byKey(const Key('disabled-chip')));
+    expect(selected.height, 44);
+    expect(disabled.top, selected.top);
+    expect(disabled.left, greaterThanOrEqualTo(selected.right));
 
     await tester.tap(find.byKey(const Key('selected-chip')));
     await tester.tap(find.byKey(const Key('disabled-chip')));
 
     expect(selectedTaps, 1);
     expect(disabledTaps, 0);
+  });
+
+  testWidgets('좁은 자리에서 긴 칩은 글을 줄바꿈하고 끝까지 누를 수 있다', (tester) async {
+    var taps = 0;
+    const label = '여행 일정과 같은 날짜로 설정';
+    await tester.pumpComponent(
+      SizedBox(
+        width: 120,
+        child: Wrap(
+          children: [
+            AppChip(label: label, icon: Icons.check, onTap: () => taps++),
+          ],
+        ),
+      ),
+    );
+
+    final chip = tester.getRect(find.byType(AppChip));
+    expect(chip.width, lessThanOrEqualTo(120));
+    expect(tester.getRect(find.text(label)).right, lessThan(chip.right));
+    await tester.tapAt(chip.bottomRight - const Offset(2, 2));
+    expect(taps, 1);
   });
 
   testWidgets(
