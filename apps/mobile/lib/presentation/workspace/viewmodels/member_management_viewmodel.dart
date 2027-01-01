@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 
 /// Stable mutation status for a single member-role change.
@@ -59,22 +61,14 @@ const memberMutationTimeout = Duration(seconds: 15);
 /// Duration for the explicit reconciliation read after timeout.
 const memberReconciliationTimeout = Duration(seconds: 10);
 
-class MemberManagementViewModel extends Notifier<MemberMutationState> {
-  late TripRepository _repository;
-  late String _tripId;
-  Timer? _mutationTimer;
-  Timer? _reconciliationTimer;
+class MemberManagementViewModel extends FamilyNotifier<MemberMutationState, String> {
   int _flightGeneration = 0;
 
   @override
-  MemberMutationState build() {
-    ref.onDispose(_cancelTimers);
+  MemberMutationState build(String tripId) {
+    ref.watch(currentWorkspaceViewerProvider);
+    ref.onDispose(() => _flightGeneration++);
     return const MemberMutationState();
-  }
-
-  void configure({required TripRepository repository, required String tripId}) {
-    _repository = repository;
-    _tripId = tripId;
   }
 
   /// Initiates a single-flight CAS role mutation.
@@ -87,12 +81,13 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
   }) async {
     // Terminal rejection: self, owner target, or already in-flight.
     if (state.status.isBusy) return;
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    if (viewer?.userId != currentViewerId) return;
     if (userId == currentViewerId) return;
     if (isTargetOwner) return;
     if (role != 'editor' && role != 'viewer') return;
 
     final generation = ++_flightGeneration;
-    _cancelTimers();
 
     state = MemberMutationState(
       targetUserId: userId,
@@ -100,23 +95,23 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
       status: MemberMutationStatus.mutating,
     );
 
-    // Start 15-second timeout.
-    _mutationTimer = Timer(memberMutationTimeout, () {
-      if (_flightGeneration != generation) return;
-      if (state.status != MemberMutationStatus.mutating) return;
-      state = state.copyWith(status: MemberMutationStatus.memberTimeout);
-    });
-
-    final casResult = await _repository.compareAndSetMemberRole(
-      tripId: _tripId,
-      userId: userId,
-      role: role,
-    );
-
-    // Late completion guard.
-    if (_flightGeneration != generation) return;
-    _mutationTimer?.cancel();
-    _mutationTimer = null;
+    final MemberRoleCasResult casResult;
+    try {
+      casResult = await ref.read(tripRepositoryProvider).compareAndSetMemberRole(
+        tripId: arg,
+        userId: userId,
+        role: role,
+      ).timeout(memberMutationTimeout);
+    } on TimeoutException {
+      if (_flightGeneration == generation) {
+        state = state.copyWith(status: MemberMutationStatus.memberTimeout);
+      }
+      return;
+    }
+    if (_flightGeneration != generation ||
+        ref.read(currentWorkspaceViewerProvider) != viewer) {
+      return;
+    }
 
     switch (casResult) {
       case MemberRoleCasApplied():
@@ -138,14 +133,6 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
   }) async {
     if (state.status.isBusy) return;
     final generation = ++_flightGeneration;
-    _cancelTimers();
-
-    state = MemberMutationState(
-      targetUserId: userId,
-      requestedRole: requestedRole,
-      status: MemberMutationStatus.rechecking,
-    );
-
     await _recheckTarget(generation, userId, requestedRole);
   }
 
@@ -154,29 +141,23 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
     String userId,
     String requestedRole,
   ) async {
-    // 10-second reconciliation timeout.
-    final completer = Completer<MemberRoleReadResult>();
-    _reconciliationTimer = Timer(memberReconciliationTimeout, () {
-      if (!completer.isCompleted) {
-        completer.complete(
-          MemberRoleReadResult.terminal(Exception('권한 확인 시간이 초과됐어요.')),
-        );
-      }
-    });
-
-    final readResult = await _repository.readMemberRole(
-      tripId: _tripId,
-      userId: userId,
+    state = MemberMutationState(
+      targetUserId: userId,
+      requestedRole: requestedRole,
+      status: MemberMutationStatus.rechecking,
     );
-
-    if (_flightGeneration != generation) return;
-    _reconciliationTimer?.cancel();
-    _reconciliationTimer = null;
-
-    if (!completer.isCompleted) {
-      completer.complete(readResult);
+    final MemberRoleReadResult resolved;
+    try {
+      resolved = await ref.read(tripRepositoryProvider).readMemberRole(
+        tripId: arg,
+        userId: userId,
+      ).timeout(memberReconciliationTimeout);
+    } on TimeoutException {
+      if (_flightGeneration == generation) {
+        state = state.copyWith(status: MemberMutationStatus.memberUncertain);
+      }
+      return;
     }
-    final resolved = await completer.future;
     if (_flightGeneration != generation) return;
 
     switch (resolved) {
@@ -189,13 +170,8 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
       case MemberRoleReadMissing():
         state = state.copyWith(status: MemberMutationStatus.memberMissing);
       case MemberRoleReadTerminal(:final error):
-        // Distinguish timeout from other failures.
-        final isTimeout = error.toString().contains('시간이 초과됐어요');
         state = state.copyWith(
-          status:
-              isTimeout
-                  ? MemberMutationStatus.memberUncertain
-                  : MemberMutationStatus.memberTerminal,
+          status: MemberMutationStatus.memberTerminal,
           errorMessage: error.toString().replaceAll('Exception: ', ''),
         );
     }
@@ -203,20 +179,12 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
 
   /// Resets to idle for a new mutation cycle.
   void reset() {
-    _cancelTimers();
     _flightGeneration++;
     state = const MemberMutationState();
-  }
-
-  void _cancelTimers() {
-    _mutationTimer?.cancel();
-    _mutationTimer = null;
-    _reconciliationTimer?.cancel();
-    _reconciliationTimer = null;
   }
 }
 
 final memberManagementViewModelProvider =
-    NotifierProvider<MemberManagementViewModel, MemberMutationState>(
+    NotifierProvider.family<MemberManagementViewModel, MemberMutationState, String>(
       MemberManagementViewModel.new,
     );

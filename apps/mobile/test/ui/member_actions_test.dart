@@ -23,6 +23,8 @@ class _Members extends Fake implements TripRepository {
 
   /// 요청은 반영됐지만 답이 오지 않는다.
   bool lost = false;
+  bool recheck = false;
+  final checked = <String>[];
   Result<TripWorkspace, Exception> get _all => Result.success(
     TripWorkspace(
       trip: const Trip(
@@ -111,7 +113,21 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('role $userId $role');
     await pending?.future;
+    members = [
+      for (final m in members)
+        m.id == userId ? m.copyWith(role: role) : m,
+    ];
+    if (recheck) return const MemberRoleCasResult.needsRecheck();
     return const MemberRoleCasResult.applied();
+  }
+
+  @override
+  Future<MemberRoleReadResult> readMemberRole({
+    required String tripId,
+    required String userId,
+  }) async {
+    checked.add(tripId);
+    return MemberRoleReadResult.found(members.singleWhere((m) => m.id == userId).role);
   }
 }
 
@@ -164,6 +180,40 @@ void main() {
       () => server,
     );
     return repository;
+  }
+
+  for (final recheck in [false, true]) {
+    testWidgets('역할 변경 뒤 떠나도 원래 여행에 반영한다: 재확인 $recheck', (t) async {
+      final server = (await t.runAsync(() async => HomeServer()))!;
+      addTearDown(server.dispose);
+      final repo = _Members(cases['several']!)
+        ..pending = Completer<void>()
+        ..recheck = recheck;
+      await openHome(t, server,
+        size: const Size(390, 844),
+        overrides: [tripRepositoryProvider.overrideWithValue(repo)],
+      );
+      final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+      void push() => unawaited(nav.push(MaterialPageRoute<void>(
+        builder: (_) => const MemberManagementScreen(tripId: profileTrip),
+      )));
+      push();
+      await t.pumpAndSettle();
+      await t.tap(find.text('바다'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(ListTile, '게스트'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('여행 홈'));
+      await t.pumpAndSettle();
+      repo.pending!.complete();
+      await t.pumpAndSettle();
+      push();
+      await t.pumpAndSettle();
+      expect(repo.checked, [if (recheck) profileTrip]);
+      expect(find.text('게스트'), findsNWidgets(2));
+      expect(find.text('메이트'), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
   }
 
   for (final item in cases.entries) {
