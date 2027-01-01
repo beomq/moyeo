@@ -79,6 +79,8 @@ class DashboardBudgetCard extends ConsumerWidget {
     }
     final totals = ref.watch(publicExpenseTotalsProvider(workspace.trip.id));
     final colors = AppColors.of(context);
+    final tint = context.primaryTint;
+    final scheme = Theme.of(context).colorScheme;
 
     final double percent =
         totals == null || totals.deposits == BigInt.zero
@@ -140,7 +142,7 @@ class DashboardBudgetCard extends ConsumerWidget {
                                 '총무 설정',
                                 style: AppTextStyles.caption.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: colors.primary,
+                                  color: tint.text,
                                 ),
                               ),
                             ),
@@ -154,14 +156,7 @@ class DashboardBudgetCard extends ConsumerWidget {
                   Container(
                     padding: AppSpacing.chip,
                     decoration: BoxDecoration(
-                      color:
-                          isUnpaid
-                              ? (Theme.of(context).brightness == Brightness.dark
-                                  ? const Color(0xFF7F1D1D)
-                                  : const Color(0xFFFEE2E2))
-                              : (Theme.of(context).brightness == Brightness.dark
-                                  ? const Color(0xFF1E293B)
-                                  : const Color(0xFFEFF6FF)),
+                      color: isUnpaid ? scheme.errorContainer : tint.fill,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -169,13 +164,7 @@ class DashboardBudgetCard extends ConsumerWidget {
                       style: AppTextStyles.caption.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color:
-                            isUnpaid
-                                ? (Theme.of(context).brightness ==
-                                        Brightness.dark
-                                    ? const Color(0xFFFCA5A5)
-                                    : const Color(0xFFEF4444))
-                                : colors.primary,
+                        color: isUnpaid ? scheme.onErrorContainer : tint.text,
                       ),
                     ),
                   ),
@@ -207,9 +196,7 @@ class DashboardBudgetCard extends ConsumerWidget {
               Gaps.h14,
               Text.rich(
                 TextSpan(
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: colors.textLight,
-                  ),
+                  style: AppTextStyles.bodySmall,
                   children: [
                     TextSpan(
                       text: '${totals.base(totals.spent)} ',
@@ -222,7 +209,7 @@ class DashboardBudgetCard extends ConsumerWidget {
                       text: '/ 걷은 공금: ${totals.base(totals.deposits)}',
                       style: AppTextStyles.bodySmall.copyWith(
                         fontWeight: FontWeight.w500,
-                        color: colors.textLight,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ],
