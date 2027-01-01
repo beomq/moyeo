@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/press_mark.dart';
+import 'package:moyeo/core/theme/trip_range_calendar.dart';
 import 'package:moyeo/core/util/trip_period.dart';
 import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
@@ -49,6 +50,7 @@ class _GlobalTripCreateScreenState
             );
     final range = await showDateRangePicker(
       context: context,
+      calendarDelegate: const TripRangeCalendar(),
       initialDateRange: initial,
       firstDate: DateTime(now.year - 5),
       lastDate: DateTime(now.year + 10),
@@ -98,6 +100,7 @@ class _GlobalTripCreateScreenState
             : DateTimeRange(start: firstDate, end: lastDate);
     final range = await showDateRangePicker(
       context: context,
+      calendarDelegate: const TripRangeCalendar(),
       initialDateRange: initial,
       firstDate: firstDate,
       lastDate: lastDate,

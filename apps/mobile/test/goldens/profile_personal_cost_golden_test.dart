@@ -58,7 +58,7 @@ void main() {
     expect(find.text('₩185,000'), findsOneWidget);
     expect(find.text('₩120,000 (65%)'), findsOneWidget);
     expect(find.text('₩40,000 (22%)'), findsOneWidget);
-    expect(find.text('₩25,000 (14%)'), findsOneWidget);
+    expect(find.text('₩25,000 (13%)'), findsOneWidget);
     expect(find.textContaining('₩500,000'), findsNothing);
     expect(tester.takeException(), isNull);
 

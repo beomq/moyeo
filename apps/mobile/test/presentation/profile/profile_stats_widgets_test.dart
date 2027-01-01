@@ -13,6 +13,31 @@ import 'package:moyeo/presentation/profile/widgets/profile_category_stats_card.d
 import 'package:moyeo/presentation/profile/widgets/profile_travel_map_preview.dart';
 
 void main() {
+  for (final (amounts, labels) in [
+    ([356000, 248600, 117800, 90000], [44, 31, 14, 11]),
+    ([1, 1, 1, 0], [34, 33, 33, 0]),
+    ([0, 7, 0, 0], [100, 0, 0, 0]),
+  ]) {
+    testWidgets('카테고리 비율은 합쳐서 100%가 된다 · $amounts', (tester) async {
+      final stats = MyPageStats(
+        totalSpending: amounts.reduce((a, b) => a + b).toDouble(),
+        categorySpending: Map.fromIterables([
+          '숙박',
+          '식비',
+          '교통',
+          '쇼핑',
+        ], amounts.map((value) => value.toDouble())),
+      );
+      await tester.pumpWidget(_ProfileStatsHarness(stats: stats));
+      final percentages = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => RegExp(r'\((\d+)%\)').firstMatch(text.data ?? ''))
+          .whereType<RegExpMatch>()
+          .map((match) => int.parse(match[1]!));
+      expect(percentages, labels);
+    });
+  }
+
   testWidgets('개인 부담액 의미를 설명하는 문구를 표시한다', (tester) async {
     const stats = MyPageStats(
       totalSpending: 185000,

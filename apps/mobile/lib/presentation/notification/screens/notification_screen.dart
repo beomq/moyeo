@@ -25,6 +25,7 @@ class NotificationScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        centerTitle: true,
         title: const Text('알림 센터'),
         actions: [
           if (count > 0) Center(child: Text('미확인 $count')),

@@ -118,8 +118,13 @@ class AppComponentThemes {
       radioTheme: RadioThemeData(overlayColor: overlay),
       switchTheme: SwitchThemeData(overlayColor: overlay),
       datePickerTheme: DatePickerThemeData(
-        // 투명한 기간 선택 헤더 대신 실제 바탕색을 줘야 상태 표시줄도 그 밝기를 따른다.
-        rangePickerHeaderBackgroundColor: base.scaffoldBackgroundColor,
+        backgroundColor: scheme.surface,
+        rangePickerBackgroundColor: scheme.surface,
+        // 헤더가 투명하면 상태 표시줄의 글자가 밝은 바탕에서도 흰색이 된다.
+        rangePickerHeaderBackgroundColor: scheme.surface,
+        rangePickerHeaderHeadlineStyle: base.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
         dayOverlayColor: _dateOverlay(mark),
         yearOverlayColor: _dateOverlay(mark),
       ),
