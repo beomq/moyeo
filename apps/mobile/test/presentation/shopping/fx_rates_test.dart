@@ -73,7 +73,10 @@ void main() {
         expect(find.textContaining(' = '), findsNothing);
         expect(find.text(estimate), findsOneWidget);
       }
-      expect(find.text('KRW $stored'), findsOneWidget);
+      expect(
+        find.text(name == 'precise' ? 'KRW 13,325' : 'KRW 13,330'),
+        findsOneWidget,
+      );
     });
   }
 
@@ -175,7 +178,7 @@ void main() {
         await tester.pumpAndSettle();
         await capture(tester, 'card-$name');
         expect(find.text('JPY 350'), findsOneWidget);
-        expect(find.text('KRW 3255'), findsOneWidget);
+          expect(find.text('KRW 3,255'), findsOneWidget);
         expect(find.text('100 JPY ≈ 931 KRW'), findsOneWidget);
         expect(find.textContaining(' = '), findsNothing);
         expect(rate.labelText, contains('100 JPY → KRW'));

@@ -127,7 +127,7 @@ void main() {
       );
 
       _expectVisible(tester, _meal.title);
-      _expectVisible(tester, 'KRW 370350000');
+      _expectVisible(tester, 'KRW 370,350,000');
       _expectVisible(tester, '2026-07-16 · 여행을준비한동행');
     });
   }

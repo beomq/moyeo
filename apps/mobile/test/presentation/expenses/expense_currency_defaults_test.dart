@@ -4,6 +4,7 @@ import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/global_currency/currency_display.dart';
+import 'package:moyeo/presentation/global_currency/global_currency_format.dart';
 
 void main() {
   test(
@@ -35,8 +36,53 @@ void main() {
   });
 
   test('same-symbol original currencies remain distinguishable by code', () {
-    expect(CurrencyUtil.formatAmountWithCode(1000, 'JPY'), 'JPY ¥1,000');
-    expect(CurrencyUtil.formatAmountWithCode(1000, 'CNY'), 'CNY ¥1,000.00');
+    expect(CurrencyUtil.formatAmountWithCode(1000, 'JPY'), 'JPY 1,000');
+    expect(CurrencyUtil.formatAmountWithCode(1000, 'CNY'), 'CNY 1,000.00');
+  });
+
+  for (final (currency, major, minor, exponent, expected) in [
+    ('JPY', 3000.0, 3000, 0, 'JPY 3,000'),
+    ('USD', 1234.5, 123450, 2, 'USD 1,234.50'),
+    ('KWD', 1234.567, 1234567, 3, 'KWD 1,234.567'),
+    ('CLF', -1234.0005, -12340005, 4, 'CLF -1,234.0005'),
+  ]) {
+    test('$currency 원장과 이전 지출에서 같은 원금을 표시한다', () {
+      expect(
+        formatMinorAmount(BigInt.from(minor), currency, exponent),
+        expected,
+      );
+      expect(CurrencyUtil.formatAmountWithCode(major, currency), expected);
+    });
+  }
+
+  test('카탈로그 단위로 반올림하고 소수와 부호를 그대로 보인다', () {
+    expect(
+      CurrencyUtil.formatAmountWithCode(-1.2345, 'ABC', exponent: 3),
+      'ABC -1.235',
+    );
+    expect(
+      CurrencyUtil.formatAmountWithCode(1.005, 'USD', exponent: 2),
+      'USD 1.01',
+    );
+    expect(
+      formatMinorAmount(BigInt.parse('9007199254740993'), 'KWD', 3),
+      'KWD 9,007,199,254,740.993',
+    );
+    expect(
+      CurrencyUtil.formatAmountWithCode(double.nan, 'JPY'),
+      'JPY 환산 정보 없음',
+    );
+  });
+
+  test('원금은 원장 유무와 관계없이 같고 큰 원 단위도 끝자리까지 보인다', () {
+    final legacy = CurrencyUtil.formatAmountWithCode(45000, 'KRW');
+    expect(legacy, formatMinorAmount(BigInt.from(45000), 'KRW', 0));
+    expect(CurrencyUtil.formatAmountWithCode(1.3, 'KRW'), 'KRW 2');
+    expect(
+      formatMinorAmount(BigInt.parse('-9007199254740993'), 'KRW', 0),
+      'KRW -9,007,199,254,740,993',
+    );
+    expect(formatMinorAmount(BigInt.one, 'KWD', 3), 'KWD 0.001');
   });
 
   test('minor boundary conversion preserves fractional originals', () {

@@ -51,8 +51,11 @@ abstract final class FxQuote {
 
   /// Half away from zero on the decimal as written. In a double, 1.005 * 100
   /// is 100.49999999999999.
-  static BigInt? cents(String amount) {
-    final value = _convert(_Decimal.parse(amount), 1, 100);
+  static BigInt? cents(String amount) => roundedMinor(amount, exponent: 2);
+
+  static BigInt? roundedMinor(String amount, {required int exponent}) {
+    final scale = const <double>[1, 10, 100, 1000, 10000][exponent];
+    final value = _convert(_Decimal.parse(amount), 1, scale);
     if (value == null) return null;
     final (numerator, denominator) = value;
     final half = numerator.isNegative ? -denominator : denominator;

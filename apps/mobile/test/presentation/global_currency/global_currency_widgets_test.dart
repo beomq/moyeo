@@ -192,7 +192,7 @@ void main() {
     );
 
     expect(find.textContaining('기준통화'), findsNothing);
-    expect(find.text('JPY 1000'), findsOneWidget);
+    expect(find.text('JPY 1,000'), findsOneWidget);
     expect(find.text('약 ₩10,000'), findsOneWidget);
   });
 
@@ -230,7 +230,7 @@ void main() {
         ),
       );
 
-      expect(find.text('JPY 1000'), findsOneWidget);
+      expect(find.text('JPY 1,000'), findsOneWidget);
       expect(find.text('약 ₩10,000'), findsOneWidget);
       expect(find.text('USD 0.10'), findsNothing);
     },
@@ -296,7 +296,10 @@ void main() {
         find.byKey(const ValueKey('base-change-submit')),
       );
       expect(submit.onPressed, isNotNull);
-      expect(find.text('기준통화 변경'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, '기준 통화 변경'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -342,7 +345,7 @@ void main() {
 
       expect(find.text('KWD 0.001'), findsOneWidget);
       expect(find.text('KWD 1 = KRW 1300'), findsOneWidget);
-      expect(find.text('KRW 1300'), findsOneWidget);
+      expect(find.text('KRW 1,300'), findsOneWidget);
       expect(find.textContaining('직접 입력'), findsOneWidget);
     },
   );

@@ -101,8 +101,8 @@ void main() {
         final editableReceipt = user == payer && !h.allocated;
         expect(find.text('USD 20.25'), findsOneWidget);
         expect(find.text('약 ₩2,025'), findsOneWidget);
-        expect(within('작성자', 'KRW 1000'), findsOneWidget);
-        expect(within('동행인', 'KRW 1025'), findsOneWidget);
+        expect(within('작성자', 'KRW 1,000'), findsOneWidget);
+        expect(within('동행인', 'KRW 1,025'), findsOneWidget);
         expect(
           within('작성자', '수납 취소'),
           editableReceipt ? findsOneWidget : findsNothing,

@@ -1,4 +1,5 @@
 import 'package:moyeo/core/util/fx_quote.dart';
+import 'package:moyeo/core/util/money_minor.dart';
 
 /// 통화 환산·환율 표시 공통 유틸.
 ///
@@ -139,18 +140,60 @@ class CurrencyUtil {
     return '$unit $target = ${formatAmount(perUnit * unit, base)}';
   }
 
-  static String formatAmountWithCode(double amount, String currency) =>
-      '$currency ${formatAmount(amount, currency)}';
-
-  static String formatWon(BigInt won) {
-    final digits = won.abs().toString();
-    final result = StringBuffer(won.isNegative ? '-₩' : '₩');
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) result.write(',');
-      result.write(digits[i]);
-    }
-    return result.toString();
+  static String formatAmountWithCode(
+    double amount,
+    String currency, {
+    int? exponent,
+  }) {
+    if (!amount.isFinite) return '$currency 환산 정보 없음';
+    final places = exponent ?? _legacyExponent(currency);
+    final minor =
+        currency == 'KRW' && places == 0
+            ? _roundedWon(amount)
+            : FxQuote.roundedMinor(amount.toString(), exponent: places);
+    return minor == null
+        ? '$currency 환산 정보 없음'
+        : formatMinorWithCode(minor, currency, places);
   }
+
+  // 카탈로그를 읽기 전의 이전 지출에만 쓰는 currency_catalog의 예외 단위.
+  static int _legacyExponent(String currency) => switch (currency) {
+    'BIF' ||
+    'CLP' ||
+    'DJF' ||
+    'GNF' ||
+    'ISK' ||
+    'JPY' ||
+    'KMF' ||
+    'KRW' ||
+    'PYG' ||
+    'RWF' ||
+    'UGX' ||
+    'VND' ||
+    'VUV' ||
+    'XAF' ||
+    'XOF' ||
+    'XPF' => 0,
+    'BHD' || 'IQD' || 'JOD' || 'KWD' || 'LYD' || 'OMR' || 'TND' => 3,
+    'CLF' || 'UYW' => 4,
+    _ => 2,
+  };
+
+  static String formatMinorWithCode(
+    BigInt minor,
+    String currency,
+    int exponent,
+  ) {
+    final parts = MoneyMinor.format(minor, exponent: exponent).split('.');
+    parts.first = groupIntegerDigits(parts.first);
+    return '$currency ${parts.join('.')}';
+  }
+
+  static BigInt? _roundedWon(double amount) =>
+      FxQuote.krwCeiling(amount: amount.toString(), sourceRate: 1, krwRate: 1);
+
+  static String formatWon(BigInt won) =>
+      '${won.isNegative ? '-' : ''}₩${groupIntegerDigits(won.abs().toString())}';
 
   static String groupIntegerDigits(String digits) =>
       digits.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
@@ -159,11 +202,7 @@ class CurrencyUtil {
   static String formatAmount(double amount, String currency) {
     if (!amount.isFinite) return '$currency 환산 정보 없음';
     if (currency == 'KRW') {
-      final won = FxQuote.krwCeiling(
-        amount: amount.toString(),
-        sourceRate: 1,
-        krwRate: 1,
-      );
+      final won = _roundedWon(amount);
       return won == null ? 'KRW 환산 정보 없음' : formatWon(won);
     }
     final noDecimal = currency == 'JPY';

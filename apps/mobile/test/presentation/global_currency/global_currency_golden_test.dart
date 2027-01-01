@@ -117,12 +117,12 @@ void main() {
           rate: DecimalRate.parse(card.fx.rate),
         ),
       );
-      expect(find.text('JPY 31000'), findsOneWidget);
+      expect(find.text('JPY 31,000'), findsOneWidget);
       expect(find.text('약 ₩268,667'), findsOneWidget);
       expect(find.text('KWD 0.001'), findsOneWidget);
       expect(find.text('1 KWD = 1,300,000 KRW'), findsOneWidget);
       expect(find.text('약 ₩1,300'), findsOneWidget);
-      expect(find.text('KRW 1300'), findsOneWidget);
+      expect(find.text('KRW 1,300'), findsOneWidget);
       expect(find.text('직접 입력 · 실제 결제액 · 확인 필요'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await expectLater(

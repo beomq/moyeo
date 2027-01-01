@@ -333,7 +333,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AppAvatar), findsOneWidget);
         expect(find.text('동행인'), findsOneWidget);
-        expect(find.text('KRW 1025'), findsOneWidget);
+        expect(find.text('KRW 1,025'), findsOneWidget);
         expect(find.text('USD 10.25'), findsOneWidget);
         expect(find.text('수정'), findsNothing);
         final confirm = find.text('직접 수납 확인');

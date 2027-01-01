@@ -1,8 +1,8 @@
-import 'package:moyeo/core/util/money_minor.dart';
+import 'package:moyeo/core/util/currency_util.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
 
 String formatMinorAmount(BigInt amount, String currency, int exponent) =>
-    '$currency ${MoneyMinor.format(amount, exponent: exponent)}';
+    CurrencyUtil.formatMinorWithCode(amount, currency, exponent);
 
 String fxProvenanceLabel(FxSnapshot fx) => switch (fx.kind) {
   FxKind.sameCurrency => '동일 통화 · 확정',
