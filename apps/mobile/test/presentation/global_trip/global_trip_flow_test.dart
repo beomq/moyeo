@@ -720,6 +720,13 @@ void main() {
           .enabled,
       isFalse,
     );
+    for (final icon in [Icons.edit_calendar_outlined, Icons.delete_outline]) {
+      final button = find.byIcon(icon);
+      expect(
+        tester.widget<Icon>(button).color,
+        AppColors.of(tester.element(button)).textLight,
+      );
+    }
   });
 }
 

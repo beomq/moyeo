@@ -139,7 +139,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text(size.width < 360 ? '여행 관리' : '여행 관리: 방문 도시와 날짜'),
+        find.text(size.width < 360 ? '여행 관리' : '방문 도시와 날짜'),
         findsOneWidget,
       );
       expect(find.byKey(const Key('route-editor-back')), findsOneWidget);

@@ -252,7 +252,7 @@ void main() {
       expect(find.text('2026-09-10'), findsOneWidget);
       expect(find.text('1. 스위스 · Zurich · 날짜 미정'), findsOneWidget);
       expect(
-        find.text('2. 이탈리아 · Milan · 2026-09-05 - 2026-09-08'),
+        find.text('2. 이탈리아 · Milan\n2026-09-05 - 2026-09-08'),
         findsOneWidget,
       );
 
@@ -264,7 +264,7 @@ void main() {
       await tester.tap(routeEntry);
       await tester.pumpAndSettle();
 
-      expect(find.text('여행 관리: 방문 도시와 날짜'), findsOneWidget);
+      expect(find.text('방문 도시와 날짜'), findsOneWidget);
       expect(find.text('1  Zurich'), findsOneWidget);
       expect(find.text('날짜 미정'), findsOneWidget);
 
