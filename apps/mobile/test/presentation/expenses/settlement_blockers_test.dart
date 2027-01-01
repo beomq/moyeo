@@ -62,6 +62,10 @@ class _Old extends BatchFixture {
   final String? gone;
   final String role;
 
+  /// 계정을 지운 사람. 서버는 그 몫을 없애거나 적은 사람을 결제자로 바꾸고, 답에는
+  /// 합이 맞지 않는다고만 적는다. 지우는 것은 거절한다.
+  String? erased;
+
   bool get _noLedger => const {
     _Kind.record,
     _Kind.common,
@@ -85,6 +89,12 @@ class _Old extends BatchFixture {
     if (_noLedger) {
       data.addAll({'ledger': null, 'shares': <Json>[]});
     }
+    if (erased == payer) data['paid_by'] = writer;
+    if (erased == debtor) {
+      data
+        ..['expense_participants'] = <Json>[]
+        ..['shares'] = <Json>[];
+    }
     if (kind == _Kind.thirds) {
       final first = data['expense_participants'][0] as Json;
       data['expense_participants'] = [
@@ -98,6 +108,15 @@ class _Old extends BatchFixture {
   @override
   Future<http.Response> reply(http.Request req) async {
     final op = req.url.pathSegments.last;
+    if (op == 'save_expense_change' && erased != null) {
+      writes.add((op, jsonDecode(req.body) as Json));
+      return http.Response(
+        jsonEncode({'code': 'P0001', 'message': 'expense_locked'}),
+        400,
+        request: req,
+        headers: _jsonType,
+      );
+    }
     if (op == 'expense_currency_drafts' && viewer != writer) {
       // 서버는 적은 사람에게만 보여 준다.
       return http.Response('[]', 200, request: req, headers: _jsonType);
@@ -252,13 +271,13 @@ void main() {
     (
       '딱 떨어지지 않는 이전 기록 · 적은 사람',
       () => _Old(_Kind.thirds),
-      '지우고 새로 적으면 정산할 수 있어요',
+      '지우고 새로 적어야 해요. 계정을 지운 멤버가 있던 경비면 지울 수 없고',
       '경비 열기',
     ),
     (
       '딱 떨어지지 않는 이전 기록 · 다른 사람',
       () => _Old(_Kind.thirds, user: payer),
-      '작성자님이 지우고 새로 적으면',
+      '작성자님이 지우고 새로 적어야 해요. 계정을 지운 멤버가',
       null,
     ),
     (
@@ -288,19 +307,19 @@ void main() {
     (
       '나눈 돈의 합이 다른 경비 · 적은 사람',
       () => _Old(_Kind.sum),
-      '지우고 새로 적으면 정산할 수 있어요',
+      '지우고 새로 적어야 해요. 계정을 지운 멤버가 있던 경비면 지울 수 없고',
       '경비 열기',
     ),
     (
       '나눈 돈의 합이 다른 경비 · 다른 사람',
       () => _Old(_Kind.sum, user: payer),
-      '적은 사람인 작성자님이 지우고 새로 적어야 해요',
+      '적은 사람인 작성자님이 지우고 새로 적어야 해요. 계정을 지운 멤버가',
       null,
     ),
     (
       '나눈 돈의 합이 다른 경비 · 적은 사람이 게스트',
       () => _Old(_Kind.sum, role: 'viewer'),
-      '여행장이 메이트로 바꿔 주면 지우고 새로 적을 수 있어요',
+      '여행장이 메이트로 바꿔 주면 지우고 새로 적을 수 있어요. 계정을 지운 멤버가',
       null,
     ),
     (
@@ -371,6 +390,23 @@ void main() {
       final row = h.access.read.rows.single;
       expect(h.access.canDelete(row), can);
       expect(h.access.canEdit(row), isFalse);
+    });
+  }
+
+  for (final user in [debtor, payer]) {
+    testWidgets('계정을 지운 사람이 든 경비는 지우면 된다고 하지 않고, 거절되면 까닭을 말한다: $user', (
+      tester,
+    ) async {
+      final h = await open(tester, () => _Old(_Kind.sum)..erased = user);
+      expect(find.textContaining('정산할 수 있어요'), findsNothing);
+      expect(find.textContaining('계정을 지운 멤버가 있던 경비면'), findsOneWidget);
+      await press(tester, find.text('경비 열기'));
+      await press(tester, find.text('삭제'));
+      await tester.tap(find.text('삭제').last);
+      await tester.pumpAndSettle();
+      expect(h.writes.single.$2['p_command'], 'delete');
+      expect(find.textContaining('서버가 지우지 않았어요'), findsOneWidget);
+      expect(find.byType(ExpenseDetailScreen), findsOneWidget);
     });
   }
 

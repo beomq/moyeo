@@ -88,6 +88,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     Future<ExpenseSave> Function() write,
     String success, {
     bool close = false,
+    String? refused,
   }) async {
     if (!mounted ||
         _viewer != ref.read(currentWorkspaceViewerProvider) ||
@@ -99,7 +100,10 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
       final result = await write();
       if (result == ExpenseSave.savedButRefreshFailed) return;
     } on ExpenseWriteError catch (error) {
-      message = error.message;
+      message =
+          error == ExpenseWriteError.denied
+              ? refused ?? error.message
+              : error.message;
       close = false;
     }
     if (!mounted ||
@@ -148,11 +152,19 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     );
 
     if (confirm == true && mounted) {
+      final row = access.read.byExpenseId[widget.expenseId];
+      final questions = row == null ? const [] : access.read.questions(row);
       await _act(
         access,
         () => detail.deleteExpense(access),
         '경비를 삭제했어요.',
         close: true,
+        // 어느 경비에 계정을 지운 사람이 있었는지는 서버가 따로 말해 주지 않는다.
+        refused:
+            questions.isNotEmpty &&
+                    questions.every(ExpenseAccess.unfitReasons.contains)
+                ? '서버가 지우지 않았어요. 계정을 지운 멤버가 있던 경비는 지울 수 없어요.'
+                : null,
       );
     }
   }

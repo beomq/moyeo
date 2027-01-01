@@ -337,6 +337,39 @@ void main() {
       expect(find.text('이 금액으로 정산하기'), findsNothing);
     });
 
+    testWidgets('누구를 기다리는지 아는 서버에서는 지우면 정산할 수 있다고 말한다', (tester) async {
+      await show(tester, () {
+        final h = LeaverFixture(_pending);
+        final bill =
+            h.bills.first..addAll({
+              'created_by': h.viewer,
+              'paid_by': h.viewer,
+              'reasons': ['sum_mismatch'],
+            });
+        final shares =
+            (bill['shares'] as List)..removeWhere(
+              (s) => !h.people.any((p) => p['id'] == s['user_id']),
+            );
+        bill['expense_participants'] = [
+          for (final p in bill['expense_participants'] as List)
+            if (shares.any((s) => s['user_id'] == p['user_id'])) p,
+        ];
+        h.book['start'] = {
+          'ready': false,
+          'blockers': ['sum_mismatch'],
+          'waiting_for': [
+            {'user_id': h.viewer, 'expenses': 1, 'drafts': 0},
+          ],
+          'not_counted': <String>[],
+          'left_open': <Json>[],
+        };
+        return h;
+      }, size: tall);
+      expect(find.textContaining('지우고 새로 적으면 정산할 수 있어요'), findsOneWidget);
+      expect(find.textContaining('계정을 지운'), findsNothing);
+      expect(find.text('경비 열기'), findsOneWidget);
+    });
+
     for (final mine in [true, false]) {
       testWidgets('환율을 정하지 못해 빠지는 경비의 수를 말한다: 내가 적은 것 $mine', (tester) async {
         await show(tester, () {

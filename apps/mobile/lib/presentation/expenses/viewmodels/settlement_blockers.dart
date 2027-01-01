@@ -112,6 +112,10 @@ SettlementBlocker _row(
       );
   const left = '그 사람이 다시 들어오기 전에는 이 여행을 정산할 수 없어요.';
   final everyone = here(e.paidBy) && row.participants.keys.every(here);
+  // `start`가 없는 답에서는 계정을 지운 사람이 든 경비도 똑같이 맞지 않는 것으로만
+  // 나온다. 그런 경비는 서버가 지우지 않으므로 지우면 된다고 약속하지 않는다.
+  final sure = access.read.snapshot.start != null;
+  const maybeErased = '계정을 지운 멤버가 있던 경비면 지울 수 없고, 이 여행은 아직 정산할 수 없어요.';
 
   if (row.reasons.contains('account_erased')) {
     return say('계정을 지운 멤버가 있어 이 여행은 정산할 수 없어요.', stuck: true);
@@ -138,9 +142,10 @@ SettlementBlocker _row(
         return say('나눈 금액이 딱 떨어지지 않아 확인할 수 없어요. 이 여행은 정산할 수 없어요.', stuck: true);
       }
       final mine = e.createdBy == me && access.canEdit(row);
+      final who = mine ? '' : '${name(e.createdBy)}님이 ';
       return say(
         '나눈 금액이 딱 떨어지지 않아 그대로 확인할 수 없어요. '
-        '${mine ? '지우고' : '${name(e.createdBy)}님이 지우고'} 새로 적으면 정산할 수 있어요.',
+        '${sure ? '$who지우고 새로 적으면 정산할 수 있어요.' : '$who지우고 새로 적어야 해요. $maybeErased'}',
         step: mine ? BlockerStep.rewrite : null,
       );
     }
@@ -165,11 +170,16 @@ SettlementBlocker _row(
     if (const {'unsplit', 'unsettled'}.contains(e.settlementStatus)) {
       final mine = access.canDelete(row);
       return say(
-        mine
-            ? '금액과 나눈 돈이 서로 맞지 않아요. 지우고 새로 적으면 정산할 수 있어요.'
-            : e.createdBy == me
-            ? '금액과 나눈 돈이 서로 맞지 않아요. 여행장이 메이트로 바꿔 주면 지우고 새로 적을 수 있어요.'
-            : '금액과 나눈 돈이 서로 맞지 않아요. 적은 사람인 ${name(e.createdBy)}님이 지우고 새로 적어야 해요.',
+        [
+          '금액과 나눈 돈이 서로 맞지 않아요.',
+          if (mine)
+            sure ? '지우고 새로 적으면 정산할 수 있어요.' : '지우고 새로 적어야 해요.'
+          else if (e.createdBy == me)
+            '여행장이 메이트로 바꿔 주면 지우고 새로 적을 수 있어요.'
+          else
+            '적은 사람인 ${name(e.createdBy)}님이 지우고 새로 적어야 해요.',
+          if (!sure) maybeErased,
+        ].join(' '),
         step: mine ? BlockerStep.rewrite : null,
       );
     }
