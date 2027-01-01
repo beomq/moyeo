@@ -18,8 +18,20 @@ class DetailedVisitDraftRow {
   final String startInput;
   final String endInput;
 
-  String get destinationLabel =>
-      destinations.map((item) => item.label).join(' · ');
+  String get destinationLabel {
+    final labels = <String>[];
+    String? previousCountry;
+    for (final item in destinations) {
+      final city = item.cityName ?? item.rawLabel;
+      if (previousCountry == item.countryIso2 && city != null) {
+        labels.add(city);
+      } else {
+        labels.add(item.label);
+      }
+      previousCountry = item.countryIso2;
+    }
+    return labels.join(' · ');
+  }
 
   DetailedVisitDraftRow copyWith({
     List<PersonalHistoryDestinationSelection>? destinations,

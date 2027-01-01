@@ -387,16 +387,17 @@ String _destinationLabel(PersonalVisitDestination destination) =>
     destination.cityName ?? destination.countryIso2;
 
 String _periodLabel(PersonalVisitPeriod period) {
-  String date(DateTime value) =>
-      '${value.year}.${value.month.toString().padLeft(2, '0')}.${value.day.toString().padLeft(2, '0')}';
-  return switch (period.precision) {
-    PersonalVisitDatePrecision.day =>
-      '${date(period.startDate!)} - ${date(period.endDate!)}',
-    PersonalVisitDatePrecision.month =>
-      '${period.startDate!.year}.${period.startDate!.month.toString().padLeft(2, '0')} - '
-          '${period.endDate!.year}.${period.endDate!.month.toString().padLeft(2, '0')}',
-    PersonalVisitDatePrecision.year =>
-      '${period.startDate!.year} - ${period.endDate!.year}',
-    PersonalVisitDatePrecision.unknown => '기간 기억 안 남',
-  };
+  if (period.precision == PersonalVisitDatePrecision.unknown) {
+    return '기간 기억 안 남';
+  }
+  String date(DateTime value) => [
+    value.year,
+    if (period.precision != PersonalVisitDatePrecision.year)
+      value.month.toString().padLeft(2, '0'),
+    if (period.precision == PersonalVisitDatePrecision.day)
+      value.day.toString().padLeft(2, '0'),
+  ].join('.');
+  final start = date(period.startDate!);
+  final end = date(period.endDate!);
+  return start == end ? start : '$start - $end';
 }
