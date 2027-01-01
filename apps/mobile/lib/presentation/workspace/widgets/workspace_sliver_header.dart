@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/layout/adaptive_layout.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
@@ -16,6 +17,9 @@ import 'package:moyeo/presentation/workspace/widgets/workspace_settings_sheet.da
 import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 import 'package:moyeo/core/theme/press_mark.dart';
+
+/// 접은 iPhone Duo의 옆 열에서 시계와 상태 표시가 끝나는 높이.
+const double _sideClockBottom = 151;
 
 /// 헤더 블러를 제거하는 스크롤 비율 임계값.
 /// 이 값 이상 접히면 BackdropFilter 블러를 끄고 정적 그라데이션만 유지한다.
@@ -254,6 +258,12 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
         final double actualStatusBarHeight =
             hasStatusBar ? statusBarHeight : 0.0;
 
+        // 접은 Duo처럼 시계가 옆 열에 있으면 머리가 접힌 뒤에는 본문 위에 놓인다.
+        final bool clockOverContent =
+            MediaQuery.paddingOf(context).horizontal > 0 &&
+            expandedHeight - tabBarHeight - constraints.scrollOffset <
+                _sideClockBottom;
+
         // 이미지는 스크롤이 60% 이상 진행되면 완전히 사라지게 합니다.
         final double imageOpacity = (1.0 - (scrollRatio / 0.6)).clamp(0.0, 1.0);
 
@@ -263,6 +273,11 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           toolbarHeight: toolbarHeight,
           elevation: 0.0,
           backgroundColor: Colors.transparent,
+          systemOverlayStyle:
+              clockOverContent &&
+                      Theme.of(context).brightness == Brightness.light
+                  ? SystemUiOverlayStyle.dark
+                  : SystemUiOverlayStyle.light,
           automaticallyImplyLeading: false,
           flexibleSpace: Stack(
             fit: StackFit.expand,
