@@ -45,7 +45,7 @@ final currentUserTripWorkspaceDataProvider =
       }
       final error = current.whenOrNull(error: (message) => message);
       if (error != null) return Result.failure(Exception(error));
-      if (ref.read(workspaceReadStatusProvider(tripId)).failed.isNotEmpty) {
+      if (ref.read(workspaceReadStatusProvider(tripId)).blocking.isNotEmpty) {
         return Result.failure(Exception('여행 정보를 다시 불러와 주세요.'));
       }
       return ref.watch(provider.notifier).ensureWorkspace();

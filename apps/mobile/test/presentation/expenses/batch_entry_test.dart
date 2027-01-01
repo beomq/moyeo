@@ -33,7 +33,7 @@ class _Entry extends BatchFixture {
   Future<http.Response> reply(http.Request req) async {
     final op = req.url.pathSegments.last;
     calls.add(op);
-    if (op == 'trip_stops' || op == 'trip_currency_summary' || op == 'personal_itinerary_preferences') {
+    if (op == 'photos' || op == 'trip_stops' || op == 'trip_currency_summary' || op == 'personal_itinerary_preferences') {
       return http.Response('[]', 200, request: req, headers: {
         'content-type': 'application/json',
       });
@@ -96,6 +96,8 @@ void main() {
         final read = h.box.read(settlementProvider(journey)).requireValue;
         expect(read.complete && read.current, isTrue);
         expect(h.previews, 0);
+        // 마친 여행의 홈은 사진을 한 번 읽는다. 정산은 사진을 더 묻지 않는다.
+        expect(h.calls.where((call) => call == 'photos'), hasLength(1));
         final before = h.calls.length;
         const entry = '묶음 정산 · 수령 내역';
         await tap(tester, entry);

@@ -54,8 +54,14 @@ class WorkspaceReadStatus {
   final bool unavailable;
   final WorkspaceRemoval? removal;
   bool get photosLoaded => loaded.contains(WorkspaceSection.photos);
-  bool get readOnly => loaded.isEmpty || failed.isNotEmpty;
-  bool canWrite(WorkspaceSection section) => !readOnly && loaded.contains(section);
+
+  /// 읽지 못하면 다른 것도 고치지 못하게 하는 자료. 사진은 경비나 살 것을 고칠 때
+  /// 근거로 쓰지 않으므로, 사진을 읽지 못했다고 나머지까지 막지 않는다.
+  Set<WorkspaceSection> get blocking =>
+      failed.difference(const {WorkspaceSection.photos});
+  bool get readOnly => loaded.isEmpty || blocking.isNotEmpty;
+  bool canWrite(WorkspaceSection section) =>
+      !readOnly && loaded.contains(section) && !failed.contains(section);
   bool get savedButRefreshFailed => saved && failed.isNotEmpty;
 }
 
@@ -623,7 +629,9 @@ class _ViewerTripWorkspaceViewModel
   ) async {
     final generation = _currentGeneration();
     if (generation == null) return _identityChanged();
-    if (!_loaded.contains(WorkspaceSection.metadata) || _failed.isNotEmpty) {
+    if (!ref
+        .read(workspaceReadStatusProvider(_key.tripId))
+        .canWrite(WorkspaceSection.metadata)) {
       return Result.failure(Exception('여행 정보를 새로고침한 뒤 수정해 주세요.'));
     }
     final result = await ref

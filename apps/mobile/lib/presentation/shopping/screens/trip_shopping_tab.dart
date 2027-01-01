@@ -102,7 +102,7 @@ class TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     if (writer == null || !status.canWrite(WorkspaceSection.shopping) ||
         !status.canWrite(WorkspaceSection.members) || !status.canWrite(WorkspaceSection.metadata)) {
       feedback.show(status.savedButRefreshFailed ? '저장됐어요. 목록을 다시 불러와 주세요.' : '최신 목록을 먼저 불러와 주세요.',
-          retry: status.failed.isNotEmpty, reload: true);
+          retry: status.blocking.isNotEmpty, reload: true);
       return;
     }
     final role = widget.workspace.members.where((m) =>

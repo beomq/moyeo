@@ -222,7 +222,7 @@ class SettlementBatchController
     if (state.busy || state.error != null || state.retryOnly != null) return;
     final read = ref.read(settlementProvider(arg)).asData?.value;
     final status = ref.read(workspaceReadStatusProvider(arg));
-    if (read == null || !read.current || status.failed.isNotEmpty) return;
+    if (read == null || !read.current || status.blocking.isNotEmpty) return;
 
     // Browsing publishes a page, not the workspace's expense grant. Ensure
     // reuses that same reader and only continues an unfinished cursor.

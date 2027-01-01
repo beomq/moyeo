@@ -37,28 +37,34 @@ http.Response _json(http.Request request, Object body) => http.Response.bytes(
 
 void main() {
   setUpAll(loadFonts);
-  testWidgets('private-only-once: linked retry survives a workspace loading frame', (tester) async {
-    var purchased = false;
-    await exerciseRetry(tester, trip: _trip, user: buyer, shopping: (request) async {
-      const item = '22e490ea-55a4-4496-8dd1-56d26274ea01';
-      if (request.method == 'GET') {
-        return _json(request, [
-          {
-            'id': item, 'trip_id': _trip, 'created_by': buyer, 'name': '선물',
-            'created_at': _stamp, 'updated_at': purchased ? _later : _stamp,
-            'currency': 'USD', 'actual_price': '10.25', 'is_purchased': purchased,
-          },
-        ]);
-      }
-      purchased = true;
-      return _json(request, {
-        'buyer': buyer, 'trip_id': _trip, 'item_id': item, 'currency': 'USD',
-        'actual_minor': '1025', 'request_id': jsonDecode(request.body)['request_id'],
-        'is_purchased': true, 'updated_at': _later, 'created': false,
-        'expense_id': 'c7d22c82-a9e5-4958-805e-51976c30cc84',
+  // 마친 여행의 홈은 사진을 읽는다. 그 답이 늦거나 오지 않아도 산 것은 적힌다.
+  for (final (name, photos) in <(String, Future<http.Response> Function()?)>[
+    ('', null),
+    (' while photos never answer', () => Completer<http.Response>().future),
+  ]) {
+    testWidgets('private-only-once: linked retry survives a workspace loading frame$name', (tester) async {
+      var purchased = false;
+      await exerciseRetry(tester, trip: _trip, user: buyer, photos: photos, shopping: (request) async {
+        const item = '22e490ea-55a4-4496-8dd1-56d26274ea01';
+        if (request.method == 'GET') {
+          return _json(request, [
+            {
+              'id': item, 'trip_id': _trip, 'created_by': buyer, 'name': '선물',
+              'created_at': _stamp, 'updated_at': purchased ? _later : _stamp,
+              'currency': 'USD', 'actual_price': '10.25', 'is_purchased': purchased,
+            },
+          ]);
+        }
+        purchased = true;
+        return _json(request, {
+          'buyer': buyer, 'trip_id': _trip, 'item_id': item, 'currency': 'USD',
+          'actual_minor': '1025', 'request_id': jsonDecode(request.body)['request_id'],
+          'is_purchased': true, 'updated_at': _later, 'created': false,
+          'expense_id': 'c7d22c82-a9e5-4958-805e-51976c30cc84',
+        });
       });
     });
-  });
+  }
 }
 
 Future<void> exerciseRetry(
@@ -66,6 +72,7 @@ Future<void> exerciseRetry(
   required String trip,
   required String user,
   required Future<http.Response> Function(http.Request) shopping,
+  Future<http.Response> Function()? photos,
 }) async {
   final pending = <(http.Request, Completer<http.Response>)>[];
   final calls = <String>[];
@@ -77,6 +84,7 @@ Future<void> exerciseRetry(
       pending.add((request, reply));
       return reply.future;
     }
+    if (key == 'photos' && photos != null) return photos();
     return _json(request, switch (key) {
       'trips' => {
         'id': trip, 'title': '여행', 'start_date': '2026-09-01',
@@ -149,7 +157,11 @@ Future<void> exerciseRetry(
           home: TripWorkspaceScreen(tripId: trip)),
       ),
     ));
-    await tester.pumpAndSettle();
+    // 사진을 기다리는 자리는 답이 올 때까지 움직이므로 멈추기를 기다리지 않는다.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    if (photos == null) await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(WorkspaceTabBar), matching: find.text('위시리스트')));
     await tester.pump();
     await deliver();

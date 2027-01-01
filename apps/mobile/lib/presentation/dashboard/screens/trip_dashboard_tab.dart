@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/layout/adaptive_layout.dart';
@@ -85,13 +87,16 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
     final viewer = ref.read(currentWorkspaceViewerProvider);
     final id = widget.workspace.trip.id;
     final vm = ref.read(currentUserTripWorkspaceProvider(id).notifier);
+    // 사진은 많으면 늦게 오고, 못 읽어도 홈의 나머지와 상관없어 기다리지 않는다.
+    if (widget.timing.phase == TripPhase.after) {
+      unawaited(vm.refreshSections({WorkspaceSection.photos}));
+    }
     final result = await vm.refreshSections({
       WorkspaceSection.metadata,
       WorkspaceSection.members,
       WorkspaceSection.places,
       WorkspaceSection.schedules,
       WorkspaceSection.votes,
-      if (widget.timing.phase == TripPhase.after) WorkspaceSection.photos,
     });
     if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
     final workspace = result.when(
