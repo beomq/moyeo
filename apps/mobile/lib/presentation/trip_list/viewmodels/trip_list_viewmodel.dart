@@ -102,7 +102,7 @@ class TripListViewModel extends Notifier<TripListState> {
         state =
             previous == null
                 ? TripListState.error(
-                  error.toString().replaceAll('Exception: ', ''),
+                  error.toString().replaceFirst(RegExp('^Exception: '), ''),
                 )
                 : _buildSuccessState(previous, fromCache: true);
       },

@@ -51,15 +51,15 @@ class PersonalHistoryController
     final quickResult = await gateway.listQuickCityVisits();
     if (request != _request) return;
     List<PersonalQuickCityVisit> quickVisits = const [];
-    Exception? quickError;
+    var quickFailed = false;
     quickResult.when(
       success: (value) => quickVisits = value,
-      failure: (error) => quickError = error,
+      failure: (_) => quickFailed = true,
     );
-    if (quickError != null) {
-      state = PersonalHistoryState(
+    if (quickFailed) {
+      state = const PersonalHistoryState(
         status: PersonalHistoryLoadStatus.error,
-        errorMessage: _message(quickError!),
+        errorMessage: '방문 기록을 불러오지 못했어요.',
       );
       return;
     }
@@ -98,11 +98,11 @@ class PersonalHistoryController
           );
         }
       },
-      failure: (error) async {
+      failure: (_) async {
         if (request == _request) {
-          state = PersonalHistoryState(
+          state = const PersonalHistoryState(
             status: PersonalHistoryLoadStatus.error,
-            errorMessage: _message(error),
+            errorMessage: '방문 기록을 불러오지 못했어요.',
           );
         }
       },
