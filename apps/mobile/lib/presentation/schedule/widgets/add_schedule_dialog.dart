@@ -7,6 +7,7 @@ import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
+import 'package:moyeo/presentation/schedule/viewmodels/search_cities.dart';
 import 'package:moyeo/presentation/schedule/viewmodels/trip_schedule_viewmodel.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -367,7 +368,16 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                             ),
                             Gaps.h16,
                             GooglePlaceSearchSection(
-                              tripTitle: workspace.trip.title,
+                              cities:
+                                  ref
+                                      .watch(
+                                        searchCitiesProvider((
+                                          tripId: widget.tripId,
+                                          day: widget.initialDay,
+                                        )),
+                                      )
+                                      .valueOrNull ??
+                                  const [],
                               onPlaceSelected: (place) {
                                 if (place != null) {
                                   setState(() {
@@ -565,7 +575,8 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                         ),
                         elevation: 0,
                       ),
-                      onPressed: _saving ? null : () => _saveSchedule(workspace),
+                      onPressed:
+                          _saving ? null : () => _saveSchedule(workspace),
                       icon: const Icon(
                         Icons.check,
                         color: Colors.white,
