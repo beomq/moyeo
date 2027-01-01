@@ -155,6 +155,7 @@ class _ContextualPlaceSearchSheetState
                       AppChip(
                         label: _label(item),
                         selected: !state.global && state.stopId == item.id,
+                        enabled: !state.saving,
                         onTap: () => controller.selectStop(item.id),
                       ),
                       Gaps.w4,
@@ -163,6 +164,7 @@ class _ContextualPlaceSearchSheetState
                       label: '전역 검색',
                       icon: Icons.public,
                       selected: state.global,
+                      enabled: !state.saving,
                       onTap: controller.selectGlobal,
                     ),
                   ],
@@ -172,21 +174,29 @@ class _ContextualPlaceSearchSheetState
               TextField(
                 key: const Key('contextual-place-query'),
                 controller: _query,
+                readOnly: state.saving,
                 textInputAction: TextInputAction.search,
-                onSubmitted: controller.search,
+                onSubmitted: state.saving ? null : controller.search,
                 decoration: InputDecoration(
                   hintText: '장소 이름이나 주소',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: IconButton(
                     tooltip: '검색',
                     onPressed:
-                        state.loading
+                        state.loading || state.saving
                             ? null
                             : () => controller.search(_query.text),
                     icon: const Icon(Icons.arrow_forward),
                   ),
                 ),
               ),
+              if (state.saving) ...[
+                Gaps.h8,
+                Semantics(
+                  liveRegion: true,
+                  child: const Text('장소를 저장하고 있어요.'),
+                ),
+              ],
               if (state.error != null) ...[
                 Gaps.h12,
                 AppCard(
@@ -196,16 +206,19 @@ class _ContextualPlaceSearchSheetState
                     children: [
                       Expanded(
                         child: Text(
-                          '검색어와 범위를 유지했습니다. ${state.error}',
+                          state.error == PlaceSearchFailure.save
+                              ? '장소를 저장하지 못했어요. 다시 선택해 주세요.'
+                              : '장소를 검색하지 못했어요. 검색어와 범위는 그대로 두었어요.',
                           style: AppTextStyles.caption.copyWith(
                             color: colors.danger,
                           ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => controller.search(_query.text),
-                        child: const Text('다시 시도'),
-                      ),
+                      if (state.error == PlaceSearchFailure.search)
+                        TextButton(
+                          onPressed: () => controller.search(_query.text),
+                          child: const Text('다시 시도'),
+                        ),
                     ],
                   ),
                 ),
@@ -237,7 +250,8 @@ class _ContextualPlaceSearchSheetState
                       Row(
                         children: [
                           TextButton(
-                            onPressed: controller.cancelUnassignedReview,
+                            onPressed:
+                                state.saving ? null : controller.cancelUnassignedReview,
                             child: const Text('취소'),
                           ),
                           const Spacer(),

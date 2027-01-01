@@ -27,6 +27,52 @@ import '../../support/golden_fonts.dart';
 void main() {
   setUpAll(loadGoldenFonts);
 
+  for (final changeScope in [true, false]) {
+    for (final accepted in [true, false]) {
+      final action = changeScope ? '전역 검색' : '검색 화살표';
+      testWidgets('후보 저장 중 $action: ${accepted ? '완료' : '실패 후 재시도'}', (tester) async {
+        final reply = Completer<bool>();
+        final writes = <(String?, String?, String)>[];
+        await _openCity(
+          tester,
+          'editor',
+          onCreate: (place, stop, status) => writes.add((place, stop, status)),
+          acceptWrite: () async => writes.length > 1 || await reply.future,
+        );
+        await _search(tester);
+        final sheet = find.byType(ContextualPlaceSearchSheet);
+        final select = find.text('이 구간에 선택');
+        await tester.tap(select);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(writes, [('place', 'milan', 'wishlist')]);
+        await tester.tap(
+          changeScope ? find.text('전역 검색') : find.byTooltip('검색'),
+        );
+        await tester.pumpAndSettle();
+        reply.complete(accepted);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 10));
+        expect(writes, hasLength(1));
+        if (!accepted) {
+          expect(sheet, findsOneWidget);
+          expect(
+            find.textContaining('저장하지 못했어요').hitTestable(),
+            findsOneWidget,
+          );
+          await tester.tap(select);
+          await tester.pumpAndSettle();
+          expect(writes, [
+            ('place', 'milan', 'wishlist'),
+            ('place', 'milan', 'wishlist'),
+          ]);
+        }
+        expect(sheet, findsNothing);
+        expect(find.text('두오모 성당'), findsOneWidget);
+      });
+    }
+  }
+
   for (final role in ['owner', 'editor']) {
     testWidgets('도시별: 수락한 $role 멤버가 기존 후보를 같은 ID로 확정한다', (tester) async {
       final changes = <(String, String)>[];
@@ -802,6 +848,7 @@ Future<void> _openCity(
   String memberId = 'me',
   void Function(String, String)? onSave,
   void Function(String?, String?, String)? onCreate,
+  Future<bool> Function()? acceptWrite,
 }) async {
   final workspace = TripWorkspace(
     trip: const Trip(
@@ -832,6 +879,7 @@ Future<void> _openCity(
     ]),
     onSave: onSave,
     onCreate: onCreate,
+    acceptWrite: acceptWrite,
   );
   const me = User(
     id: 'me',
@@ -876,6 +924,7 @@ GlobalItineraryGateway _gateway({
   required List<GlobalSchedule> schedules,
   void Function(String, String)? onSave,
   void Function(String?, String?, String)? onCreate,
+  Future<bool> Function()? acceptWrite,
   FutureOr<Result<List<GooglePlaceSearchResult>, Exception>> Function(
     GoogleSearchContext context,
   )?
@@ -928,6 +977,9 @@ GlobalItineraryGateway _gateway({
         required endTimezone,
       }) async {
         onCreate?.call(placeId, stopId, status);
+        if (acceptWrite != null && !await acceptWrite()) {
+          return Result.failure(Exception('offline'));
+        }
         return Result.success(_schedule(
           id: scheduleId,
           title: title,

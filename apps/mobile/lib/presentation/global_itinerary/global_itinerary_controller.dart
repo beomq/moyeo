@@ -163,7 +163,7 @@ class GlobalItineraryController
         return Result.failure(Exception('stale itinerary operation'));
       }
       if (error != null) {
-        state = state.copyWith(isSaving: false, error: error.toString());
+        state = state.copyWith(isSaving: false, error: '장소를 저장하지 못했어요.');
         return Result.failure(error!);
       }
     }
@@ -201,7 +201,7 @@ class GlobalItineraryController
               ),
       failure: (error) {
         failure = error;
-        state = state.copyWith(isSaving: false, error: error.toString());
+        state = state.copyWith(isSaving: false, error: '장소를 후보로 저장하지 못했어요.');
       },
     );
     return failure == null
