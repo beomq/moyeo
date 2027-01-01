@@ -7,6 +7,7 @@ import 'package:moyeo/presentation/workspace/viewmodels/member_management_viewmo
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 
 import '../widgets/member_actions.dart';
 import '../widgets/workspace_content.dart';
@@ -146,9 +147,16 @@ class _MemberManagementScreenState
                   .loadWorkspace(tripId);
               return transfer ? '$name 님에게 여행장을 넘겼어요.' : '$name 님을 내보냈어요.';
             },
-            failure:
-                (error) =>
-                    '${transfer ? '여행장을 넘기지 못했어요.' : '내보내지 못했어요.'} ${error.toString().replaceAll('Exception: ', '')}',
+            failure: (error) {
+              if (error == TripRemovalFailure.unknown) {
+                // 답만 끊겨 이미 바뀌었을 수 있으니 목록을 다시 읽어 보여 준다.
+                ref
+                    .read(currentUserTripWorkspaceProvider(tripId).notifier)
+                    .refreshSections({WorkspaceSection.members});
+                return '${transfer ? '여행장을 넘겼는지' : '$name 님을 내보냈는지'} 확인하지 못했어요. 멤버 목록을 확인해 주세요.';
+              }
+              return '${transfer ? '여행장을 넘기지 못했어요.' : '내보내지 못했어요.'} ${error.toString().replaceAll('Exception: ', '')}';
+            },
           );
           ScaffoldMessenger.of(
             context,

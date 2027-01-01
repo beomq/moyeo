@@ -20,6 +20,9 @@ class _Members extends Fake implements TripRepository {
   final calls = <String>[];
   Completer<void>? pending;
   bool rejected = false;
+
+  /// 요청은 반영됐지만 답이 오지 않는다.
+  bool lost = false;
   Result<TripWorkspace, Exception> get _all => Result.success(
     TripWorkspace(
       trip: const Trip(
@@ -67,6 +70,20 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('transfer $newOwnerId');
     await pending?.future;
+    if (lost) {
+      members = [
+        for (final m in members)
+          m.copyWith(
+            role:
+                m.id == newOwnerId
+                    ? 'owner'
+                    : m.role == 'owner'
+                    ? 'editor'
+                    : m.role,
+          ),
+      ];
+      return const Result.failure(TripRemovalFailure.unknown);
+    }
     if (rejected) return Result.failure(Exception('권한 없음'));
     return const Result.success(null);
   }
@@ -78,6 +95,10 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('remove $userId');
     await pending?.future;
+    if (lost) {
+      members = members.where((m) => m.id != userId).toList();
+      return const Result.failure(TripRemovalFailure.unknown);
+    }
     if (rejected) return Result.failure(Exception('권한 없음'));
     return const Result.success(null);
   }
@@ -283,6 +304,35 @@ void main() {
         findsOneWidget,
       );
       expect(repo.calls, hasLength(2));
+    });
+  }
+  for (final (action, notice) in [
+    ('내보내기', '바다 님을 내보냈는지 확인하지 못했어요. 멤버 목록을 확인해 주세요.'),
+    ('여행장 넘기기', '여행장을 넘겼는지 확인하지 못했어요. 멤버 목록을 확인해 주세요.'),
+  ]) {
+    testWidgets('$action 답만 끊기면 실패라고 하지 않고 바뀐 목록을 보여 준다', (t) async {
+      final repo = await open(t, cases['several']!);
+      repo.lost = true;
+      await t.tap(find.text('바다'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(action));
+      await t.pumpAndSettle();
+      await t.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextButton),
+            )
+            .last,
+      );
+      await t.pumpAndSettle();
+      expect(find.text(notice), findsOneWidget);
+      expect(repo.calls.last, 'read');
+      if (action == '내보내기') {
+        expect(find.text('바다'), findsNothing);
+      } else {
+        expect(find.text('메이트'), findsNWidgets(2));
+      }
     });
   }
   for (final (action, request) in [
