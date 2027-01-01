@@ -1,7 +1,7 @@
 import 'package:moyeo/core/util/trip_timing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/util/korean_schedule_time.dart';
-import 'package:moyeo/core/util/zoned_schedule_time.dart';
+import 'package:moyeo/core/util/place_clock.dart';
 
 class TodayScheduleEntry {
   const TodayScheduleEntry({
@@ -9,6 +9,7 @@ class TodayScheduleEntry {
     required this.timeLabel,
     required this.dayNumber,
     required this.startsAt,
+    this.elsewhere = false,
   });
 
   final ScheduleItem schedule;
@@ -17,8 +18,11 @@ class TodayScheduleEntry {
   /// 여행 며칠째인지. 여행 시작일을 읽을 수 없으면 `null`이다.
   final int? dayNumber;
 
-  /// 일정에 적힌 시간대에서 시작하는 순간. 시각이 없으면 `null`이다.
+  /// 그곳의 시계로 시작하는 순간. 시각이 없으면 `null`이다.
   final DateTime? startsAt;
+
+  /// 적힌 시각이 이 휴대폰의 시계와 다르다.
+  final bool elsewhere;
 
   /// 아직 시작하지 않았는지. 시각이 없는 일정은 지났다고 할 수 없다.
   bool isAhead(DateTime now) => startsAt?.isAfter(now) ?? true;
@@ -27,11 +31,12 @@ class TodayScheduleEntry {
 List<TodayScheduleEntry> projectTodaySchedules(
   TripWorkspace workspace, {
   required DateTime now,
+  PlaceClock? clock,
 }) {
   final tripStart = calendarDay(workspace.trip.startDate);
   final entries = <TodayScheduleEntry>[];
   for (final item in workspace.schedules) {
-    final slot = _slotOf(item, now);
+    final slot = _slotOf(item, now, clock ?? PlaceClock.phone, tripStart);
     if (slot == null || slot.day != slot.today) continue;
     entries.add(TodayScheduleEntry(
       schedule: item,
@@ -39,7 +44,16 @@ List<TodayScheduleEntry> projectTodaySchedules(
       dayNumber: tripStart == null
           ? null
           : slot.day.difference(tripStart).inDays + 1,
-      startsAt: slot.time == null ? null : _instant(slot, slot.day, slot.time!),
+      startsAt:
+          slot.time == null ? null : instantIn(slot.zone, slot.day, slot.time!, now),
+      elsewhere:
+          slot.time != null &&
+          (clock ?? PlaceClock.phone).elsewhere(
+            item,
+            slot.day,
+            now,
+            tripStart: tripStart,
+          ),
     ));
   }
   entries.sort((a, b) {
@@ -67,17 +81,27 @@ List<TodayScheduleEntry> inStartOrder(List<TodayScheduleEntry> entries) {
   return [for (final (_, entry) in ordered) entry];
 }
 
-/// 오늘 일정이 다음으로 달라지는 순간: 일정이 시작하거나, 일정에 적힌 시간대에서
-/// 그 날이 시작하거나 끝날 때다.
-DateTime? nextScheduleChange(TripWorkspace workspace, {required DateTime now}) {
+/// 오늘 일정이 다음으로 달라지는 순간: 일정이 시작하거나, 그곳에서 그 날이
+/// 시작하거나 끝날 때다.
+DateTime? nextScheduleChange(
+  TripWorkspace workspace, {
+  required DateTime now,
+  PlaceClock? clock,
+}) {
+  final tripStart = calendarDay(workspace.trip.startDate);
   DateTime? next;
   for (final item in workspace.schedules) {
-    final slot = _slotOf(item, now);
+    final slot = _slotOf(item, now, clock ?? PlaceClock.phone, tripStart);
     if (slot == null) continue;
     for (final moment in [
-      _instant(slot, slot.day, '00:00'),
-      if (slot.time case final time?) _instant(slot, slot.day, time),
-      _instant(slot, slot.day.add(const Duration(days: 1)), '00:00'),
+      instantIn(slot.zone, slot.day, '00:00', now),
+      if (slot.time case final time?) instantIn(slot.zone, slot.day, time, now),
+      instantIn(
+        slot.zone,
+        slot.day.add(const Duration(days: 1)),
+        '00:00',
+        now,
+      ),
     ]) {
       if (moment == null || !moment.isAfter(now)) continue;
       if (next == null || moment.isBefore(next)) next = moment;
@@ -86,11 +110,16 @@ DateTime? nextScheduleChange(TripWorkspace workspace, {required DateTime now}) {
   return next;
 }
 
-/// 일정에 적힌 날짜와 시각(초가 있으면 초까지), 그것을 읽을 시간대와 그 시간대의
-/// 오늘. 시간대가 없거나 모르는 이름이면 휴대폰 시계로 읽는다.
+/// 일정에 적힌 날짜와 시각(초가 있으면 초까지), 그것을 읽을 시간대와 그곳의 오늘.
+/// 시간대가 `null`이면 휴대폰의 시계로 읽는다.
 typedef _Slot = ({DateTime day, String? time, String? zone, DateTime today});
 
-_Slot? _slotOf(ScheduleItem item, DateTime now) {
+_Slot? _slotOf(
+  ScheduleItem item,
+  DateTime now,
+  PlaceClock clock,
+  DateTime? tripStart,
+) {
   if (item.status != 'confirmed') return null;
   final instant = inKoreanTime(item.startAt);
   final date =
@@ -109,38 +138,13 @@ _Slot? _slotOf(ScheduleItem item, DateTime now) {
     if (!legacyTime.startsWith('00:00')) time = legacyTime;
   }
 
-  var zone = item.localStartDate == null ? legacyScheduleZone : item.timezone;
-  var localNow = now;
-  if (zone != null) {
-    try {
-      localNow = ZonedScheduleTime.atLocation(now, zone);
-    } on FormatException {
-      zone = null;
-    }
+  final zone = clock.zoneOf(item, day, now, tripStart: tripStart);
+  var today = dayIn(zone, now);
+  // 떠나는 날 아침에는 그곳이 아직 전날일 수 있다. 첫날의 일정이 오늘 일정이다.
+  if (tripStart != null &&
+      today.isBefore(tripStart) &&
+      !dayIn(null, now).isBefore(tripStart)) {
+    today = tripStart;
   }
-  return (
-    day: day,
-    time: time,
-    zone: zone,
-    today: DateTime.utc(localNow.year, localNow.month, localNow.day),
-  );
-}
-
-/// [slot]의 시간대에서 [day] [time]인 순간. 시계를 앞당기며 건너뛴 시각에는 그런
-/// 순간이 없다.
-DateTime? _instant(_Slot slot, DateTime day, String time) {
-  final date = day.toIso8601String().substring(0, 10);
-  final zone = slot.zone;
-  if (zone == null) return DateTime.tryParse('${date}T$time');
-  try {
-    return DateTime.parse(
-      ZonedScheduleTime.toUtcIso8601(
-        localDate: date,
-        localTime: time,
-        timezone: zone,
-      )!,
-    );
-  } on FormatException {
-    return null;
-  }
+  return (day: day, time: time, zone: zone, today: today);
 }

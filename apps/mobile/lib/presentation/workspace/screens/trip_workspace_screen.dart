@@ -16,6 +16,7 @@ import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
 import 'package:moyeo/presentation/shopping/screens/trip_shopping_tab.dart';
 import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
+import 'package:moyeo/core/util/place_clock.dart';
 import 'package:moyeo/core/util/trip_timing.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -98,6 +99,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
     TripWorkspace workspace,
     WorkspaceReadStatus status,
     TripTiming timing,
+    PlaceClock clock,
     Map<int, Widget?> rows,
   ) {
     return WorkspaceTabStack(
@@ -109,6 +111,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
             TripDashboardTab(
               workspace: workspace,
               timing: timing,
+              clock: clock,
               onViewAllSchedules: () => _select(1),
               onViewExpenses: () => _select(2),
               onViewPhotos: () => _select(3),
@@ -259,7 +262,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
         return TripClock(
           workspace: workspace,
           builder:
-              (context, timing) => Scaffold(
+              (context, timing, clock) => Scaffold(
                 backgroundColor: AppColors.of(context).background,
                 // 등록 창은 자체적으로 키보드를 피한다. 뒤의 목록은 줄이지 않는다.
                 resizeToAvoidBottomInset: _selectedIndex == 0,
@@ -290,7 +293,13 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
                     body: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
-                      child: _buildTabContent(workspace, status, timing, rows),
+                      child: _buildTabContent(
+                        workspace,
+                        status,
+                        timing,
+                        clock,
+                        rows,
+                      ),
                     ),
                   ),
                 ),

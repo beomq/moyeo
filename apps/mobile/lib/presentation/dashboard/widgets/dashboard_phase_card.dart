@@ -10,11 +10,13 @@ class DashboardPhaseCard extends StatelessWidget {
   const DashboardPhaseCard({
     super.key,
     required this.title,
+    this.note,
     required this.children,
     this.onViewAllSchedules,
   });
 
   final String title;
+  final String? note;
   final List<Widget> children;
   final VoidCallback? onViewAllSchedules;
 
@@ -49,11 +51,24 @@ class DashboardPhaseCard extends StatelessWidget {
                   ),
                   Gaps.w6,
                   Expanded(
-                    child: Text(
-                      title,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    child: Wrap(
+                      spacing: AppSpacing.s8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        if (note case final note?)
+                          Text(
+                            note,
+                            style: AppTextStyles.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   if (onViewAllSchedules != null)

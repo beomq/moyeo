@@ -78,6 +78,8 @@ class _DashboardNextScheduleCardState extends State<DashboardNextScheduleCard> {
               : next == null
               ? '오늘 다녀온 곳'
               : '다음 일정',
+      // 집에 있는 사람의 휴대폰은 다른 시각을 가리킨다.
+      note: today.any((entry) => entry.elsewhere) ? '현지 시각' : null,
       onViewAllSchedules: widget.onViewAllSchedules,
       children: [
         if (_expanded)
@@ -160,7 +162,6 @@ class _NextSchedule extends StatelessWidget {
     final dayNumber = entry.dayNumber;
     final day =
         dayNumber == null ? null : Text(_dayLabel(dayNumber), style: dayStyle);
-    final timezone = entry.schedule.timezone;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -199,12 +200,6 @@ class _NextSchedule extends StatelessWidget {
                 if (place.address.trim().isNotEmpty) place.address,
               ])
                 Text(line, style: DashboardPhaseHighlight.detailStyle(context)),
-            ] else if (timezone != null) ...[
-              Gaps.h2,
-              Text(
-                timezone,
-                style: DashboardPhaseHighlight.detailStyle(context),
-              ),
             ],
           ],
         );

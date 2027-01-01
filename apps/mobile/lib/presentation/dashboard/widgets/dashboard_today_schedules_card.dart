@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/util/place_clock.dart';
 import '../../../../data/models/trip_models.dart';
 import '../viewmodels/today_schedule_projection.dart';
 import 'today_schedule_rows.dart';
@@ -10,12 +11,14 @@ import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 class DashboardTodaySchedulesCard extends StatelessWidget {
   final TripWorkspace workspace;
   final DateTime now;
+  final PlaceClock clock;
   final VoidCallback? onViewAllSchedules;
 
   const DashboardTodaySchedulesCard({
     super.key,
     required this.workspace,
     required this.now,
+    required this.clock,
     this.onViewAllSchedules,
   });
 
@@ -24,7 +27,11 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
 
-    final todaySchedules = projectTodaySchedules(workspace, now: now);
+    final todaySchedules = projectTodaySchedules(
+      workspace,
+      now: now,
+      clock: clock,
+    );
 
     return Container(
       decoration: BoxDecoration(
