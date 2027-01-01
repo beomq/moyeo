@@ -6,8 +6,15 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/korean_schedule_time.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
+import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
+import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
+import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
@@ -83,6 +90,101 @@ class _EditScheduleBottomSheetState
     _titleController.dispose();
     _descController.dispose();
     super.dispose();
+  }
+
+  Future<void> _editLocalTime() async {
+    final tripId = widget.tripId;
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    if (viewer == null) return;
+    final saved = await showModalBottomSheet<GlobalSchedule>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Consumer(
+          builder: (context, sheet, _) {
+            final workspace = sheet
+                .watch(currentUserTripWorkspaceProvider(tripId))
+                .whenOrNull(success: (value) => value);
+            final member = workspace == null
+                ? null
+                : resolveTripMemberAccess(workspace, viewer.userId).member;
+            final status = sheet.watch(workspaceReadStatusProvider(tripId));
+            if (sheet.watch(currentWorkspaceViewerProvider) != viewer ||
+                workspace?.trip.id != tripId ||
+                !status.canWrite(WorkspaceSection.schedules) ||
+                member == null ||
+                (member.status != 'accepted' && member.status != 'active') ||
+                (member.role != 'owner' && member.role != 'editor')) {
+              return const Padding(
+                padding: AppSpacing.all24,
+                child: Text('지금은 이 일정을 수정할 수 없어요.'),
+              );
+            }
+            final provider = globalItineraryControllerProvider(tripId);
+            final state = sheet.watch(provider);
+            if (state.isLoading) {
+              return const Padding(
+                padding: AppSpacing.all24,
+                child: Text('일정을 불러오고 있어요.'),
+              );
+            }
+            final item = state.schedules.where(
+              (row) => row.id == widget.schedule.id && row.tripId == tripId,
+            ).firstOrNull;
+            if (item == null) {
+              return SafeArea(
+                child: TextButton(
+                  onPressed: () => sheet.read(provider.notifier).load(),
+                  child: const Text('일정을 불러오지 못했어요. 다시 시도'),
+                ),
+              );
+            }
+            return PopScope(
+              canPop: !state.isSaving,
+              child: SafeArea(
+                child: ScheduleContextEditor(
+                  schedule: item,
+                  stops: state.stops,
+                  confirmingWishlist: item.status == 'wishlist',
+                  isSaving: state.isSaving,
+                  saveFailed: state.error != null,
+                  onSave: (value) async {
+                    if (sheet.read(provider).isSaving ||
+                        sheet.read(currentWorkspaceViewerProvider) != viewer) {
+                      return;
+                    }
+                    final result = await sheet
+                        .read(provider.notifier)
+                        .saveContext(value);
+                    if (!context.mounted ||
+                        sheet.read(currentWorkspaceViewerProvider) != viewer) {
+                      return;
+                    }
+                    if (result case Success(:final value)) {
+                      Navigator.pop(context, value);
+                    }
+                  },
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted ||
+        saved == null ||
+        ref.read(currentWorkspaceViewerProvider) != viewer) {
+      return;
+    }
+    setState(() {
+      _timeDisplay = saved.isUndated
+          ? '날짜 미정'
+          : ZonedScheduleTime.minutes(saved.localStartTime) ?? '종일';
+    });
+    await ref.read(currentUserTripWorkspaceProvider(tripId).notifier)
+        .refreshSections({WorkspaceSection.schedules}, afterWrite: true);
   }
 
   Future<void> _updateSchedule({
@@ -274,7 +376,9 @@ class _EditScheduleBottomSheetState
               Gaps.h14,
               PressInk(
                 onTap:
-                    widget.schedule.localStartDate != null || _dayStr == null
+                    widget.schedule.localStartDate != null
+                        ? _editLocalTime
+                        : _dayStr == null
                         ? null
                         : () async {
                           final parts = _originalTime?.split(':');

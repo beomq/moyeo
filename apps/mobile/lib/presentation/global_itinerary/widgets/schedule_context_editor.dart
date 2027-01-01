@@ -24,6 +24,7 @@ class ScheduleContextEditor extends ConsumerStatefulWidget {
     required this.stops,
     required this.onSave,
     this.isSaving = false,
+    this.saveFailed = false,
     this.confirmingWishlist = false,
   });
 
@@ -31,6 +32,7 @@ class ScheduleContextEditor extends ConsumerStatefulWidget {
   final List<TripStop> stops;
   final ValueChanged<ScheduleContextValue> onSave;
   final bool isSaving;
+  final bool saveFailed;
   final bool confirmingWishlist;
 
   @override
@@ -56,11 +58,10 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
     _startDate = TextEditingController(
       text: widget.schedule.localStartDate ?? '',
     );
-    _startTime = TextEditingController(
-      text: widget.schedule.localStartTime ?? '',
-    );
+    final initial = ref.read(scheduleContextEditorControllerProvider(_args));
+    _startTime = TextEditingController(text: initial.localStartTime);
     _endDate = TextEditingController(text: widget.schedule.localEndDate ?? '');
-    _endTime = TextEditingController(text: widget.schedule.localEndTime ?? '');
+    _endTime = TextEditingController(text: initial.localEndTime);
   }
 
   @override
@@ -206,10 +207,10 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
               _field(_endTime, '종료 현지 시각 (선택)', 'HH:mm', controller.setEndTime),
             ],
           ],
-          if (state.validation != null) ...[
+          if (state.validation != null || widget.saveFailed) ...[
             Gaps.h12,
             Text(
-              state.validation!,
+              state.validation ?? '일정을 저장하지 못했어요. 날짜와 시간을 확인하고 다시 시도해 주세요.',
               key: const Key('schedule-context-validation'),
               style: AppTextStyles.caption.copyWith(color: colors.danger),
             ),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:moyeo/core/util/korean_schedule_time.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 
 class ScheduleMeta {
@@ -136,7 +137,7 @@ String scheduleDateKey(ScheduleItem schedule, [String? fallbackDate]) {
 String scheduleTimeLabel(ScheduleItem schedule) {
   final localDate = _nonEmpty(schedule.localStartDate);
   if (localDate != null) {
-    return _nonEmpty(schedule.localStartTime) ?? '종일';
+    return ZonedScheduleTime.minutes(_nonEmpty(schedule.localStartTime)) ?? '종일';
   }
   if (_legacyCivilDate(schedule.startAt) == null) return '날짜 미정';
   return _legacyCivilTime(schedule.startAt) ?? '시간 미정';

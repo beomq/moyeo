@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
@@ -628,7 +629,7 @@ class _ScheduleCard extends StatelessWidget {
             ? '날짜 미정'
             : schedule.isAllDay
             ? '종일'
-            : schedule.localStartTime ?? '시간 미정';
+            : ZonedScheduleTime.minutes(schedule.localStartTime) ?? '시간 미정';
     return AppCard(
       padding: AppSpacing.all16,
       onTap: onOpen,

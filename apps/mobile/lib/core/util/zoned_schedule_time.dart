@@ -3,6 +3,15 @@ import 'package:timezone/timezone.dart' as tz;
 
 /// Converts schedule wall times using the IANA rules for their actual date.
 abstract final class ZonedScheduleTime {
+  /// 현지 벽시계 값은 기기 시간대로 변환하지 않고 분까지만 보여 준다.
+  static String? minutes(String? value) {
+    if (value == null) return null;
+    final match = RegExp(
+      r'^((?:[01]\d|2[0-3]):[0-5]\d):[0-5]\d(?:\.\d{1,6})?$',
+    ).firstMatch(value);
+    return match?.group(1) ?? value;
+  }
+
   static bool _initialized = false;
 
   static DateTime atLocation(DateTime instant, String timezone) =>
