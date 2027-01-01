@@ -97,8 +97,8 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('remove $userId');
     await pending?.future;
+    if (!rejected) members = members.where((m) => m.id != userId).toList();
     if (lost) {
-      members = members.where((m) => m.id != userId).toList();
       return const Result.failure(TripRemovalFailure.unknown);
     }
     if (rejected) return Result.failure(Exception('권한 없음'));
@@ -182,13 +182,15 @@ void main() {
     return repository;
   }
 
-  for (final recheck in [false, true]) {
-    testWidgets('역할 변경 뒤 떠나도 원래 여행에 반영한다: 재확인 $recheck', (t) async {
+  for (final (kick, recheck) in [(false, false), (false, true), (true, false), (true, true)]) {
+    final action = kick ? '내보내기' : '역할 변경';
+    testWidgets('$action 뒤 떠나도 원래 여행에 반영한다: 재확인 $recheck', (t) async {
       final server = (await t.runAsync(() async => HomeServer()))!;
       addTearDown(server.dispose);
       final repo = _Members(cases['several']!)
         ..pending = Completer<void>()
-        ..recheck = recheck;
+        ..recheck = recheck
+        ..lost = kick && recheck;
       await openHome(t, server,
         size: const Size(390, 844),
         overrides: [tripRepositoryProvider.overrideWithValue(repo)],
@@ -201,7 +203,13 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('바다'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(ListTile, '게스트'));
+      if (kick) {
+        await t.tap(find.text('내보내기'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('내보내기').last);
+      } else {
+        await t.tap(find.widgetWithText(ListTile, '게스트'));
+      }
       await t.pumpAndSettle();
       await t.tap(find.text('여행 홈'));
       await t.pumpAndSettle();
@@ -209,8 +217,15 @@ void main() {
       await t.pumpAndSettle();
       push();
       await t.pumpAndSettle();
-      expect(repo.checked, [if (recheck) profileTrip]);
-      expect(find.text('게스트'), findsNWidgets(2));
+      if (kick) {
+        expect(find.text('바다'), findsNothing);
+        expect(find.text('유리'), findsOneWidget);
+        expect(repo.calls.where((c) => c.startsWith('remove')), ['remove m1']);
+        if (recheck) expect(find.textContaining('내보냈는지 확인하지 못했어요'), findsOneWidget);
+      } else {
+        expect(repo.checked, [if (recheck) profileTrip]);
+        expect(find.text('게스트'), findsNWidgets(2));
+      }
       expect(find.text('메이트'), findsOneWidget);
       expect(find.byType(SnackBar), findsOneWidget);
     });

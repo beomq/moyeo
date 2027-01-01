@@ -167,6 +167,7 @@ class _MemberManagementScreenState
           }
           final repo = ref.read(tripRepositoryProvider);
           final tripId = widget.tripId;
+          final feedback = ViewerFeedback(context);
           final result =
               transfer
                   ? await repo.transferTripOwnership(
@@ -174,12 +175,10 @@ class _MemberManagementScreenState
                     newOwnerId: member.id,
                   )
                   : await repo.removeMember(tripId: tripId, userId: member.id);
-          if (!mounted || ref.read(currentWorkspaceViewerProvider) != viewer) {
-            return;
-          }
+          if (!feedback.current) return;
           final message = result.when(
             success: (_) {
-              ref
+              feedback.scope
                   .read(currentUserTripWorkspaceProvider(tripId).notifier)
                   .loadWorkspace(tripId);
               return transfer ? '$name 님에게 여행장을 넘겼어요.' : '$name 님을 내보냈어요.';
@@ -187,7 +186,7 @@ class _MemberManagementScreenState
             failure: (error) {
               if (error == TripRemovalFailure.unknown) {
                 // 답만 끊겨 이미 바뀌었을 수 있으니 목록을 다시 읽어 보여 준다.
-                ref
+                feedback.scope
                     .read(currentUserTripWorkspaceProvider(tripId).notifier)
                     .refreshSections({WorkspaceSection.members});
                 return '${transfer ? '여행장을 넘겼는지' : '$name 님을 내보냈는지'} 확인하지 못했어요. 멤버 목록을 확인해 주세요.';
@@ -195,9 +194,7 @@ class _MemberManagementScreenState
               return '${transfer ? '여행장을 넘기지 못했어요.' : '내보내지 못했어요.'} ${error.toString().replaceAll('Exception: ', '')}';
             },
           );
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(message)));
+          feedback.show(message);
       }
     } finally {
       _managing = false;
