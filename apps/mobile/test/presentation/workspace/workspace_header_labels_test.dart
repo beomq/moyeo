@@ -764,6 +764,9 @@ class _FixtureWorkspaceViewModel extends CurrentUserTripWorkspaceViewModel {
   @override
   Future<Result<TripWorkspace, Exception>> ensureHome() async =>
       Result.success(ref.read(_workspaceProvider));
+
+  @override
+  Future<Result<TripWorkspace, Exception>> ensurePhotos() => ensureHome();
 }
 
 class _FixtureDashboardViewModel extends TripDashboardViewModel {

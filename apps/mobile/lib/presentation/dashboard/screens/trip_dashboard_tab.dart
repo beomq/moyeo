@@ -21,6 +21,7 @@ import 'package:moyeo/presentation/dashboard/widgets/dashboard_dday_header.dart'
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_departure_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_finished_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_fx_calculator_card.dart';
+import 'package:moyeo/presentation/dashboard/widgets/dashboard_look_back.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_next_schedule_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_today_schedules_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_weather_card.dart';
@@ -90,6 +91,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
       WorkspaceSection.places,
       WorkspaceSection.schedules,
       WorkspaceSection.votes,
+      if (widget.timing.phase == TripPhase.after) WorkspaceSection.photos,
     });
     if (!mounted || viewer != ref.read(currentWorkspaceViewerProvider)) return;
     final workspace = result.when(
@@ -124,12 +126,7 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
           onViewAllSchedules: widget.onViewAllSchedules,
         );
       case TripPhase.after:
-        return DashboardFinishedCard(
-          workspace: widget.workspace,
-          onViewExpenses: widget.onViewExpenses,
-          onViewPhotos: widget.onViewPhotos,
-          onViewAllSchedules: widget.onViewAllSchedules,
-        );
+        return DashboardFinishedCard(onViewExpenses: widget.onViewExpenses);
       case TripPhase.unknown:
         return null;
     }
@@ -231,6 +228,13 @@ class _TripDashboardTabState extends ConsumerState<TripDashboardTab> {
                                   )
                                   : null,
                         ),
+                        if (widget.timing.phase == TripPhase.after) ...[
+                          Gaps.h24,
+                          DashboardLookBack(
+                            workspace: widget.workspace,
+                            onViewPhotos: widget.onViewPhotos,
+                          ),
+                        ],
                         gap,
                         DashboardDdayHeader(workspace: widget.workspace),
                         gap,

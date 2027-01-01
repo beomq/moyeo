@@ -5,6 +5,7 @@ import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
+import 'package:moyeo/presentation/photos/screens/trip_photos_tab.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_form_dialog.dart';
 import 'package:moyeo/presentation/shopping/widgets/shopping_item_card.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -35,7 +36,10 @@ Future<void> _visit(WidgetTester t, String name) async {
 Finder _last(String name) => switch (name) {
   '사진' =>
     find
-        .descendant(of: find.byType(GridView), matching: find.byType(PressInk))
+        .descendant(
+          of: find.byType(SliverGrid),
+          matching: find.byType(PressInk),
+        )
         .last,
   '위시리스트' => find.ancestor(
     of: find.text('선물 11'),
@@ -220,7 +224,10 @@ void main() {
   rowTest('사진을 전송하는 동안 버튼만 사라지고 목록 높이는 그대로다', (t, server) async {
     await server.open(t, duo, 1.2, true);
     await _visit(t, '사진');
-    final grid = find.byType(GridView);
+    final grid = find.descendant(
+      of: find.byType(TripPhotosTab),
+      matching: find.byType(CustomScrollView),
+    );
     final before = t.getRect(grid);
     final add = find.byTooltip('사진 추가');
     await t.tap(add);

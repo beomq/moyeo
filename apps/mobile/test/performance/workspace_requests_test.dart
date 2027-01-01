@@ -1098,6 +1098,8 @@ void main() {
           'forecast',
           'fx',
           'personal_itinerary_preferences',
+          // 마친 여행의 홈은 사진을 보여 준다.
+          'photos',
         ])
           key: 1,
       });
@@ -1108,7 +1110,7 @@ void main() {
         find.byType(GlobalItineraryScreen, skipOffstage: false),
         findsNothing,
       );
-      expect(server.count('photos'), 0);
+      expect(server.count('photos'), 1);
       expect(server.count('schedules'), 1);
       expect(server.count('trip_stops'), 1);
       await tester.tap(
@@ -1122,7 +1124,7 @@ void main() {
       debugPrint('expenses ${server.calls}');
       expect(server.count('trip_settlement_snapshot'), 1);
       expect(server.count('trip_expense_page'), 1);
-      expect(server.count('photos'), 0);
+      expect(server.count('photos'), 1);
       expect(server.count('shopping_items'), 0);
       await tester.tap(find.text('정산 전 (0)'));
       await tester.pump();
@@ -1209,7 +1211,8 @@ void main() {
       await tester.pump();
       expect(find.text('공유된 사진 (0장)'), findsOneWidget);
       expect(find.byTooltip('사진 추가'), findsNothing);
-      expect(server.count('photos'), 2);
+      // 두 사람의 홈, 사진 탭, 다시 시도에서 한 번씩.
+      expect(server.count('photos'), 4);
       expect(server.count('profiles'), 2);
       expect(server.count('trip_stops'), 2);
       expect(server.count('fx'), 2);
@@ -1257,12 +1260,13 @@ void main() {
         expect(find.byType(TripExpensesTab, skipOffstage: false), findsNothing);
         for (final key in [
           'expenses',
-          'photos',
           'shopping_items',
           'trip_settlement_snapshot',
         ]) {
           expect(server.calls[key], before[key], reason: key);
         }
+        // 사진은 숨은 탭이 아니라 다음 사람의 홈이 읽는다.
+        expect(server.calls['photos'], before['photos']! + 1);
         expect(server.count('personal_itinerary_preferences'), 2);
         expect(server.count('trip_stops'), 2);
       }, () => server.transport);
@@ -1363,7 +1367,7 @@ void main() {
         await deletion;
         await tester.pump();
         expect(server.calls, next);
-        expect(server.count('photos'), 0);
+        expect(server.count('photos'), 2);
         expect(server.count('trip_expense_page'), 0);
       }, () => server.transport);
     },
@@ -1603,7 +1607,7 @@ void main() {
       expect(server.count('profiles'), 1);
       expect(server.count('fx'), 1);
       expect(server.count('forecast'), 1);
-      expect(server.count('photos'), 0);
+      expect(server.count('photos'), 1);
       expect(server.count('shopping_items'), 0);
     }, () => server.transport);
   });
@@ -1723,6 +1727,8 @@ void main() {
       final name = '$width-${dark ? "dark" : "light"}';
       testWidgets('Korean workspace $name', (tester) async {
         final server = _Server();
+        // 홈이 사진을 먼저 읽으므로 처음부터 실패하게 둔다.
+        server.fail.add('photos');
         await http.runWithClient(() async {
           await server.mount(
             tester,
@@ -1732,7 +1738,10 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('여행 1'), findsWidgets);
           await _snap(tester, '$name-home');
-          server.fail.add('photos');
+          expect(
+            find.text('사진 다시 불러오기', skipOffstage: false),
+            findsOneWidget,
+          );
           await _tab(tester, '사진');
           await tester.pumpAndSettle();
           expect(find.text('사진을 불러오지 못했어요.'), findsOneWidget);
