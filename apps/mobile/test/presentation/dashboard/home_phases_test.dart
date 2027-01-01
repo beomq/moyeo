@@ -56,6 +56,19 @@ void main() {
     await tester.ensureVisible(_members);
     await tester.pumpAndSettle();
 
+    final wallet = find.descendant(
+      of: _members,
+      matching: find.byIcon(Icons.wallet_rounded),
+    );
+    final marker = tester.widget<DecoratedBox>(
+      find.ancestor(of: wallet, matching: find.byType(DecoratedBox)).first,
+    );
+    final fill = (marker.decoration as BoxDecoration).color!;
+    final ink = tester.widget<Icon>(wallet).color!;
+    final a = ink.computeLuminance() + .05;
+    final b = fill.computeLuminance() + .05;
+    expect(a > b ? a / b : b / a, greaterThanOrEqualTo(3));
+
     for (final (name, role) in [('하늘', '총무'), ('바다', '메이트'), ('유리', '게스트')]) {
       final badge = find.descendant(of: _members, matching: find.text(role));
       final member = find.descendant(of: _members, matching: find.text(name));

@@ -127,10 +127,8 @@ class AppChip extends StatelessWidget {
     final colors = context.colors;
     if (!enabled) return colors.textLight;
     if (variant == AppChipVariant.destructive) return colors.danger;
-    if (selected && variant == AppChipVariant.primary) {
-      return context.primaryTint.text;
-    }
-    if (selected || variant == AppChipVariant.primary) return colors.primary;
+    if (selected) return context.primaryTint.text;
+    if (variant == AppChipVariant.primary) return colors.primary;
     return colors.textSecondary;
   }
 

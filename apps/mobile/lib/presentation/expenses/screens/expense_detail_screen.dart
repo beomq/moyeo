@@ -94,6 +94,14 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     if (close) context.pop();
   }
 
+  Color _deleteTextColor(BuildContext context) {
+    final colors = context.colors;
+    return Color.alphaBlend(
+      colors.textPrimary.withValues(alpha: 0.2),
+      colors.danger,
+    );
+  }
+
   Future<void> _deleteExpense(
     ExpenseAccess access,
     ExpenseDetailViewModel detail,
@@ -111,7 +119,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
               ),
               TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.red,
+                  foregroundColor: _deleteTextColor(context),
                 ).withPressMark(context),
                 onPressed: () => Navigator.pop(context, true),
                 child: Text('삭제'),
@@ -138,6 +146,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     final workspaceState = ref.watch(currentUserTripWorkspaceProvider(tripId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
+    final warningText = context.expenseLabel(colors.warning);
+    final visibilityText = context.expenseLabel(colors.textSecondary);
     final metrics = AdaptiveLayout.of(context);
     final access = _connected ? ref.watch(expenseAccessProvider(tripId)) : null;
     final row = access?.read.byExpenseId[expenseId];
@@ -196,7 +206,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
               child: Text(
                 '수정',
                 style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.of(context).primary,
+                  color: context.primaryTint.text,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -211,7 +221,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                 '삭제',
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.red,
+                  color: _deleteTextColor(context),
                 ),
               ),
             ),
@@ -405,7 +415,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                   Text(
                                     '이전 기록 · 기준 금액 수동 검토 필요',
                                     style: AppTextStyles.bodySmall.copyWith(
-                                      color: AppColors.of(context).warning,
+                                      color: warningText,
                                     ),
                                   )
                                 else if (originalCurrency != 'KRW')
@@ -415,10 +425,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                       color:
                                           approximateDisplay?.isAvailable ==
                                                   true
-                                              ? AppColors.of(
-                                                context,
-                                              ).textSecondary
-                                              : AppColors.of(context).warning,
+                                              ? colors.textSecondary
+                                              : warningText,
                                     ),
                                   ),
                               ],
@@ -431,7 +439,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                   color:
                                       currencyLedger.fx.kind == FxKind.reference
                                           ? colors.textSecondary
-                                          : colors.warning,
+                                          : warningText,
                                 ),
                               ),
                             ],
@@ -457,8 +465,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               color:
                                   expense.visibility ==
                                           ExpenseVisibility.private
-                                      ? colors.warning
-                                      : colors.textSecondary,
+                                      ? warningText
+                                      : visibilityText,
                             ),
                             Gaps.w8,
                             Expanded(
@@ -467,7 +475,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                     ? '이 경비는 작성자만 볼 수 있어요.'
                                     : '이 경비는 여행 멤버와 공유돼요.',
                                 style: AppTextStyles.caption.copyWith(
-                                  color: colors.textSecondary,
+                                  color: visibilityText,
                                 ),
                               ),
                             ),
@@ -515,7 +523,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                     : '정산 인원/금액 세부 편집',
                               ),
                               style: TextButton.styleFrom(
-                                foregroundColor: AppColors.of(context).primary,
+                                foregroundColor: context.primaryTint.text,
                                 textStyle: AppTextStyles.caption.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),

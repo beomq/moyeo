@@ -45,6 +45,12 @@ void main() {
       selected: true,
       onTap: () {},
     ),
+    '도시별 일정 범위': AppChip(
+      label: '전체 일정',
+      compact: true,
+      selected: true,
+      onTap: () {},
+    ),
     '고른 그림 버튼': AppIconButton(
       icon: Icons.map_outlined,
       variant: AppIconButtonVariant.primary,

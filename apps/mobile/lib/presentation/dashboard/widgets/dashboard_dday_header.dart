@@ -39,6 +39,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
+    final accent = context.primaryTint.text;
 
     // Members Panel Card
     return Container(
@@ -67,7 +68,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                         TextSpan(
                           text: '${widget.workspace.members.length}명',
                           style: AppTextStyles.bodyMedium.copyWith(
-                            color: colors.primary,
+                            color: accent,
                           ),
                         ),
                       ],
@@ -84,10 +85,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                             widget.workspace.trip,
                           ),
                       decoration: BoxDecoration(
-                        color:
-                            isDark
-                                ? const Color(0xFF14202D)
-                                : const Color(0xFFEFF6FF),
+                        color: colors.infoLight,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Padding(
@@ -100,7 +98,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                             Icon(
                               Icons.person_add_alt_1_outlined,
                               size: 14,
-                              color: colors.primary,
+                              color: accent,
                             ),
                             Gaps.w4,
                             Text(
@@ -109,7 +107,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.caption.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: colors.primary,
+                                color: accent,
                               ),
                             ),
                           ],
@@ -148,14 +146,17 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                                 bottom: 0,
                                 child: Container(
                                   padding: const EdgeInsets.all(2),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.amber,
+                                  decoration: BoxDecoration(
+                                    color: colors.warning,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.wallet_rounded,
                                     size: 10,
-                                    color: Colors.white,
+                                    color:
+                                        isDark
+                                            ? colors.surface
+                                            : colors.textPrimary,
                                   ),
                                 ),
                               )
@@ -209,7 +210,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                               color:
                                   isDark
                                       ? colors.textSecondary
-                                      : const Color(0xFF6B7280),
+                                      : colors.textPrimary,
                             ),
                           ),
                         ),
