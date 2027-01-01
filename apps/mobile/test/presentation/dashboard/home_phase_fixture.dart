@@ -108,6 +108,7 @@ class HomeServer extends ProfileFixture {
         'id': 'cafe',
         'trip_id': profileTrip,
         'name': '아침 식사',
+        'address': '도쿄 다이토구 우에노 7-1',
         'category': 'cafe',
         'is_wishlist': false,
         'lat': 35.7,
