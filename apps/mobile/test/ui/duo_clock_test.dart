@@ -50,8 +50,10 @@ void main() {
         router.go(path);
         await t.pumpAndSettle();
         for (final offset in const [Offset.zero, Offset(0, -400)]) {
-          await t.drag(find.byType(NestedScrollView), offset);
-          await t.pumpAndSettle();
+          if (offset != Offset.zero) {
+            await t.drag(find.byType(NestedScrollView), offset);
+            await t.pumpAndSettle();
+          }
           final bar = t.widget<SliverAppBar>(find.byType(SliverAppBar));
           expect(bar.systemOverlayStyle, isNull);
         }
