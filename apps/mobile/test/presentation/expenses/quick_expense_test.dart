@@ -10,7 +10,10 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_currency_models.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
+import 'package:moyeo/presentation/expenses/widgets/add_expense_bottom_sheet.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
@@ -48,6 +51,13 @@ class _Rates {
   }
 }
 
+/// 경비를 적는 세 곳.
+enum _Form { quick, long, schedule }
+
+const _dollars = Result<ExpenseCurrencyDefaults, Exception>.success(
+  ExpenseCurrencyDefaults(currencyByStopId: {}, orderedCurrencies: ['USD']),
+);
+
 void main() {
   void sheetTest(
     String name,
@@ -55,8 +65,12 @@ void main() {
     body, {
     void Function(ExpenseFixture h, _Rates rates)? arrange,
     DateTime? now,
+    _Form form = _Form.quick,
+    Future<Result<ExpenseCurrencyDefaults, Exception>> Function()? defaults,
+    bool tripLast = false,
   }) => testWidgets(name, (tester) async {
     final rates = _Rates();
+    final currencies = defaults?.call();
     await http.runWithClient(() async {
       final h =
           (await tester.runAsync(
@@ -80,21 +94,40 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await h.open();
+      if (!tripLast) await h.open();
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: h.box,
-          child: MaterialApp.router(
-            theme: lightTheme,
-            supportedLocales: const [Locale('ko', 'KR')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            routerConfig: router,
+          child: ProviderScope(
+            overrides: [
+              if (currencies != null)
+                expenseCurrencyDefaultsProvider.overrideWith(
+                  (_, _) => currencies,
+                ),
+            ],
+            child: MaterialApp.router(
+              theme: lightTheme,
+              supportedLocales: const [Locale('ko', 'KR')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              routerConfig: router,
+            ),
           ),
         ),
       );
-      unawaited(
-        showQuickExpenseSheet(tester.element(find.text('목록')), tripId: journey),
-      );
+      final list = tester.element(find.text('목록'));
+      unawaited(switch (form) {
+        _Form.quick => showQuickExpenseSheet(list, tripId: journey),
+        _Form.long => router.push('/trips/$journey/expense/add'),
+        _Form.schedule => AddExpenseBottomSheet.show(
+          context: list,
+          schedule: schedule,
+          workspace: h.access.workspace,
+        ),
+      });
+      if (tripLast) {
+        await tester.pump();
+        await h.open();
+      }
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await body(tester, h, rates);
@@ -137,7 +170,7 @@ void main() {
   sheetTest('답을 잃고 다시 누르면 환율이 그새 바뀌어도 같은 경비로 보낸다', (tester, h, rates) async {
     await fill(tester);
     await save(tester);
-    expect(find.textContaining('저장 결과를 확인하지 못했어요'), findsOneWidget);
+    expect(find.textContaining('두 번 적히지 않아요'), findsOneWidget);
     rates.wonPerDollar = 1400;
     final dashboard = tripDashboardViewModelProvider(journey);
     expect(h.box.refresh(dashboard).rates, isNull);
@@ -149,6 +182,134 @@ void main() {
     expect(h.writes.last.$2, h.writes.first.$2);
     expect(h.inserted, hasLength(1));
   }, arrange: (h, _) => h.lose = true);
+
+  Future<void> reopen(WidgetTester tester) async {
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    unawaited(
+      showQuickExpenseSheet(tester.element(find.text('목록')), tripId: journey),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  sheetTest('답을 잃고 창을 닫아도 다시 열면 그 경비를 그대로 이어 보낸다', (tester, h, _) async {
+    await fill(tester);
+    await save(tester);
+    await reopen(tester);
+    expect(find.text('10.25'), findsOneWidget);
+    expect(find.textContaining('두 번 적히지 않아요'), findsOneWidget);
+    await save(tester);
+    expect(h.writes, hasLength(2));
+    expect(h.writes.last.$2, h.writes.first.$2);
+    expect(h.inserted, hasLength(1));
+    // 답을 받았으면 다음에 연 창은 비어 있다.
+    unawaited(
+      showQuickExpenseSheet(tester.element(find.text('목록')), tripId: journey),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('10.25'), findsNothing);
+    expect(find.textContaining('확인하지 못했어요'), findsNothing);
+  }, arrange: (h, _) => h.lose = true);
+
+  sheetTest('답을 잃은 경비를 바꾸거나 새로 적으면 새 경비라고 알린다', (tester, h, _) async {
+    await fill(tester);
+    await save(tester);
+    await reopen(tester);
+    await tester.enterText(find.byKey(const Key('quick-amount')), '20');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('바꿔서 적으면 새 경비가 되니'), findsOneWidget);
+    await tester.tap(find.text('이건 두고 새 경비 적기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('확인하지 못했어요'), findsNothing);
+    expect(find.text('20'), findsNothing);
+    await fill(tester);
+    await save(tester);
+    expect(h.inserted, hasLength(2));
+  }, arrange: (h, _) => h.lose = true);
+
+  for (final form in _Form.values) {
+    Future<void> write(WidgetTester tester, String amount) async {
+      if (form == _Form.quick) {
+        await tester.enterText(find.byKey(const Key('quick-amount')), amount);
+        await tester.tap(find.text('편의점'));
+      } else {
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.first, '편의점');
+        await tester.enterText(fields.at(form == _Form.long ? 2 : 1), amount);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> finish(WidgetTester tester) async {
+      final button = find.text(switch (form) {
+        _Form.quick => '기록하기',
+        _Form.long => '등록 완료',
+        _Form.schedule => '경비 등록',
+      });
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    late Completer<Result<ExpenseCurrencyDefaults, Exception>> after;
+    sheetTest(
+      '금액을 적은 뒤에 온 통화는 적은 1,000원을 바꾸지 않는다 · ${form.name}',
+      form: form,
+      defaults: () => (after = Completer()).future,
+      (tester, h, _) async {
+        await write(tester, '1000');
+        after.complete(_dollars);
+        await tester.pumpAndSettle();
+        if (form == _Form.quick) expect(find.text('USD'), findsOneWidget);
+        await finish(tester);
+        final sent = h.writes.single.$2;
+        expect(sent['p_original_currency'], 'KRW');
+        expect(sent['p_base_amount_minor'], '1000');
+      },
+    );
+
+    late Completer<Result<ExpenseCurrencyDefaults, Exception>> early;
+    sheetTest(
+      '금액을 적기 전에 온 통화는 골라 둔다 · ${form.name}',
+      form: form,
+      defaults: () => (early = Completer()).future,
+      (tester, h, _) async {
+        early.complete(_dollars);
+        await tester.pumpAndSettle();
+        await write(tester, '10');
+        await finish(tester);
+        expect(h.writes.single.$2['p_original_currency'], 'USD');
+        expect(h.writes.single.$2['p_original_amount_minor'], '1000');
+      },
+    );
+  }
+
+  late Completer<Result<ExpenseCurrencyDefaults, Exception>> touched;
+  sheetTest('통화를 손으로 고른 뒤에 온 통화는 칩만 늘린다', (tester, h, _) async {
+    await tester.tap(find.text('원'));
+    await tester.pump();
+    touched.complete(_dollars);
+    await tester.pumpAndSettle();
+    expect(find.text('USD'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('quick-amount')), '1000');
+    await tester.tap(find.text('편의점'));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(h.writes.single.$2['p_original_currency'], 'KRW');
+  }, defaults: () => (touched = Completer()).future);
+
+  sheetTest(
+    '통화가 여행보다 먼저 와도 골라 둔다',
+    (tester, h, _) async {
+      await fill(tester);
+      await save(tester);
+      expect(h.writes.single.$2['p_original_currency'], 'USD');
+    },
+    defaults: () async => _dollars,
+    tripLast: true,
+  );
 
   sheetTest('연달아 눌러도 한 번만 저장한다', (tester, h, _) async {
     await fill(tester);

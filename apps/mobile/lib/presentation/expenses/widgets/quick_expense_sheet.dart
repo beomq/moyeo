@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
-import 'package:moyeo/data/models/global_currency_models.dart';
+import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
@@ -52,13 +52,15 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
   late final _key = ExpenseFormKey(tripId: widget.tripId, surface: 'quick');
   bool _typing = false;
 
-  /// 마지막으로 보낸 환율. 답을 못 받고 다시 누를 때 환율이 그새 바뀌면 서버가
-  /// 다른 경비로 보고 두 번 적으므로, 보낸 것을 그대로 쓴다.
-  ({String currency, FxSnapshot? fx})? _sent;
-
   @override
   void initState() {
     super.initState();
+    final held = ref.read(expenseFormViewModelProvider(_key));
+    if (held.unknownResult) {
+      _amount.text = held.sent?.amount ?? '';
+      _title.text = held.sent?.title ?? '';
+      _typing = !_places.contains(_title.text);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ensureExpenseData(ref, widget.tripId);
@@ -72,28 +74,22 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
       );
       ref.listenManual(
         expenseCurrencyDefaultsProvider(widget.tripId),
-        (_, next) => next.whenData(
-          (result) => result.when(
-            success: (defaults) {
-              final base =
-                  ref
-                      .read(expenseAccessProvider(widget.tripId))
-                      ?.workspace
-                      .trip
-                      .baseCurrency;
-              if (base == null) return;
-              ref
-                  .read(expenseFormViewModelProvider(_key).notifier)
-                  .applySuggestedCurrency(
-                    defaults.resolve(fallbackCurrency: base),
-                  );
-            },
-            failure: (_) {},
-          ),
-        ),
+        (_, _) => _suggest(),
         fireImmediately: true,
       );
     });
+  }
+
+  /// 여행과 목적지 통화는 어느 쪽이 먼저 올지 모르므로 둘 다 온 뒤에 권한다.
+  void _suggest() {
+    final destination =
+        _codes(
+          ref.read(expenseCurrencyDefaultsProvider(widget.tripId)),
+        ).firstOrNull;
+    if (destination == null) return;
+    ref
+        .read(expenseFormViewModelProvider(_key).notifier)
+        .applySuggestedCurrency(destination);
   }
 
   void _start(ExpenseAccess? access) {
@@ -111,6 +107,17 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
           paidBy: access.viewer.userId,
           splitMemberIds: access.members.keys.toList(),
         );
+    _suggest();
+  }
+
+  void _startOver(ExpenseAccess access) {
+    setState(() {
+      _amount.clear();
+      _title.clear();
+      _typing = false;
+    });
+    ref.read(expenseFormViewModelProvider(_key).notifier).startOver();
+    _start(access);
   }
 
   @override
@@ -225,7 +232,7 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
     final base = access.workspace.trip.baseCurrency;
     final catalog = access.read.catalog;
     final foreign = state.currency != base;
-    final sent = state.intent == null ? null : _sent;
+    final sent = state.unknownResult ? state.sent : null;
     final fx =
         sent?.currency == state.currency
             ? sent!.fx
@@ -258,7 +265,11 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
     );
 
     final currencies = [
-      for (final code in {..._destinations(), state.currency, base})
+      for (final code in {
+        ..._codes(ref.watch(expenseCurrencyDefaultsProvider(widget.tripId))),
+        state.currency,
+        base,
+      })
         AppChip(
           label: unitWord(code).trim(),
           selected: code == state.currency,
@@ -282,7 +293,10 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
           key: const Key('quick-amount'),
           controller: _amount,
           autofocus: true,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) {
+            form.keepCurrency();
+            setState(() {});
+          },
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             hintText: '얼마?',
@@ -309,7 +323,11 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
             ? '낸 사람이 여행을 떠났어요. 다시 골라 주세요.'
             : state.reselectBeneficiaries
             ? '나눌 사람이 여행을 떠났어요.'
-            : state.saveNotice;
+            : sent == null
+            ? state.saveNotice
+            : _unchanged(state, sent)
+            ? '앞서 적은 것이 저장됐는지 확인하지 못했어요. 그대로 다시 누르면 두 번 적히지 않아요.'
+            : '앞서 적은 것이 저장됐는지 확인하지 못했어요. 바꿔서 적으면 새 경비가 되니 목록을 먼저 확인해 주세요.';
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -490,13 +508,21 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                       ),
                       Gaps.h8,
                     ],
+                    if (sent != null) ...[
+                      CustomButton.outlined(
+                        text: '이건 두고 새 경비 적기',
+                        size: ButtonSize.medium,
+                        enabled: !state.isSaving,
+                        onPressed: () => _startOver(access),
+                      ),
+                      Gaps.h8,
+                    ],
                   ],
                   CustomButton(
                     text: '기록하기',
                     isLoading: state.isSaving,
                     enabled: state.memberNotice == null,
                     onPressed: () {
-                      _sent = (currency: state.currency, fx: fx);
                       submitExpenseForm(
                         ref,
                         _key,
@@ -542,6 +568,19 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
     );
   }
 
+  /// 보낸 것과 지금 적힌 것이 같아야 같은 경비로 다시 보낸다.
+  bool _unchanged(ExpenseFormState state, SentExpense sent) {
+    final params = state.intent!.params;
+    final sharers = (params['p_participant_ids'] as List).toSet();
+    return _title.text.trim() == sent.title &&
+        _amount.text.trim() == sent.amount &&
+        state.currency == sent.currency &&
+        state.expenseDate == params['p_expense_date'] &&
+        state.paidBy == params['p_paid_by'] &&
+        state.splitMemberIds.length == sharers.length &&
+        sharers.containsAll(state.splitMemberIds);
+  }
+
   Future<void> _pickDate(DateTime written, List<DateTime> days) async {
     if (days.isEmpty) return;
     final picked = await showDatePicker(
@@ -558,12 +597,13 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
         .selectExpenseDate(dateKey(picked));
   }
 
-  List<String> _destinations() =>
-      ref
-          .read(expenseCurrencyDefaultsProvider(widget.tripId))
-          .asData
-          ?.value
-          .when(success: (d) => d.orderedCurrencies, failure: (_) => null) ??
+  static List<String> _codes(
+    AsyncValue<Result<ExpenseCurrencyDefaults, Exception>> defaults,
+  ) =>
+      defaults.asData?.value.when(
+        success: (d) => d.orderedCurrencies,
+        failure: (_) => null,
+      ) ??
       const [];
 }
 

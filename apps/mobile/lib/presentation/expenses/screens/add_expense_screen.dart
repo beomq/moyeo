@@ -708,6 +708,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                               Gaps.h10,
                               TextField(
                                 controller: _amountController,
+onChanged: (_) => form.keepCurrency(),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
                                       decimal: true,

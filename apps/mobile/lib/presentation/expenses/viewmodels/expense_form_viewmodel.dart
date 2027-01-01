@@ -12,6 +12,10 @@ class ExpenseFormViewModel
     extends AutoDisposeFamilyNotifier<ExpenseFormState, ExpenseFormKey> {
   UnconfirmedPrivateCreate? _unconfirmed;
 
+  /// 답을 못 받은 경비가 있으면 창을 닫아도 붙들어 둔다. 놓으면 다시 열어 같은 것을
+  /// 적을 때 서버가 새 경비로 본다.
+  KeepAliveLink? _unanswered;
+
   @override
   ExpenseFormState build(ExpenseFormKey arg) {
     final viewer = ref.watch(expenseFormViewerProvider);
@@ -25,7 +29,28 @@ class ExpenseFormViewModel
       });
     }
     _unconfirmed = null;
+    _unanswered = null;
     return const ExpenseFormState();
+  }
+
+  /// 답을 못 받은 경비를 놓고 새로 적는다.
+  void startOver() {
+    _release();
+    _unconfirmed = null;
+    state = const ExpenseFormState();
+  }
+
+  void _release() {
+    _unanswered?.close();
+    _unanswered = null;
+  }
+
+  /// 금액을 적기 시작했으면 통화는 사람만 바꾼다. 늦게 온 목적지 통화가 바꾸면 적은
+  /// 1,000원이 1,000달러가 된다.
+  void keepCurrency() {
+    if (!state.currencySelectionTouched) {
+      state = state.copyWith(currencySelectionTouched: true);
+    }
   }
 
   void _reconcileMembers(ExpenseAccess access) {
@@ -237,6 +262,12 @@ class ExpenseFormViewModel
       isSaving: true,
       unknownResult: false,
       intent: replay ? retry.command : command,
+      sent: (
+        title: title.trim(),
+        amount: amount.trim(),
+        currency: state.currency,
+        fx: reference,
+      ),
     );
     var active = true;
     ref.onDispose(() => active = false);
@@ -256,12 +287,17 @@ class ExpenseFormViewModel
           );
       if (active) {
         _unconfirmed = null;
+        _release();
         state = state.copyWith(saved: true);
       }
       return result;
     } on ExpenseWriteError catch (error) {
       if (active && error == ExpenseWriteError.unknown) {
+        // 짧은 창만 다시 열 때 적던 것을 되살린다.
+        if (arg.surface == 'quick') _unanswered ??= ref.keepAlive();
         state = state.copyWith(unknownResult: true);
+      } else if (active) {
+        _release();
       }
       if (active && error == ExpenseWriteError.stale) _unconfirmed = null;
       rethrow;

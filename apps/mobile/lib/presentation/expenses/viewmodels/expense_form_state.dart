@@ -1,3 +1,4 @@
+import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
 
@@ -73,6 +74,11 @@ class ExpenseFormKey {
   int get hashCode => Object.hash(tripId, surface, expenseId, scheduleId);
 }
 
+/// 마지막으로 보낸 그대로. 답을 못 받고 다시 누를 때 환율이 그새 바뀌면 서버가 다른
+/// 경비로 보고 두 번 적으므로, 보낸 것을 그대로 쓴다.
+typedef SentExpense =
+    ({String title, String amount, String currency, FxSnapshot? fx});
+
 class ExpenseFormState {
   const ExpenseFormState({
     this.usage = ExpenseUsage.shared,
@@ -89,6 +95,7 @@ class ExpenseFormState {
     this.currencySelectionTouched = false,
     this.isSaving = false,
     this.intent,
+    this.sent,
     this.stored = false,
     this.saved = false,
     this.validationMessage,
@@ -108,6 +115,7 @@ class ExpenseFormState {
   final bool currencySelectionTouched;
   final bool isSaving;
   final ExpenseCommand? intent;
+  final SentExpense? sent;
 
   /// 서버가 저장했다고 답했다. 목록을 다시 읽는 것은 아직일 수 있다.
   final bool stored;
@@ -162,6 +170,7 @@ class ExpenseFormState {
     bool? currencySelectionTouched,
     bool? isSaving,
     ExpenseCommand? intent,
+    SentExpense? sent,
     bool? stored,
     bool? saved,
     Object? validationMessage = _unset,
@@ -186,6 +195,7 @@ class ExpenseFormState {
           currencySelectionTouched ?? this.currencySelectionTouched,
       isSaving: isSaving ?? this.isSaving,
       intent: intent ?? this.intent,
+      sent: sent ?? this.sent,
       stored: stored ?? this.stored,
       saved: saved ?? this.saved,
       validationMessage:
