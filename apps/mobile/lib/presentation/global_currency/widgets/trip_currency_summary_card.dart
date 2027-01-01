@@ -96,8 +96,8 @@ class TripCurrencySummaryCard extends StatelessWidget {
             if (!complete) ...[
               Gaps.h8,
               Text(
-                '환율 초안 ${summary.draftCount}건과 이전 기록/분담 누락 '
-                '$legacyOrMissingShareCount건은 합계에서 제외될 수 있습니다.',
+                '환율을 정하지 않은 경비 ${summary.draftCount}건과 이전 기록/나눈 금액 누락 '
+                '$legacyOrMissingShareCount건은 합계에서 제외될 수 있어요.',
                 style: AppTextStyles.caption.copyWith(
                   color: colors.textSecondary,
                 ),

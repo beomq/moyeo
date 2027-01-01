@@ -57,7 +57,7 @@ void main() {
         surface.hold!.complete();
         await tester.pumpAndSettle();
         expect(find.byType(ShoppingPurchaseDialog), findsNothing);
-        expect(find.text('구매와 개인 지출을 저장했습니다.'), findsOneWidget);
+        expect(find.text('구매와 개인 지출을 저장했어요.'), findsOneWidget);
         expect(surface.boundary.writes, [{WorkspaceSection.shopping, WorkspaceSection.expenses}]);
         expect(surface.stats.reads, 2);
         expect(tester.takeException(), isNull);
@@ -135,7 +135,7 @@ void main() {
     final surface = Surface(item)..price = '90071992547409.93';
     await surface.mount(tester, role: 'viewer');
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).onChanged, isNull);
-    expect(find.text('조회자는 구매만 할 수 있습니다.'), findsOneWidget);
+    expect(find.text('게스트는 구매만 할 수 있어요.'), findsOneWidget);
     expect(fields, findsOneWidget);
     await capture(tester, 'viewer');
     await send(tester);
@@ -226,7 +226,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(surface.boundary.writes, isEmpty);
     expect(surface.stats.reads, 1);
-    expect(find.textContaining('저장했습니다'), findsNothing);
+    expect(find.textContaining('저장했어요'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -262,7 +262,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(surface.boundary.writes, [{WorkspaceSection.shopping}]);
     expect(surface.stats.reads, 1);
-    expect(find.textContaining('삭제되지 않습니다'), findsOneWidget);
+    expect(find.textContaining('삭제되지 않아요'), findsOneWidget);
   });
 
   testWidgets('rollback-purchase: exact edit fails closed on a zero-row response', (tester) async {

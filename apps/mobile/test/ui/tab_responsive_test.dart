@@ -64,7 +64,7 @@ void main() {
       await tester.tap(find.text('위시리스트'));
       await tester.pump();
 
-      expect(find.text('쇼핑 목록이 비어있습니다.'), findsOneWidget);
+      expect(find.text('쇼핑 목록이 비어 있어요.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -82,7 +82,7 @@ class _DeletionSession {
 
 const _cleanupRetry = AccountDeletionState(
   status: AccountDeletionStatus.error,
-  message: '계정은 삭제되었지만 기기 정리를 완료하지 못했습니다. 다시 시도해 주세요.',
+  message: '계정은 삭제되었지만 기기 정리를 완료하지 못했어요. 다시 시도해 주세요.',
 );
 
 class AccountDeletionController
@@ -164,7 +164,7 @@ class AccountDeletionController
         canReauthenticate: _repository.canReauthenticate,
         message:
             _repository.canReauthenticate
-                ? '계정 보호를 위해 본인 확인이 필요합니다.'
+                ? '계정 보호를 위해 본인 확인이 필요해요.'
                 : '계정 보호를 위해 다시 로그인한 뒤 탈퇴를 진행해 주세요.',
       );
       return;
@@ -220,7 +220,7 @@ class AccountDeletionController
           case AccountErasureOutcome.failed:
             state = const AccountDeletionState(
               status: AccountDeletionStatus.error,
-              message: '계정 삭제를 완료하지 못했습니다.',
+              message: '계정 삭제를 완료하지 못했어요.',
             );
         }
       },

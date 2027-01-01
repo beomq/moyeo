@@ -311,7 +311,7 @@ void main() {
     const AuthException('opaque', code: 'session_expired'),
     AuthInvalidJwtException('opaque'),
     AuthRetryableFetchException(statusCode: '503'),
-    Exception('로그인 세션이 만료되었습니다.'),
+    Exception('로그인 세션이 만료됐어요.'),
   ]) {
     testWidgets('classifies creation failure by type and code: $error', (
       t,

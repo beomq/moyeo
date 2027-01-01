@@ -35,7 +35,7 @@ void main() {
         failed: {WorkspaceSection.photos},
       );
       await tester.pumpAndSettle();
-      if (!queued) expect(find.text('다시 조회'), findsOneWidget);
+      if (!queued) expect(find.text('다시 불러오기'), findsOneWidget);
 
       status.state = const WorkspaceReadStatus(
         loaded: {WorkspaceSection.photos},
@@ -47,7 +47,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.textContaining('저장은 완료되었지만'), findsNothing);
-      expect(find.text('다시 조회'), findsNothing);
+      expect(find.text('다시 불러오기'), findsNothing);
     });
   }
 
@@ -71,10 +71,10 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-    expect(find.text('다시 조회'), findsOneWidget);
+    expect(find.text('다시 불러오기'), findsOneWidget);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     await tester.pumpAndSettle();
-    expect(find.text('다시 조회'), findsNothing);
+    expect(find.text('다시 불러오기'), findsNothing);
   });
 
   testWidgets('late-reload saved metadata offers read-only retry', (
@@ -125,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('저장은 완료되었지만'), findsOneWidget);
     expect((metadata.writes, trips.reads), (1, 1));
-    await tester.tap(find.text('다시 조회'));
+    await tester.tap(find.text('다시 불러오기'));
     await tester.pumpAndSettle();
     expect((metadata.writes, trips.reads), (1, 2));
     expect(find.textContaining('저장은 완료되었지만'), findsNothing);
@@ -181,11 +181,11 @@ void main() {
     await tester.pumpAndSettle();
     for (final reads in [1, 2]) {
       expect((metadata.writes, trips.reads), (1, reads));
-      await tester.tap(find.text('다시 조회'));
+      await tester.tap(find.text('다시 불러오기'));
       await tester.pumpAndSettle();
     }
     expect((metadata.writes, trips.reads), (1, 3));
-    expect(find.text('다시 조회'), findsNothing);
+    expect(find.text('다시 불러오기'), findsNothing);
   });
 
   testWidgets(

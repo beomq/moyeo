@@ -348,14 +348,14 @@ class ProfileSettingsCard extends ConsumerWidget {
                             ),
                             Gaps.h20,
                             Text(
-                              '로그아웃 하시겠습니까?',
+                              '로그아웃할까요?',
                               style: AppTextStyles.titleMedium.copyWith(
                                 color: dialogColors.textPrimary,
                               ),
                             ),
                             Gaps.h8,
                             Text(
-                              '로그아웃하시면 현재 계정의 여행 정보 동기화가 중단되며 로그인 화면으로 이동합니다.',
+                              '로그아웃하시면 현재 계정의 여행 정보 동기화가 중단되며 로그인 화면으로 이동해요.',
                               textAlign: TextAlign.center,
                               style: AppTextStyles.bodySmall.copyWith(
                                 height: 1.5,

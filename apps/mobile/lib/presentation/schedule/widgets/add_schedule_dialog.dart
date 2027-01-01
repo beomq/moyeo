@@ -216,7 +216,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('일정이 등록되었습니다.')));
+            ).showSnackBar(const SnackBar(content: Text('일정이 등록됐어요.')));
             Navigator.pop(context);
           }
         },
@@ -530,7 +530,7 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                               ),
                               Gaps.h6,
                               Text(
-                                '* 세 항목을 모두 지정하면 시간이 설정됩니다. 미지정 시 하루 일정으로 등록됩니다.',
+                                '* 세 항목을 모두 지정하면 시간이 설정돼요. 미지정 시 하루 일정으로 등록돼요.',
                                 style: AppTextStyles.caption.copyWith(
                                   color: colors.textSecondary,
                                 ),

@@ -90,7 +90,7 @@ final class SettlementRepository {
 
   void _check(int epoch) {
     if (epoch != _epoch || !isCurrent() || viewerId.isEmpty || tripId.isEmpty) {
-      throw const FormatException('정산 조회가 취소되었습니다.');
+      throw const FormatException('정산 조회가 취소됐어요.');
     }
   }
 
@@ -145,7 +145,7 @@ final class SettlementRepository {
           rethrow;
         }
         if (attempt != 0) {
-          throw const FormatException('정산 내역이 변경되었습니다. 다시 조회해 주세요.');
+          throw const FormatException('정산 내역이 변경됐어요. 다시 시도해 주세요.');
         }
       }
     }
@@ -168,7 +168,7 @@ final class SettlementRepository {
     final catalog = {for (final entry in entries) entry.code: entry};
     final list = drafts.when(success: (v) => v, failure: (e) => throw e);
     if (catalog.length != entries.length || list.any((d) => d.tripId != tripId)) {
-      throw const FormatException('잘못된 통화 또는 여행 정보입니다.');
+      throw const FormatException('잘못된 통화 또는 여행 정보예요.');
     }
     // The first page rechecks both revisions *after* all draft pages.
     return _Window(snapshot, Map.unmodifiable(catalog), List.unmodifiable(list));

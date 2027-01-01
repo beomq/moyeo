@@ -101,7 +101,7 @@ class TripShoppingTabState extends ConsumerState<TripShoppingTab> {
     final status = ref.read(workspaceReadStatusProvider(trip));
     if (writer == null || !status.canWrite(WorkspaceSection.shopping) ||
         !status.canWrite(WorkspaceSection.members) || !status.canWrite(WorkspaceSection.metadata)) {
-      feedback.show(status.savedButRefreshFailed ? '저장됐습니다. 목록을 다시 불러와 주세요.' : '최신 목록을 먼저 불러와 주세요.',
+      feedback.show(status.savedButRefreshFailed ? '저장됐어요. 목록을 다시 불러와 주세요.' : '최신 목록을 먼저 불러와 주세요.',
           retry: status.failed.isNotEmpty, reload: true);
       return;
     }
@@ -131,7 +131,7 @@ class TripShoppingTabState extends ConsumerState<TripShoppingTab> {
             throw const ShoppingFailure('저장된 가격과 통화 자릿수를 확인해 주세요.');
           }
           if (purchase && !money.catalog.containsKey(item?.currency)) {
-            throw const ShoppingFailure('사용할 수 없는 통화입니다. 항목을 수정해 주세요.');
+            throw const ShoppingFailure('사용할 수 없는 통화예요. 항목을 수정해 주세요.');
           }
           outcome = await showDialog<PurchaseOutcome>(
             context: context, barrierDismissible: false,
@@ -175,15 +175,15 @@ class TripShoppingTabState extends ConsumerState<TripShoppingTab> {
       }
       if (outcome == null && !current()) return;
       final text = switch (outcome) {
-        PurchaseOutcome.purchased => '구매를 기록했습니다.',
-        PurchaseOutcome.created => '구매와 개인 지출을 저장했습니다.',
-        PurchaseOutcome.linked => '이미 등록한 개인 지출을 유지했습니다. 새 구매는 다른 항목으로 추가해 주세요.',
-        PurchaseOutcome.unchecked => '구매 표시를 해제했습니다. 등록한 지출은 삭제되지 않습니다.',
+        PurchaseOutcome.purchased => '구매를 기록했어요.',
+        PurchaseOutcome.created => '구매와 개인 지출을 저장했어요.',
+        PurchaseOutcome.linked => '이미 등록한 개인 지출을 유지했어요. 새 구매는 다른 항목으로 추가해 주세요.',
+        PurchaseOutcome.unchecked => '구매 표시를 해제했어요. 등록한 지출은 삭제되지 않아요.',
         null => '',
       };
       feedback.saved(text);
     } on Exception catch (error) {
-      if (current()) feedback.show(error is ShoppingFailure ? error.message : '목록을 확인하지 못했습니다.', reload: true);
+      if (current()) feedback.show(error is ShoppingFailure ? error.message : '목록을 확인하지 못했어요.', reload: true);
     } finally {
       _busy = false;
     }
@@ -226,7 +226,7 @@ class TripShoppingTabState extends ConsumerState<TripShoppingTab> {
               }
             } on Exception {
               if (mounted && ref.read(currentWorkspaceViewerProvider) == writer) {
-                feedback.show('삭제하지 못했습니다.', reload: true);
+                feedback.show('삭제하지 못했어요.', reload: true);
               }
             }
           },
@@ -428,7 +428,7 @@ class TripShoppingTabState extends ConsumerState<TripShoppingTab> {
                 filteredItems.isEmpty
                     ? AppEmptyState(
                       icon: Icons.shopping_cart_outlined,
-                      title: '쇼핑 목록이 비어있습니다.',
+                      title: '쇼핑 목록이 비어 있어요.',
                     )
                     : _buildShoppingList(
                       context,
@@ -464,7 +464,7 @@ class _ShoppingFeedback {
     if (!current) return;
     final failed = container.read(workspaceReadStatusProvider(trip)).savedButRefreshFailed;
     if (failed || text.isNotEmpty) {
-      show(failed ? '$text 저장됐지만 목록을 불러오지 못했습니다.' : text, retry: failed);
+      show(failed ? '$text 저장됐지만 목록을 불러오지 못했어요.' : text, retry: failed);
     }
   }
 

@@ -59,7 +59,7 @@ _ViewerTripCurrencyKey? _currentKey(Ref ref, String tripId) {
 }
 
 Result<T, Exception> _signedOut<T>() =>
-    Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+    Result.failure(Exception('로그인 세션이 만료됐어요.'));
 
 final _viewerTripCurrencyLedgersProvider = FutureProvider.autoDispose.family<
   Result<List<ExpenseCurrencyLedger>, Exception>,
@@ -70,7 +70,7 @@ final _viewerTripCurrencyLedgersProvider = FutureProvider.autoDispose.family<
       .listLedgers(key.tripId);
   final viewer = ref.read(currentWorkspaceViewerProvider);
   if (viewer?.userId != key.userId || viewer?.generation != key.generation) {
-    return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+    return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
   }
   return result;
 });
@@ -84,7 +84,7 @@ final _viewerTripCurrencyDraftsProvider = FutureProvider.autoDispose.family<
       .listDrafts(key.tripId);
   final viewer = ref.read(currentWorkspaceViewerProvider);
   if (viewer?.userId != key.userId || viewer?.generation != key.generation) {
-    return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+    return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
   }
   return result;
 });
@@ -98,7 +98,7 @@ final _viewerTripCurrencySummaryProvider = FutureProvider.autoDispose.family<
       .getSummary(key.tripId);
   final viewer = ref.read(currentWorkspaceViewerProvider);
   if (viewer?.userId != key.userId || viewer?.generation != key.generation) {
-    return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+    return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
   }
   return result;
 });

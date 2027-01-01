@@ -92,7 +92,7 @@ enum _Target {
       home => widget is DashboardDdayHeader,
       expenses => text == '경비 지출 내역',
       schedule => text == '공원 산책',
-      photos => text?.startsWith('업로드된 사진이 없습니다.') ?? false,
+      photos => text?.startsWith('업로드된 사진이 없어요.') ?? false,
       shopping => text == '기념 엽서',
       picker => text == '도쿄',
       map => visits == 0

@@ -163,7 +163,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
       } else if (read.loading) {
         parts.add(const Text('정산 내역을 불러오고 있어요.'));
       } else if (a == null || !a.read.complete) {
-        parts.addAll([const Text('경비와 동행인 정보를 모두 불러와야 해요.'), retry]);
+        parts.addAll([const Text('경비와 멤버 정보를 모두 불러와야 해요.'), retry]);
       } else {
         try {
           final (preview, details) = _details(context, ref, a, action, retry);
@@ -342,7 +342,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
         Text(scope),
       ]);
       if (batch.reviewReason != null) {
-        out.add(const Text('동행인이나 경비 내역을 확인해 주세요.'));
+        out.add(const Text('멤버나 경비 내역을 확인해 주세요.'));
       }
       if (batch.transfers.isEmpty && batch.closedAt != null) {
         out.add(const Text('주고받을 돈이 없어 정산을 마쳤어요.'));

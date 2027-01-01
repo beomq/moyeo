@@ -43,7 +43,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
     );
     final displayText =
         hasDestinationError
-            ? '목적지 통화를 불러올 수 없습니다'
+            ? '목적지 통화를 불러올 수 없어요'
             : !hasDestinations
             ? '목적지를 추가해 주세요'
             : quote == null
@@ -53,7 +53,7 @@ class DashboardFxCalculatorCard extends StatelessWidget {
         hasDestinationError
             ? '잠시 후 다시 시도해 주세요'
             : !hasDestinations
-            ? '선택한 여행 도시가 없습니다'
+            ? '선택한 여행 도시가 없어요'
             : quote != null
             ? null
             : tripCurrency == 'JPY' && profileCurrency == 'KRW'
@@ -301,7 +301,7 @@ class _FxCalculatorBottomSheetState extends State<_FxCalculatorBottomSheet> {
                   Text(
                     widget.state.destinationCurrenciesError == null
                         ? '환율 계산을 사용하려면 여행 목적지를 추가해 주세요.'
-                        : '여행 목적지 통화를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+                        : '여행 목적지 통화를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: colors.textSecondary,

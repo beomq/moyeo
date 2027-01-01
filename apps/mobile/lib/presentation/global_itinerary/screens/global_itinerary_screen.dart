@@ -131,7 +131,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
     }
     if (state.error != null && state.schedules.isEmpty) {
       return AppErrorState(
-        message: '일정을 불러오지 못했습니다.\n${state.error}',
+        message: '일정을 불러오지 못했어요.\n${state.error}',
         onRetry:
             () =>
                 ref
@@ -158,7 +158,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
         children: [
           if (state.error != null)
             MaterialBanner(
-              content: Text('일부 작업을 완료하지 못했습니다: ${state.error}'),
+              content: Text('일부 작업을 완료하지 못했어요: ${state.error}'),
               actions: [
                 TextButton(
                   onPressed:
@@ -170,7 +170,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                                 ).notifier,
                               )
                               .load(),
-                  child: const Text('다시 시도'),
+                  child: const Text('일정 다시 불러오기'),
                 ),
               ],
             ),
@@ -182,8 +182,8 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                       icon: Icons.event_note_outlined,
                       title:
                           state.schedules.isEmpty
-                              ? '등록된 일정이 없습니다'
-                              : '이 조건에 맞는 일정이 없습니다',
+                              ? '등록된 일정이 없어요'
+                              : '이 조건에 맞는 일정이 없어요',
                       subtitle:
                           state.schedules.isEmpty
                               ? null

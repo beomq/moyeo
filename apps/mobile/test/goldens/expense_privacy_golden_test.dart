@@ -136,7 +136,7 @@ void main() {
     expect(args['p_original_amount_minor'], '12000');
     expect(args['p_fx_to_base'], '1');
     expect(find.byType(AddExpenseBottomSheet), findsNothing);
-    expect(find.text('경비를 확정했습니다.'), findsOneWidget);
+    expect(find.text('경비를 확정했어요.'), findsOneWidget);
     await closed;
   });
 
@@ -172,7 +172,7 @@ void main() {
     );
 
     expect(find.text('개인 지출 (정산 제외)로 등록'), findsOneWidget);
-    expect(find.text('작성자 소유의 나만 보기 경비로 생성됩니다.'), findsOneWidget);
+    expect(find.text('작성자 소유의 나만 보기 경비로 생성돼요.'), findsOneWidget);
     await expectLater(
       find.byKey(const ValueKey('expense-privacy-review')),
       matchesGoldenFile('expense_privacy/shopping_private_390x844.png'),

@@ -141,7 +141,7 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
     _activeClient?.close();
     _activeClient = null;
     if (viewer == null) {
-      state = const MyPageStats(errorMessage: '로그인 세션이 만료되었습니다.');
+      state = const MyPageStats(errorMessage: '로그인 세션이 만료됐어요.');
       return;
     }
     bool current() => sequence == _sequence && _viewer() == viewer;
@@ -196,7 +196,7 @@ class MyPageStatsNotifier extends Notifier<MyPageStats> {
       if (!current()) return;
       state = MyPageStats(
         errorMessage: error is MyPageStatsCalculationException
-            ? error.message : '통계 정보를 계산하는 중 오류가 발생했습니다.',
+            ? error.message : '통계 정보를 계산하는 중 오류가 발생했어요.',
         tripMapRegions: regions,
       );
     }

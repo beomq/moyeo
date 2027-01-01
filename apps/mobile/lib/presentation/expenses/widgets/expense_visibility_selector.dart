@@ -25,13 +25,13 @@ class ExpenseVisibilitySelector extends StatelessWidget {
           _VisibilityOption(
             visibility: ExpenseVisibility.trip,
             title: '여행 멤버와 공유',
-            description: '동행인이 이 지출을 볼 수 있습니다.',
+            description: '멤버가 이 지출을 볼 수 있어요.',
             icon: Icons.group_outlined,
           ),
           _VisibilityOption(
             visibility: ExpenseVisibility.private,
             title: '나만 보기',
-            description: '작성자만 이 지출을 볼 수 있습니다.',
+            description: '작성자만 이 지출을 볼 수 있어요.',
             icon: Icons.lock_outline,
           ),
         ];

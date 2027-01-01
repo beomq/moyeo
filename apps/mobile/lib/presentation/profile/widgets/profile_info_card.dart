@@ -172,7 +172,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
           if (mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('프로필이 저장되었습니다.')));
+            ).showSnackBar(const SnackBar(content: Text('프로필이 저장됐어요.')));
           }
         },
         failure: (error) {
@@ -314,7 +314,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '표시 이름 수정',
+                '닉네임 수정',
                 style: AppTextStyles.caption.copyWith(
                   color: colors.textSecondary,
                   fontWeight: FontWeight.bold,
@@ -327,7 +327,7 @@ class _ProfileInfoCardState extends ConsumerState<ProfileInfoCard> {
                 style: TextStyle(color: colors.textPrimary),
                 decoration: InputDecoration(
                   counterText: '',
-                  hintText: '이름을 입력해 주세요',
+                  hintText: '닉네임을 입력해 주세요',
                   filled: true,
                   fillColor: isDark ? colors.border : colors.background,
                   contentPadding: const EdgeInsets.symmetric(

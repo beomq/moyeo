@@ -34,7 +34,7 @@ class TripUnavailable implements Exception {
   const TripUnavailable();
 
   @override
-  String toString() => '존재하지 않는 여행이거나 접근 권한이 없습니다.';
+  String toString() => '존재하지 않는 여행이거나 접근 권한이 없어요.';
 }
 
 enum TripRemovalFailure implements Exception {
@@ -129,7 +129,7 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       // 현재 사용자가 accepted 상태인 멤버십 리스트 조회
@@ -161,14 +161,14 @@ class TripRepository {
             .inFilter('id', batch.toList())
             .order('start_date')
             .order('id');
-        if (!_isCurrentUser(userId)) throw Exception('로그인 사용자가 변경되었습니다.');
+        if (!_isCurrentUser(userId)) throw Exception('로그인 사용자가 변경됐어요.');
         for (final row in rows) {
           if (!batch.remove(row['id'])) {
             throw const FormatException('Invalid trip');
           }
           trips.add(_mapTrip(row));
         }
-        if (batch.isNotEmpty) throw Exception('여행 목록이 변경되었습니다. 다시 조회해 주세요.');
+        if (batch.isNotEmpty) throw Exception('여행 목록이 변경됐어요. 다시 시도해 주세요.');
       }
       trips.sort((a, b) {
         final order = b.startDate.compareTo(a.startDate);
@@ -240,7 +240,7 @@ class TripRepository {
 
       final tripId = response as String?;
       if (tripId == null || tripId.isEmpty) {
-        return Result.failure(Exception('여행 생성 후 여행 정보를 받지 못했습니다.'));
+        return Result.failure(Exception('여행 생성 후 여행 정보를 받지 못했어요.'));
       }
 
       return Result.success(tripId);
@@ -273,14 +273,14 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       if (base != null && base.trip.id != tripId) {
         throw const FormatException('Invalid workspace trip');
       }
       bool valid() => _isCurrentUser(userId) && (current?.call() ?? true);
-      if (!valid()) throw Exception('로그인 사용자가 변경되었습니다.');
+      if (!valid()) throw Exception('로그인 사용자가 변경됐어요.');
       final has = sections.contains;
       Future<List<Map<String, dynamic>>> load(
         WorkspaceSection section,
@@ -356,7 +356,7 @@ class TripRepository {
       }
 
       if (!valid()) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       final Map<String, dynamic>? tripRow = results[0] as Map<String, dynamic>?;
@@ -374,7 +374,7 @@ class TripRepository {
       final List<dynamic> shoppingRows = results[7] as List<dynamic>;
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       // 3) Dart 모델 맵핑
@@ -417,7 +417,7 @@ class TripRepository {
       );
 
       if (!valid()) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       return Result.success(
@@ -585,10 +585,10 @@ class TripRepository {
     String viewerId,
   ) async {
     if (!validTripCover(tripId, path) || !_isCurrentUser(viewerId)) {
-      throw const FormatException('잘못된 여행 커버 요청입니다.');
+      throw const FormatException('잘못된 여행 커버 요청이에요.');
     }
     final bytes = await _client.storage.from('trip-assets').download(path);
-    if (!_isCurrentUser(viewerId)) throw Exception('로그인 사용자가 변경되었습니다.');
+    if (!_isCurrentUser(viewerId)) throw Exception('로그인 사용자가 변경됐어요.');
     return bytes;
   }
 
@@ -632,7 +632,7 @@ class TripRepository {
     }
     if (memberRows.length != displaysByUserId.length ||
         memberRows.any((m) => !displaysByUserId.containsKey(m['user_id']))) {
-      throw const FormatException('멤버 목록이 변경되었습니다. 다시 조회해 주세요.');
+      throw const FormatException('멤버 목록이 변경됐어요. 다시 시도해 주세요.');
     }
 
     return memberRows.map((row) {
@@ -847,12 +847,12 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       final price = item.actualPrice ?? item.targetPrice ?? 0.0;
       if (price <= 0) {
-        return Result.failure(Exception('금액이 0보다 커야 합니다.'));
+        return Result.failure(Exception('금액이 0보다 커야 해요.'));
       }
 
       final memo = jsonEncode({
@@ -875,7 +875,7 @@ class TripRepository {
         memo: memo,
         hasChildren: false,
       )) {
-        return Result.failure(Exception('비공개 경비 조건이 올바르지 않습니다.'));
+        return Result.failure(Exception('비공개 경비 조건이 올바르지 않아요.'));
       }
 
       final response =
@@ -902,7 +902,7 @@ class TripRepository {
               .single();
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       return Result.success(mapExpenseRow(response));
@@ -957,7 +957,7 @@ class TripRepository {
     try {
       final userId = _client.auth.currentUser?.id;
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       // 1) EXIF 추출
@@ -1107,15 +1107,15 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final security = await _loadEditableExpense(expenseId, userId);
       if (security == null ||
           security.visibility == ExpenseVisibility.private) {
-        return Result.failure(Exception('비공개 경비에는 정산 참여자를 추가할 수 없습니다.'));
+        return Result.failure(Exception('비공개 경비에는 정산 참여자를 추가할 수 없어요.'));
       }
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       await _client
@@ -1124,7 +1124,7 @@ class TripRepository {
           .eq('expense_id', expenseId);
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       if (participants.isNotEmpty) {
@@ -1143,7 +1143,7 @@ class TripRepository {
                   .toList(),
             );
         if (!_isCurrentUser(userId)) {
-          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+          return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
         }
       }
 
@@ -1153,7 +1153,7 @@ class TripRepository {
           .eq('id', expenseId);
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       return const Result.success(true);
@@ -1177,7 +1177,7 @@ class TripRepository {
               .maybeSingle();
       final tripId = place?['trip_id'] as String?;
       if (tripId == null || tripId.isEmpty) {
-        return Result.failure(Exception('장소를 찾을 수 없거나 접근 권한이 없습니다.'));
+        return Result.failure(Exception('장소를 찾을 수 없거나 접근 권한이 없어요.'));
       }
 
       final responses = await Future.wait<dynamic>([
@@ -1222,7 +1222,7 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       await _client.from('place_ratings').upsert({
@@ -1244,7 +1244,7 @@ class TripRepository {
     try {
       final userId = _client.auth.currentUser?.id;
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       await _client
@@ -1311,7 +1311,7 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       final isCommon = payerType == 'shared';
@@ -1354,11 +1354,11 @@ class TripRepository {
         },
       );
       if (response is! String || response.isEmpty) {
-        return Result.failure(Exception('경비 등록 후 식별자를 받지 못했습니다.'));
+        return Result.failure(Exception('경비 등록 후 식별자를 받지 못했어요.'));
       }
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       return const Result.success(null);
@@ -1374,7 +1374,7 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final deleted = await _client
           .from('expenses')
@@ -1382,7 +1382,7 @@ class TripRepository {
           .eq('id', expenseId)
           .select('id');
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       if (deleted.length != 1 || deleted.single['id'] != expenseId) {
         return Result.failure(Exception('경비 삭제 실패: 삭제 대상과 권한을 확인해 주세요.'));
@@ -1413,7 +1413,7 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       final isPrivate = visibility == ExpenseVisibility.private;
@@ -1425,7 +1425,7 @@ class TripRepository {
             memo: memo,
             hasChildren: false,
           )) {
-        return Result.failure(Exception('비공개 경비 조건이 올바르지 않습니다.'));
+        return Result.failure(Exception('비공개 경비 조건이 올바르지 않아요.'));
       }
 
       await _client.from('expenses').insert({
@@ -1446,7 +1446,7 @@ class TripRepository {
       });
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       notify();
@@ -1473,7 +1473,7 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final security = await _loadEditableExpense(expenseId, userId);
       if (security == null ||
@@ -1485,10 +1485,10 @@ class TripRepository {
                 memo: memo,
                 hasChildren: false,
               ))) {
-        return Result.failure(Exception('경비 수정 권한 또는 조건이 올바르지 않습니다.'));
+        return Result.failure(Exception('경비 수정 권한 또는 조건이 올바르지 않아요.'));
       }
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       await _client
@@ -1505,7 +1505,7 @@ class TripRepository {
           .eq('id', expenseId);
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       notify();
@@ -1525,7 +1525,7 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       await _client.rpc(
@@ -1533,7 +1533,7 @@ class TripRepository {
         params: {'p_expense_id': expenseId, 'p_visibility': visibility.name},
       );
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       notify();
@@ -1558,15 +1558,15 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final security = await _loadEditableExpense(expenseId, userId);
       if (security == null ||
           security.visibility == ExpenseVisibility.private) {
-        return Result.failure(Exception('비공개 경비에는 정산 참여자를 추가할 수 없습니다.'));
+        return Result.failure(Exception('비공개 경비에는 정산 참여자를 추가할 수 없어요.'));
       }
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       await _client
@@ -1578,7 +1578,7 @@ class TripRepository {
           .eq('id', expenseId);
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       final existing = await _client
@@ -1587,7 +1587,7 @@ class TripRepository {
           .eq('expense_id', expenseId);
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       final existingMap = {
@@ -1597,7 +1597,7 @@ class TripRepository {
 
       for (final entry in finalSplits.entries) {
         if (!_isCurrentUser(userId)) {
-          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+          return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
         }
         final isSettled = settledSplits[entry.key] ?? false;
         if (existingMap.containsKey(entry.key)) {
@@ -1617,7 +1617,7 @@ class TripRepository {
 
       for (final excludedMemberId in excludedMembers) {
         if (!_isCurrentUser(userId)) {
-          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+          return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
         }
         if (existingMap.containsKey(excludedMemberId)) {
           await _client
@@ -1648,15 +1648,15 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final security = await _loadEditableExpense(expenseId, userId);
       if (security == null ||
           security.visibility == ExpenseVisibility.private) {
-        return Result.failure(Exception('비공개 경비에는 정산 참여자가 없습니다.'));
+        return Result.failure(Exception('비공개 경비에는 정산 참여자가 없어요.'));
       }
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       await _client
@@ -1665,7 +1665,7 @@ class TripRepository {
           .eq('id', expenseId);
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       final existing =
@@ -1677,7 +1677,7 @@ class TripRepository {
               .maybeSingle();
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       if (existing != null) {
@@ -1706,16 +1706,16 @@ class TripRepository {
     try {
       final userId = _currentUserIdReader();
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       for (final expenseId in expenseIds) {
         final security = await _loadEditableExpense(expenseId, userId);
         if (security == null ||
             security.visibility == ExpenseVisibility.private) {
-          return Result.failure(Exception('비공개 경비는 일괄 정산할 수 없습니다.'));
+          return Result.failure(Exception('비공개 경비는 일괄 정산할 수 없어요.'));
         }
         if (!_isCurrentUser(userId)) {
-          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+          return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
         }
       }
 
@@ -1725,7 +1725,7 @@ class TripRepository {
           .inFilter('id', expenseIds);
 
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       return const Result.success(null);
@@ -1857,7 +1857,7 @@ class TripRepository {
     try {
       final userId = _client.auth.currentUser?.id;
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final response =
           await _client
@@ -1895,7 +1895,7 @@ class TripRepository {
     try {
       final userId = _client.auth.currentUser?.id;
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       await _client.from('schedules').insert({
         'trip_id': tripId,
@@ -1923,7 +1923,7 @@ class TripRepository {
     try {
       final session = _client.auth.currentSession;
       if (session == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final response = await _client.functions.invoke(
         'google-places',
@@ -1972,7 +1972,7 @@ class TripRepository {
     try {
       final session = _client.auth.currentSession;
       if (session == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final response = await _client.functions.invoke(
         'google-places',
@@ -1982,7 +1982,7 @@ class TripRepository {
       );
       final data = response.data;
       if (data is! Map<String, dynamic> || data['photoUrls'] is! Map) {
-        return Result.failure(Exception('사진 주소를 발급하지 못했습니다.'));
+        return Result.failure(Exception('사진 주소를 발급하지 못했어요.'));
       }
       final urls = <String, String>{};
       (data['photoUrls'] as Map).forEach((key, value) {
@@ -2010,7 +2010,7 @@ class TripRepository {
     final notify = _commit(WorkspaceSection.members, tripId: tripId);
     final actorId = _currentUserIdReader();
     if (actorId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
 
     try {
@@ -2019,10 +2019,10 @@ class TripRepository {
         params: {'p_trip_id': tripId, 'p_new_owner_id': newOwnerId},
       );
       if (response != newOwnerId) {
-        return Result.failure(Exception('여행장 변경 결과를 확인하지 못했습니다.'));
+        return Result.failure(Exception('여행장 변경 결과를 확인하지 못했어요.'));
       }
       if (!_isCurrentUser(actorId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       notify();
       return const Result.success(null);
@@ -2103,7 +2103,7 @@ class TripRepository {
     required String userId,
   }) async {
     if (!_isCurrentUser(userId)) {
-      return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
     }
     try {
       final rows = await _client
@@ -2115,7 +2115,7 @@ class TripRepository {
       if (!_isCurrentUser(userId) ||
           rows.length != 1 ||
           rows.single['user_id'] != userId) {
-        return Result.failure(Exception('여행 나가기 결과를 확인하지 못했습니다.'));
+        return Result.failure(Exception('여행 나가기 결과를 확인하지 못했어요.'));
       }
       TripPictures.shared?.dropTripLater(tripId);
       return const Result.success(null);
@@ -2145,7 +2145,7 @@ class TripRepository {
           .eq('user_id', userId)
           .select('user_id');
       if (rows.length != 1 || rows.single['user_id'] != userId) {
-        return Result.failure(Exception('멤버 내보내기 결과를 확인하지 못했습니다.'));
+        return Result.failure(Exception('멤버 내보내기 결과를 확인하지 못했어요.'));
       }
       notify();
       return const Result.success(null);
@@ -2170,10 +2170,10 @@ class TripRepository {
         },
       );
       if (!isCompletedLifecycleResponse(response.data)) {
-        return Result.failure(Exception('여행 삭제를 완료하지 못했습니다.'));
+        return Result.failure(Exception('여행 삭제를 완료하지 못했어요.'));
       }
       if (!_isCurrentUser(userId)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       return const Result.success(null);
     } on FunctionException catch (error) {
@@ -2201,7 +2201,7 @@ class TripRepository {
     try {
       final userId = _client.auth.currentUser?.id;
       if (userId == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
 
       // 1. place 등록

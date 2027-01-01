@@ -32,7 +32,7 @@ class TripCurrencyPanel extends ConsumerWidget {
         ),
         child: Column(
           children: [
-            Text('통화 원장을 불러오지 못했습니다.', style: AppTextStyles.bodySmall),
+            Text('경비 기록을 불러오지 못했어요.', style: AppTextStyles.bodySmall),
             Gaps.h8,
             OutlinedButton(
               onPressed:
@@ -124,12 +124,12 @@ class TripCurrencyPanel extends ConsumerWidget {
                 return const SizedBox.shrink();
               }
               return AlertDialog(
-                title: const Text('환율 초안 확정'),
+                title: const Text('환율 정하기'),
                 content: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('$source 원금은 그대로 유지됩니다.'),
+                    Text('$source 원금은 그대로 유지돼요.'),
                     Gaps.h12,
                     if (source != target)
                       TextFormField(
@@ -155,12 +155,12 @@ class TripCurrencyPanel extends ConsumerWidget {
                         decoration: InputDecoration(
                           labelText:
                               '${FxQuote.unit(source, target)} $source = $target',
-                          helperText: '입력한 환율은 검토 대상입니다.',
+                          helperText: '입력한 환율은 검토 대상이에요.',
                           helperMaxLines: 2,
                         ),
                       )
                     else
-                      const Text('같은 통화의 실제 환율 1을 적용합니다.'),
+                      const Text('같은 통화의 실제 환율 1을 적용해요.'),
                   ],
                 ),
                 actions: [
@@ -225,8 +225,8 @@ class TripCurrencyPanel extends ConsumerWidget {
             }
             return Text(
               result.when(
-                success: (_) => message ?? '환율 초안을 확정했습니다.',
-                failure: (error) => '초안 확정 실패: $error',
+                success: (_) => message ?? '환율을 정했어요.',
+                failure: (error) => '환율을 정하지 못했어요: $error',
               ),
             );
           },
@@ -303,7 +303,7 @@ class _DraftCard extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: OutlinedButton(
               onPressed: onFinalize,
-              child: const Text('환율 입력 및 확정'),
+              child: const Text('환율 정하기'),
             ),
           ),
         ],

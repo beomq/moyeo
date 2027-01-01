@@ -39,7 +39,7 @@ class GlobalCurrencyExpensePlan {
       exponent: originalExponent,
     );
     if (originalMinor <= BigInt.zero) {
-      throw const FormatException('금액은 0보다 커야 합니다.');
+      throw const FormatException('금액은 0보다 커야 해요.');
     }
 
     if (originalCurrency == baseCurrency) {
@@ -110,5 +110,5 @@ int _exponent(List<CurrencyCatalogEntry> catalog, String currency) {
   for (final entry in catalog) {
     if (entry.code == currency && entry.active) return entry.exponent;
   }
-  throw FormatException('지원하지 않는 통화입니다: $currency');
+  throw FormatException('지원하지 않는 통화예요: $currency');
 }

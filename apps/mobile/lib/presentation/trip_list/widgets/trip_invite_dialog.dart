@@ -29,7 +29,7 @@ class _TripInviteDialogState extends ConsumerState<TripInviteDialog> {
     InviteRefusal.emailMismatch => '초대받은 계정으로 로그인한 뒤 다시 참여해 주세요.',
     // 예전 문자열 오류는 알려진 안내만 표시하고 서버 응답은 내보내지 않는다.
     _ => switch (error.toString()) {
-      'Exception: 초대 코드 형식이 올바르지 않습니다.' =>
+      'Exception: 초대 코드 형식이 올바르지 않아요.' =>
         '초대 코드 형식을 확인해 주세요. 받은 링크를 그대로 넣어도 돼요.',
       'Exception: 만료된 초대' => '참여하지 못했어요. 만료된 초대',
       _ => '여행에 참여하지 못했어요. 잠시 후 다시 시도해 주세요.',

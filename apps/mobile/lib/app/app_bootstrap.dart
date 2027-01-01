@@ -132,7 +132,7 @@ final class BootstrapFailureApp extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  '앱을 시작할 수 없습니다.\n필수 설정이 누락되었거나 올바르지 않습니다.',
+                  '앱을 시작할 수 없어요.\n필수 설정이 누락되었거나 올바르지 않아요.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),

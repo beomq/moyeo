@@ -203,7 +203,7 @@ class ExpenseSplitViewModel
     }
     if (shares.length == row.shares.length &&
         row.shares.every((s) => shares[s.userId] == s.amountMinor)) {
-      throw const FormatException('분담 변경 사항이 없습니다.');
+      throw const FormatException('분담 변경 사항이 없어요.');
     }
     final next = access.change(expense.id, 'split', {
       'shares': shares.map((key, value) => MapEntry(key, value.toString())),

@@ -57,8 +57,8 @@ void main() {
   testWidgets('개인 부담액이 없으면 정산 기준 빈 상태를 표시한다', (tester) async {
     await tester.pumpWidget(const _ProfileStatsHarness(stats: MyPageStats()));
 
-    expect(find.text('정산 배분된 개인 경비가 없습니다.'), findsOneWidget);
-    expect(find.text('등록된 지출 내역이 없습니다.'), findsNothing);
+    expect(find.text('정산 배분된 개인 경비가 없어요.'), findsOneWidget);
+    expect(find.text('등록된 지출 내역이 없어요.'), findsNothing);
   });
 
   testWidgets('기준 환율 사용 사실을 여행비 카드에 공개한다', (tester) async {

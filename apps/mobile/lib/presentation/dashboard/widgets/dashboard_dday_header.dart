@@ -56,7 +56,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
           } on PlatformException {
             if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('초대 링크 복사에 실패했습니다. 다시 시도해 주세요.')),
+              const SnackBar(content: Text('초대 링크 복사에 실패했어요. 다시 시도해 주세요.')),
             );
             return;
           }
@@ -73,7 +73,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                   ),
                   title: const Text('초대 링크 복사 완료 🔗'),
                   content: Text(
-                    '초대 링크를 복사했습니다. 함께 갈 사람에게 붙여 넣어 보내 주세요.\n\n'
+                    '초대 링크를 복사했어요. 함께 갈 사람에게 붙여 넣어 보내 주세요.\n\n'
                     '앱 초대 링크:\n$inviteLink',
                   ),
                   actions: [
@@ -92,7 +92,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('초대 링크 생성에 실패했습니다. 다시 시도해 주세요.')),
+          const SnackBar(content: Text('초대 링크 생성에 실패했어요. 다시 시도해 주세요.')),
         );
       }
     }
@@ -397,10 +397,7 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                                 size: 24,
                               ),
                               Gaps.w8,
-                              Text(
-                                '여행 메이트 초대',
-                                style: AppTextStyles.titleMedium,
-                              ),
+                              Text('멤버 초대', style: AppTextStyles.titleMedium),
                             ],
                           ),
                           TouchTarget(
@@ -429,12 +426,12 @@ class _DashboardDdayHeaderState extends ConsumerState<DashboardDdayHeader> {
                       buildRoleOption(
                         role: 'editor',
                         title: '메이트 (편집 권한)',
-                        desc: '일정, 장소, 경비, 사진 추가 및 삭제 등 모든 편집 권한을 가집니다.',
+                        desc: '일정, 장소, 경비, 사진 추가 및 삭제 등 모든 편집 권한을 가져요.',
                       ),
                       buildRoleOption(
                         role: 'viewer',
                         title: '게스트 (조회 권한)',
-                        desc: '일정을 조회하고 사진을 볼 수 있으나, 추가/삭제 및 다운로드는 제한됩니다.',
+                        desc: '일정을 조회하고 사진을 볼 수 있으나, 추가/삭제 및 다운로드는 제한돼요.',
                       ),
                       Gaps.h20,
                       Row(
@@ -647,7 +644,7 @@ Future<void> changeTreasurer(
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('총무가 성공적으로 설정되었습니다.')));
+        ).showSnackBar(const SnackBar(content: Text('총무가 성공적으로 설정됐어요.')));
       }
     },
     failure: (e) {

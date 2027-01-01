@@ -439,7 +439,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                               : formState.visibility ==
                                   ExpenseVisibility.private
                               ? '$quote 환율 (필수)'
-                              : '$quote 환율 (비우면 초안 저장)',
+                              : '$quote 환율 (비우면 나중에 정하기)',
                       labelStyle: AppTextStyles.caption.copyWith(
                         fontSize: 13,
                         color: colors.textSecondary,

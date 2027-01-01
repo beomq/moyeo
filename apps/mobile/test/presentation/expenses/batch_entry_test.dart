@@ -100,7 +100,7 @@ void main() {
         const entry = '묶음 정산 · 수령 내역';
         await tap(tester, entry);
         await capture(tester, role);
-        expect(find.text('경비와 동행인 정보를 모두 불러와야 해요.'), findsNothing);
+        expect(find.text('경비와 멤버 정보를 모두 불러와야 해요.'), findsNothing);
         expect(find.text('정산 내역 다시 불러오기'), findsNothing);
         expect(find.text('돈을 받았어요'), owner ? findsNothing : findsOneWidget);
         expect(find.text('묶음 정산 시작'), owner ? findsOneWidget : findsNothing);

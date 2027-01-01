@@ -120,7 +120,7 @@ void main() {
           editableReceipt ? findsOneWidget : findsNothing,
         );
         expect(
-          within('동행인', h.allocated ? '건별 수납 아님' : '저장된 지분'),
+          within('동행인', h.allocated ? '건별 수납 아님' : '저장된 몫'),
           findsOneWidget,
         );
         expect(within('작성자', '직접 수납 완료'), findsOneWidget);

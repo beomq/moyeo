@@ -47,8 +47,8 @@ void main() {
       '\t동행인\u00a0',
       '동행인 (1)',
       '동행인 (3) ',
-      '이름 없는 동행인',
-      '이름 없는 동행인 (1)',
+      '이름 없는 멤버',
+      '이름 없는 멤버 (1)',
       '\t\u00a0\u3000',
       '',
       '동행인 (2)',
@@ -73,10 +73,10 @@ void main() {
           '동행인 (4)',
           '동행인 (1)',
           '동행인 (3)',
-          '이름 없는 동행인',
-          '이름 없는 동행인 (1)',
-          '이름 없는 동행인 (2)',
-          '이름 없는 동행인 (3)',
+          '이름 없는 멤버',
+          '이름 없는 멤버 (1)',
+          '이름 없는 멤버 (2)',
+          '이름 없는 멤버 (3)',
         ],
       );
       expect(labels.contains(id(9)), isFalse);
@@ -142,7 +142,7 @@ void main() {
       expect(body['p_paid_by'], sheet ? debtor : payer);
       expect(body['p_participant_ids'], [sheet ? payer : debtor]);
       expect(body['p_participant_amounts_minor'], ['13330']);
-      expect(find.text('경비를 확정했습니다.'), findsOneWidget);
+      expect(find.text('경비를 확정했어요.'), findsOneWidget);
     });
 
     testWidgets('stale numbered option cannot retarget sheet=$sheet', (
@@ -183,7 +183,7 @@ void main() {
       t,
     ) async {
       final h = (await t.runAsync(() async => NamedTrip()))!;
-      const real = '이름 없는 동행인';
+      const real = '이름 없는 멤버';
       const numbered = '$real (1)';
       const generated = '$real (2)';
       h.names.addAll({writer: numbered, payer: '\t\u00a0\u3000', debtor: real});

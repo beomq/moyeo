@@ -182,7 +182,7 @@ void main() {
       await pumpHome(tester, state.copyWith(destinationCurrencies: []));
       expect(find.text(empty ? noCity : '8° 맑음'), findsOneWidget);
       expect(find.text('목적지를 추가해 주세요'), findsOneWidget);
-      expect(find.text('선택한 여행 도시가 없습니다'), findsOneWidget);
+      expect(find.text('선택한 여행 도시가 없어요'), findsOneWidget);
       await tester.tap(fx);
       await tester.pumpAndSettle();
       expect(find.text('환율 계산을 사용하려면 여행 목적지를 추가해 주세요.'), findsOneWidget);
@@ -197,10 +197,10 @@ void main() {
       tester,
       homeState().copyWith(
         destinationCurrencies: [],
-        destinationCurrenciesError: '목적지 통화를 불러올 수 없습니다.',
+        destinationCurrenciesError: '목적지 통화를 불러올 수 없어요.',
       ),
     );
-    expect(find.text('목적지 통화를 불러올 수 없습니다'), findsOneWidget);
+    expect(find.text('목적지 통화를 불러올 수 없어요'), findsOneWidget);
     expect(find.text('잠시 후 다시 시도해 주세요'), findsOneWidget);
     expect(find.text('환율 정보 없음'), findsNothing);
   });

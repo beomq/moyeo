@@ -66,7 +66,7 @@ void main() {
         BootstrapFailureApp(failure: result as BootstrapFailure),
       );
       expect(find.text('앱 설정 오류'), findsOneWidget);
-      expect(find.textContaining('앱을 시작할 수 없습니다'), findsOneWidget);
+      expect(find.textContaining('앱을 시작할 수 없어요'), findsOneWidget);
       expect(find.textContaining('https://'), findsNothing);
       expect(find.textContaining('sb_publishable'), findsNothing);
     },

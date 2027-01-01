@@ -52,7 +52,7 @@ class PhotoUploadPlan {
 /// The place could not be taken out of a picture, so it must not be uploaded.
 class PlaceRemovalException implements Exception {
   @override
-  String toString() => '사진의 위치 정보를 지우지 못했습니다.';
+  String toString() => '사진의 위치 정보를 지우지 못했어요.';
 }
 
 class PhotoPipeline {

@@ -60,7 +60,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
-      expect(find.text('현재 권한을 확인하고 있습니다.'), findsOneWidget);
+      expect(find.text('현재 권한을 확인하고 있어요.'), findsOneWidget);
       expect(find.byKey(const Key('manage-mate-1')), findsNothing);
 
       // When
@@ -69,7 +69,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Then
-      expect(find.text('현재 권한을 확인하고 있습니다.'), findsNothing);
+      expect(find.text('현재 권한을 확인하고 있어요.'), findsNothing);
       expect(find.text('여행장'), findsNWidgets(2));
       expect(find.text('메이트'), findsOneWidget);
       expect(find.text('게스트'), findsNothing);

@@ -83,7 +83,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
           .savedButRefreshFailed) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')));
+        ).showSnackBar(const SnackBar(content: Text('사진이 성공적으로 업로드됐어요.')));
       }
     } catch (_) {
       if (mounted && current()) {
@@ -202,7 +202,7 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                               ),
                               Gaps.h8,
                               Text(
-                                '이 일정과 연동된 사진이 아직 없습니다',
+                                '이 일정과 연동된 사진이 아직 없어요',
                                 style: AppTextStyles.bodySmall.copyWith(
                                   color: colors.textSecondary,
                                 ),

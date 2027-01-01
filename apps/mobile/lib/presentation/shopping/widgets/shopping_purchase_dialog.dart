@@ -57,7 +57,7 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
     final parts = text.split('.');
     if (parts.first.length > 18 + shift) return '환율의 정수 자릿수를 확인해 주세요.';
     if (parts.length == 2 && parts.last.length > 12 - shift) {
-      return '환율은 소수 ${12 - shift}자리까지 입력할 수 있습니다.';
+      return '환율은 소수 ${12 - shift}자리까지 입력할 수 있어요.';
     }
     return null;
   }
@@ -109,8 +109,8 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
       minor = shoppingMinor(_priceController.text, digits);
       if (_register && (minor == null || minor == '0')) throw const FormatException();
     } on FormatException {
-      setState(() => _error = '가격을 확인해 주세요. 소수 $digits자리까지 입력할 수 있습니다.'
-          '${_register ? ' 개인 지출은 0보다 커야 합니다.' : ''}');
+      setState(() => _error = '가격을 확인해 주세요. 소수 $digits자리까지 입력할 수 있어요.'
+          '${_register ? ' 개인 지출은 0보다 커야 해요.' : ''}');
       return;
     }
     if (widget.onConfirm case final legacy?) {
@@ -251,8 +251,8 @@ class _ShoppingPurchaseDialogState extends State<ShoppingPurchaseDialog> {
                                 ),
                                 Gaps.h2,
                                 Text(
-                                  widget.canRegister ? '작성자 소유의 나만 보기 경비로 생성됩니다.'
-                                      : '조회자는 구매만 할 수 있습니다.',
+                                  widget.canRegister ? '작성자 소유의 나만 보기 경비로 생성돼요.'
+                                      : '게스트는 구매만 할 수 있어요.',
                                   style: AppTextStyles.caption.copyWith(
                                     color: colors.textSecondary,
                                   ),

@@ -78,7 +78,7 @@ void main() {
       );
       await app.show(photo);
       await _expectSameGaps(tester, {
-        '동행자 평가 피드백': find.text('바다', skipOffstage: false),
+        '멤버 평가 피드백': find.text('바다', skipOffstage: false),
         '🔗 관련 공유 링크': find.text('야경', skipOffstage: false),
         '연동 경비 지출': find.text('공동 식사', skipOffstage: false),
         '일정 사진첩': photo,

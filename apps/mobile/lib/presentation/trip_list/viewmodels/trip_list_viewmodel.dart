@@ -280,7 +280,7 @@ class TripListViewModel extends Notifier<TripListState> {
   Future<Result<String, Exception>> acceptTripInvite(String input) {
     final token = _extractInviteToken(input);
     if (token == null) {
-      return Future.value(Result.failure(Exception('초대 코드 형식이 올바르지 않습니다.')));
+      return Future.value(Result.failure(Exception('초대 코드 형식이 올바르지 않아요.')));
     }
     return _tripRepository.acceptTripInvite(token);
   }

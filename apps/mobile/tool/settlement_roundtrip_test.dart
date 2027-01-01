@@ -392,7 +392,7 @@ class _Journey {
       expect(p!.canOpen, access.members[access.viewer.userId]!.role == 'owner');
       await settle();
     }
-    expect(find.text('경비와 동행인 정보를 모두 불러와야 해요.'), findsNothing);
+    expect(find.text('경비와 멤버 정보를 모두 불러와야 해요.'), findsNothing);
     expect(find.text('정산 내역 다시 불러오기'), findsNothing);
   }
 

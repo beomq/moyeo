@@ -92,10 +92,7 @@ void main() {
 
       for (final (opener, window) in [
         (find.byIcon(Icons.edit_rounded), '일정 정보 수정'),
-        (
-          find.byIcon(Icons.delete_outline_rounded).first,
-          '정말로 이 일정을 삭제하시겠습니까?',
-        ),
+        (find.byIcon(Icons.delete_outline_rounded).first, '정말로 이 일정을 삭제할까요?'),
         (find.text('연동 경비 추가 💰'), '지출 내용 *'),
       ]) {
         await app.press(tester.getCenter(opener));

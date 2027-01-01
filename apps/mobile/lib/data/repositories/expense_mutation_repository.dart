@@ -70,9 +70,9 @@ final class ExpenseCommand {
 }
 
 enum ExpenseWriteError implements Exception {
-  stale('내역이 변경되었습니다. 새로고침한 뒤 다시 확인해 주세요.'),
-  denied('저장할 수 없습니다. 권한과 정산 상태를 확인해 주세요.'),
-  unknown('저장 결과를 확인하지 못했습니다. 값을 바꾸지 않고 다시 시도해 주세요.');
+  stale('내역이 변경됐어요. 새로고침한 뒤 다시 확인해 주세요.'),
+  denied('저장할 수 없어요. 권한과 정산 상태를 확인해 주세요.'),
+  unknown('저장 결과를 확인하지 못했어요. 값을 바꾸지 않고 다시 시도해 주세요.');
 
   const ExpenseWriteError(this.message);
   final String message;

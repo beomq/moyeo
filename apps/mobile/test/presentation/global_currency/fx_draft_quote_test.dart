@@ -66,8 +66,8 @@ class _DraftFixture extends ExpenseFixture {
 }
 
 const _captureKey = ValueKey('draft-capture');
-const _success = '환율 초안을 확정했습니다.';
-const _syncFailure = '초안 확정 후 동기화 실패';
+const _success = '환율을 정했어요.';
+const _syncFailure = '환율은 정했지만 새로 불러오지 못했어요.';
 final _field = find.byType(TextFormField);
 final _actions = globalCurrencyActionsProvider(journey);
 
@@ -110,7 +110,7 @@ Future<_DraftFixture> _open(
   );
   await tester.pumpAndSettle();
   expect(find.byType(ModalBarrier), findsOneWidget);
-  await _tap(tester, '환율 입력 및 확정');
+  await _tap(tester, '환율 정하기');
   expect(find.byType(ModalBarrier), findsNWidgets(2));
   return h;
 }
@@ -211,7 +211,7 @@ void main() {
     final h = await _open(tester);
     await tester.enterText(_field, '930');
     await _tap(tester, '취소');
-    await _tap(tester, '환율 입력 및 확정');
+    await _tap(tester, '환율 정하기');
     expect(find.text('930'), findsNothing);
     await tester.enterText(_field, '9..1');
     await _tap(tester, '확정');
@@ -228,7 +228,7 @@ void main() {
       h.switchTo(user, 2);
       await tester.pump();
       expect(find.text('100'), findsNothing);
-      expect(find.text('환율 초안 확정'), findsNothing);
+      expect(find.text('환율 정하기'), findsNothing);
       await tester.pumpAndSettle();
       expect(find.byType(ModalBarrier), findsOneWidget);
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -246,7 +246,7 @@ void main() {
     await tester.enterText(_field, '930');
     await _tap(tester, '확정');
     expect(h.writes, hasLength(1));
-    await _tap(tester, '환율 입력 및 확정');
+    await _tap(tester, '환율 정하기');
     expect(find.byType(AlertDialog), findsNothing);
     await _capture(tester, 'pending');
     h.switchTo(debtor, 2);
@@ -277,7 +277,7 @@ void main() {
     expect(h.snapshots, before + 1);
     expect(h.box.read(status).savedButRefreshFailed, isFalse);
     expect(h.writes, hasLength(1));
-    expect(find.text('환율 입력 및 확정'), findsNothing);
+    expect(find.text('환율 정하기'), findsNothing);
   });
 
   testWidgets('unknown acknowledgement is not success', (tester) async {
@@ -318,7 +318,7 @@ void main() {
     await tester.enterText(_field, '123');
     await _tap(tester, '확정');
     expect(h.writes, isEmpty);
-    expect(find.textContaining('초안 확정 실패'), findsOneWidget);
+    expect(find.textContaining('환율을 정하지 못했어요'), findsOneWidget);
   });
 
   testWidgets('viewer changes before the old confirm tap is dispatched', (
@@ -345,7 +345,7 @@ void main() {
       findsOneWidget,
     );
     h.malformed = null;
-    await _tap(tester, '환율 입력 및 확정');
+    await _tap(tester, '환율 정하기');
     await tester.enterText(_field, '930');
     await _tap(tester, '확정');
     h.switchTo(debtor, 2);

@@ -375,9 +375,9 @@ void main() {
     final h = (await tester.runAsync(() async => _NamesFixture()))!;
     await h.open();
     final labels = SettlementMemberLabels.of(h.access.workspace);
-    expect(labels.label(writer), '이름 없는 동행인');
-    expect(labels.label(id(99)), '이전 동행인');
-    expect(labels.label(null), '이전 동행인');
+    expect(labels.label(writer), '이름 없는 멤버');
+    expect(labels.label(id(99)), '이전 멤버');
+    expect(labels.label(null), '이전 멤버');
     final reordered = SettlementMemberLabels.of(
       h.access.workspace.copyWith(
         members: h.access.workspace.members.reversed.toList(),

@@ -223,7 +223,7 @@ class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
           if (!ref.read(workspaceReadStatusProvider(widget.workspace.trip.id))
               .savedButRefreshFailed) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('사진이 성공적으로 업로드되었습니다.')),
+              const SnackBar(content: Text('사진이 성공적으로 업로드됐어요.')),
             );
           }
         },
@@ -285,7 +285,7 @@ class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
           TextButton(
             onPressed: () => ref.read(currentUserTripWorkspaceProvider(tripId).notifier)
                 .retryFailedReads(),
-            child: const Text('다시 시도'),
+            child: Text(status.savedButRefreshFailed ? '사진 다시 불러오기' : '다시 시도'),
           ),
         ],
       ));
@@ -365,7 +365,7 @@ class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
                                     ),
                                     Gaps.h12,
                                     Text(
-                                      '업로드된 사진이 없습니다.\n첫 번째 추억을 공유해 보세요!',
+                                      '업로드된 사진이 없어요.\n첫 번째 추억을 공유해 보세요!',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: colors.textSecondary,

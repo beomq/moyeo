@@ -206,7 +206,7 @@ void main() {
       final invite = button(find.text('멤버 초대'));
       await app.reacts(invite, radius: 20);
       await app.tap(invite);
-      expect(find.text('여행 메이트 초대'), findsOneWidget);
+      expect(find.text('초대할 링크의 권한을 선택해 주세요.'), findsOneWidget);
       for (final role in ['게스트 (조회 권한)', '메이트 (편집 권한)']) {
         final option = button(find.textContaining(role));
         await app.reacts(option, radius: 16);

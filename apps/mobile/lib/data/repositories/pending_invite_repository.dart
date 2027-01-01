@@ -33,13 +33,13 @@ final class SharedPreferencesPendingInviteStore implements PendingInviteStore {
   Future<Result<bool, Exception>> remember(String token) {
     final parsed = parseInviteInput(token);
     if (parsed == null || parsed.token != token) {
-      return Future.value(Result.failure(Exception('초대 코드 형식이 올바르지 않습니다.')));
+      return Future.value(Result.failure(Exception('초대 코드 형식이 올바르지 않아요.')));
     }
 
     _token = token;
     return _enqueueWrite(
       () => _preferences.setString(preferenceKey, token),
-      failureMessage: '초대 정보를 저장하지 못했습니다.',
+      failureMessage: '초대 정보를 저장하지 못했어요.',
     );
   }
 
@@ -48,7 +48,7 @@ final class SharedPreferencesPendingInviteStore implements PendingInviteStore {
     _token = null;
     return _enqueueWrite(
       () => _preferences.remove(preferenceKey),
-      failureMessage: '초대 정보를 삭제하지 못했습니다.',
+      failureMessage: '초대 정보를 삭제하지 못했어요.',
     );
   }
 
@@ -58,7 +58,7 @@ final class SharedPreferencesPendingInviteStore implements PendingInviteStore {
     _token = null;
     return _enqueueWrite(
       () => _preferences.remove(preferenceKey),
-      failureMessage: '초대 정보를 삭제하지 못했습니다.',
+      failureMessage: '초대 정보를 삭제하지 못했어요.',
     );
   }
 

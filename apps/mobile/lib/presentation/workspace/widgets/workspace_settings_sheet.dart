@@ -39,7 +39,7 @@ void showWorkspaceSettingsDialog(
 ) {
   if (!canManage) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('여행 관리는 여행장 또는 편집자만 할 수 있습니다.')),
+      const SnackBar(content: Text('여행 관리는 여행장과 메이트만 할 수 있어요.')),
     );
     return;
   }
@@ -604,7 +604,7 @@ void showWorkspaceSettingsDialog(
                         Semantics(
                           liveRegion: true,
                           child: Text(
-                            '종료일은 시작일보다 빠를 수 없습니다.',
+                            '종료일은 시작일보다 빠를 수 없어요.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13,
@@ -724,7 +724,7 @@ void showWorkspaceSettingsDialog(
                                     )).savedButRefreshFailed) {
                                       ScaffoldMessenger.of(hostContext).showSnackBar(
                                         const SnackBar(
-                                          content: Text('여행 정보가 성공적으로 수정되었습니다.'),
+                                          content: Text('여행 정보가 성공적으로 수정됐어요.'),
                                         ),
                                       );
                                     }
@@ -763,7 +763,7 @@ void showWorkspaceSettingsDialog(
                       Divider(color: colors.border, height: 1),
                       Gaps.h20,
                       Text(
-                        '여행을 삭제하면 사진, 일정, 장소, 경비 기록이 모두 함께 삭제됩니다. 삭제 후에는 되돌릴 수 없습니다.',
+                        '여행을 삭제하면 사진, 일정, 장소, 경비 기록이 모두 함께 삭제돼요. 삭제 후에는 되돌릴 수 없어요.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 11,
@@ -869,7 +869,7 @@ Future<void> leaveTripWorkspace(
         content: Text(
           status.failed.isEmpty
               ? '여행 정보를 불러오는 중...'
-              : '여행 정보를 다시 조회해 주세요.',
+              : '여행 정보를 다시 불러와 주세요.',
         ),
       ),
     );
@@ -922,7 +922,7 @@ Future<void> deleteTripWorkspace(
         (context) => AlertDialog(
           title: const Text('여행 삭제'),
           content: const Text(
-            '정말로 이 여행을 삭제하시겠습니까?\n해당 여행의 모든 일정, 지출 및 사진 데이터가 함께 영구 삭제되며 복구할 수 없습니다.',
+            '정말로 이 여행을 삭제할까요?\n해당 여행의 모든 일정, 지출 및 사진 데이터가 함께 영구 삭제되며 복구할 수 없어요.',
           ),
           actions: [
             TextButton(

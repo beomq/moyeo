@@ -51,7 +51,7 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('통화 원장을 불러오지 못했습니다.'), findsOneWidget);
+      expect(find.text('경비 기록을 불러오지 못했어요.'), findsOneWidget);
       expect(find.text('정산 완료 (1)'), findsOneWidget);
       expect(find.text('정산 완료'), findsOneWidget);
       expect(find.text('이전 기록 검토'), findsNothing);

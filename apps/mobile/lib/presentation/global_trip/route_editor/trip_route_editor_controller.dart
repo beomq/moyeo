@@ -199,7 +199,7 @@ class TripRouteEditorController
 
   bool _guardMutation() {
     if (!state.canMutate) {
-      state = state.copyWith(error: '여행 구간을 변경할 권한이 없습니다.');
+      state = state.copyWith(error: '여행 구간을 변경할 권한이 없어요.');
       return false;
     }
     if (state.mutating) return false;

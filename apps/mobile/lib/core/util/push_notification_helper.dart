@@ -151,7 +151,7 @@ class PushNotificationHelper {
   Future<void> _discard() async {
     final sdk = _device;
     _mustDiscard = true;
-    if (sdk == null) throw StateError('기기 알림을 사용할 수 없습니다.');
+    if (sdk == null) throw StateError('기기 알림을 사용할 수 없어요.');
     await sdk.discard().timeout(_limit);
     _mustDiscard = false;
   }

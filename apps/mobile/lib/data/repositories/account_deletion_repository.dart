@@ -55,16 +55,16 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
   Future<Result<bool, Exception>> ownsTrips() async {
     final userId = currentUserId;
     if (userId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
     try {
       final tripIds = await _resolvedClient.findOwnedTripIds(userId);
       if (currentUserId != userId) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       return Result.success(tripIds.isNotEmpty);
     } catch (_) {
-      return Result.failure(Exception('여행장 여부를 확인하지 못했습니다.'));
+      return Result.failure(Exception('여행장 여부를 확인하지 못했어요.'));
     }
   }
 
@@ -72,16 +72,16 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
   Future<Result<void, Exception>> reauthenticate() async {
     final userId = currentUserId;
     if (userId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
     try {
       await _resolvedClient.reauthenticate();
       if (currentUserId != userId) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       return const Result.success(null);
     } catch (_) {
-      return Result.failure(Exception('본인 확인을 완료하지 못했습니다.'));
+      return Result.failure(Exception('본인 확인을 완료하지 못했어요.'));
     }
   }
 
@@ -89,7 +89,7 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
   Future<Result<AccountErasureOutcome, Exception>> eraseAccount() async {
     final userId = currentUserId;
     if (userId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
     try {
       final response = await _resolvedClient.invokeLifecycle(
@@ -97,7 +97,7 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
         const {'action': 'erase_account'},
       );
       if (currentUserId != userId) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       if (response is Map<Object?, Object?> && response.length == 1) {
         return switch (response['status']) {
@@ -108,7 +108,7 @@ class AccountDeletionRepository implements AccountDeletionRepositoryContract {
       }
       return const Result.success(AccountErasureOutcome.failed);
     } catch (_) {
-      return Result.failure(Exception('계정 삭제를 완료하지 못했습니다.'));
+      return Result.failure(Exception('계정 삭제를 완료하지 못했어요.'));
     }
   }
 

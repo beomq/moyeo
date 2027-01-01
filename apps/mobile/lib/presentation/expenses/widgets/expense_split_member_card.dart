@@ -147,7 +147,7 @@ class ExpenseSplitMemberCard extends StatelessWidget {
                     Gaps.h2,
                     Text(
                       receiptStatus ??
-                          (isExcluded ? '이 멤버는 정산에서 제외되었습니다.' : '각자 지분율'),
+                          (isExcluded ? '이 멤버는 정산에서 제외됐어요.' : '각자 낼 몫'),
                       style: AppTextStyles.caption.copyWith(
                         fontSize: 11,
                         color: AppColors.of(context).textSecondary,

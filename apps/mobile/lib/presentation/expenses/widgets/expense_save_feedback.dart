@@ -59,8 +59,8 @@ Future<void> submitExpenseForm(
     );
     if (!context.mounted || result == null || !active()) return;
     final message = switch (result) {
-      ExpenseSave.draft => '환율 초안으로 저장했습니다.',
-      ExpenseSave.confirmed => review ? '이전 기록의 원장을 확정했습니다.' : '경비를 확정했습니다.',
+      ExpenseSave.draft => '환율을 정하지 않고 저장했어요.',
+      ExpenseSave.confirmed => review ? '이전 기록을 확정했어요.' : '경비를 확정했어요.',
       // 본문의 복구 버튼과 여행의 재조회 안내가 이미 실패 상태를 표시한다.
       ExpenseSave.savedButRefreshFailed => null,
     };
@@ -118,7 +118,7 @@ class ExpenseReadRecovery extends ConsumerWidget {
     return Center(
       child: TextButton.icon(
         icon: const Icon(Icons.refresh),
-        label: Text(committed ? '저장 후 동기화 실패 · 다시 불러오기' : '통화·경비 정보 다시 불러오기'),
+        label: Text(committed ? '저장 완료 · 새로고침' : '경비를 불러오지 못했어요. 다시 시도'),
         onPressed: () async {
           final vm = ref.read(
             currentUserTripWorkspaceProvider(tripId).notifier,

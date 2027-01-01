@@ -34,12 +34,12 @@ ExpenseCommand expenseSubmission({
   final private = form.visibility == ExpenseVisibility.private;
   if (private &&
       (form.usage != ExpenseUsage.private || form.splitMemberIds.isNotEmpty)) {
-    throw const FormatException('나만 보기는 개인 지출 (정산 제외)에서만 사용할 수 있습니다.');
+    throw const FormatException('나만 보기는 개인 지출 (정산 제외)에서만 사용할 수 있어요.');
   }
   if (old != null &&
       old.paymentType == 'private' &&
       form.usage == ExpenseUsage.shared) {
-    throw const FormatException('기존 개인 지출은 공동 지출로 전환할 수 없습니다.');
+    throw const FormatException('기존 개인 지출은 공동 지출로 전환할 수 없어요.');
   }
   if (base != form.currency &&
       rate.trim().isNotEmpty &&
@@ -72,10 +72,10 @@ ExpenseCommand expenseSubmission({
   final max = BigInt.parse('9223372036854775807');
   if (plan.originalAmountMinor > max ||
       (plan.baseAmountMinor ?? BigInt.zero) > max) {
-    throw const FormatException('저장 가능한 금액을 초과했습니다.');
+    throw const FormatException('저장 가능한 금액을 초과했어요.');
   }
   if (plan.isDraft && (private || old != null)) {
-    throw const FormatException('이 경비에는 양수 환율이 필요합니다.');
+    throw const FormatException('이 경비에는 양수 환율이 필요해요.');
   }
   final memo = buildExpenseMemo(usage: form.usage, note: note);
   final usage = form.usage == ExpenseUsage.shared ? 'shared' : 'individual';
@@ -132,7 +132,7 @@ ExpenseCommand expenseSubmission({
     });
   }
   if (form.paidBy != old.paidBy) {
-    throw const FormatException('기존 결제자는 변경할 수 없습니다.');
+    throw const FormatException('기존 결제자는 변경할 수 없어요.');
   }
   final edits = {
     if (plan.title != old.title) 'title': plan.title,
@@ -164,9 +164,11 @@ ExpenseCommand expenseSubmission({
     }
     return access.change(old.id, 'edit', edits);
   }
-  if (legacy && !review) throw const FormatException('이전 기록은 원장을 먼저 검토해 주세요.');
+  if (legacy && !review) {
+    throw const FormatException('이전 기록은 경비 기록을 먼저 확인해 주세요.');
+  }
   if (!legacy && !amountsChanged && !participantsChanged) {
-    throw const FormatException('변경된 내용이 없습니다.');
+    throw const FormatException('변경된 내용이 없어요.');
   }
   final priorShares =
       legacy
@@ -181,7 +183,7 @@ ExpenseCommand expenseSubmission({
           decimals!.base != plan.baseAmountMinor ||
           priorShares.isEmpty ||
           participantsChanged)) {
-    throw const FormatException('원금·기준 금액·참여자가 기존 내역과 일치해야 합니다.');
+    throw const FormatException('원금·기준 금액·참여자가 기존 내역과 일치해야 해요.');
   }
   final keepShares =
       !participantsChanged &&
@@ -194,7 +196,7 @@ ExpenseCommand expenseSubmission({
           ]
           : plan.participantAmountsMinor;
   if (values.fold(BigInt.zero, (a, b) => a + b) != plan.baseAmountMinor) {
-    throw const FormatException('분담 합계가 기준 금액과 다릅니다.');
+    throw const FormatException('분담 합계가 기준 금액과 달라요.');
   }
   final data =
       ExpenseV2Update(

@@ -207,7 +207,7 @@ void main() {
         expect(server.router.routes, isEmpty);
       }
     });
-    rowTest('$tab 읽기 실패 때는 다시 조회만 가능하다', (t, server) async {
+    rowTest('$tab 읽기 실패 때는 다시 시도만 가능하다', (t, server) async {
       server.failed = true;
       await server.open(t, duo, 1, false);
       await _visit(t, tab);

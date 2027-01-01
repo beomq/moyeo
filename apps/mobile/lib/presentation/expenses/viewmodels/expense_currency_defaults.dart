@@ -56,7 +56,7 @@ final expenseCurrencyDefaultsProvider = FutureProvider.autoDispose
     ) async {
       final viewer = ref.watch(currentWorkspaceViewerProvider);
       if (viewer == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final repository = ref.watch(destinationProvider);
       final results = await Future.wait<Object>([
@@ -66,7 +66,7 @@ final expenseCurrencyDefaultsProvider = FutureProvider.autoDispose
       final currentViewer = ref.read(currentWorkspaceViewerProvider);
       if (currentViewer?.userId != viewer.userId ||
           currentViewer?.generation != viewer.generation) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
 
       List<TripStop>? stops;

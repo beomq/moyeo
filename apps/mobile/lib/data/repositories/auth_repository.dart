@@ -262,7 +262,7 @@ class AuthRepository {
       final exchange = await _client.auth.exchangeCodeForSession(code);
       if (exchange.session.accessToken.trim().isEmpty) {
         _logLoginFailure(stage, AuthSessionMissingException());
-        return Result.failure(Exception('구글 로그인 세션을 만들지 못했습니다.'));
+        return Result.failure(Exception('구글 로그인 세션을 만들지 못했어요.'));
       }
       return const Result.success(true);
     } on PlatformException catch (error) {
@@ -285,18 +285,18 @@ class AuthRepository {
         callback.hasPort ||
         callback.path.isNotEmpty ||
         callback.fragment.isNotEmpty) {
-      throw const AuthException('올바른 구글 로그인 응답을 받지 못했습니다.');
+      throw const AuthException('올바른 구글 로그인 응답을 받지 못했어요.');
     }
 
     if (callback.queryParametersAll.keys.any(
       (key) => key == 'error' || key.startsWith('error_'),
     )) {
-      throw const AuthException('구글 로그인 요청이 거절되었습니다.');
+      throw const AuthException('구글 로그인 요청이 거절됐어요.');
     }
 
     final codes = callback.queryParametersAll['code'] ?? const <String>[];
     if (codes.length != 1 || codes.single.trim().isEmpty) {
-      throw const AuthException('구글 로그인 인증 코드를 받지 못했습니다.');
+      throw const AuthException('구글 로그인 인증 코드를 받지 못했어요.');
     }
     return codes.single;
   }
@@ -317,7 +317,7 @@ class AuthRepository {
     final idToken = token.idToken?.trim();
     if (idToken == null || idToken.isEmpty) {
       _logLoginFailure('kakao.missingIdToken', AuthSessionMissingException());
-      return Result.failure(Exception('카카오 로그인에 필요한 인증 토큰을 받지 못했습니다.'));
+      return Result.failure(Exception('카카오 로그인에 필요한 인증 토큰을 받지 못했어요.'));
     }
 
     try {
@@ -328,7 +328,7 @@ class AuthRepository {
       );
       if (response.session == null) {
         _logLoginFailure('kakao.exchange', AuthSessionMissingException());
-        return Result.failure(Exception('카카오 로그인 세션을 만들지 못했습니다.'));
+        return Result.failure(Exception('카카오 로그인 세션을 만들지 못했어요.'));
       }
       return const Result.success(true);
     } on AuthException catch (error) {
@@ -355,7 +355,7 @@ class AuthRepository {
       );
       if (!launched) {
         await _stopWaitingForOAuthReturn();
-        throw const AuthException('로그인 화면을 열 수 없습니다. 잠시 후 다시 시도해 주세요.');
+        throw const AuthException('로그인 화면을 열 수 없어요. 잠시 후 다시 시도해 주세요.');
       }
     } catch (_) {
       await _stopWaitingForOAuthReturn();
@@ -437,14 +437,14 @@ class AuthRepository {
       if (user != null) {
         await _push?.beforeSignOut(user);
         if (!identical(currentSession, session)) {
-          return Result.failure(Exception('계정이 변경되었습니다.'));
+          return Result.failure(Exception('계정이 변경됐어요.'));
         }
       }
       await _client.auth.signOut();
       return const Result.success(true);
     } catch (_) {
       if (currentSession == null) _localLogout.add(null);
-      return Result.failure(Exception('로그아웃에 실패했습니다.'));
+      return Result.failure(Exception('로그아웃에 실패했어요.'));
     } finally {
       // The SDK clears the local session before the remote call can fail.
       if (currentUser == null) {

@@ -136,10 +136,10 @@ class GlobalCurrencyActions
     required String baseCurrency,
   }) async {
     if (_disposed) return _accountChanged();
-    if (state.isSaving) return Result.failure(Exception('이미 확정 중입니다.'));
+    if (state.isSaving) return Result.failure(Exception('이미 확정 중이에요.'));
     final draft = state.draftToFinalize;
     if (draft == null) {
-      return Result.failure(Exception('확정할 환율 초안을 다시 선택해 주세요.'));
+      return Result.failure(Exception('환율을 정할 경비를 다시 선택해 주세요.'));
     }
     final viewer = ref.read(currentWorkspaceViewerProvider);
     if (viewer == null ||
@@ -247,7 +247,7 @@ class GlobalCurrencyActions
               ref
                   .read(workspaceReadStatusProvider(arg))
                   .savedButRefreshFailed) {
-            state = state.copyWith(message: '초안 확정 후 동기화 실패');
+            state = state.copyWith(message: '환율은 정했지만 새로 불러오지 못했어요.');
           }
           return Result.success(value);
         },
@@ -265,7 +265,7 @@ class GlobalCurrencyActions
   /// exact request. A review can never be applied independently or reused.
   Future<Result<bool, Exception>> changeBaseCurrency() async {
     if (state.isSaving) {
-      return Result.failure(Exception('기준 통화 변경이 이미 진행 중입니다.'));
+      return Result.failure(Exception('기준 통화 변경이 이미 진행 중이에요.'));
     }
     final newBaseCurrency = state.selectedBaseCurrency;
     if (newBaseCurrency == null) {
@@ -338,7 +338,7 @@ class GlobalCurrencyActions
       }
       if (applied != true) {
         return _baseChangeFailure(
-          Exception('변경이 적용되지 않았습니다. 다시 시도해 주세요.'),
+          Exception('변경이 적용되지 않았어요. 다시 시도해 주세요.'),
           viewer,
         );
       }
@@ -365,7 +365,7 @@ class GlobalCurrencyActions
           refreshSucceeded = false;
           if (_operationMatches(viewer, revision, newBaseCurrency, rateTexts)) {
             state = state.copyWith(
-              message: '기준 통화는 변경되었지만 화면 새로고침에 실패했습니다: ${_errorText(error)}',
+              message: '기준 통화는 변경되었지만 화면 새로고침에 실패했어요: ${_errorText(error)}',
             );
           }
         }
@@ -430,7 +430,7 @@ class GlobalCurrencyActions
   Result<bool, Exception> _staleBaseChange(
     WorkspaceViewerIdentity expectedViewer,
   ) => _baseChangeFailure(
-    Exception('입력 또는 로그인 정보가 변경되어 적용하지 않았습니다.'),
+    Exception('입력 또는 로그인 정보가 변경되어 적용하지 않았어요.'),
     expectedViewer,
   );
 
@@ -445,7 +445,7 @@ class GlobalCurrencyActions
   }
 
   Result<T, Exception> _accountChanged<T>() =>
-      Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      Result.failure(Exception('로그인 사용자가 변경됐어요.'));
 }
 
 bool _sameRates(Map<String, String> left, Map<String, String> right) {
@@ -465,7 +465,7 @@ int _exponent(List<CurrencyCatalogEntry> catalog, String code) =>
     catalog
         .firstWhere(
           (entry) => entry.code == code && entry.active,
-          orElse: () => throw FormatException('지원하지 않는 통화입니다: $code'),
+          orElse: () => throw FormatException('지원하지 않는 통화예요: $code'),
         )
         .exponent;
 

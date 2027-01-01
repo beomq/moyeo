@@ -489,7 +489,7 @@ void main() {
       AddExpenseScreen(tripId: journey, expenseId: mealId),
     );
     expect(find.text('10.25'), findsOneWidget);
-    await _tap(tester, '기존 분담으로 원장 확정');
+    await _tap(tester, '나눈 금액 그대로 확정');
     expect(h.writes.single.$1, 'review_expense');
     expect(h.writes.single.$2['p_decision'], 'ledger');
     expect(h.writes.single.$2['p_data']['shares'], {debtor: '1025'});
@@ -582,7 +582,7 @@ void main() {
             ..hasDraft = true;
       await h.open();
       await _mount(tester, h, TripCurrencyPanel(workspace: h.access.workspace));
-      await _tap(tester, '환율 입력 및 확정');
+      await _tap(tester, '환율 정하기');
       expect(
         h.box.read(globalCurrencyActionsProvider(journey)).draftToFinalize?.id,
         h.access.read.drafts.single.id,
@@ -771,7 +771,7 @@ void main() {
         expect(h.writes.last.$2, first);
         expect(h.snapshots, before + 2);
         expect(find.text('목록'), findsOneWidget);
-        expect(find.text('경비를 확정했습니다.'), findsOneWidget);
+        expect(find.text('경비를 확정했어요.'), findsOneWidget);
       },
     );
 
@@ -796,7 +796,7 @@ void main() {
         expect(h.writes, isEmpty);
         await _capture(tester, 'catalog-failure-$sheet');
         h.catalogUnavailable = false;
-        await _tap(tester, '통화·경비 정보 다시 불러오기');
+        await _tap(tester, '경비를 불러오지 못했어요. 다시 시도');
         final fields = find.byType(TextField);
         if (!sheet) await tester.enterText(fields.first, '개인');
         await tester.enterText(fields.at(sheet ? 1 : 2), '10.25');
@@ -811,7 +811,7 @@ void main() {
         final submit = sheet ? '경비 등록' : '등록 완료';
         await _tap(tester, submit);
         expect(h.writes, isEmpty);
-        expect(find.text('이 경비에는 양수 환율이 필요합니다.'), findsOneWidget);
+        expect(find.text('이 경비에는 양수 환율이 필요해요.'), findsOneWidget);
         await tester.enterText(fields.at(sheet ? 2 : 3), '100');
         await _tap(tester, submit);
         expect(h.writes.single.$1, 'save_private_expense');
@@ -903,11 +903,11 @@ void main() {
       });
       await _capture(tester, 'saved-$path');
       expect((h.writes.length, h.snapshots - reads), (1, 1));
-      const retry = '저장 후 동기화 실패 · 다시 불러오기';
+      const retry = '저장 완료 · 새로고침';
       expect(find.text(retry).hitTestable(), findsOneWidget);
-      await _tap(tester, '다시 조회');
+      await _tap(tester, '다시 불러오기');
       await _capture(tester, 'refused-$path');
-      expect(find.text('다시 조회').hitTestable(), findsOneWidget);
+      expect(find.text('다시 불러오기').hitTestable(), findsOneWidget);
       expect((h.writes.length, h.snapshots - reads), (1, 2));
       if (path == 'sheet') {
         ScaffoldMessenger.of(
@@ -915,11 +915,11 @@ void main() {
         ).showSnackBar(const SnackBar(content: Text('다른 작업 안내')));
       }
       h.offline = false;
-      await _tap(tester, path == 'form' ? '다시 조회' : retry);
+      await _tap(tester, path == 'form' ? '다시 불러오기' : retry);
       await _capture(tester, 'recovered-$path');
       expect((h.writes.length, h.snapshots - reads), (1, 3));
-      expect(find.textContaining('동기화 실패'), findsNothing);
-      expect(find.text('다시 조회'), findsNothing);
+      expect(find.textContaining('저장 완료'), findsNothing);
+      expect(find.text('다시 불러오기'), findsNothing);
       if (path == 'sheet') {
         expect(find.text('다른 작업 안내'), findsOneWidget);
       }
@@ -943,7 +943,7 @@ void main() {
     final reads = h.snapshots;
     h.offline = false;
     final delayed = h.page = Completer<void>();
-    final button = find.text('저장 후 동기화 실패 · 다시 불러오기');
+    final button = find.text('저장 완료 · 새로고침');
     final point = tester.getCenter(button);
     await tester.tapAt(point);
     await tester.pump();
@@ -971,7 +971,7 @@ void main() {
       isTrue,
     );
     h.offline = false;
-    await _tap(tester, '저장 후 동기화 실패 · 다시 불러오기');
+    await _tap(tester, '저장 완료 · 새로고침');
     expect(h.writes, hasLength(1));
     expect(find.text('수납 취소'), findsOneWidget);
   });
@@ -1133,7 +1133,7 @@ Future<void> _departure(
   }
   await tester.pumpAndSettle();
   expect(find.textContaining('여행을 떠나'), findsWidgets);
-  expect(find.text('경비를 확정했습니다.'), findsNothing);
+  expect(find.text('경비를 확정했어요.'), findsNothing);
   if (paying) {
     expect(tester.widget<DropdownButton<String>>(dropdown).value, isNull);
     if (timing == 'unknown') {
@@ -1170,7 +1170,7 @@ Future<void> _departure(
   expect(jsonDecode(args['p_memo'])['memo'], '식사 메모');
   expect(h.inserted, hasLength(sent ? 2 : 1));
   expect(find.text('목록'), findsOneWidget);
-  expect(find.text('경비를 확정했습니다.'), findsOneWidget);
+  expect(find.text('경비를 확정했어요.'), findsOneWidget);
 }
 
 ExpenseDetailViewModel _detail(ExpenseFixture h) {

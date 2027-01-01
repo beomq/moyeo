@@ -1144,7 +1144,7 @@ void main() {
       await _tab(tester, '사진');
       await _tab(tester, '위시리스트');
       await _tab(tester, '경비');
-      expect(find.text('정산 전 경비가 없습니다.'), findsOneWidget);
+      expect(find.text('정산 전 경비가 없어요.'), findsOneWidget);
       debugPrint('warm ${server.calls}');
       expect(server.calls, first);
       expect(first, {

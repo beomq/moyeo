@@ -463,7 +463,7 @@ void main() {
           tripRouteEditorControllerProvider('trip-1'),
         );
         expect(state.canMutate, isFalse);
-        expect(state.error, '여행 구간을 변경할 권한이 없습니다.');
+        expect(state.error, '여행 구간을 변경할 권한이 없어요.');
         expect(gateway.upsertCalls, 0);
         expect(gateway.deleteCalls, 0);
         expect(gateway.reorderCalls, 0);

@@ -113,7 +113,7 @@ class PlaceRatingsSection extends ConsumerWidget {
             Text(
               ratingsCount > 0
                   ? '평균 ${averageRating.toStringAsFixed(1)} · $ratingsCount명 참여'
-                  : '아직 평가가 없습니다',
+                  : '아직 평가가 없어요',
               style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,
               ),
@@ -146,7 +146,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                   result.when(
                     success: (_) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('평점을 취소했습니다.')),
+                        const SnackBar(content: Text('평점을 취소했어요.')),
                       );
                     },
                     failure: (_) {
@@ -163,7 +163,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                   result.when(
                     success: (_) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('장소에 평점 $starIndex점을 매겼습니다!')),
+                        SnackBar(content: Text('장소에 평점 $starIndex점을 매겼어요!')),
                       );
                     },
                     failure: (_) {
@@ -216,7 +216,7 @@ class PlaceRatingsSection extends ConsumerWidget {
                             color: colors.border,
                           ),
                           Text(
-                            '동행자 평가 피드백',
+                            '멤버 평가 피드백',
                             style: AppTextStyles.caption.copyWith(
                               fontWeight: FontWeight.w600,
                               color: colors.textSecondary,

@@ -186,7 +186,7 @@ void main() {
     Future<void> header() async {
       for (final (target, title) in [
         (edit, '일정 정보 수정'),
-        (delete, '정말로 이 일정을 삭제하시겠습니까?'),
+        (delete, '정말로 이 일정을 삭제할까요?'),
       ]) {
         for (final toward in const [
           Offset(-21, 0),

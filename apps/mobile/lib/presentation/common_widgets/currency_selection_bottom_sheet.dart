@@ -120,7 +120,7 @@ class _CurrencySelectionSheetState extends State<_CurrencySelectionSheet> {
                         filtered.isEmpty
                             ? Center(
                               child: Text(
-                                '일치하는 통화가 없습니다.',
+                                '일치하는 통화가 없어요.',
                                 style: AppTextStyles.bodyMedium.copyWith(
                                   color: colors.textSecondary,
                                 ),

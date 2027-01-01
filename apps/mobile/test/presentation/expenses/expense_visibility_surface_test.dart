@@ -286,7 +286,7 @@ void main() {
         );
 
         expect(find.text('개인 지출 (정산 제외)로 등록'), findsOneWidget);
-        expect(find.text('작성자 소유의 나만 보기 경비로 생성됩니다.'), findsOneWidget);
+        expect(find.text('작성자 소유의 나만 보기 경비로 생성돼요.'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

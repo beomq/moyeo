@@ -245,7 +245,7 @@ void main() {
       if (n == 2) {
         expect(lines.replaceAll(',', ''), isNot(contains('20000')));
       }
-      final balance = ['받을 금액: ₩20,000', '받을 금액: ₩10,000', '내 남은 순액: ₩0'][n];
+      final balance = ['받을 금액: ₩20,000', '받을 금액: ₩10,000', '주고받을 돈: ₩0'][n];
       expect(lines, contains(balance));
       if (n == 0) {
         expect(lines, contains('동행인 (1)'));
@@ -271,7 +271,7 @@ void main() {
     h.badBatch = true;
     await tester.runAsync(() => h.box.read(settlementProvider(journey).notifier).retry());
     await _mount(tester, h);
-    expect(find.textContaining('묶음 원장을 읽지 못했어요.'), findsOneWidget);
+    expect(find.textContaining('묶음 정산 내역을 불러오지 못했어요.'), findsOneWidget);
     expect(find.textContaining('받을 금액:'), findsNothing);
     expect(find.textContaining('내 남은 순액:'), findsNothing);
   });
@@ -318,7 +318,7 @@ void main() {
     await h.box.read(currentUserTripWorkspaceProvider(journey).notifier).refreshSections(expenseSection);
     await _mount(tester, h);
     expect(find.text('묶음 이력 1건'), findsOneWidget);
-    expect(find.text('내 남은 순액: ₩0'), findsOneWidget);
+    expect(find.text('주고받을 돈: ₩0'), findsOneWidget);
     expect(find.textContaining('(받기)'), findsNothing);
     expect(h.writes, isEmpty);
   });

@@ -222,7 +222,7 @@ class _TripScheduleDetailScreenState
         body: Center(
           child: TextButton(
             onPressed: () => _load(viewer),
-            child: const Text('일정 정보를 다시 불러오기'),
+            child: const Text('일정을 불러오지 못했어요. 다시 시도'),
           ),
         ),
       );
@@ -280,7 +280,7 @@ class _TripScheduleDetailScreenState
             ),
             child: Scaffold(
               backgroundColor: colors.background,
-              body: const Center(child: Text('일정을 찾을 수 없거나 삭제되었습니다.')),
+              body: const Center(child: Text('일정을 찾을 수 없거나 삭제됐어요.')),
             ),
           );
         }
@@ -299,7 +299,7 @@ class _TripScheduleDetailScreenState
                               ).notifier,
                             )
                             .retryFailedReads(),
-                child: const Text('경비 정보 다시 조회'),
+                child: const Text('경비를 불러오지 못했어요. 다시 시도'),
               ),
             ),
           );
@@ -629,7 +629,7 @@ class _TripScheduleDetailScreenState
                   orElse:
                       () => TripMember(
                         id: voteItem.userId,
-                        name: '동행자',
+                        name: '멤버',
                         role: 'viewer',
                         status: 'accepted',
                       ),
@@ -808,7 +808,7 @@ class _TripScheduleDetailScreenState
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: Center(
                 child: Text(
-                  '등록된 유튜브 또는 블로그 링크가 없습니다.',
+                  '등록된 유튜브 또는 블로그 링크가 없어요.',
                   style: AppTextStyles.caption.copyWith(
                     color: colors.textSecondary,
                   ),
@@ -957,14 +957,14 @@ class _TripScheduleDetailScreenState
                         ).notifier,
                       )
                       .refreshSections(expenseSection),
-              child: const Text('일정 경비 미확정 · 다시 조회'),
+              child: const Text('일정 경비 미확정 · 다시 불러오기'),
             )
           else if (associatedExpenses.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12.0),
               child: Center(
                 child: Text(
-                  '이 일정과 관련된 경비 지출이 없습니다.',
+                  '이 일정과 관련된 경비 지출이 없어요.',
                   style: AppTextStyles.caption.copyWith(
                     color: colors.textSecondary,
                   ),
@@ -1006,7 +1006,7 @@ class _TripScheduleDetailScreenState
                                 ),
                                 Gaps.h2,
                                 Text(
-                                  '결제자: ${payer?.name ?? '동행자'}',
+                                  '결제자: ${payer?.name ?? '멤버'}',
                                   style: AppTextStyles.caption.copyWith(
                                     color: colors.textSecondary,
                                   ),

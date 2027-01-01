@@ -233,7 +233,7 @@ class _ContextualPlaceSearchSheetState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        '선택한 검색 범위 밖의 장소입니다.',
+                        '선택한 검색 범위 밖의 장소예요.',
                         style: AppTextStyles.bodySmall.copyWith(
                           color: colors.textPrimary,
                           fontWeight: FontWeight.w700,
@@ -241,7 +241,7 @@ class _ContextualPlaceSearchSheetState
                       ),
                       Gaps.h4,
                       Text(
-                        '장소: ${state.pendingUnassigned!.name}\n특정 구간에 연결하지 않고 미배정으로 저장합니다.',
+                        '장소: ${state.pendingUnassigned!.name}\n특정 구간에 연결하지 않고 미배정으로 저장해요.',
                         style: AppTextStyles.caption.copyWith(
                           color: colors.textSecondary,
                         ),

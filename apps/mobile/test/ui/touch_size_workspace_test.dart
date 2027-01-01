@@ -25,7 +25,7 @@ void main() {
     await app.open();
     final invite = button(find.text('멤버 초대'));
     await app.edges(invite, (side) async {
-      expect(find.text('여행 메이트 초대'), findsOneWidget, reason: side);
+      expect(find.text('초대할 링크의 권한을 선택해 주세요.'), findsOneWidget, reason: side);
       await app.back();
     });
     await app.closeEdges(() => app.tap(invite));

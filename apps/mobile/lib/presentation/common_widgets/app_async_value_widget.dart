@@ -32,7 +32,7 @@ class AppAsyncValueWidget<T> extends StatelessWidget {
         if (isEmpty != null && isEmpty!(data)) {
           return AppEmptyState(
             icon: Icons.inbox_outlined,
-            title: emptyMessage ?? '데이터가 없습니다.',
+            title: emptyMessage ?? '데이터가 없어요.',
           );
         }
         return dataBuilder(data);

@@ -85,7 +85,7 @@ class _PartialAttendanceScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('내 여행 날짜를 저장했습니다.')));
+      ).showSnackBar(const SnackBar(content: Text('내 여행 날짜를 저장했어요.')));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -145,7 +145,7 @@ class _PartialAttendanceScreenState
             color: context.colors.infoLight,
             padding: AppSpacing.all16,
             child: Text(
-              '참여할 날짜만 선택하면 겹치는 방문 도시를 자동으로 보여드려요. 이 설정은 실제 방문 기록과 경비 분담 인원을 바꾸지 않습니다.',
+              '참여할 날짜만 선택하면 겹치는 방문 도시를 자동으로 보여드려요. 이 설정은 실제 방문 기록과 경비 분담 인원을 바꾸지 않아요.',
               style: AppTextStyles.bodySmall.copyWith(
                 color: context.colors.textPrimary,
               ),
@@ -156,7 +156,7 @@ class _PartialAttendanceScreenState
             AppCard(
               color: context.colors.warningLight,
               padding: AppSpacing.all12,
-              child: const Text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있습니다.'),
+              child: const Text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있어요.'),
             ),
           ],
           if (state.error case final error?) ...[
@@ -211,7 +211,7 @@ class _PartialAttendanceScreenState
             padding: AppSpacing.all16,
             child:
                 inferred.isEmpty
-                    ? const Text('선택한 날짜와 겹치는 날짜 확정 도시가 없습니다.')
+                    ? const Text('선택한 날짜와 겹치는 날짜 확정 도시가 없어요.')
                     : Wrap(
                       spacing: AppSpacing.s8,
                       runSpacing: AppSpacing.s8,
@@ -224,7 +224,7 @@ class _PartialAttendanceScreenState
           if (unknownCount > 0) ...[
             Gaps.h8,
             Text(
-              '날짜 미정 도시 $unknownCount곳은 참여 도시로 추정하지 않았습니다.',
+              '날짜 미정 도시 $unknownCount곳은 참여 도시로 추정하지 않았어요.',
               key: const Key('personal-itinerary-unknown-stops'),
               style: AppTextStyles.bodySmall.copyWith(
                 color: context.colors.textSecondary,
