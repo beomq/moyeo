@@ -189,6 +189,7 @@ Future<void> openHome(
   bool dark = false,
   bool settle = true,
   Widget home = const TripWorkspaceScreen(tripId: profileTrip),
+  StateProvider<WorkspaceViewerIdentity>? viewer,
   List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -206,9 +207,12 @@ Future<void> openHome(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        currentWorkspaceViewerProvider.overrideWithValue(
-          const WorkspaceViewerIdentity(userId: profileViewer, generation: 1),
-        ),
+        if (viewer == null)
+          currentWorkspaceViewerProvider.overrideWithValue(
+            const WorkspaceViewerIdentity(userId: profileViewer, generation: 1),
+          )
+        else
+          currentWorkspaceViewerProvider.overrideWith((ref) => ref.watch(viewer)),
         currentUserProvider.overrideWithValue(
           const User(
             id: profileViewer,
