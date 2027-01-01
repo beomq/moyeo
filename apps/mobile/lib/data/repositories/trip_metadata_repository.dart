@@ -5,6 +5,13 @@ import 'package:moyeo/core/util/photo_pipeline.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+class TripSaveUnconfirmed implements Exception {
+  const TripSaveUnconfirmed();
+
+  @override
+  String toString() => '여행 정보 저장 결과를 확인할 수 없어요. 새로고침해 주세요.';
+}
+
 /// How a trip edit treats the cover image.
 sealed class TripCoverEdit {
   const TripCoverEdit();
@@ -93,6 +100,8 @@ class TripMetadataRepository {
       return Result.failure(Exception('커버 이미지 업로드 실패: ${error.message}'));
     } on PlaceRemovalException catch (error) {
       return Result.failure(Exception(error.toString()));
+    } on Exception {
+      return const Result.failure(TripSaveUnconfirmed());
     }
   }
 

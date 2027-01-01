@@ -20,6 +20,11 @@ class _Members extends Fake implements TripRepository {
   final calls = <String>[];
   Completer<void>? pending;
   bool rejected = false;
+
+  /// 요청은 반영됐지만 답이 오지 않는다.
+  bool lost = false;
+  bool recheck = false;
+  final checked = <String>[];
   Result<TripWorkspace, Exception> get _all => Result.success(
     TripWorkspace(
       trip: const Trip(
@@ -67,6 +72,20 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('transfer $newOwnerId');
     await pending?.future;
+    if (lost) {
+      members = [
+        for (final m in members)
+          m.copyWith(
+            role:
+                m.id == newOwnerId
+                    ? 'owner'
+                    : m.role == 'owner'
+                    ? 'editor'
+                    : m.role,
+          ),
+      ];
+      return const Result.failure(TripRemovalFailure.unknown);
+    }
     if (rejected) return Result.failure(Exception('권한 없음'));
     return const Result.success(null);
   }
@@ -78,6 +97,10 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('remove $userId');
     await pending?.future;
+    if (!rejected) members = members.where((m) => m.id != userId).toList();
+    if (lost) {
+      return const Result.failure(TripRemovalFailure.unknown);
+    }
     if (rejected) return Result.failure(Exception('권한 없음'));
     return const Result.success(null);
   }
@@ -90,7 +113,21 @@ class _Members extends Fake implements TripRepository {
   }) async {
     calls.add('role $userId $role');
     await pending?.future;
+    members = [
+      for (final m in members)
+        m.id == userId ? m.copyWith(role: role) : m,
+    ];
+    if (recheck) return const MemberRoleCasResult.needsRecheck();
     return const MemberRoleCasResult.applied();
+  }
+
+  @override
+  Future<MemberRoleReadResult> readMemberRole({
+    required String tripId,
+    required String userId,
+  }) async {
+    checked.add(tripId);
+    return MemberRoleReadResult.found(members.singleWhere((m) => m.id == userId).role);
   }
 }
 
@@ -143,6 +180,55 @@ void main() {
       () => server,
     );
     return repository;
+  }
+
+  for (final (kick, recheck) in [(false, false), (false, true), (true, false), (true, true)]) {
+    final action = kick ? '내보내기' : '역할 변경';
+    testWidgets('$action 뒤 떠나도 원래 여행에 반영한다: 재확인 $recheck', (t) async {
+      final server = (await t.runAsync(() async => HomeServer()))!;
+      addTearDown(server.dispose);
+      final repo = _Members(cases['several']!)
+        ..pending = Completer<void>()
+        ..recheck = recheck
+        ..lost = kick && recheck;
+      await openHome(t, server,
+        size: const Size(390, 844),
+        overrides: [tripRepositoryProvider.overrideWithValue(repo)],
+      );
+      final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+      void push() => unawaited(nav.push(MaterialPageRoute<void>(
+        builder: (_) => const MemberManagementScreen(tripId: profileTrip),
+      )));
+      push();
+      await t.pumpAndSettle();
+      await t.tap(find.text('바다'));
+      await t.pumpAndSettle();
+      if (kick) {
+        await t.tap(find.text('내보내기'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('내보내기').last);
+      } else {
+        await t.tap(find.widgetWithText(ListTile, '게스트'));
+      }
+      await t.pumpAndSettle();
+      await t.tap(find.text('여행 홈'));
+      await t.pumpAndSettle();
+      repo.pending!.complete();
+      await t.pumpAndSettle();
+      push();
+      await t.pumpAndSettle();
+      if (kick) {
+        expect(find.text('바다'), findsNothing);
+        expect(find.text('유리'), findsOneWidget);
+        expect(repo.calls.where((c) => c.startsWith('remove')), ['remove m1']);
+        if (recheck) expect(find.textContaining('내보냈는지 확인하지 못했어요'), findsOneWidget);
+      } else {
+        expect(repo.checked, [if (recheck) profileTrip]);
+        expect(find.text('게스트'), findsNWidgets(2));
+      }
+      expect(find.text('메이트'), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
   }
 
   for (final item in cases.entries) {
@@ -283,6 +369,35 @@ void main() {
         findsOneWidget,
       );
       expect(repo.calls, hasLength(2));
+    });
+  }
+  for (final (action, notice) in [
+    ('내보내기', '바다 님을 내보냈는지 확인하지 못했어요. 멤버 목록을 확인해 주세요.'),
+    ('여행장 넘기기', '여행장을 넘겼는지 확인하지 못했어요. 멤버 목록을 확인해 주세요.'),
+  ]) {
+    testWidgets('$action 답만 끊기면 실패라고 하지 않고 바뀐 목록을 보여 준다', (t) async {
+      final repo = await open(t, cases['several']!);
+      repo.lost = true;
+      await t.tap(find.text('바다'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(action));
+      await t.pumpAndSettle();
+      await t.tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextButton),
+            )
+            .last,
+      );
+      await t.pumpAndSettle();
+      expect(find.text(notice), findsOneWidget);
+      expect(repo.calls.last, 'read');
+      if (action == '내보내기') {
+        expect(find.text('바다'), findsNothing);
+      } else {
+        expect(find.text('메이트'), findsNWidgets(2));
+      }
     });
   }
   for (final (action, request) in [

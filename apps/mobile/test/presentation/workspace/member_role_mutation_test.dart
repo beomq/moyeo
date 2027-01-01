@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/member_management_viewmodel.dart';
 
@@ -8,19 +12,25 @@ import 'package:moyeo/presentation/workspace/viewmodels/member_management_viewmo
 class _FakeTripRepository implements TripRepository {
   MemberRoleCasResult casResult = const MemberRoleCasResult.applied();
   MemberRoleReadResult readResult = const MemberRoleReadResult.found('editor');
+  Completer<MemberRoleReadResult>? held;
+  Completer<MemberRoleCasResult>? write;
+  final checked = <String>[];
 
   @override
   Future<MemberRoleCasResult> compareAndSetMemberRole({
     required String tripId,
     required String userId,
     required String role,
-  }) async => casResult;
+  }) async => write == null ? casResult : await write!.future;
 
   @override
   Future<MemberRoleReadResult> readMemberRole({
     required String tripId,
     required String userId,
-  }) async => readResult;
+  }) async {
+    checked.add(tripId);
+    return held == null ? readResult : await held!.future;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -51,16 +61,19 @@ class _HangingTripRepository implements TripRepository {
 void main() {
   late _FakeTripRepository repository;
   late ProviderContainer container;
+  final trip = memberManagementViewModelProvider('trip-1');
 
   MemberMutationState currentState() =>
-      container.read(memberManagementViewModelProvider);
+      container.read(trip);
 
   setUp(() {
     repository = _FakeTripRepository();
-    container = ProviderContainer();
-    container
-        .read(memberManagementViewModelProvider.notifier)
-        .configure(repository: repository, tripId: 'trip-1');
+    container = ProviderContainer(overrides: [
+      tripRepositoryProvider.overrideWithValue(repository),
+      currentWorkspaceViewerProvider.overrideWithValue(
+        const WorkspaceViewerIdentity(userId: 'owner-1', generation: 1),
+      ),
+    ]);
   });
 
   tearDown(() => container.dispose());
@@ -70,7 +83,7 @@ void main() {
       repository.casResult = const MemberRoleCasResult.applied();
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -90,7 +103,7 @@ void main() {
       repository.readResult = const MemberRoleReadResult.found('editor');
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -106,7 +119,7 @@ void main() {
       repository.readResult = const MemberRoleReadResult.found('viewer');
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -122,7 +135,7 @@ void main() {
       repository.readResult = const MemberRoleReadResult.missing();
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -140,7 +153,7 @@ void main() {
       );
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -159,7 +172,7 @@ void main() {
       );
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -175,7 +188,7 @@ void main() {
   group('terminal rejection', () {
     test('rejects self-target', () async {
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'owner-1',
             role: 'editor',
@@ -188,7 +201,7 @@ void main() {
 
     test('rejects owner target', () async {
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -201,7 +214,7 @@ void main() {
 
     test('rejects invalid role', () async {
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'owner',
@@ -214,15 +227,52 @@ void main() {
   });
 
   group('timeout', () {
+    test('재확인이 10초를 넘기면 다음 요청을 허용하고 늦은 답은 무시한다', () {
+      fakeAsync((clock) {
+        repository.casResult = const MemberRoleCasResult.needsRecheck();
+        repository.held = Completer<MemberRoleReadResult>();
+        final model = container.read(trip.notifier);
+        model.requestRoleChange(userId: 'user-2', role: 'viewer',
+            currentViewerId: 'owner-1', isTargetOwner: false);
+        clock.elapse(const Duration(seconds: 9));
+        expect(currentState().status.isBusy, isTrue);
+        clock.elapse(const Duration(seconds: 1));
+        expect(currentState().status, MemberMutationStatus.memberUncertain);
+        repository.casResult = const MemberRoleCasResult.applied();
+        model.requestRoleChange(userId: 'user-3', role: 'editor',
+            currentViewerId: 'owner-1', isTargetOwner: false);
+        clock.flushMicrotasks();
+        repository.held!.complete(const MemberRoleReadResult.missing());
+        clock.flushMicrotasks();
+        expect(currentState().targetUserId, 'user-3');
+        expect(currentState().status, MemberMutationStatus.memberSuccess);
+      });
+    });
+
+    test('다른 여행을 열어도 변경을 요청한 여행에서만 역할을 확인한다', () async {
+      repository.write = Completer<MemberRoleCasResult>();
+      final model = container.read(trip.notifier);
+      final pending = model.requestRoleChange(userId: 'user-2', role: 'editor',
+          currentViewerId: 'owner-1', isTargetOwner: false);
+      expect(container.read(memberManagementViewModelProvider('trip-2')).status,
+          MemberMutationStatus.idle);
+      repository.write!.complete(const MemberRoleCasResult.needsRecheck());
+      await pending;
+      expect(repository.checked, ['trip-1']);
+    });
+
     test('mutation timeout at 15s → memberTimeout', () {
       fakeAsync((async) {
         final hangingRepo = _HangingTripRepository();
-        container
-            .read(memberManagementViewModelProvider.notifier)
-            .configure(repository: hangingRepo, tripId: 'trip-1');
+        container.updateOverrides([
+          tripRepositoryProvider.overrideWithValue(hangingRepo),
+          currentWorkspaceViewerProvider.overrideWithValue(
+            const WorkspaceViewerIdentity(userId: 'owner-1', generation: 1),
+          ),
+        ]);
 
         container
-            .read(memberManagementViewModelProvider.notifier)
+            .read(trip.notifier)
             .requestRoleChange(
               userId: 'user-2',
               role: 'editor',
@@ -244,7 +294,7 @@ void main() {
       repository.readResult = const MemberRoleReadResult.found('editor');
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .recheckState(userId: 'user-2', requestedRole: 'editor');
 
       expect(currentState().status, MemberMutationStatus.memberSuccess);
@@ -254,7 +304,7 @@ void main() {
       repository.readResult = const MemberRoleReadResult.found('viewer');
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .recheckState(userId: 'user-2', requestedRole: 'editor');
 
       expect(currentState().status, MemberMutationStatus.memberConflict);
@@ -264,7 +314,7 @@ void main() {
       repository.readResult = const MemberRoleReadResult.missing();
 
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .recheckState(userId: 'user-2', requestedRole: 'editor');
 
       expect(currentState().status, MemberMutationStatus.memberMissing);
@@ -275,7 +325,7 @@ void main() {
     test('resets to idle', () async {
       repository.casResult = const MemberRoleCasResult.applied();
       await container
-          .read(memberManagementViewModelProvider.notifier)
+          .read(trip.notifier)
           .requestRoleChange(
             userId: 'user-2',
             role: 'editor',
@@ -284,7 +334,7 @@ void main() {
           );
       expect(currentState().status, MemberMutationStatus.memberSuccess);
 
-      container.read(memberManagementViewModelProvider.notifier).reset();
+      container.read(trip.notifier).reset();
       expect(currentState().status, MemberMutationStatus.idle);
       expect(currentState().targetUserId, isNull);
     });

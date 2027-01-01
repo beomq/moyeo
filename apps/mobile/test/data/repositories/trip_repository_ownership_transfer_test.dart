@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -67,6 +68,50 @@ void main() {
       expect(_isSuccess(result), isFalse);
     },
   );
+
+  for (final lost in [true, false]) {
+    test(
+      '멤버 내보내기와 여행장 넘기기는 ${lost ? '답이 끊기면 결과를 모른다고' : '서버가 거절하면 실패라고'} 한다',
+      () async {
+        final client = SupabaseClient(
+          'http://test.invalid',
+          'test-key',
+          accessToken: () async => 'test-token',
+          httpClient: MockClient(
+            (request) async =>
+                lost
+                    ? throw http.ClientException('끊김', request.url)
+                    : http.Response(
+                      '{"code": "42501", "message": "denied"}',
+                      403,
+                      request: request,
+                    ),
+          ),
+        );
+        addTearDown(client.dispose);
+        final repository = TripRepository(
+          client: client,
+          currentUserIdReader: () => '11111111-1111-4111-8111-111111111111',
+        );
+        const trip = '33333333-3333-4333-8333-333333333333';
+        const member = '22222222-2222-4222-8222-222222222222';
+        for (final result in [
+          await repository.removeMember(tripId: trip, userId: member),
+          await repository.transferTripOwnership(
+            tripId: trip,
+            newOwnerId: member,
+          ),
+        ]) {
+          final error = result.when<Exception?>(
+            success: (_) => null,
+            failure: (error) => error,
+          );
+          expect(error, isNotNull);
+          expect(error == TripRemovalFailure.unknown, lost);
+        }
+      },
+    );
+  }
 }
 
 bool _isSuccess(Result<void, Exception> result) =>

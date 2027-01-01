@@ -22,17 +22,28 @@ class _Trips implements TripRepository {
   final attempts = <String>[];
   final refresh = Completer<void>();
   int reads = 0;
+  Completer<void>? pending;
+  bool joined = false;
 
   @override
   Future<Result<List<Trip>, Exception>> listTrips() async {
     if (++reads > 1) await refresh.future;
-    return const Result.success([]);
+    return Result.success([
+      if (joined) const Trip(id: 'tokyo', title: '도쿄 여행', startDate: '2026-12-27',
+          endDate: '2026-12-29', description: '', baseCurrency: 'KRW'),
+    ]);
   }
+
+  @override
+  Future<Result<List<TripMember>, Exception>> listAcceptedTripMembers(String tripId) async =>
+      const Result.success([]);
 
   @override
   Future<Result<String, Exception>> acceptTripInvite(String token) async {
     attempts.add(token);
+    await pending?.future;
     if (refusal case final error?) return Result.failure(error);
+    joined = pending != null && token == _code;
     return token == _code
         ? const Result.success('tokyo')
         : Result.failure(Exception('만료된 초대'));
@@ -75,6 +86,28 @@ Future<void> _open(WidgetTester tester, _Trips trips) async {
 
 void main() {
   setUpAll(loadGoldenFonts);
+
+  for (final success in [true, false]) {
+    testWidgets('코드 참여 중 바깥을 눌러 닫은 뒤 응답: $success', (tester) async {
+      final trips = _Trips()..pending = Completer<void>();
+      if (!success) trips.refusal = InviteRefusal.unavailable;
+      await _open(tester, trips);
+      await tester.enterText(find.byType(TextField), _code);
+      await tester.tap(find.text('참여하기'));
+      await tester.pump();
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      trips.refresh.complete();
+      trips.pending!.complete();
+      await tester.pumpAndSettle();
+      expect(trips.attempts, [_code]);
+      expect(find.text('/trips/tokyo'), findsNothing);
+      expect(find.text('도쿄 여행'), success ? findsOneWidget : findsNothing);
+      expect(trips.reads, success ? 2 : 1);
+      expect(find.textContaining(success ? '참여했어요' : '다시 초대해'), findsOneWidget);
+    });
+  }
 
   for (final (name, error, reason) in [
     ('expired', InviteRefusal.unavailable, '다시 초대해'),

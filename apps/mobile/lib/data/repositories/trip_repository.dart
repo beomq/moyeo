@@ -2019,7 +2019,7 @@ class TripRepository {
         params: {'p_trip_id': tripId, 'p_new_owner_id': newOwnerId},
       );
       if (response != newOwnerId) {
-        return Result.failure(Exception('여행장 변경 결과를 확인하지 못했어요.'));
+        return const Result.failure(TripRemovalFailure.unknown);
       }
       if (!_isCurrentUser(actorId)) {
         return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
@@ -2036,7 +2036,7 @@ class TripRepository {
         }),
       );
     } catch (_) {
-      return Result.failure(Exception('잠시 후 다시 시도해 주세요.'));
+      return const Result.failure(TripRemovalFailure.unknown);
     }
   }
 
@@ -2156,12 +2156,14 @@ class TripRepository {
           .eq('user_id', userId)
           .select('user_id');
       if (rows.length != 1 || rows.single['user_id'] != userId) {
-        return Result.failure(Exception('멤버 내보내기 결과를 확인하지 못했어요.'));
+        return const Result.failure(TripRemovalFailure.unknown);
       }
       notify();
       return const Result.success(null);
-    } catch (_) {
+    } on PostgrestException {
       return Result.failure(Exception('잠시 후 다시 시도해 주세요.'));
+    } catch (_) {
+      return const Result.failure(TripRemovalFailure.unknown);
     }
   }
 
