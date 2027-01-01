@@ -336,6 +336,14 @@ class CountryVisitMapPainter extends CustomPainter {
     final visible =
         (-projection.origin / projection.factor) & (size / projection.factor);
     final selectedIso = selectedCountryIso2?.toUpperCase();
+    final visitedBorder =
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeJoin = StrokeJoin.round
+          ..color = (isDark ? colors.primaryLight : colors.primary).withValues(
+            alpha: 0.88,
+          );
     for (final country in projection.land) {
       final iso2 = country.iso2;
       final selected = selectedIso != null && iso2 == selectedIso;
@@ -363,6 +371,13 @@ class CountryVisitMapPainter extends CustomPainter {
         final path = polygon.path;
         canvas.drawPath(path, fill);
         canvas.drawPath(path, border);
+        if (selectedIso == null && count > 0) {
+          // 국경 바깥쪽 절반을 잘라 좁은 이웃 나라의 면적을 침범하지 않는다.
+          canvas.save();
+          canvas.clipPath(path);
+          canvas.drawPath(path, visitedBorder);
+          canvas.restore();
+        }
       }
     }
     canvas.restore();
