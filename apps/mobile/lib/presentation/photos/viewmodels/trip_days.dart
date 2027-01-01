@@ -1,5 +1,7 @@
 import 'package:moyeo/core/util/trip_timing.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
+    show scheduleDateKey, scheduleTimeLabel;
 
 /// 하루에 다녀온 곳과 그날의 사진.
 typedef TripDay =
@@ -25,17 +27,12 @@ typedef TripDay =
     for (final s in workspace.schedules)
       if (s.status == 'confirmed') s.id: s,
   };
-  String? dayOf(ScheduleItem s) =>
-      s.localStartDate ??
-      (s.startAt != null && s.startAt!.length >= 10
-          ? s.startAt!.substring(0, 10)
-          : null);
   final first = workspace.trip.startDate.substring(0, 10);
   final last = workspace.trip.endDate.substring(0, 10);
   // 날짜가 없거나 여행 밖인 일정에 이어 둔 사진은 찍은 날을 따른다.
   final placed = {
     for (final s in stops.values)
-      if (dayOf(s) case final day?
+      if (scheduleDateKey(s) case final day
           when day.compareTo(first) >= 0 && day.compareTo(last) <= 0)
         s.id,
   };
@@ -53,10 +50,11 @@ typedef TripDay =
     final date = start.add(Duration(days: i));
     final key = date.toIso8601String().substring(0, 10);
     final today =
-        stops.values.where((s) => dayOf(s) == key).toList()..sort(
-          (a, b) =>
-              (a.localStartTime ?? '99').compareTo(b.localStartTime ?? '99'),
-        );
+        stops.values.where((s) => scheduleDateKey(s) == key).toList()
+          // 시각이 없으면 '종일' 같은 말이라 숫자 뒤에 온다.
+          ..sort(
+            (a, b) => scheduleTimeLabel(a).compareTo(scheduleTimeLabel(b)),
+          );
     days.add((
       number: i + 1,
       date: date,

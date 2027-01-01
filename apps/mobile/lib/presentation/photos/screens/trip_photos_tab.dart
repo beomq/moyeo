@@ -19,6 +19,8 @@ import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/photos/viewmodels/trip_days.dart';
 import 'package:moyeo/presentation/photos/widgets/trip_day_title.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
+    show scheduleTimeLabel;
 import 'package:moyeo/core/theme/press_mark.dart';
 
 int photoGridCrossAxisCountForWidth(double contentWidth) {
@@ -611,9 +613,9 @@ class _DayList extends StatelessWidget {
               text(
                 [
                   stop.title,
-                  if (stop.localStartTime case final time?
-                      when time.length >= 5)
-                    time.substring(0, 5),
+                  if (scheduleTimeLabel(stop) case final time
+                      when time.startsWith(RegExp(r'\d')))
+                    time,
                 ].join('  '),
                 place,
                 top: AppSpacing.s8,

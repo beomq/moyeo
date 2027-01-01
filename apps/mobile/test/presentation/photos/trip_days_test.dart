@@ -16,6 +16,19 @@ ScheduleItem _stop(String id, String day, String? time) => ScheduleItem(
   localStartTime: time,
 );
 
+/// 일정 추가 창은 시각만 저장하고 현지 날짜를 비워 둔다. 서버는 UTC로 답한다.
+ScheduleItem _instant(String id, String startAt) => ScheduleItem(
+  id: id,
+  tripId: 'trip',
+  title: id,
+  description: '',
+  startAt: startAt,
+  endAt: null,
+  sortOrder: 1,
+  createdBy: 'me',
+  status: 'confirmed',
+);
+
 Photo _photo(String id, {String? stop, String? takenAt}) => Photo(
   id: id,
   tripId: 'trip',
@@ -78,5 +91,52 @@ void main() {
     expect(ids(days[1].others), ['이른 아침 산책']);
     expect(ids(days[2].others), ['지운 일정의 사진', '날짜가 밖인 일정']);
     expect(ids(undated), ['여행 전 사진']);
+  });
+
+  test('시각만 있는 아침 아홉 시 전 일정도 그날에, 시각 순서로 나온다', () {
+    final (:days, :undated) = tripDays(
+      _trip(
+        [
+          _stop('점심', '2026-12-28', '12:00:00'),
+          _instant('첫날 아침', '2026-12-26T23:30:00+00:00'),
+          _instant('둘째 날 아침', '2026-12-27T22:00:00+00:00'),
+          _stop('종일 자유', '2026-12-28', null),
+        ],
+        [
+          _photo('첫날', stop: '첫날 아침', takenAt: '2026-12-27T08:40:00+00:00'),
+          _photo('둘째 날', stop: '둘째 날 아침', takenAt: '2026-12-28T07:10:00+00:00'),
+        ],
+      ),
+    );
+    expect(
+      [
+        for (final day in days)
+          [
+            for (final s in day.stops)
+              (s.stop.id, s.photos.map((p) => p.id).join()),
+          ],
+      ],
+      [
+        [('첫날 아침', '첫날')],
+        [('둘째 날 아침', '둘째 날'), ('점심', ''), ('종일 자유', '')],
+        <(String, String)>[],
+      ],
+    );
+    expect(undated, isEmpty);
+  });
+
+  test('일정이 없는 사진은 찍은 곳의 날짜에 둔다', () {
+    // 찍은 시각은 시간대 없이 저장되어 +00:00이 붙어도 그곳의 시각이다.
+    final (:days, :undated) = tripDays(
+      _trip(const [], [
+        _photo('첫날 새벽', takenAt: '2026-12-27T00:10:00+00:00'),
+        _photo('마지막 밤', takenAt: '2026-12-29T23:50:00+00:00'),
+      ]),
+    );
+    expect(
+      [for (final day in days) day.others.map((p) => p.id).join()],
+      ['첫날 새벽', '', '마지막 밤'],
+    );
+    expect(undated, isEmpty);
   });
 }
