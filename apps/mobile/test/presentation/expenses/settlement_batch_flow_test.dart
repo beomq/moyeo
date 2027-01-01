@@ -595,6 +595,62 @@ void main() {
       expect(find.text('정산이 끝났어요'), findsOneWidget);
     });
 
+    for (final (what, stage, reason, words) in [
+      ('취소됐으면', 'cancelling', null, '정산을 취소하고 있어요'),
+      ('멤버가 떠났으면', 'review', 'departed', '멤버나 경비를 먼저 확인해야'),
+    ]) {
+      testWidgets('그사이 $what 돈을 보내 달라는 글을 보내지 않는다', (tester) async {
+        final shared = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/share'),
+          (call) async {
+            shared.add(call.arguments['text'] as String);
+            return 'done';
+          },
+        );
+        final h = await settling(tester, stage: 'open');
+        h
+          ..stage = stage
+          ..reviewReason = reason
+          ..version = 2
+          ..revision += 1;
+        await tap(tester, '이 글 보내기');
+        expect(shared, isEmpty);
+        expect(find.text('그사이 정산이 바뀌어 글을 보내지 않았어요.'), findsOneWidget);
+        expect(find.textContaining(words), findsOneWidget);
+      });
+    }
+
+    for (final (who, stage, press, confirm) in [
+      (payer, 'open', '받았어요', '받았어요'),
+      (writer, 'pending', '이 금액으로 정산하기', '정산 시작'),
+    ]) {
+      testWidgets('다른 사람이 먼저 바꿔 $confirm 거절되면 기록하지 않았다고 한다', (tester) async {
+        final h = await settling(tester, user: who, stage: stage);
+        h.stale = true;
+        await tap(tester, press);
+        // 거절된 뒤 내역을 다시 읽는 동안 화면은 기다리는 그림으로 바뀐다.
+        h.page = Completer<void>();
+        await tester.tap(find.widgetWithText(FilledButton, confirm));
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        h.page!.complete();
+        await tester.pumpAndSettle();
+        expect(h.applied, isEmpty);
+        expect(find.textContaining('방금 누른 것은 기록하지 않았어요'), findsOneWidget);
+
+        h
+          ..stale = false
+          ..page = null;
+        await tap(tester, press);
+        await yes(tester, confirm);
+        expect(h.applied, hasLength(1));
+        expect(find.textContaining('기록하지 않았어요'), findsNothing);
+      });
+    }
+
     testWidgets('연달아 눌러도 확인 창과 기록은 하나다', (tester) async {
       final h = await settling(tester, user: payer, stage: 'open');
       final button = tester.getCenter(find.text('받았어요'));
@@ -611,6 +667,18 @@ void main() {
       expect(h.writes, hasLength(1));
       expect(find.byType(AlertDialog), findsNothing);
     });
+  });
+
+  testWidgets('확인이 필요한 옛 경비가 있으면 그것이 까닭이라고 말한다', (tester) async {
+    final h =
+        (await tester.runAsync(() async {
+          final fixture = BatchFixture()..legacy = true;
+          await fixture.open();
+          return fixture;
+        }))!;
+    await openSettle(tester, h);
+    expect(find.textContaining('확인이 필요한 경비가 있어'), findsOneWidget);
+    expect(find.text('정산 내역을 불러오지 못했어요.'), findsNothing);
   });
 
   testWidgets('정산을 취소하는 동안 끝났다고 하지 않고 내역으로 보낸다', (tester) async {

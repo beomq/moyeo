@@ -6,6 +6,10 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/settlement_snapshot.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/data/repositories/expense_mutation_repository.dart'
+    show ExpenseWriteError;
+import 'package:moyeo/data/repositories/trip_repository.dart'
+    show WorkspaceSection;
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
 import 'package:moyeo/presentation/common_widgets/app_empty_state.dart';
 import 'package:moyeo/presentation/common_widgets/app_error_state.dart';
@@ -46,25 +50,37 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
 
   /// 보내기 직전에 다시 읽는다. 그사이 받았다고 표시된 돈까지 적어 보내면 이미
   /// 보낸 사람이 또 보낼 수 있다.
-  Future<void> _share(Rect? origin) => _once(() async {
+  Future<void> _share(String batchId, Rect? origin) => _once(() async {
     setState(() => _shareProblem = null);
     await ref.read(settlementBatchProvider(widget.tripId).notifier).reload();
     final viewer = _viewer;
     if (!mounted || viewer == null) return;
     final access =
         ref.read(batchSheetReadProvider((widget.tripId, viewer))).access;
+    final status = ref.read(workspaceReadStatusProvider(widget.tripId));
     if (access == null ||
         !access.read.complete ||
-        ref
-            .read(workspaceReadStatusProvider(widget.tripId))
-            .failed
-            .isNotEmpty) {
+        !status.canWrite(WorkspaceSection.expenses) ||
+        !status.canWrite(WorkspaceSection.members)) {
       setState(() => _shareProblem = '지금 내역을 확인하지 못해 보내지 않았어요. 다시 시도해 주세요.');
       return;
     }
     final batch = access.read.snapshot.batch;
-    final lines = settleLines(batch, null);
-    if (batch == null || lines.every((l) => l.record?.received == true)) return;
+    // 그사이 취소됐거나 멤버가 떠난 정산, 새로 시작한 다른 정산의 돈은 보내 달라고
+    // 하지 않는다.
+    if (batch == null ||
+        batch.id != batchId ||
+        !_settling(batch) ||
+        batch.remainingTransfers.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('그사이 정산이 바뀌어 글을 보내지 않았어요.')));
+      return;
+    }
+    final lines = [
+      for (final line in settleLines(batch, null))
+        if (batch.remainingTransfers.contains(line.record)) line,
+    ];
     try {
       await Share.share(
         settleMessage(access, lines),
@@ -90,6 +106,8 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    // 내역을 다시 읽는 동안에도 붙들어 둔다. 놓으면 거절된 까닭까지 사라진다.
+    final action = ref.watch(settlementBatchProvider(widget.tripId));
     final viewer = _viewer;
     final same =
         viewer != null && ref.watch(currentWorkspaceViewerProvider) == viewer;
@@ -108,8 +126,7 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
         !failed &&
         (ref.watch(batchSheetReadProvider((widget.tripId, viewer))).loading ||
             reading!.isLoading ||
-            ref.watch(settlementBatchProvider(widget.tripId)).busy &&
-                access == null ||
+            action.busy && access == null ||
             access != null && !access.read.complete);
     final snapshot = access?.read.snapshot;
     final batch = snapshot == null ? null : _shown(snapshot);
@@ -129,9 +146,13 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
         _ when !same => const _Notice('현재 계정으로 다시 열어 주세요.'),
         (_, true) => const Center(child: CircularProgressIndicator()),
         _ when batch != null && !_settling(batch) => _Notice(
-          batch.cancellationRequired
-              ? '정산을 취소하고 있어요. 받은 돈을 돌려줬는지 확인해 주세요.'
-              : '이 정산은 멤버나 경비를 먼저 확인해야 해요.',
+          [
+            if (action.error == ExpenseWriteError.stale)
+              '그사이 정산이 바뀌어 방금 누른 것은 기록하지 않았어요.',
+            batch.cancellationRequired
+                ? '정산을 취소하고 있어요. 받은 돈을 돌려줬는지 확인해 주세요.'
+                : '이 정산은 멤버나 경비를 먼저 확인해야 해요.',
+          ].join('\n'),
           action: '정산 내역 보기',
           onAction: _openRecords,
         ),
@@ -147,6 +168,8 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
             title: '정산할 경비가 없어요',
             subtitle: '함께 쓴 경비를 적으면 여기서 나눠 드려요.',
           ),
+        (final access?, _) when access.read.complete && !failed =>
+          const _Notice('확인이 필요한 경비가 있어 아직 정산할 수 없어요. 경비 탭에서 먼저 확인해 주세요.'),
         _ => AppErrorState(
           message: '정산 내역을 불러오지 못했어요.',
           onRetry:
@@ -228,7 +251,9 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
             liveRegion: true,
             child: Text(
               action.retryOnly == null
-                  ? error.message
+                  ? error == ExpenseWriteError.stale
+                      ? '다른 사람이 먼저 바꿔서 방금 누른 것은 기록하지 않았어요. 새로 불러온 내역을 확인하고 다시 눌러 주세요.'
+                      : error.message
                   : '기록됐는지 확인하지 못했어요. 다시 확인하거나 같은 버튼을 다시 눌러도 두 번 기록되지 않아요.',
               style: AppTextStyles.bodySmall.copyWith(color: colors.danger),
             ),
@@ -394,6 +419,7 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
                       onPressed: () {
                         final box = context.findRenderObject() as RenderBox?;
                         _share(
+                          batch.id,
                           box == null
                               ? null
                               : box.localToGlobal(Offset.zero) & box.size,

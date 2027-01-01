@@ -14,6 +14,9 @@ class BatchFixture extends ExpenseFixture {
   List<String> get scope => [mealId, if (offset) id(70)];
   String stage;
   int version = 1;
+
+  /// 시작한 뒤 멤버가 떠난 것처럼 확인이 필요해진 까닭.
+  String? reviewReason;
   int previews = 0;
   final applied = <String, Json>{};
   bool get allocated => stage != 'pending' && stage != 'cancelled';
@@ -43,7 +46,7 @@ class BatchFixture extends ExpenseFixture {
     'expense_ids': scope,
     'expense_count': scope.length,
     'closed_at': wasReceived ? stamp : null,
-    'review_reason': null,
+    'review_reason': reviewReason,
     'can_cancel':
         viewer == writer &&
         writerRole == 'owner' &&
@@ -117,7 +120,9 @@ class BatchFixture extends ExpenseFixture {
         book..addAll({
           'pending': pending,
           'active_batch':
-              const {'open', 'cancelling'}.contains(stage) ? batch : null,
+              const {'open', 'cancelling', 'review'}.contains(stage)
+                  ? batch
+                  : null,
           'batch_history': [
             if (stage == 'closed' || stage == 'cancelled') batch,
           ],
