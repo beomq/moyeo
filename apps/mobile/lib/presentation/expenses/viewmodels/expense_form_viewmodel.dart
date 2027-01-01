@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 
@@ -187,6 +188,7 @@ class ExpenseFormViewModel
     required String amount,
     required String rate,
     required String note,
+    FxSnapshot? reference,
     ExpenseDecimals? decimals,
     bool review = false,
   }) async {
@@ -207,6 +209,7 @@ class ExpenseFormViewModel
       amount: amount,
       rate: rate,
       note: note,
+      reference: reference,
       decimals: decimals,
       review: review,
     );

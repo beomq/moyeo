@@ -13,8 +13,9 @@ String fxProvenanceLabel(FxSnapshot fx) => switch (fx.kind) {
 
 String _referenceLabel(FxSnapshot fx) {
   final rateDate = fx.rateDate ?? '날짜 없음';
+  // 적은 지 오래된 것이 아니라, 적을 때 이미 오래된 환율이었는지를 본다.
   final stale =
       fx.quotedAt == null ||
-      DateTime.now().toUtc().difference(fx.quotedAt!.toUtc()).inHours > 48;
+      (fx.fetchedAt ?? DateTime.now()).difference(fx.quotedAt!).inHours > 48;
   return '${fx.provider ?? '기준 환율'} · $rateDate${stale ? ' · 오래된 환율 검토' : ' · 기준 환율'}';
 }

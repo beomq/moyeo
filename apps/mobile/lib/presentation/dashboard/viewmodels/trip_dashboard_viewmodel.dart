@@ -93,6 +93,13 @@ class TripDashboardViewModel
     }
   }
 
+  /// 홈을 거치지 않고 열었거나 앞서 받지 못했으면 환율만 다시 받는다.
+  void ensureRates() {
+    if (state.rates == null && (_period == null || !state.ratesLoading)) {
+      _fetchExchangeRates();
+    }
+  }
+
   Future<void> refreshWeather() async {
     final lease = ref.keepAlive();
     try {
@@ -247,7 +254,10 @@ class TripDashboardViewModel
     final generation = ++_ratesGeneration;
     bool current() => generation == _ratesGeneration &&
         ref.read(currentWorkspaceViewerProvider) == viewer;
-    state = state.copyWith(rates: null, exchangeRate: null, ratesLoading: true);
+    state = state.copyWith(
+      rates: null, ratesQuotedAt: null, ratesFetchedAt: null,
+      exchangeRate: null, ratesLoading: true,
+    );
     try {
       if (base == null) {
         final profile = await ref.read(tripRepositoryProvider)
@@ -278,6 +288,12 @@ class TripDashboardViewModel
       };
       state = state.copyWith(
         userBaseCurrency: base, rates: rates,
+        ratesQuotedAt: switch (data['time_last_update_unix']) {
+          final int seconds when seconds > 0 =>
+            DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true),
+          _ => null,
+        },
+        ratesFetchedAt: DateTime.now().toUtc(),
         exchangeRate: rates[state.targetCurrency], ratesLoading: false,
       );
     } catch (_) {

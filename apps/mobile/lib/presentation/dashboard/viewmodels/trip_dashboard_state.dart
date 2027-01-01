@@ -28,6 +28,8 @@ abstract class TripDashboardState with _$TripDashboardState {
     @Default('KRW') String userBaseCurrency, // 사용자 기준 통화
     Map<String, double>?
     rates, // userBaseCurrency 1단위당 각 통화 (open.er-api latest/{base})
+    DateTime? ratesQuotedAt, // 제공처가 환율을 매긴 때
+    DateTime? ratesFetchedAt, // 앱이 환율을 받은 때
     String? errorMessage,
   }) = _TripDashboardState;
 }

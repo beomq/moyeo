@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
@@ -12,7 +13,7 @@ import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel
 import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
-import 'package:moyeo/presentation/expenses/viewmodels/today_quote.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/reference_rate.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_save_feedback.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
@@ -50,12 +51,19 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
   late final _key = ExpenseFormKey(tripId: widget.tripId, surface: 'quick');
   bool _typing = false;
 
+  /// 마지막으로 보낸 환율. 답을 못 받고 다시 누를 때 환율이 그새 바뀌면 서버가
+  /// 다른 경비로 보고 두 번 적으므로, 보낸 것을 그대로 쓴다.
+  ({String currency, FxSnapshot? fx})? _sent;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ensureExpenseData(ref, widget.tripId);
+      ref
+          .read(tripDashboardViewModelProvider(widget.tripId).notifier)
+          .ensureRates();
       ref.listenManual(
         expenseAccessProvider(widget.tripId),
         (_, access) => _start(access),
@@ -118,11 +126,27 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
     final state = ref.watch(expenseFormViewModelProvider(_key));
     final form = ref.read(expenseFormViewModelProvider(_key).notifier);
     final day = ref.watch(
-      tripDashboardViewModelProvider(
-        widget.tripId,
-      ).select((s) => (s.userBaseCurrency, s.rates)),
+      tripDashboardViewModelProvider(widget.tripId).select(
+        (s) => (
+          base: s.userBaseCurrency,
+          rates: s.rates,
+          quotedAt: s.ratesQuotedAt,
+          fetchedAt: s.ratesFetchedAt,
+          loading: s.ratesLoading,
+        ),
+      ),
     );
-    if (access == null || !state.isInitialized) {
+    if (state.saved || access == null) {
+      return SizedBox(
+        height: 320,
+        child: ExpenseReadRecovery(
+          widget.tripId,
+          saved: state.saved,
+          close: state.saved,
+        ),
+      );
+    }
+    if (!state.isInitialized) {
       return const SizedBox(
         height: 320,
         child: Center(child: CircularProgressIndicator()),
@@ -131,18 +155,21 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
     final base = access.workspace.trip.baseCurrency;
     final catalog = access.read.catalog;
     final foreign = state.currency != base;
-    final quote =
-        foreign
-            ? todayQuote(
+    final sent = state.intent == null ? null : _sent;
+    final fx =
+        sent?.currency == state.currency
+            ? sent!.fx
+            : referenceRate(
               currency: state.currency,
               base: base,
-              ratesBase: day.$1,
-              rates: day.$2,
-            )
-            : '1';
+              ratesBase: day.base,
+              rates: day.rates,
+              quotedAt: day.quotedAt,
+              fetchedAt: day.fetchedAt,
+            );
     final minor = convertedMinor(
       amount: _amount.text,
-      quote: quote ?? '',
+      fx: fx,
       currency: state.currency,
       base: base,
       catalog: catalog.values,
@@ -160,6 +187,49 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
       color: colors.textPrimary,
     );
 
+    final currencies = [
+      for (final code in {..._destinations(), state.currency, base})
+        AppChip(
+          label: unitWord(code).trim(),
+          selected: code == state.currency,
+          onTap: () => form.selectCurrency(code, baseCurrency: base),
+        ),
+    ];
+    // 통화가 많거나 글자가 크면 금액 아래로 내려, 적은 금액이 가려지지 않게 한다.
+    final inline =
+        currencies.length <= 2 &&
+        MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(10) < 12;
+    final amountStyle = AppTextStyles.titleLarge.copyWith(
+      fontSize: 40,
+      color: colors.textPrimary,
+    );
+    final amount = Semantics(
+      label: '금액',
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.4,
+        child: TextField(
+          key: const Key('quick-amount'),
+          controller: _amount,
+          autofocus: true,
+          onChanged: (_) => setState(() {}),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            hintText: '얼마?',
+            hintStyle: amountStyle.copyWith(
+              color: colors.textSecondary.withValues(alpha: .6),
+            ),
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: EdgeInsets.zero,
+          ),
+          style: amountStyle,
+        ),
+      ),
+    );
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -174,69 +244,39 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            key: const Key('quick-amount'),
-                            controller: _amount,
-                            autofocus: true,
-                            onChanged: (_) => setState(() {}),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '얼마?',
-                              hintStyle: AppTextStyles.titleLarge.copyWith(
-                                fontSize: 40,
-                                color: colors.textSecondary.withValues(
-                                  alpha: .6,
-                                ),
+                    if (inline)
+                      Row(
+                        children: [
+                          Expanded(child: amount),
+                          for (final chip in currencies)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                left: AppSpacing.s6,
                               ),
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
+                              child: chip,
                             ),
-                            style: AppTextStyles.titleLarge.copyWith(
-                              fontSize: 40,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        for (final code in {
-                          if (foreign) state.currency else ..._destinations(),
-                          base,
-                        })
-                          Padding(
-                            padding: const EdgeInsets.only(left: AppSpacing.s6),
-                            child: AppChip(
-                              label:
-                                  code == 'KRW'
-                                      ? '원'
-                                      : code == 'JPY'
-                                      ? '엔'
-                                      : code,
-                              selected: code == state.currency,
-                              onTap:
-                                  () => form.selectCurrency(
-                                    code,
-                                    baseCurrency: base,
-                                  ),
-                            ),
-                          ),
-                      ],
-                    ),
+                        ],
+                      )
+                    else ...[
+                      amount,
+                      Gaps.h8,
+                      Wrap(
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s8,
+                        children: currencies,
+                      ),
+                      Gaps.h8,
+                    ],
                     Text(
                       !foreign
                           ? ' '
-                          : quote == null
-                          ? '오늘 환율을 받지 못했어요. 나중에 정할 때까지 합계에서 빠져요.'
+                          : fx == null
+                          ? '${day.loading ? '환율을 받는 중이에요.' : '환율을 받지 못했어요.'} '
+                              '지금 적으면 환율을 정할 때까지 합계에서 빠져요.'
                           : [
                             if (minor != null)
                               '약 ${baseMoney(minor, base, exponent)}',
-                            '오늘 환율 ${quoteLine(quote, state.currency, base)}',
+                            rateLine(fx, state.currency, base),
                           ].join(' · '),
                       style: AppTextStyles.bodySmall.copyWith(
                         fontSize: 13,
@@ -246,6 +286,7 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                     Gaps.h16,
                     Wrap(
                       spacing: AppSpacing.s8,
+                      runSpacing: AppSpacing.s8,
                       children: [
                         for (final place in _places)
                           AppChip(
@@ -283,6 +324,7 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                     Text('낸 사람', style: heading),
                     Gaps.h8,
                     _Faces(
+                      role: '낸 사람',
                       members: members,
                       labels: labels,
                       chosen: {if (state.paidBy case final id?) id},
@@ -305,6 +347,7 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                     ),
                     Gaps.h8,
                     _Faces(
+                      role: '나눌 사람',
                       members: members,
                       labels: labels,
                       chosen: state.splitMemberIds.toSet(),
@@ -326,10 +369,13 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                 children: [
                   if (state.memberNotice ?? state.saveNotice
                       case final notice?) ...[
-                    Text(
-                      notice,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: colors.danger,
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        notice,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: colors.danger,
+                        ),
                       ),
                     ),
                     Gaps.h8,
@@ -338,16 +384,19 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                     text: '기록하기',
                     isLoading: state.isSaving,
                     enabled: state.memberNotice == null,
-                    onPressed:
-                        () => submitExpenseForm(
-                          ref,
-                          _key,
-                          access,
-                          title: _title.text,
-                          amount: _amount.text,
-                          rate: quote ?? '',
-                          note: '',
-                        ),
+                    onPressed: () {
+                      _sent = (currency: state.currency, fx: fx);
+                      submitExpenseForm(
+                        ref,
+                        _key,
+                        access,
+                        title: _title.text,
+                        amount: _amount.text,
+                        rate: '',
+                        reference: fx,
+                        note: '',
+                      );
+                    },
                   ),
                   TextButton(
                     onPressed: () {
@@ -377,12 +426,14 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
 
 class _Faces extends StatelessWidget {
   const _Faces({
+    required this.role,
     required this.members,
     required this.labels,
     required this.chosen,
     required this.onTap,
   });
 
+  final String role;
   final List<TripMember> members;
   final SettlementMemberLabels labels;
   final Set<String> chosen;
@@ -401,6 +452,9 @@ class _Faces extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: chosen.contains(member.id),
+                label: '$role ${labels.label(member.id)}',
+                excludeSemantics: true,
+                onTap: () => onTap(member.id),
                 child: InkWell(
                   onTap: () => onTap(member.id),
                   borderRadius: BorderRadius.circular(28),

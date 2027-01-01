@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/util/fx_quote.dart';
+import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
@@ -33,6 +34,7 @@ Future<void> submitExpenseForm(
   required String amount,
   required String rate,
   required String note,
+  FxSnapshot? reference,
   ExpenseDecimals? decimals,
   bool review = false,
 }) async {
@@ -54,6 +56,7 @@ Future<void> submitExpenseForm(
         access.read.snapshot.baseCurrency,
       ),
       note: note,
+      reference: reference,
       decimals: decimals,
       review: review,
     );
