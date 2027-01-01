@@ -1,0 +1,451 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moyeo/core/theme/app_spacing.dart';
+import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/expense_mutation_provider.dart';
+import 'package:moyeo/presentation/common_widgets/app_avatar.dart';
+import 'package:moyeo/presentation/common_widgets/app_chip.dart';
+import 'package:moyeo/presentation/common_widgets/custom_button.dart';
+import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_currency_defaults.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/expense_form_viewmodel.dart';
+import 'package:moyeo/presentation/expenses/viewmodels/today_quote.dart';
+import 'package:moyeo/presentation/expenses/widgets/expense_save_feedback.dart';
+import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_trip_actions.dart'
+    show scheduleClockProvider;
+import 'package:moyeo/presentation/schedule/widgets/schedule_ui_helpers.dart'
+    show getTripDays, initialTripDateKey;
+
+const _places = ['편의점', '식사', '카페', '교통', '쇼핑', '입장료'];
+
+Future<void> showQuickExpenseSheet(
+  BuildContext context, {
+  required String tripId,
+}) => showModalBottomSheet<void>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  backgroundColor: context.colors.surface,
+  builder: (_) => _QuickExpense(tripId: tripId),
+);
+
+/// 계산대 앞에서 쓰는 지출 창. 금액과 쓴 곳만 묻고 나머지는 정해 둔 값을 얼굴로
+/// 보여 준다. 그 밖의 것은 지출 기록 화면에서 정한다.
+class _QuickExpense extends ConsumerStatefulWidget {
+  const _QuickExpense({required this.tripId});
+  final String tripId;
+
+  @override
+  ConsumerState<_QuickExpense> createState() => _QuickExpenseState();
+}
+
+class _QuickExpenseState extends ConsumerState<_QuickExpense> {
+  final _amount = TextEditingController();
+  final _title = TextEditingController();
+  late final _key = ExpenseFormKey(tripId: widget.tripId, surface: 'quick');
+  bool _typing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ensureExpenseData(ref, widget.tripId);
+      ref.listenManual(
+        expenseAccessProvider(widget.tripId),
+        (_, access) => _start(access),
+        fireImmediately: true,
+      );
+      ref.listenManual(
+        expenseCurrencyDefaultsProvider(widget.tripId),
+        (_, next) => next.whenData(
+          (result) => result.when(
+            success: (defaults) {
+              final base =
+                  ref
+                      .read(expenseAccessProvider(widget.tripId))
+                      ?.workspace
+                      .trip
+                      .baseCurrency;
+              if (base == null) return;
+              ref
+                  .read(expenseFormViewModelProvider(_key).notifier)
+                  .applySuggestedCurrency(
+                    defaults.resolve(fallbackCurrency: base),
+                  );
+            },
+            failure: (_) {},
+          ),
+        ),
+        fireImmediately: true,
+      );
+    });
+  }
+
+  void _start(ExpenseAccess? access) {
+    if (access == null) return;
+    final trip = access.workspace.trip;
+    final days = getTripDays(trip.startDate, trip.endDate);
+    ref
+        .read(expenseFormViewModelProvider(_key).notifier)
+        .initializeForCreate(
+          currency: trip.baseCurrency,
+          expenseDate: initialTripDateKey(
+            days.isEmpty ? [DateTime.now()] : days,
+            ref.read(scheduleClockProvider)(),
+          ),
+          paidBy: access.viewer.userId,
+          splitMemberIds: access.members.keys.toList(),
+        );
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _title.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final access = ref.watch(expenseAccessProvider(widget.tripId));
+    final state = ref.watch(expenseFormViewModelProvider(_key));
+    final form = ref.read(expenseFormViewModelProvider(_key).notifier);
+    final day = ref.watch(
+      tripDashboardViewModelProvider(
+        widget.tripId,
+      ).select((s) => (s.userBaseCurrency, s.rates)),
+    );
+    if (access == null || !state.isInitialized) {
+      return const SizedBox(
+        height: 320,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final base = access.workspace.trip.baseCurrency;
+    final catalog = access.read.catalog;
+    final foreign = state.currency != base;
+    final quote =
+        foreign
+            ? todayQuote(
+              currency: state.currency,
+              base: base,
+              ratesBase: day.$1,
+              rates: day.$2,
+            )
+            : '1';
+    final minor = convertedMinor(
+      amount: _amount.text,
+      quote: quote ?? '',
+      currency: state.currency,
+      base: base,
+      catalog: catalog.values,
+    );
+    final exponent = catalog[base]!.exponent;
+    final sharers = state.splitMemberIds.length;
+    final each =
+        minor == null || sharers == 0
+            ? null
+            : baseMoney(minor ~/ BigInt.from(sharers), base, exponent);
+    final labels = SettlementMemberLabels.of(access.workspace);
+    final members = access.members.values.toList();
+    final heading = AppTextStyles.bodySmall.copyWith(
+      fontWeight: FontWeight.bold,
+      color: colors.textPrimary,
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('quick-amount'),
+                            controller: _amount,
+                            autofocus: true,
+                            onChanged: (_) => setState(() {}),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: '얼마?',
+                              hintStyle: AppTextStyles.titleLarge.copyWith(
+                                fontSize: 40,
+                                color: colors.textSecondary.withValues(
+                                  alpha: .6,
+                                ),
+                              ),
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                            style: AppTextStyles.titleLarge.copyWith(
+                              fontSize: 40,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        for (final code in {
+                          if (foreign) state.currency else ..._destinations(),
+                          base,
+                        })
+                          Padding(
+                            padding: const EdgeInsets.only(left: AppSpacing.s6),
+                            child: AppChip(
+                              label:
+                                  code == 'KRW'
+                                      ? '원'
+                                      : code == 'JPY'
+                                      ? '엔'
+                                      : code,
+                              selected: code == state.currency,
+                              onTap:
+                                  () => form.selectCurrency(
+                                    code,
+                                    baseCurrency: base,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Text(
+                      !foreign
+                          ? ' '
+                          : quote == null
+                          ? '오늘 환율을 받지 못했어요. 나중에 정할 때까지 합계에서 빠져요.'
+                          : [
+                            if (minor != null)
+                              '약 ${baseMoney(minor, base, exponent)}',
+                            '오늘 환율 ${quoteLine(quote, state.currency, base)}',
+                          ].join(' · '),
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    Gaps.h16,
+                    Wrap(
+                      spacing: AppSpacing.s8,
+                      children: [
+                        for (final place in _places)
+                          AppChip(
+                            label: place,
+                            selected: !_typing && _title.text == place,
+                            onTap:
+                                () => setState(() {
+                                  _typing = false;
+                                  _title.text = place;
+                                }),
+                          ),
+                        AppChip(
+                          label: '직접 적기',
+                          icon: Icons.edit_outlined,
+                          selected: _typing,
+                          onTap:
+                              () => setState(() {
+                                _typing = true;
+                                _title.clear();
+                              }),
+                        ),
+                      ],
+                    ),
+                    if (_typing) ...[
+                      Gaps.h8,
+                      TextField(
+                        controller: _title,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: '어디에 썼나요?',
+                        ),
+                      ),
+                    ],
+                    Gaps.h20,
+                    Text('낸 사람', style: heading),
+                    Gaps.h8,
+                    _Faces(
+                      members: members,
+                      labels: labels,
+                      chosen: {if (state.paidBy case final id?) id},
+                      onTap: (id) => form.selectPayer(id),
+                    ),
+                    Gaps.h16,
+                    Row(
+                      children: [
+                        Text('나눌 사람', style: heading),
+                        const Spacer(),
+                        if (each != null)
+                          Text(
+                            '한 사람 약 $each',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontSize: 13,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    Gaps.h8,
+                    _Faces(
+                      members: members,
+                      labels: labels,
+                      chosen: state.splitMemberIds.toSet(),
+                      onTap:
+                          (id) => form.toggleSplitMember(
+                            id,
+                            !state.splitMemberIds.contains(id),
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // 자판이 올라와도 저장은 늘 그 위에 보인다.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (state.memberNotice ?? state.saveNotice
+                      case final notice?) ...[
+                    Text(
+                      notice,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: colors.danger,
+                      ),
+                    ),
+                    Gaps.h8,
+                  ],
+                  CustomButton(
+                    text: '기록하기',
+                    isLoading: state.isSaving,
+                    enabled: state.memberNotice == null,
+                    onPressed:
+                        () => submitExpenseForm(
+                          ref,
+                          _key,
+                          access,
+                          title: _title.text,
+                          amount: _amount.text,
+                          rate: quote ?? '',
+                          note: '',
+                        ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final router = GoRouter.of(context);
+                      Navigator.of(context).pop();
+                      router.push('/trips/${widget.tripId}/expense/add');
+                    },
+                    child: const Text('날짜, 메모, 개인 지출까지 적기'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<String> _destinations() =>
+      ref
+          .read(expenseCurrencyDefaultsProvider(widget.tripId))
+          .asData
+          ?.value
+          .when(success: (d) => d.orderedCurrencies, failure: (_) => null) ??
+      const [];
+}
+
+class _Faces extends StatelessWidget {
+  const _Faces({
+    required this.members,
+    required this.labels,
+    required this.chosen,
+    required this.onTap,
+  });
+
+  final List<TripMember> members;
+  final SettlementMemberLabels labels;
+  final Set<String> chosen;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final member in members)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.s8),
+              child: Semantics(
+                button: true,
+                selected: chosen.contains(member.id),
+                child: InkWell(
+                  onTap: () => onTap(member.id),
+                  borderRadius: BorderRadius.circular(28),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+                    decoration: BoxDecoration(
+                      color:
+                          chosen.contains(member.id)
+                              ? colors.primary.withValues(alpha: .1)
+                              : null,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color:
+                            chosen.contains(member.id)
+                                ? colors.primary
+                                : colors.border,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        AppAvatar(
+                          avatarUrl: member.avatarUrl,
+                          name: labels.label(member.id),
+                          radius: 18,
+                        ),
+                        Gaps.w8,
+                        Text(
+                          labels.label(member.id),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color:
+                                chosen.contains(member.id)
+                                    ? colors.textPrimary
+                                    : colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

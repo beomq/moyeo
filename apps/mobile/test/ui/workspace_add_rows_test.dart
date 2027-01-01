@@ -144,9 +144,12 @@ void main() {
         await t.tapAt(point);
         await t.pumpAndSettle();
         if (tab == '경비') {
-          expect(server.router.routes, ['/trips/$profileTrip/expense/add']);
-          server.router.pending!.complete();
-          server.router.routes.clear();
+          final sheet = find.byType(BottomSheet, skipOffstage: false);
+          expect(sheet, findsOneWidget);
+          expect(server.router.routes, isEmpty);
+          Navigator.of(t.element(sheet)).pop();
+          await t.pumpAndSettle();
+          expect(sheet, findsNothing);
         } else {
           final dialog = find.byType(Dialog, skipOffstage: false);
           expect(dialog, findsOneWidget);

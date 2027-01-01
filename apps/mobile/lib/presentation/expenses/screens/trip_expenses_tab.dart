@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../data/models/trip_models.dart';
 import '../../../../data/providers/auth_provider.dart';
 import '../../../../data/providers/currency_provider.dart';
@@ -17,6 +16,7 @@ import 'package:moyeo/presentation/expenses/viewmodels/expenses_list_viewmodel.d
 import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
+import 'package:moyeo/presentation/expenses/widgets/quick_expense_sheet.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
@@ -450,7 +450,7 @@ class _ExpenseAddRowState extends ConsumerState<_ExpenseAddRow> {
               .canWrite(WorkspaceSection.members)) {
         return;
       }
-      await GoRouter.of(context).push<void>('/trips/$id/expense/add');
+      await showQuickExpenseSheet(context, tripId: id);
     } finally {
       _openingExpense = false;
     }
