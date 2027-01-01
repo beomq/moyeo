@@ -2112,9 +2112,20 @@ class TripRepository {
           .eq('trip_id', tripId)
           .eq('user_id', userId)
           .select('user_id');
-      if (!_isCurrentUser(userId) ||
-          rows.length != 1 ||
-          rows.single['user_id'] != userId) {
+      if (!_isCurrentUser(userId)) {
+        return const Result.failure(TripRemovalFailure.login);
+      }
+      if (rows.isEmpty) {
+        // 앞선 탈퇴의 응답만 끊겼을 수 있다. 본인 행이 사라진 경우만 인정한다.
+        final remaining = await _client
+            .from('trip_members')
+            .select('user_id')
+            .eq('trip_id', tripId)
+            .eq('user_id', userId);
+        if (!_isCurrentUser(userId) || remaining.isNotEmpty) {
+          return Result.failure(Exception('여행 나가기 결과를 확인하지 못했어요.'));
+        }
+      } else if (rows.length != 1 || rows.single['user_id'] != userId) {
         return Result.failure(Exception('여행 나가기 결과를 확인하지 못했어요.'));
       }
       TripPictures.shared?.dropTripLater(tripId);
