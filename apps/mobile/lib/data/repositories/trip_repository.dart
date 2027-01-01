@@ -1206,7 +1206,7 @@ class TripRepository {
     int rating,
   ) async {
     try {
-      final userId = _client.auth.currentUser?.id;
+      final userId = _currentUserIdReader();
       if (userId == null) {
         return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
       }
@@ -1215,7 +1215,7 @@ class TripRepository {
         'place_id': placeId,
         'user_id': userId,
         'rating': rating,
-      });
+      }, onConflict: 'place_id,user_id');
 
       return const Result.success(null);
     } on PostgrestException catch (e) {
