@@ -99,7 +99,8 @@ class _VisibilityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final borderColor = selected ? colors.primary : colors.border;
-    final background = selected ? colors.primaryLight : colors.surface;
+    final tint = context.primaryTint;
+    final background = selected ? tint.fill : colors.surface;
 
     return Semantics(
       button: true,
@@ -121,7 +122,11 @@ class _VisibilityCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(option.icon, size: 18, color: colors.primary),
+                Icon(
+                  option.icon,
+                  size: 18,
+                  color: selected ? tint.text : colors.primary,
+                ),
                 Gaps.w8,
                 Expanded(
                   child: Column(
@@ -138,7 +143,10 @@ class _VisibilityCard extends StatelessWidget {
                       Text(
                         option.description,
                         style: AppTextStyles.caption.copyWith(
-                          color: colors.textSecondary,
+                          color:
+                              selected
+                                  ? colors.textPrimary
+                                  : colors.textSecondary,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

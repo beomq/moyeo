@@ -640,14 +640,14 @@ class _ScheduleCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: colors.primaryLight,
+              color: context.primaryTint.fill,
               borderRadius: AppDecorations.borderMedium,
             ),
             child: Icon(
               schedule.isMovement
                   ? Icons.directions_transit_outlined
                   : Icons.place_outlined,
-              color: colors.primary,
+              color: context.primaryTint.text,
             ),
           ),
           Gaps.w12,

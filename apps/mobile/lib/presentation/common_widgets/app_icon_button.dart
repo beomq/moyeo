@@ -38,8 +38,8 @@ class AppIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final foreground = _foregroundColor(colors);
-    final background = _backgroundColor(colors);
+    final foreground = _foregroundColor(context);
+    final background = _backgroundColor(context);
     final border = _borderColor(colors);
     final effectiveOnPressed = enabled && !isLoading ? onPressed : null;
 
@@ -88,21 +88,24 @@ class AppIconButton extends StatelessWidget {
     return button;
   }
 
-  Color _foregroundColor(AppColorsExtension colors) {
+  Color _foregroundColor(BuildContext context) {
+    final colors = context.colors;
     if (!enabled) return colors.textLight;
     return switch (variant) {
       AppIconButtonVariant.destructive => colors.danger,
-      AppIconButtonVariant.primary => colors.primary,
+      AppIconButtonVariant.primary =>
+        selected ? context.primaryTint.text : colors.primary,
       AppIconButtonVariant.neutral =>
         selected ? colors.primary : colors.textSecondary,
     };
   }
 
-  Color _backgroundColor(AppColorsExtension colors) {
+  Color _backgroundColor(BuildContext context) {
+    final colors = context.colors;
     if (!selected) return colors.surface;
     return switch (variant) {
       AppIconButtonVariant.destructive => colors.dangerLight,
-      AppIconButtonVariant.primary => colors.primaryLight,
+      AppIconButtonVariant.primary => context.primaryTint.fill,
       AppIconButtonVariant.neutral => colors.catBackground,
     };
   }

@@ -79,7 +79,7 @@ class ExpenseTypeSelector extends StatelessWidget {
                               vertical: AppSpacing.s2,
                             ),
                             decoration: BoxDecoration(
-                              color: colors.primaryLight,
+                              color: context.primaryTint.fill,
                               borderRadius: AppDecorations.borderSmall,
                             ),
                             child: Text(
@@ -87,7 +87,7 @@ class ExpenseTypeSelector extends StatelessWidget {
                               style: AppTextStyles.caption.copyWith(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: colors.primary,
+                                color: context.primaryTint.text,
                               ),
                             ),
                           ),
@@ -127,8 +127,8 @@ class ExpenseTypeSelector extends StatelessWidget {
           title: '함께 정산할 지출',
           subtitle: '내가 먼저 내고, 나중에 멤버들과 분담해요.',
           icon: Icons.account_balance_wallet_outlined,
-          iconColor: colors.primary,
-          bgColor: colors.primaryLight,
+          iconColor: context.primaryTint.text,
+          bgColor: context.primaryTint.fill,
         ),
         _buildTypeCard(
           context,
