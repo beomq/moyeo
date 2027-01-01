@@ -101,6 +101,33 @@ void main() {
       expect(_shownTitles(), ['다음 일정']);
     });
 
+    // 그곳이 먼저 27일이 되어도, 아직 26일이어도 집의 자정에 떠나는 날이 된다.
+    for (final (phone, place, midnight) in [
+      ('UTC', 'Asia/Tokyo', DateTime.utc(2026, 12, 27)),
+      ('America/New_York', 'Asia/Tokyo', DateTime.utc(2026, 12, 27, 5)),
+      ('Asia/Seoul', 'America/New_York', DateTime.utc(2026, 12, 26, 15)),
+    ]) {
+      homeTest('떠나는 날은 휴대폰의 자정에 시작한다: $phone에서 $place', (tester, server) async {
+        server
+          ..cities = [(place, '2026-12-27', '2026-12-29')]
+          ..now = ZonedScheduleTime.atLocation(
+            midnight.subtract(const Duration(seconds: 30)),
+            phone,
+          )
+          ..schedules = [
+            visit(1, null, '첫날 산책', day: '2026-12-27', zone: null),
+          ];
+        await openHome(tester, server);
+        expect(find.text('D-1'), findsOneWidget);
+        expect(_shownTitles(), ['출발 준비']);
+
+        server.now = ZonedScheduleTime.atLocation(midnight, phone);
+        await tester.pump(const Duration(seconds: 30));
+        expect(find.text('여행 중'), findsOneWidget);
+        expect(_shownTitles(), ['다음 일정']);
+      });
+    }
+
     for (final (start, end) in [
       ('not-a-date', '2026-12-20'),
       ('2026-12-20', ''),

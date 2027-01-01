@@ -53,15 +53,19 @@ class _TripClockState extends ConsumerState<TripClock> {
       return;
     }
     final now = timing.now;
-    var next = DateTime(now.year, now.month, now.day + 1);
+    final tomorrow = dayIn(null, now).add(const Duration(days: 1));
+    DateTime? next;
     for (final change in [
+      instantIn(null, tomorrow, '00:00', now),
       clock.nextMidnight(now),
       if (timing.phase == TripPhase.during)
         nextScheduleChange(widget.workspace, now: now, clock: clock),
     ]) {
-      if (change != null && change.isBefore(next)) next = change;
+      if (change != null && (next == null || change.isBefore(next))) {
+        next = change;
+      }
     }
-    _nextChange = Timer(next.difference(now), _look);
+    if (next != null) _nextChange = Timer(next.difference(now), _look);
   }
 
   @override

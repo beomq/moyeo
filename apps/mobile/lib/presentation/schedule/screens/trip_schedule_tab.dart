@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_add_row.dart';
+import '../../../../core/util/place_clock.dart';
 import '../../../../core/util/result.dart';
 import '../../../../core/util/trip_timing.dart';
 import '../../../../data/models/trip_models.dart';
@@ -115,7 +116,13 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       final now = ref.read(scheduleClockProvider)();
       final clock =
           ref.read(placeClockProvider(widget.workspace.trip.id)).valueOrNull;
-      return initialTripDateKey(days, clock?.today(now) ?? now);
+      // 떠나는 날에는 홈처럼 휴대폰의 날짜를 따른다.
+      final leaving =
+          dayIn(null, now) == calendarDay(widget.workspace.trip.startDate);
+      return initialTripDateKey(
+        days,
+        leaving ? now : clock?.today(now) ?? now,
+      );
     }
     if (schedules.any(
       (schedule) =>

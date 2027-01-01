@@ -6,9 +6,8 @@ enum TripPhase { before, during, after, unknown }
 final class TripTiming {
   const TripTiming._(this.now, this.phase, this.daysUntilStart);
 
-  /// [there]는 여행하는 곳의 오늘이고, 모르면 휴대폰의 오늘이다. 떠나는 날은 집의
-  /// 아침에 시작하므로 둘 가운데 먼저 온 날짜로 시작하고, 끝나는 날은 그곳의
-  /// 날짜로 본다.
+  /// [there]는 여행하는 곳의 오늘이고, 모르면 휴대폰의 오늘이다. 여행은 집에서
+  /// 떠나므로 휴대폰의 날짜로 시작하고, 끝나는 날은 그곳의 날짜로 본다.
   factory TripTiming.of({
     required String startDate,
     required String endDate,
@@ -22,18 +21,16 @@ final class TripTiming {
     }
     // 시각과 서머타임이 일수에 섞이지 않도록 달력 날짜만 UTC 자정으로 센다.
     final here = DateTime.utc(now.year, now.month, now.day);
-    final place = there ?? here;
-    final today = here.isAfter(place) ? here : place;
-    if (today.isBefore(start)) {
+    if (here.isBefore(start)) {
       return TripTiming._(
         now,
         TripPhase.before,
-        start.difference(today).inDays,
+        start.difference(here).inDays,
       );
     }
     return TripTiming._(
       now,
-      place.isAfter(end) ? TripPhase.after : TripPhase.during,
+      (there ?? here).isAfter(end) ? TripPhase.after : TripPhase.during,
       0,
     );
   }
