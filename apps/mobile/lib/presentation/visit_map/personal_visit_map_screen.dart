@@ -46,32 +46,36 @@ class PersonalVisitMapScreen extends ConsumerWidget {
               ),
           ],
         ),
-        body: switch (state.status) {
-          VisitMapLoadStatus.loading => const Center(
-            child: LoadingIndicator(message: '방문 지도를 불러오는 중...'),
-          ),
-          VisitMapLoadStatus.error => AppErrorState(
-            message: state.errorMessage ?? '방문 지도를 불러오지 못했어요.',
-            onRetry: ref.read(visitMapControllerProvider.notifier).load,
-          ),
-          VisitMapLoadStatus.data =>
-            state.countryVisitCounts.isEmpty
-                ? AppEmptyState(
-                  icon: Icons.public_rounded,
-                  title: '아직 색칠한 나라가 없어요',
-                  subtitle: '확인한 여행이나 과거 방문을 추가하면 지도가 시작돼요.',
-                  actionLabel: onAddVisit == null ? null : '과거 방문 추가',
-                  onAction: onAddVisit,
-                )
-                : _VisitMapContent(
-                  key: ValueKey(ref.watch(visitMapAccountKeyProvider)),
-                  state: state,
-                  onOpenCountry: onOpenCountry,
-                  onOpenHistory: onOpenHistory,
-                  onAddVisit: onAddVisit,
-                  onShare: onShare,
-                ),
-        },
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: switch (state.status) {
+            VisitMapLoadStatus.loading => const Center(
+              child: LoadingIndicator(message: '방문 지도를 불러오는 중...'),
+            ),
+            VisitMapLoadStatus.error => AppErrorState(
+              message: state.errorMessage ?? '방문 지도를 불러오지 못했어요.',
+              onRetry: ref.read(visitMapControllerProvider.notifier).load,
+            ),
+            VisitMapLoadStatus.data =>
+              state.countryVisitCounts.isEmpty
+                  ? AppEmptyState(
+                    icon: Icons.public_rounded,
+                    title: '아직 색칠한 나라가 없어요',
+                    subtitle: '확인한 여행이나 과거 방문을 추가하면 지도가 시작돼요.',
+                    actionLabel: onAddVisit == null ? null : '과거 방문 추가',
+                    onAction: onAddVisit,
+                  )
+                  : _VisitMapContent(
+                    key: ValueKey(ref.watch(visitMapAccountKeyProvider)),
+                    state: state,
+                    onOpenCountry: onOpenCountry,
+                    onOpenHistory: onOpenHistory,
+                    onAddVisit: onAddVisit,
+                    onShare: onShare,
+                  ),
+          },
+        ),
       ),
     );
   }

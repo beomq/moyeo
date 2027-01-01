@@ -18,6 +18,7 @@ void main() {
     '/visits/new',
     '/visits/new/quick',
     '/visits/new/detailed',
+    '/visits/map',
     '$trip/attendance',
     '$trip/schedule/add?day=2026-12-28',
   ]) {
