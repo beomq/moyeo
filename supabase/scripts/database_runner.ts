@@ -71,6 +71,7 @@ const baseline = [
 	"release_authorization_rls_test.sql",
 	"send_push_security_test.sql",
 	"trip_invite_preview_test.sql",
+	"trip_member_consent_test.sql",
 ];
 
 export function runDatabaseTests(repo: string, query: (sql: string) => string) {

@@ -199,7 +199,7 @@ describe("settlement lifecycle", () => {
 		}
 		expect((await readBook(f)).active_batch).toMatchObject({ review_reason: "departed", remaining_transfers: [], can_cancel: false });
 		const join = async () => {
-			expect((await owner.client.from("trip_members").insert({ trip_id: f.trip.id, user_id: editor.id,
+			expect((await f.admin.from("trip_members").insert({ trip_id: f.trip.id, user_id: editor.id,
 				status: "accepted", role: "editor" })).error).toBeNull();
 			const batch = (await readBook(f)).active_batch;
 			if (!batch) throw new TypeError("missing_rejoin");
