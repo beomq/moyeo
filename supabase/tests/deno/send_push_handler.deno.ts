@@ -1,17 +1,16 @@
-import type {
-	PushAuthorizer,
-	PushDispatcher,
-	PushMessage,
+import {
+	type ClaimOutcome,
+	type PushAuthorizer,
+	type PushDispatcher,
+	type PushMessage,
+	PushNotConfiguredError,
 } from "../../functions/send-push/push_contract.ts";
 import { createPushHandler } from "../../functions/send-push/push_handler.ts";
 
-const validInput = {
-	tripId: "48000000-0000-4000-8000-000000000101",
-	eventType: "member_join",
-	entityId: "48000000-0000-4000-8000-000000000002",
-	dedupeKey: "member-joined-1",
-} as const;
+const actorId = "48000000-0000-4000-8000-000000000002";
+const validInput = { tripId: "48000000-0000-4000-8000-000000000101" } as const;
 const pushMessage: PushMessage = {
+	notification_id: "48000000-0000-4000-8000-000000000301",
 	recipient_id: "48000000-0000-4000-8000-000000000001",
 	title: "server title",
 	body: "server body",
@@ -31,46 +30,55 @@ function request(body: object, authenticated = true): Request {
 
 function assertEqual(actual: unknown, expected: unknown): void {
 	if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-		throw new TypeError("assertion_failed");
+		throw new TypeError(
+			`expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+		);
 	}
 }
 
-Deno.test("denies unauthenticated callers before authorization", async () => {
-	// Given
-	let authorizationCalls = 0;
+function fixture(
+	options: {
+		readonly person?: string | null;
+		readonly outcome?: ClaimOutcome;
+		readonly connect?: () => Promise<PushDispatcher>;
+		readonly dispatch?: PushDispatcher["dispatch"];
+	} = {},
+) {
+	const steps: string[] = [];
+	const dispatched: PushMessage[] = [];
 	const authorizer: PushAuthorizer = {
-		async authorize() {
-			authorizationCalls += 1;
-			return { kind: "accepted", messages: [] };
+		async identify() {
+			steps.push("identify");
+			return options.person === undefined ? actorId : options.person;
+		},
+		async claim(actor, tripId) {
+			steps.push(`claim ${actor} ${tripId}`);
+			return options.outcome ?? { kind: "claimed", messages: [pushMessage] };
 		},
 	};
-	const handler = createPushHandler({
-		authorizer,
-		createDispatcher: () => ({ async dispatch() {} }),
+	const connect = options.connect ?? (async () => {
+		steps.push("connect");
+		return {
+			dispatch: options.dispatch ?? (async (messages: readonly PushMessage[]) => {
+				dispatched.push(...messages);
+			}),
+		};
 	});
+	return { handler: createPushHandler({ authorizer, connect }), steps, dispatched };
+}
 
-	// When
+Deno.test("denies unauthenticated callers before authorization", async () => {
+	const { handler, steps } = fixture();
+
 	const response = await handler(request(validInput, false));
 
-	// Then
 	assertEqual(response.status, 404);
-	assertEqual(authorizationCalls, 0);
+	assertEqual(steps, []);
 });
 
 Deno.test("rejects caller-controlled recipients content and URL", async () => {
-	// Given
-	let authorizationCalls = 0;
-	const handler = createPushHandler({
-		authorizer: {
-			async authorize() {
-				authorizationCalls += 1;
-				return { kind: "accepted", messages: [] };
-			},
-		},
-		createDispatcher: () => ({ async dispatch() {} }),
-	});
+	const { handler, steps } = fixture();
 
-	// When
 	const response = await handler(
 		request({
 			...validInput,
@@ -81,78 +89,65 @@ Deno.test("rejects caller-controlled recipients content and URL", async () => {
 		}),
 	);
 
-	// Then
 	assertEqual(response.status, 400);
-	assertEqual(authorizationCalls, 0);
+	assertEqual(steps, []);
 });
 
-Deno.test("uses the service dispatcher only after authorization", async () => {
-	// Given
-	let dispatched: readonly PushMessage[] = [];
-	const dispatcher: PushDispatcher = {
-		async dispatch(messages) {
-			dispatched = messages;
-		},
-	};
-	const handler = createPushHandler({
-		authorizer: {
-			async authorize() {
-				return { kind: "accepted", messages: [pushMessage] };
-			},
-		},
-		createDispatcher: () => dispatcher,
-	});
+Deno.test("sends what the trip has waiting for the signed-in person's trip", async () => {
+	const { handler, steps, dispatched } = fixture();
 
-	// When
 	const response = await handler(request(validInput));
 
-	// Then
 	assertEqual(response.status, 202);
-	assertEqual(dispatched, [pushMessage]);
 	assertEqual(await response.json(), { accepted: true });
+	assertEqual(steps, ["identify", "connect", `claim ${actorId} ${validInput.tripId}`]);
+	assertEqual(dispatched, [pushMessage]);
 });
 
-Deno.test("does not create a service dispatcher for denied events", async () => {
-	// Given
-	let dispatcherCreations = 0;
-	const handler = createPushHandler({
-		authorizer: { async authorize() { return { kind: "denied" }; } },
-		createDispatcher: () => {
-			dispatcherCreations += 1;
-			return { async dispatch() {} };
+Deno.test("a token nobody is signed in with claims and connects nothing", async () => {
+	const { handler, steps } = fixture({ person: null });
+
+	const response = await handler(request(validInput));
+
+	assertEqual(response.status, 404);
+	assertEqual(steps, ["identify"]);
+});
+
+Deno.test("sends nothing for a trip the person is not in", async () => {
+	const { handler, dispatched } = fixture({ outcome: { kind: "denied" } });
+
+	const response = await handler(request(validInput));
+
+	assertEqual(response.status, 404);
+	assertEqual(dispatched, []);
+});
+
+Deno.test("without a Firebase key it says so and leaves everything unclaimed", async () => {
+	const { handler, steps } = fixture({
+		connect: async () => {
+			throw new PushNotConfiguredError("missing_key");
 		},
 	});
 
-	// When
 	const response = await handler(request(validInput));
 
-	// Then
-	assertEqual(response.status, 404);
-	assertEqual(dispatcherCreations, 0);
+	assertEqual(response.status, 503);
+	assertEqual(await response.json(), { error: "push_not_configured" });
+	assertEqual(steps, ["identify"]);
 });
 
 Deno.test("redacts provider and subscription failures from responses", async () => {
-	// Given
 	const secret = "subscription-id token provider-error";
-	const handler = createPushHandler({
-		authorizer: {
-			async authorize() {
-				return { kind: "accepted", messages: [pushMessage] };
-			},
+	const { handler } = fixture({
+		dispatch: async () => {
+			throw new TypeError(secret);
 		},
-		createDispatcher: () => ({
-			async dispatch() {
-				throw new TypeError(secret);
-			},
-		}),
 	});
 
-	// When
 	const response = await handler(request(validInput));
 	const responseText = await response.text();
 
-	// Then
-	assertEqual(response.status, 202);
+	assertEqual(response.status, 503);
 	assertEqual(responseText.includes(secret), false);
 	assertEqual(responseText.includes(pushMessage.recipient_id), false);
 });
