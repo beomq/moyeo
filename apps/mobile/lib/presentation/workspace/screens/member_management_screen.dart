@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/presentation/common_widgets/viewer_feedback.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/member_management_viewmodel.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/trip_provider.dart';
+import 'package:moyeo/data/repositories/trip_repository.dart';
 
 import '../widgets/member_actions.dart';
 import '../widgets/workspace_content.dart';
@@ -33,7 +35,7 @@ class _MemberManagementScreenState
     if (!mounted ||
         ref.read(currentWorkspaceViewerProvider) != viewer ||
         ref.read(currentUserProvider)?.id != viewer.userId ||
-        ref.read(memberManagementViewModelProvider).status.isBusy) {
+        ref.read(memberManagementViewModelProvider(widget.tripId)).status.isBusy) {
       return false;
     }
     final members = ref
@@ -59,6 +61,49 @@ class _MemberManagementScreenState
     );
   }
 
+  Future<void> _changeRole(
+    TripMember member,
+    String role,
+    WorkspaceViewerIdentity viewer,
+  ) async {
+    final tripId = widget.tripId;
+    final feedback = ViewerFeedback(context);
+    final operation = memberManagementViewModelProvider(tripId);
+    final model = ref.read(operation.notifier);
+    await model.requestRoleChange(
+      userId: member.id,
+      role: role,
+      currentViewerId: viewer.userId,
+      isTargetOwner: member.role == 'owner',
+    );
+    if (!feedback.current) return;
+    final scope = feedback.scope;
+    if (scope.read(operation).status == MemberMutationStatus.memberTimeout) {
+      feedback.show('권한 변경을 확인하고 있어요.');
+      await model.recheckState(userId: member.id, requestedRole: role);
+      if (!feedback.current) return;
+    }
+    final status = scope.read(operation).status;
+    final message = switch (status) {
+      MemberMutationStatus.memberSuccess => '${member.name} 님의 역할을 바꿨어요.',
+      MemberMutationStatus.memberConflict => '권한이 이미 변경됐어요.',
+      MemberMutationStatus.memberMissing => '멤버를 찾을 수 없어요.',
+      MemberMutationStatus.memberTerminal => '권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.',
+      MemberMutationStatus.memberUncertain => '권한 변경 결과를 확인하지 못했어요.',
+      _ => null,
+    };
+    if (message == null) return;
+    model.reset();
+    if (status == MemberMutationStatus.memberSuccess ||
+        status == MemberMutationStatus.memberConflict ||
+        status == MemberMutationStatus.memberMissing) {
+      scope.read(currentUserTripWorkspaceProvider(tripId).notifier)
+          .refreshSections({WorkspaceSection.members},
+              afterWrite: status == MemberMutationStatus.memberSuccess);
+    }
+    feedback.show(message);
+  }
+
   Future<void> _manage(
     TripMember member,
     WorkspaceViewerIdentity viewer,
@@ -72,14 +117,7 @@ class _MemberManagementScreenState
       switch (action) {
         case MemberAction.editor || MemberAction.viewer:
           if (member.role == action.name) return;
-          ref
-              .read(memberManagementViewModelProvider.notifier)
-              .requestRoleChange(
-                userId: member.id,
-                role: action.name,
-                currentViewerId: viewer.userId,
-                isTargetOwner: member.role == 'owner',
-              );
+          await _changeRole(member, action.name, viewer);
         case MemberAction.transfer || MemberAction.remove:
           final transfer = action == MemberAction.transfer;
           final name = member.name;
@@ -129,6 +167,7 @@ class _MemberManagementScreenState
           }
           final repo = ref.read(tripRepositoryProvider);
           final tripId = widget.tripId;
+          final feedback = ViewerFeedback(context);
           final result =
               transfer
                   ? await repo.transferTripOwnership(
@@ -136,23 +175,26 @@ class _MemberManagementScreenState
                     newOwnerId: member.id,
                   )
                   : await repo.removeMember(tripId: tripId, userId: member.id);
-          if (!mounted || ref.read(currentWorkspaceViewerProvider) != viewer) {
-            return;
-          }
+          if (!feedback.current) return;
           final message = result.when(
             success: (_) {
-              ref
+              feedback.scope
                   .read(currentUserTripWorkspaceProvider(tripId).notifier)
                   .loadWorkspace(tripId);
               return transfer ? '$name 님에게 여행장을 넘겼어요.' : '$name 님을 내보냈어요.';
             },
-            failure:
-                (error) =>
-                    '${transfer ? '여행장을 넘기지 못했어요.' : '내보내지 못했어요.'} ${error.toString().replaceAll('Exception: ', '')}',
+            failure: (error) {
+              if (error == TripRemovalFailure.unknown) {
+                // 답만 끊겨 이미 바뀌었을 수 있으니 목록을 다시 읽어 보여 준다.
+                feedback.scope
+                    .read(currentUserTripWorkspaceProvider(tripId).notifier)
+                    .refreshSections({WorkspaceSection.members});
+                return '${transfer ? '여행장을 넘겼는지' : '$name 님을 내보냈는지'} 확인하지 못했어요. 멤버 목록을 확인해 주세요.';
+              }
+              return '${transfer ? '여행장을 넘기지 못했어요.' : '내보내지 못했어요.'} ${error.toString().replaceAll('Exception: ', '')}';
+            },
           );
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(message)));
+          feedback.show(message);
       }
     } finally {
       _managing = false;
@@ -168,47 +210,6 @@ class _MemberManagementScreenState
     final viewer = ref.watch(currentWorkspaceViewerProvider);
     final isIdentityResolved = viewer != null && viewer.userId == currentUserId;
     final colors = AppColors.of(context);
-
-    ref.listen<MemberMutationState>(memberManagementViewModelProvider, (
-      prev,
-      next,
-    ) {
-      if (next.status == MemberMutationStatus.memberSuccess) {
-        ref
-            .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
-            .loadWorkspace(widget.tripId);
-        ref.read(memberManagementViewModelProvider.notifier).reset();
-      } else if (next.status == MemberMutationStatus.memberConflict) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('권한이 이미 변경됐어요.')));
-        ref.read(memberManagementViewModelProvider.notifier).reset();
-      } else if (next.status == MemberMutationStatus.memberMissing) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('멤버를 찾을 수 없어요.')));
-        ref.read(memberManagementViewModelProvider.notifier).reset();
-      } else if (next.status == MemberMutationStatus.memberTerminal) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('권한을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.')),
-        );
-        ref.read(memberManagementViewModelProvider.notifier).reset();
-      } else if (next.status == MemberMutationStatus.memberTimeout) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('권한 변경 확인 중...')));
-        ref
-            .read(memberManagementViewModelProvider.notifier)
-            .recheckState(
-              userId: next.targetUserId!,
-              requestedRole: next.requestedRole!,
-            );
-      } else if (next.status == MemberMutationStatus.memberUncertain) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('권한 변경 결과를 확인하지 못했어요.')));
-      }
-    });
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -254,12 +255,6 @@ class _MemberManagementScreenState
                       (member) =>
                           member.id == viewerId && member.role == 'owner',
                     );
-                    ref
-                        .read(memberManagementViewModelProvider.notifier)
-                        .configure(
-                          repository: ref.read(tripRepositoryProvider),
-                          tripId: workspace.trip.id,
-                        );
                     return SingleChildScrollView(
                       padding: AppSpacing.all20.add(
                         EdgeInsets.only(

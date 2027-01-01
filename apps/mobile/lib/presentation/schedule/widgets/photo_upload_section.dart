@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
@@ -12,6 +14,18 @@ import 'package:moyeo/presentation/common_widgets/app_card.dart';
 import 'package:moyeo/presentation/common_widgets/touch_area.dart';
 import 'package:moyeo/presentation/schedule/widgets/schedule_photo_grid.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
+import 'package:moyeo/presentation/common_widgets/viewer_feedback.dart';
+
+typedef _Batch = ({List<File> remaining, String progress});
+
+// 상세를 다시 열어도 이미 올린 파일은 제외한다. 기기에 따로 저장하지 않는다.
+final _uploads = StateProvider.family<_Batch, (String, String)>((ref, key) {
+  ref.watch(currentWorkspaceViewerProvider);
+  ref.watch(workspaceReadStatusProvider(key.$1).select(
+    (status) => status.unavailable || status.removal != null,
+  ));
+  return (remaining: const [], progress: '');
+});
 
 /// 스크롤에 바로 들어가는 일정 사진 카드.
 class PhotoUploadSection extends ConsumerStatefulWidget {
@@ -33,79 +47,70 @@ class PhotoUploadSection extends ConsumerStatefulWidget {
 }
 
 class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
-  bool _uploadingPhoto = false;
-  String _photoUploadProgress = '';
-
   Future<void> _uploadPhotos(ScheduleItem item) async {
-    final viewer = ref.read(currentWorkspaceViewerProvider);
-    bool current() => mounted && viewer != null &&
-        viewer == ref.read(currentWorkspaceViewerProvider) && item.tripId == widget.tripId;
-    final images = await sl<ImagePickerService>().pickMultiImage(
-      imageQuality: 85,
-    );
-    if (!current() || images.isEmpty) return;
-
-    setState(() {
-      _uploadingPhoto = true;
-      _photoUploadProgress = '0 / ${images.length} 업로드 준비 중...';
-    });
-
+    final tripId = widget.tripId;
+    final feedback = ViewerFeedback(context);
+    final batch = ref.read(_uploads((tripId, item.id)).notifier);
+    if (widget.isViewer || item.tripId != tripId || !feedback.current ||
+        batch.state.progress.isNotEmpty) {
+      return;
+    }
+    bool current() => feedback.current && batch.mounted;
+    bool canSend() => current() && mounted && !widget.isViewer &&
+        widget.tripId == tripId && widget.schedule.id == item.id;
+    final retry = batch.state.remaining.isNotEmpty;
+    var images = batch.state.remaining;
+    batch.state = (remaining: images, progress: '사진을 준비하고 있어요.');
     var uploaded = 0;
     try {
-      for (int i = 0; i < images.length; i++) {
-        final file = images[i];
-
-        setState(() {
-          _photoUploadProgress =
-              '${i + 1} / ${images.length} 이미지 변환 및 업로드 중...';
-        });
-
-        final result = await sl<TripRepository>().uploadPhoto(
-          tripId: widget.tripId,
-          file: file,
-          scheduleId: item.id,
-        );
-        if (!current()) return;
-
-        result.when(
-          success: (_) => uploaded++,
-          failure: (error) {
-            throw error;
-          },
-        );
+      if (images.isEmpty) {
+        images = await sl<ImagePickerService>().pickMultiImage(imageQuality: 85);
+        if (!canSend() || images.isEmpty) return;
       }
-
-      await ref
-          .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
-          .refreshSections({WorkspaceSection.photos}, afterWrite: true);
-
-      if (mounted && current() && !ref.read(workspaceReadStatusProvider(widget.tripId))
-          .savedButRefreshFailed) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('사진이 성공적으로 업로드됐어요.')));
-      }
-    } catch (_) {
-      if (mounted && current()) {
-        final total = images.length;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              uploaded == 0
-                  ? '사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.'
-                  : uploaded < total
-                  ? '사진 $total장 가운데 $uploaded장을 올렸어요. 나머지만 다시 올려 주세요.'
-                  : '사진은 올렸지만 목록을 새로 불러오지 못했어요.',
-            ),
-          ),
+      while (uploaded < images.length && canSend()) {
+        batch.state = (
+          remaining: const [],
+          progress: '${uploaded + 1} / ${images.length} 이미지 변환 및 업로드 중...',
         );
+        try {
+          final result = await sl<TripRepository>().uploadPhoto(
+            tripId: tripId,
+            file: images[uploaded],
+            scheduleId: item.id,
+          );
+          if (!result.when(success: (_) => true, failure: (_) => false)) break;
+          uploaded++;
+        } on Exception {
+          break;
+        }
+      }
+      if (!current()) return;
+      if (uploaded > 0) {
+        await feedback.scope.read(currentUserTripWorkspaceProvider(tripId).notifier)
+            .refreshSections({WorkspaceSection.photos}, afterWrite: true);
+      }
+      if (!current()) return;
+      if (uploaded == 0) {
+        feedback.show('사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.');
+      } else if (uploaded < images.length) {
+        feedback.show('사진 ${images.length}장 가운데 $uploaded장을 올렸어요. 나머지만 다시 올려 주세요.');
+      } else if (!feedback.scope.read(workspaceReadStatusProvider(tripId)).savedButRefreshFailed) {
+        feedback.show('사진이 성공적으로 업로드됐어요.');
+      } else if (!mounted) {
+        feedback.show('사진은 올렸지만 목록을 새로 불러오지 못했어요.');
+      }
+    } on Exception {
+      if (current()) {
+        feedback.show(uploaded == 0
+            ? '사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.'
+            : '사진은 올렸지만 목록을 새로 불러오지 못했어요.');
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _uploadingPhoto = false;
-          _photoUploadProgress = '';
-        });
+      if (current()) {
+        batch.state = (
+          remaining: uploaded > 0 || retry ? images.sublist(uploaded) : const [],
+          progress: '',
+        );
       }
     }
   }
@@ -115,6 +120,8 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
     final colors = AppColors.of(context);
     final card = AppCard.decorationOf(context);
     final photos = widget.associatedPhotos;
+    final provider = _uploads((widget.tripId, widget.schedule.id));
+    final batch = ref.watch(provider);
 
     return DecoratedSliver(
       decoration: card,
@@ -139,7 +146,8 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (!widget.isViewer)
+                        if (!widget.isViewer && batch.remaining.isEmpty &&
+                            batch.progress.isEmpty)
                           TouchTarget(
                             child: PressInk(
                               onTap: () => _uploadPhotos(widget.schedule),
@@ -166,7 +174,20 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                       ],
                     ),
                     Gaps.h14,
-                    if (_uploadingPhoto && _photoUploadProgress.isNotEmpty)
+                    if (!widget.isViewer && batch.progress.isEmpty && batch.remaining.isNotEmpty)
+                      Wrap(
+                        children: [
+                          TextButton(
+                            onPressed: () => _uploadPhotos(widget.schedule),
+                            child: Text('남은 ${batch.remaining.length}장 다시 올리기'),
+                          ),
+                          TextButton(
+                            onPressed: () => ref.invalidate(provider),
+                            child: const Text('취소'),
+                          ),
+                        ],
+                      ),
+                    if (batch.progress.isNotEmpty)
                       Padding(
                         padding: EdgeInsets.only(bottom: AppSpacing.s12),
                         child: Row(
@@ -180,10 +201,12 @@ class _PhotoUploadSectionState extends ConsumerState<PhotoUploadSection> {
                               ),
                             ),
                             Gaps.w10,
-                            Text(
-                              _photoUploadProgress,
-                              style: AppTextStyles.caption.copyWith(
-                                color: colors.textSecondary,
+                            Expanded(
+                              child: Text(
+                                batch.progress,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
                               ),
                             ),
                           ],

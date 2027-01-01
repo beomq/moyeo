@@ -18,6 +18,24 @@ const _saved = {
 };
 
 void main() {
+  test('여행 정보 저장 중 연결이 끊겨도 결과 확인 실패를 돌려준다', () async {
+    final fixture = _fixture();
+    addTearDown(fixture.client.dispose);
+    fixture.transport.disconnect = true;
+    final result = await fixture.repository.patchTripMetadata(
+      tripId: 'trip-1',
+      patch: const TripDetailsPatch(
+        title: '도쿄', startDate: '2026-12-18', endDate: '2026-12-22',
+        cover: KeepTripCover(),
+      ),
+    );
+    result.when(
+      success: (_) => fail('응답 없는 저장'),
+      failure: (error) => expect(error, isA<TripSaveUnconfirmed>()),
+    );
+    expect(fixture.transport.rpcBodies, hasLength(1));
+  });
+
   test('treasurer assignment sends only the treasurer key', () async {
     final fixture = _fixture();
     addTearDown(fixture.client.dispose);
@@ -186,6 +204,7 @@ class _RecordingRpcClient extends http.BaseClient {
 
   final int status;
   String body;
+  bool disconnect = false;
   final List<Map<String, Object?>> rpcBodies = [];
 
   @override
@@ -193,6 +212,7 @@ class _RecordingRpcClient extends http.BaseClient {
     final requestBody = await request.finalize().bytesToString();
     if (request.url.path.endsWith('/rpc/patch_trip_metadata')) {
       rpcBodies.add(jsonDecode(requestBody) as Map<String, Object?>);
+      if (disconnect) throw http.ClientException('offline');
     }
     return http.StreamedResponse(
       Stream.value(utf8.encode(body)),

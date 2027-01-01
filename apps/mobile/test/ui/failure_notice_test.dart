@@ -1,19 +1,23 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/domain/services/image_picker_service.dart';
 import 'package:moyeo/presentation/global_itinerary/screens/partial_attendance_screen.dart';
 import 'package:moyeo/presentation/profile/widgets/profile_info_card.dart';
 import 'package:moyeo/presentation/schedule/screens/trip_schedule_detail_screen.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_photo_grid.dart';
 import 'package:moyeo/presentation/workspace/screens/member_management_screen.dart';
 import 'package:moyeo/presentation/workspace/screens/trip_workspace_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
@@ -38,6 +42,10 @@ class _RefusingServer extends TouchServer {
 
   /// `GET place_ratings`처럼 방법과 이름을 함께 적고 서버가 보내는 오류를 붙인다.
   Map<String, String> refused = const {};
+  final photoAttempts = <String>[];
+  int picks = 0;
+  bool retry = false;
+  Completer<void>? second;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -76,9 +84,10 @@ class _Picker extends Fake implements ImagePickerService {
   }
 
   @override
-  Future<List<File>> pickMultiImage({int? imageQuality}) async => [
-    for (final name in ['first', 'second', 'third']) File('$name.jpg'),
-  ];
+  Future<List<File>> pickMultiImage({int? imageQuality}) async {
+    server.picks++;
+    return [for (final name in ['first', 'second', 'third']) File('$name.jpg')];
+  }
 }
 
 class _RefusedUploads extends TripRepository {
@@ -96,9 +105,12 @@ class _RefusedUploads extends TripRepository {
     required File file,
     String? scheduleId,
   }) async {
-    if (file.path != 'first.jpg' || server.refused.containsKey('첫 사진')) {
+    server.photoAttempts.add(file.path);
+    if (file.path == 'second.jpg') await server.second?.future;
+    if ((!server.retry && file.path != 'first.jpg') || server.refused.containsKey('첫 사진')) {
       return Result.failure(Exception('스토리지 파일 업로드 실패: $_raw'));
     }
+    if (scheduleId != null) server.photos = schedulePhotos(server.photos.length + 1);
     return Result.success(
       Photo(
         id: 'new',
@@ -277,6 +289,86 @@ final _cases = <String, _Case>{
 
 void main() {
   setUpAll(loadGoldenFonts);
+
+  testWidgets('다시 로그인하면 앞 세션의 남은 사진이나 알림을 보이지 않는다', (tester) async {
+    final server = (await tester.runAsync(() async => _RefusingServer()))!;
+    addTearDown(server.dispose);
+    await http.runWithClient(() async {
+      final viewer = StateProvider((_) =>
+          const WorkspaceViewerIdentity(userId: profileViewer, generation: 1));
+      await openHome(tester, server, size: const Size(390, 844),
+        home: _detail, viewer: viewer,
+      );
+      final scope = ProviderScope.containerOf(tester.element(find.byWidget(_detail)));
+      server.second = Completer<void>();
+      final add = find.text('+ 추가', skipOffstage: false).last;
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pump();
+      await tester.pump();
+      expect(server.photoAttempts, ['first.jpg', 'second.jpg']);
+      scope.read(viewer.notifier).state =
+          const WorkspaceViewerIdentity(userId: profileViewer, generation: 2);
+      await tester.pump();
+      server.second!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.textContaining('다시 올리기'), findsNothing);
+      expect(server.photoAttempts, ['first.jpg', 'second.jpg']);
+    }, () => server);
+  });
+
+  for (final away in [false, true]) {
+    testWidgets('일정 사진 일부 성공만 반영하고 나머지만 다시 보낸다: 화면 이탈 $away', (tester) async {
+      final server = (await tester.runAsync(() async => _RefusingServer()))!;
+      addTearDown(server.dispose);
+      await http.runWithClient(() async {
+        await openHome(tester, server, size: const Size(390, 844),
+            home: const Scaffold(body: Text('여행 홈')));
+        final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+        Future<void> detail() async {
+          unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => _detail)));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('일정 사진첩', skipOffstage: false));
+          await tester.pumpAndSettle();
+        }
+        await detail();
+        final reads = server.calls['photos']!;
+        server.second = Completer<void>();
+        final add = find.text('+ 추가', skipOffstage: false).last;
+        await tester.ensureVisible(add);
+        await tester.pumpAndSettle();
+        await tester.tap(add);
+        await tester.pump();
+        await tester.pump();
+        expect(server.photoAttempts, ['first.jpg', 'second.jpg']);
+        if (away) {
+          nav.pop();
+          await tester.pumpAndSettle();
+        }
+        server.second!.complete();
+        await tester.pumpAndSettle();
+        if (away) {
+          expect(find.textContaining('1장을 올렸어요'), findsOneWidget);
+          await detail();
+        }
+        await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -560));
+        await tester.pumpAndSettle();
+        expect(server.calls['photos'], greaterThan(reads));
+        List<Photo> visible() => tester.widget<SchedulePhotoGrid>(
+            find.byType(SchedulePhotoGrid)).photos;
+        expect(visible(), hasLength(1));
+        server.retry = true;
+        await tester.tap(find.text('남은 2장 다시 올리기'));
+        await tester.pumpAndSettle();
+        expect(server.photoAttempts, ['first.jpg', 'second.jpg', 'second.jpg', 'third.jpg']);
+        expect(server.picks, 1);
+        expect(visible(), hasLength(3));
+        expect(find.text('남은 2장 다시 올리기'), findsNothing);
+      }, () => server);
+    });
+  }
 
   for (final MapEntry(key: name, value: example) in _cases.entries) {
     testWidgets('$name 실패 안내에 서버 오류 원문이 나오지 않는다', (tester) async {

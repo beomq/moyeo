@@ -11,6 +11,7 @@ import 'package:moyeo/data/providers/trip_provider.dart';
 import 'package:moyeo/data/repositories/trip_metadata_repository.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
 import 'package:moyeo/presentation/profile/viewmodels/my_page_stats_viewmodel.dart';
+import 'package:moyeo/presentation/trip_list/viewmodels/trip_list_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_cover_cache.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/workspace_memo.dart';
@@ -632,6 +633,9 @@ class _ViewerTripWorkspaceViewModel
     return result.when(
       success: (_) async {
         if (_currentGeneration() != generation) return _identityChanged<void>();
+        if (patch is TripDetailsPatch && ref.exists(tripListViewModelProvider)) {
+          unawaited(ref.read(tripListViewModelProvider.notifier).loadTrips());
+        }
         await refreshSections({WorkspaceSection.metadata}, afterWrite: true);
         return const Result.success(null);
       },
