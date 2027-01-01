@@ -13,7 +13,7 @@ const _paris = 'Europe/Paris',
 
 /// [zone]에서 [at]을 가리키는 시계를 가진 휴대폰의 지금.
 DateTime _phone(String zone, String at) => ZonedScheduleTime.atLocation(
-  instantIn(zone, calendarDay(at)!, at.substring(11))!,
+  instantIn(zone, calendarDay(at)!, at.substring(11), DateTime.utc(2026))!,
   zone,
 );
 
@@ -35,8 +35,7 @@ TripStop _stop(String id, int position, String zone, String from, String to) =>
 
 /// 일정 등록 창이 저장하는 그대로: 적은 숫자에 +09:00을 붙이고, 서버는 UTC로 답한다.
 ScheduleItem _typed(String day, String time, {String? stop}) {
-  final at =
-      DateTime.parse('${day}T$time:00+09:00').toUtc().toIso8601String();
+  final at = DateTime.parse('${day}T$time:00+09:00').toUtc().toIso8601String();
   return ScheduleItem(
     id: '$day $time',
     tripId: 'trip',
@@ -96,10 +95,8 @@ void main() {
       for (final phone in {city, _seoul}) {
         test('적은 시각이 그곳의 시계다: 휴대폰은 $phone', () {
           // 같은 순간을 그곳에 있는 사람과 집에 있는 사람의 휴대폰으로 본다.
-          DateTime at(String time) => ZonedScheduleTime.atLocation(
-            _phone(city, '$day $time'),
-            phone,
-          );
+          DateTime at(String time) =>
+              ZonedScheduleTime.atLocation(_phone(city, '$day $time'), phone);
           expect(_ahead(visits, clock, at('09:00')), [
             '10:00',
             '13:00',
@@ -187,7 +184,9 @@ void main() {
   group('서머타임이 바뀌는 날', () {
     test('파리에서 앞당긴 날에도 시각과 하루가 맞다', () {
       const spring = '2027-03-28';
-      final clock = PlaceClock([_stop('a', 1, _paris, '2027-03-27', '2027-03-29')]);
+      final clock = PlaceClock([
+        _stop('a', 1, _paris, '2027-03-27', '2027-03-29'),
+      ]);
       final trip = _trip('2027-03-27', '2027-03-29', [
         // 이날 파리에 02:30은 없다. 시계가 건너뛴 뒤로 읽는다.
         _typed(spring, '02:30'),
@@ -255,6 +254,79 @@ void main() {
       expect(timing(_phone(_seoul, '2026-12-30 14:00')).phase, TripPhase.after);
     });
   });
+
+  group('떠나는 날', () {
+    const first = '2026-12-27';
+    final clock = PlaceClock([_stop('a', 1, _paris, first, '2026-12-29')]);
+    final trip = _trip(first, '2026-12-29', [
+      _typed(first, '07:00'),
+      _typed(first, '19:00'),
+      _typed('2026-12-28', '10:00'),
+    ]);
+    List<bool> elsewhere(DateTime now) => [
+      for (final e in projectTodaySchedules(trip, now: now, clock: clock))
+        e.elsewhere,
+    ];
+
+    test('집에 있는 동안은 집의 시계다', () {
+      expect(_ahead(trip, clock, _phone(_seoul, '$first 06:59')), [
+        '07:00',
+        '19:00',
+      ]);
+      final afternoon = _phone(_seoul, '$first 14:00');
+      expect(_ahead(trip, clock, afternoon), ['19:00']);
+      expect(elsewhere(afternoon), [false, false]);
+    });
+
+    test('그곳에 닿으면 그곳의 시계다', () {
+      final evening = _phone(_paris, '$first 18:00');
+      expect(_ahead(trip, clock, evening), ['19:00']);
+      expect(elsewhere(evening), [false, false]);
+      expect(_ahead(trip, clock, _phone(_paris, '$first 19:00')), isEmpty);
+    });
+
+    test('도시나 시간대를 적은 첫날 일정은 그대로 그곳의 시계다', () {
+      final own = _trip(first, '2026-12-29', [
+        _typed(first, '13:00', stop: 'a'),
+      ]);
+      final home = _phone(_seoul, '$first 20:00');
+      expect(_ahead(own, clock, home), ['13:00']);
+      expect(
+        projectTodaySchedules(own, now: home, clock: clock).single.elsewhere,
+        isTrue,
+      );
+    });
+
+    test('둘째 날부터는 집에서도 그곳의 시계다', () {
+      final home = ZonedScheduleTime.atLocation(
+        _phone(_paris, '2026-12-28 09:00'),
+        _seoul,
+      );
+      expect(_ahead(trip, clock, home), ['10:00']);
+      expect(elsewhere(home), [true]);
+    });
+  });
+
+  for (final (zone, day) in [
+    (_paris, '2027-07-10'),
+    (_newYork, '2027-07-10'),
+  ]) {
+    test('겨울에 그곳에서 여름 여행을 보면 같은 시계다: $zone', () {
+      final clock = PlaceClock([
+        _stop('a', 1, zone, '2027-07-09', '2027-07-12'),
+      ]);
+      final date = calendarDay(day)!;
+      final item = _typed(day, '10:00');
+      expect(
+        clock.elsewhere(item, date, _phone(zone, '2026-12-28 09:00')),
+        isFalse,
+      );
+      expect(
+        clock.elsewhere(item, date, _phone(_seoul, '2026-12-28 09:00')),
+        isTrue,
+      );
+    });
+  }
 
   test('도시의 시계가 다음에 바뀌는 순간에 다시 그린다', () {
     final clock = PlaceClock([

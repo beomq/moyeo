@@ -45,10 +45,15 @@ List<TodayScheduleEntry> projectTodaySchedules(
           ? null
           : slot.day.difference(tripStart).inDays + 1,
       startsAt:
-          slot.time == null ? null : instantIn(slot.zone, slot.day, slot.time!),
+          slot.time == null ? null : instantIn(slot.zone, slot.day, slot.time!, now),
       elsewhere:
           slot.time != null &&
-          (clock ?? PlaceClock.phone).elsewhere(item, slot.day, now),
+          (clock ?? PlaceClock.phone).elsewhere(
+            item,
+            slot.day,
+            now,
+            tripStart: tripStart,
+          ),
     ));
   }
   entries.sort((a, b) {
@@ -89,9 +94,14 @@ DateTime? nextScheduleChange(
     final slot = _slotOf(item, now, clock ?? PlaceClock.phone, tripStart);
     if (slot == null) continue;
     for (final moment in [
-      instantIn(slot.zone, slot.day, '00:00'),
-      if (slot.time case final time?) instantIn(slot.zone, slot.day, time),
-      instantIn(slot.zone, slot.day.add(const Duration(days: 1)), '00:00'),
+      instantIn(slot.zone, slot.day, '00:00', now),
+      if (slot.time case final time?) instantIn(slot.zone, slot.day, time, now),
+      instantIn(
+        slot.zone,
+        slot.day.add(const Duration(days: 1)),
+        '00:00',
+        now,
+      ),
     ]) {
       if (moment == null || !moment.isAfter(now)) continue;
       if (next == null || moment.isBefore(next)) next = moment;
@@ -128,7 +138,7 @@ _Slot? _slotOf(
     if (!legacyTime.startsWith('00:00')) time = legacyTime;
   }
 
-  final zone = clock.zoneOf(item, day, now);
+  final zone = clock.zoneOf(item, day, now, tripStart: tripStart);
   var today = dayIn(zone, now);
   // 떠나는 날 아침에는 그곳이 아직 전날일 수 있다. 첫날의 일정이 오늘 일정이다.
   if (tripStart != null &&

@@ -136,7 +136,12 @@ class TripScheduleTabState extends ConsumerState<TripScheduleTab> {
       final day = calendarDay(scheduleDateKey(item));
       return day != null &&
           scheduleHasTime(item) &&
-          clock.elsewhere(item, day, now);
+          clock.elsewhere(
+            item,
+            day,
+            now,
+            tripStart: calendarDay(widget.workspace.trip.startDate),
+          );
     });
   }
 
