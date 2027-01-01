@@ -97,32 +97,40 @@ void main() {
         expect(read.complete && read.current, isTrue);
         expect(h.previews, 0);
         final before = h.calls.length;
-        const entry = '묶음 정산 · 수령 내역';
+        const entry = '정산하기';
         await tap(tester, entry);
         await capture(tester, role);
         expect(find.text('경비와 멤버 정보를 모두 불러와야 해요.'), findsNothing);
-        expect(find.text('정산 내역 다시 불러오기'), findsNothing);
-        expect(find.text('돈을 받았어요'), owner ? findsNothing : findsOneWidget);
-        expect(find.text('묶음 정산 시작'), owner ? findsOneWidget : findsNothing);
-        expect(find.text('묶음 취소 요청'), findsNothing);
+        expect(find.text('정산 내역을 불러오지 못했어요.'), findsNothing);
+        expect(find.text('받았어요'), owner ? findsNothing : findsOneWidget);
+        expect(
+          find.text('이 금액으로 정산하기'),
+          owner ? findsOneWidget : findsNothing,
+        );
         expect(h.access.read, same(read));
         expect(h.calls.skip(before), [if (owner) 'preview_trip_settlement']);
         expect(h.writes, isEmpty);
         if (!owner) {
-          await tap(tester, '닫기');
+          await tester.pageBack();
+          await tester.pumpAndSettle();
           await tap(tester, entry);
-          expect(find.text('돈을 받았어요'), findsOneWidget);
+          expect(find.text('받았어요'), findsOneWidget);
           expect(h.calls.skip(before), isEmpty);
-          await tap(tester, '돈을 받았어요');
-          expect(find.text('확인하고 기록'), findsOneWidget);
+          await tap(tester, '받았어요');
+          expect(find.byType(FilledButton), findsOneWidget);
         }
         h.box.read(h.session.notifier).state = WorkspaceViewerIdentity(
           userId: owner ? writer : payer,
           generation: 2,
         );
         await tester.pumpAndSettle();
-        expect(find.text('현재 계정으로 다시 열어 주세요.'), findsOneWidget);
-        expect(find.text('확인하고 기록'), findsNothing);
+        // 비구성원은 확인 창도 함께 떠 있다.
+        expect(
+          find.text('현재 계정으로 다시 열어 주세요.'),
+          owner ? findsOneWidget : findsNWidgets(2),
+        );
+        expect(find.text('받았어요'), findsNothing);
+        expect(find.text('이 금액으로 정산하기'), findsNothing);
         expect(read.current, isFalse);
         expect(h.snapshots, 1);
         expect(h.writes, isEmpty);

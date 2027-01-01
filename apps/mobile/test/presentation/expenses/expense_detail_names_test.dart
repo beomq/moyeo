@@ -135,17 +135,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        for (final (n, value) in [(1, 500), (2, 525)]) {
-          final route = find.text('From. 동명이인 ($n) (받기)');
-          expect(route, findsOneWidget);
-          expect(
-            find.descendant(
-              of: find.ancestor(of: route, matching: find.byType(Wrap)).first,
-              matching: find.text('₩$value'),
-            ),
-            findsOneWidget,
-          );
-        }
+        expect(
+          find.text('동명이인 (1), 동명이인 (2)에게서').evaluate().length +
+              find.text('동명이인 (2), 동명이인 (1)에게서').evaluate().length,
+          1,
+        );
         final card = find.byType(ExpenseItemCard);
         await tester.ensureVisible(card);
         await tester.tap(card);

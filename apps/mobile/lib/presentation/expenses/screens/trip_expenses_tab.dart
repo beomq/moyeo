@@ -15,7 +15,7 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/trip_dashboard_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expenses_list_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
-import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart';
+import 'package:moyeo/presentation/expenses/screens/settle_screen.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/global_currency/widgets/trip_currency_panel.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
@@ -123,7 +123,16 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
     if (_openingSheet || widget.read?.current != true) return;
     _openingSheet = true;
     try {
-      await showSettlementBatchSheet(context, tripId: widget.workspace.trip.id);
+      final box = ProviderScope.containerOf(context, listen: false);
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder:
+              (_) => UncontrolledProviderScope(
+                container: box,
+                child: SettleScreen(tripId: widget.workspace.trip.id),
+              ),
+        ),
+      );
     } finally {
       _openingSheet = false;
     }

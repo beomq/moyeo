@@ -17,6 +17,7 @@ import 'package:moyeo/data/providers/expense_mutation_provider.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
 import 'package:moyeo/presentation/expenses/screens/trip_expenses_tab.dart';
 import 'package:moyeo/presentation/expenses/screens/add_expense_screen.dart';
+import 'package:moyeo/presentation/expenses/screens/settle_screen.dart';
 import 'package:moyeo/presentation/expenses/widgets/expense_item_card.dart';
 import 'package:moyeo/presentation/expenses/widgets/expenses_settlement_card.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
@@ -211,11 +212,11 @@ void main() {
       return f;
     }))!;
     await _mount(tester, h);
-    expect(find.text('받을 금액: ₩10,000'), findsOneWidget);
-    expect(find.text('₩10,000'), findsOneWidget);
-    expect(find.text('새 지출 대기 1건'), findsOneWidget);
-    expect(find.text('From. 동행인 (2) (받기)'), findsOneWidget);
-    expect(find.text('From. 동행인 (1) (받기)'), findsNothing);
+    expect(find.text('내가 받을 돈'), findsOneWidget);
+    expect(find.text('10,000원'), findsOneWidget);
+    expect(find.text('그 뒤에 적은 경비 1건'), findsOneWidget);
+    expect(find.text('동행인 (2)에게서'), findsOneWidget);
+    expect(find.textContaining('동행인 (1)에게서'), findsNothing);
     expect(find.text('정산 전 (2)'), findsOneWidget);
   });
   testWidgets('non-KRW board keeps currency code and all three minor places', (tester) async {
@@ -223,8 +224,7 @@ void main() {
     await h.open();
     await _mount(tester, h);
     final card = find.byType(ExpensesSettlementCard);
-    expect(find.descendant(of: card, matching: find.text('받을 금액: KWD 20.000')), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.text('KWD 10.000')), findsNWidgets(2));
+    expect(find.descendant(of: card, matching: find.text('20.000 KWD')), findsOneWidget);
   });
   testWidgets('two confirmations and reversals keep gross but change my net', (tester) async {
     final h = (await tester.runAsync(() async => _BoardFixture()))!;
@@ -245,7 +245,7 @@ void main() {
       if (n == 2) {
         expect(lines.replaceAll(',', ''), isNot(contains('20000')));
       }
-      final balance = ['받을 금액: ₩20,000', '받을 금액: ₩10,000', '주고받을 돈: ₩0'][n];
+      final balance = ['20,000원', '10,000원', '주고받을 돈이 없어요'][n];
       expect(lines, contains(balance));
       if (n == 0) {
         expect(lines, contains('동행인 (1)'));
@@ -267,13 +267,13 @@ void main() {
     }))!;
     expect(h.access.read.complete, isFalse);
     await _mount(tester, h);
-    expect(find.text('받을 금액: ₩20,000'), findsOneWidget);
+    expect(find.text('20,000원'), findsOneWidget);
     h.badBatch = true;
     await tester.runAsync(() => h.box.read(settlementProvider(journey).notifier).retry());
     await _mount(tester, h);
     expect(find.textContaining('묶음 정산 내역을 불러오지 못했어요.'), findsOneWidget);
-    expect(find.textContaining('받을 금액:'), findsNothing);
-    expect(find.textContaining('내 남은 순액:'), findsNothing);
+    expect(find.text('내가 받을 돈'), findsNothing);
+    expect(find.text('주고받을 돈이 없어요'), findsNothing);
   });
   testWidgets('viewer sees only remaining batch routes, and history after reentry', (tester) async {
     final previous = WidgetController.hitTestWarningShouldBeFatal;
@@ -285,31 +285,32 @@ void main() {
       return f;
     }))!;
     await _mount(tester, h);
-    expect(find.text('받을 금액: ₩1,025'), findsOneWidget);
+    expect(find.text('1,025원'), findsOneWidget);
     expect(find.byTooltip('경비 추가'), findsNothing);
-    final label = find.text('묶음 정산 · 수령 내역');
+    final label = find.text('정산하기');
     final navigator = Navigator.of(tester.element(label));
-    final sheets = find.byType(BottomSheet, skipOffstage: false);
+    final pages = find.byType(SettleScreen, skipOffstage: false);
     expect(navigator.canPop(), isFalse);
     for (final doublePress in [false, true]) {
       expect(label.hitTestable(), findsOneWidget);
       if (doublePress) {
-        final button = tester.widget<ElevatedButton>(
-          find.ancestor(of: label, matching: find.bySubtype<ElevatedButton>()),
+        final button = tester.widget<PressInk>(
+          find.ancestor(of: label, matching: find.byType(PressInk)),
         );
-        _pressTwiceBeforeFrame(button.onPressed!, () {
+        _pressTwiceBeforeFrame(button.onTap!, () {
           expect(navigator.canPop(), isTrue);
-          expect(sheets, findsNothing);
+          expect(pages, findsNothing);
         });
       } else {
         await tester.tap(label);
       }
       await tester.pumpAndSettle();
-      expect(sheets, findsOneWidget);
+      expect(pages, findsOneWidget);
+      expect(find.text('받았어요'), findsOneWidget);
       expect(h.writes, isEmpty);
-      await tester.tap(find.text('닫기'));
+      navigator.pop();
       await tester.pumpAndSettle();
-      expect(sheets, findsNothing);
+      expect(pages, findsNothing);
       expect(navigator.canPop(), isFalse);
       expect(label.hitTestable(), findsOneWidget);
       expect(h.writes, isEmpty);
@@ -317,9 +318,14 @@ void main() {
     h.stage = 'closed';
     await h.box.read(currentUserTripWorkspaceProvider(journey).notifier).refreshSections(expenseSection);
     await _mount(tester, h);
-    expect(find.text('묶음 이력 1건'), findsOneWidget);
-    expect(find.text('주고받을 돈: ₩0'), findsOneWidget);
-    expect(find.textContaining('(받기)'), findsNothing);
+    expect(find.text('주고받을 돈이 없어요'), findsOneWidget);
+    expect(find.textContaining('에게서'), findsNothing);
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(find.text('정산이 끝났어요'), findsOneWidget);
+    await tester.tap(find.text('지난 정산'));
+    await tester.pumpAndSettle();
+    expect(find.text('지난 정산 · 정산 완료'), findsOneWidget);
     expect(h.writes, isEmpty);
   });
   testWidgets('two rapid add taps push only one real expense form', (tester) async {
@@ -376,7 +382,7 @@ void main() {
       child: MaterialApp(theme: lightTheme, home: _board(h.access.workspace,
         WorkspaceExpenses(workspace: h.access.workspace)))));
     await tester.pumpAndSettle();
-    expect(find.text('받을 금액: ₩20,000'), findsOneWidget);
+    expect(find.text('20,000원'), findsOneWidget);
     h.page = Completer<void>();
     final controller = h.box.read(settlementProvider(journey).notifier);
     final reading = controller.retry();
@@ -385,19 +391,19 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget,
       reason: 'read=${h.box.read(settlementProvider(journey))}; '
           'surface=${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).join(' | ')}');
-    expect(find.textContaining('받을 금액:'), findsNothing);
+    expect(find.text('내가 받을 돈'), findsNothing);
     h.page!.complete();
     await reading;
     h.catalogUnavailable = true;
     await controller.retry();
     await tester.pumpAndSettle();
     expect(find.text('경비를 불러오지 못했어요. 다시 시도'), findsOneWidget);
-    expect(find.textContaining('내 남은 순액:'), findsNothing);
+    expect(find.text('주고받을 돈이 없어요'), findsNothing);
     expect(find.byTooltip('경비 추가'), findsNothing);
     h.catalogUnavailable = false;
     await tester.tap(find.text('경비를 불러오지 못했어요. 다시 시도'));
     await tester.pumpAndSettle();
-    expect(find.text('받을 금액: ₩20,000'), findsOneWidget);
+    expect(find.text('20,000원'), findsOneWidget);
   });
   for (final width in [320.0, 390.0, 402.0, 768.0]) {
     for (final dark in [false, true]) {

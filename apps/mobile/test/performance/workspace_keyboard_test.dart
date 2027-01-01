@@ -20,7 +20,7 @@ import '../core/util/settlement_wire_test.dart' show id;
 import '../presentation/shopping/purchase_fixture.dart' show capture, frame, loadFonts;
 
 // Keep the profile fixture's real repositories, three members and request
-// checks. Give the second meal distinct row IDs and double both rollups.
+// checks. Give the other meals distinct row IDs and triple both rollups.
 class _Trip extends ProfileFixture {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -38,29 +38,32 @@ class _Trip extends ProfileFixture {
       case 'currency_catalog':
         data.add({'code': 'USD', 'exponent': 2, 'active': true});
       case 'trip_settlement_snapshot':
-        data['public_count'] = data['visible_count'] = data['ledger_count'] = 2;
-        data['confirmed_total_minor'] = data['shared_total_minor'] = '60000';
+        data['public_count'] = data['visible_count'] = data['ledger_count'] = 3;
+        data['confirmed_total_minor'] = data['shared_total_minor'] = '90000';
         final pending = data['pending'];
-        pending['expense_ids'].add(id(6));
-        pending['expense_count'] = 2;
-        pending['share_count'] = 4;
-        pending['outstanding_minor'] = '40000';
+        pending['expense_ids'].addAll([id(6), id(7)]);
+        pending['expense_count'] = 3;
+        pending['share_count'] = 6;
+        pending['outstanding_minor'] = '60000';
         for (final summary in [data, pending]) {
           for (final row in summary['balances']) {
             for (final field in ['paid_minor', 'owed_minor', 'net_minor']) {
-              row[field] = '${int.parse(row[field]) * 2}';
+              row[field] = '${int.parse(row[field]) * 3}';
             }
           }
         }
       case 'trip_expense_page':
-        final second = jsonDecode(jsonEncode(data['rows'].single));
-        second['id'] = second['ledger']['expense_id'] = id(6);
-        second['title'] = '공동 교통';
-        for (final (i, share) in (second['expense_participants'] as List).indexed) {
-          share['id'] = id(20 + i);
-          share['expense_id'] = id(6);
+        final first = jsonEncode(data['rows'].single);
+        for (final (n, title) in [(6, '공동 교통'), (7, '공동 간식')]) {
+          final other = jsonDecode(first);
+          other['id'] = other['ledger']['expense_id'] = id(n);
+          other['title'] = title;
+          for (final (i, share) in (other['expense_participants'] as List).indexed) {
+            share['id'] = id(n * 10 + i);
+            share['expense_id'] = id(n);
+          }
+          data['rows'].add(other);
         }
-        data['rows'].add(second);
     }
     final bytes = utf8.encode(jsonEncode(data));
     return http.StreamedResponse(Stream.value(bytes), response.statusCode,
@@ -118,16 +121,16 @@ void main() {
         final expenses = nested.innerController.positions.single;
         final start = expenses.pixels;
         final header = tester.getRect(tabs);
-        final filter = find.text('전체 (2)');
+        final filter = find.text('전체 (3)');
         final first = find.byType(ExpenseItemCard).first;
-        final controls = [filter, first, find.text('정산 전 (2)')];
+        final controls = [filter, first, find.text('정산 전 (3)')];
         final initial = controls.map(tester.getRect).toList();
         debugPrint('$theme initial=$start max=${expenses.maxScrollExtent} header=$header $initial');
         expect(outer.pixels, outer.maxScrollExtent);
         expect(outer.pixels, greaterThan(0));
         expect(start, greaterThan(0));
         expect(start, expenses.maxScrollExtent);
-        expect(find.byType(ExpenseItemCard), findsNWidgets(2));
+        expect(find.byType(ExpenseItemCard), findsNWidgets(3));
         await capture(tester, '$theme-before');
         await visit('위시리스트');
         await tester.tap(find.text('선물'));

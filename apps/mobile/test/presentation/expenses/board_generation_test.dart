@@ -43,7 +43,7 @@ void main() {
           server.calls['rpc/trip_expense_page'] ?? 0);
       expect(counts(), (0, 0));
       await visit('경비');
-      expect(find.text('받을 금액: ₩20,000'), findsOneWidget);
+      expect(find.text('20,000원'), findsOneWidget);
       expect(find.byTooltip('경비 추가'), findsOneWidget);
       expect(counts(), (1, 1));
       await visit('위시리스트');
@@ -53,7 +53,7 @@ void main() {
       expect(counts(), (1, 1), reason: 'hidden board must release the prior generation');
       await visit('경비');
       expect(counts(), (2, 2));
-      expect(find.text('받을 금액: ₩20,000'), findsOneWidget);
+      expect(find.text('20,000원'), findsOneWidget);
       expect(server.rejected, 0);
     }, () => server);
   });

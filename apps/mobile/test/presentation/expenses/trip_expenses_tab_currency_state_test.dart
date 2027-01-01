@@ -55,8 +55,8 @@ void main() {
       expect(find.text('정산 완료 (1)'), findsOneWidget);
       expect(find.text('정산 완료'), findsOneWidget);
       expect(find.text('이전 기록 검토'), findsNothing);
-      expect(find.textContaining('받을 금액:'), findsNothing);
-      expect(find.textContaining('보낼 금액:'), findsNothing);
+      expect(find.textContaining('내가 받을 돈'), findsNothing);
+      expect(find.textContaining('내가 보낼 돈'), findsNothing);
     },
   );
 }
