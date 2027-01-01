@@ -73,7 +73,14 @@ class TripCurrencyPanel extends ConsumerWidget {
               draft: draft,
               exponent: _exponent(catalog, draft.originalCurrency),
               payerName: _memberName(draft.paidBy),
-              onFinalize: () => _showFinalize(context, ref, draft, catalog),
+              onFinalize:
+                  () => showDraftRateDialog(
+                    context,
+                    ref,
+                    workspace,
+                    draft,
+                    catalog,
+                  ),
             ),
             Gaps.h8,
           ],
@@ -85,159 +92,160 @@ class TripCurrencyPanel extends ConsumerWidget {
   String _memberName(String id) =>
       workspace.members.where((member) => member.id == id).firstOrNull?.name ??
       '알 수 없는 멤버';
+}
 
-  Future<void> _showFinalize(
-    BuildContext context,
-    WidgetRef ref,
-    ExpenseCurrencyDraft draft,
-    List<CurrencyCatalogEntry> catalog,
-  ) async {
-    final viewer = ref.read(currentWorkspaceViewerProvider);
-    if (viewer == null || viewer.userId != draft.createdBy) return;
-    final provider = globalCurrencyActionsProvider(workspace.trip.id);
-    if (ref.read(provider).isSaving) return;
-    final actions = ref.read(provider.notifier);
-    final source = draft.originalCurrency;
-    final target = workspace.trip.baseCurrency;
-    actions.beginFinalizeDraft(draft, target);
-    final initialQuote = FxQuote.toQuote(
-      ref.read(provider).finalizeRateText,
-      source,
-      target,
-    );
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => Consumer(
-            builder: (_, dialogRef, _) {
-              final actionState = dialogRef.watch(provider);
-              if (!context.mounted ||
-                  dialogRef.watch(currentWorkspaceViewerProvider) != viewer ||
-                  actionState.draftToFinalize != draft) {
-                // Hide the text immediately, then remove only this route.
-                final route = ModalRoute.of(dialogContext);
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (route != null && route.isActive) {
-                    route.navigator?.removeRoute(route);
-                  }
-                });
-                return const SizedBox.shrink();
-              }
-              return AlertDialog(
-                title: const Text('환율 정하기'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('$source 원금은 그대로 유지돼요.'),
-                    Gaps.h12,
-                    if (source != target)
-                      TextFormField(
-                        key: ValueKey('draft-fx-rate-${draft.id}'),
-                        initialValue: initialQuote,
-                        onChanged: (text) {
-                          if (dialogRef.read(currentWorkspaceViewerProvider) !=
-                              viewer) {
-                            return;
-                          }
-                          try {
-                            actions.setFinalizeRate(
-                              FxQuote.toPerUnit(text.trim(), source, target),
-                            );
-                          } on FormatException {
-                            // Keep partial edits in the field, not as a rate.
-                            actions.setFinalizeRate('');
-                          }
-                        },
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText:
-                              '${FxQuote.unit(source, target)} $source = $target',
-                          helperText: '입력한 환율은 검토 대상이에요.',
-                          helperMaxLines: 2,
-                        ),
-                      )
-                    else
-                      const Text('같은 통화의 실제 환율 1을 적용해요.'),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed:
-                        actionState.isSaving
-                            ? null
-                            : () => Navigator.pop(dialogContext, false),
-                    child: const Text('취소'),
-                  ),
-                  FilledButton(
-                    onPressed:
-                        actionState.isSaving
-                            ? null
-                            : () => Navigator.pop(dialogContext, true),
-                    child: const Text('확정'),
-                  ),
-                ],
-              );
-            },
-          ),
-    );
-    if (!context.mounted ||
-        ref.read(currentWorkspaceViewerProvider) != viewer ||
-        ref.read(provider).draftToFinalize != draft) {
-      return;
-    }
-    if (confirmed != true) {
-      actions.setFinalizeRate('');
-      return;
-    }
-    final result = await actions.finalizeDraft(
-      catalog: catalog,
-      baseCurrency: target,
-    );
-    if (!context.mounted ||
-        ref.read(currentWorkspaceViewerProvider) != viewer) {
-      return;
-    }
-    final container = ProviderScope.containerOf(context, listen: false);
-    void retryRead() {
-      if (container.read(currentWorkspaceViewerProvider) != viewer) return;
-      container
-          .read(currentUserTripWorkspaceProvider(draft.tripId).notifier)
-          .retryFailedReads();
-    }
-
-    final message = ref.read(provider).message;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      SnackBar(
-        // A queued notice may first appear after the viewer has changed.
-        content: Consumer(
-          builder: (context, noticeRef, _) {
-            if (noticeRef.watch(currentWorkspaceViewerProvider) != viewer) {
+/// 환율 없이 적어 둔 경비의 환율을 정하는 창. 적은 사람에게만 열린다.
+Future<void> showDraftRateDialog(
+  BuildContext context,
+  WidgetRef ref,
+  TripWorkspace workspace,
+  ExpenseCurrencyDraft draft,
+  List<CurrencyCatalogEntry> catalog,
+) async {
+  final viewer = ref.read(currentWorkspaceViewerProvider);
+  if (viewer == null || viewer.userId != draft.createdBy) return;
+  final provider = globalCurrencyActionsProvider(workspace.trip.id);
+  if (ref.read(provider).isSaving) return;
+  final actions = ref.read(provider.notifier);
+  final source = draft.originalCurrency;
+  final target = workspace.trip.baseCurrency;
+  actions.beginFinalizeDraft(draft, target);
+  final initialQuote = FxQuote.toQuote(
+    ref.read(provider).finalizeRateText,
+    source,
+    target,
+  );
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder:
+        (dialogContext) => Consumer(
+          builder: (_, dialogRef, _) {
+            final actionState = dialogRef.watch(provider);
+            if (!context.mounted ||
+                dialogRef.watch(currentWorkspaceViewerProvider) != viewer ||
+                actionState.draftToFinalize != draft) {
+              // Hide the text immediately, then remove only this route.
+              final route = ModalRoute.of(dialogContext);
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (context.mounted && messenger.mounted) {
-                  messenger.removeCurrentSnackBar();
+                if (route != null && route.isActive) {
+                  route.navigator?.removeRoute(route);
                 }
               });
               return const SizedBox.shrink();
             }
-            return Text(
-              result.when(
-                success: (_) => message ?? '환율을 정했어요.',
-                failure: (error) => '환율을 정하지 못했어요: $error',
+            return AlertDialog(
+              title: const Text('환율 정하기'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$source 원금은 그대로 유지돼요.'),
+                  Gaps.h12,
+                  if (source != target)
+                    TextFormField(
+                      key: ValueKey('draft-fx-rate-${draft.id}'),
+                      initialValue: initialQuote,
+                      onChanged: (text) {
+                        if (dialogRef.read(currentWorkspaceViewerProvider) !=
+                            viewer) {
+                          return;
+                        }
+                        try {
+                          actions.setFinalizeRate(
+                            FxQuote.toPerUnit(text.trim(), source, target),
+                          );
+                        } on FormatException {
+                          // Keep partial edits in the field, not as a rate.
+                          actions.setFinalizeRate('');
+                        }
+                      },
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText:
+                            '${FxQuote.unit(source, target)} $source = $target',
+                        helperText: '입력한 환율은 검토 대상이에요.',
+                        helperMaxLines: 2,
+                      ),
+                    )
+                  else
+                    const Text('같은 통화의 실제 환율 1을 적용해요.'),
+                ],
               ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      actionState.isSaving
+                          ? null
+                          : () => Navigator.pop(dialogContext, false),
+                  child: const Text('취소'),
+                ),
+                FilledButton(
+                  onPressed:
+                      actionState.isSaving
+                          ? null
+                          : () => Navigator.pop(dialogContext, true),
+                  child: const Text('확정'),
+                ),
+              ],
             );
           },
         ),
-        action:
-            message == null
-                ? null
-                : SnackBarAction(label: '다시 불러오기', onPressed: retryRead),
-      ),
-    );
+  );
+  if (!context.mounted ||
+      ref.read(currentWorkspaceViewerProvider) != viewer ||
+      ref.read(provider).draftToFinalize != draft) {
+    return;
   }
+  if (confirmed != true) {
+    actions.setFinalizeRate('');
+    return;
+  }
+  final result = await actions.finalizeDraft(
+    catalog: catalog,
+    baseCurrency: target,
+  );
+  if (!context.mounted || ref.read(currentWorkspaceViewerProvider) != viewer) {
+    return;
+  }
+  final container = ProviderScope.containerOf(context, listen: false);
+  void retryRead() {
+    if (container.read(currentWorkspaceViewerProvider) != viewer) return;
+    container
+        .read(currentUserTripWorkspaceProvider(draft.tripId).notifier)
+        .retryFailedReads();
+  }
+
+  final message = ref.read(provider).message;
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    SnackBar(
+      // A queued notice may first appear after the viewer has changed.
+      content: Consumer(
+        builder: (context, noticeRef, _) {
+          if (noticeRef.watch(currentWorkspaceViewerProvider) != viewer) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted && messenger.mounted) {
+                messenger.removeCurrentSnackBar();
+              }
+            });
+            return const SizedBox.shrink();
+          }
+          return Text(
+            result.when(
+              success: (_) => message ?? '환율을 정했어요.',
+              failure: (error) => '환율을 정하지 못했어요: $error',
+            ),
+          );
+        },
+      ),
+      action:
+          message == null
+              ? null
+              : SnackBarAction(label: '다시 불러오기', onPressed: retryRead),
+    ),
+  );
 }
 
 class _DraftCard extends StatelessWidget {

@@ -55,7 +55,11 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
     this.scheduleId,
     this.expenseId,
     this.draft,
+    this.confirm = false,
   });
+
+  /// 이전 기록의 금액을 확인하러 왔다. 그 자리까지 내려가 보여 준다.
+  final bool confirm;
 
   bool get isEditMode => expenseId != null;
 
@@ -64,6 +68,20 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
 }
 
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
+  final _confirmSpot = GlobalKey();
+  bool _shownConfirm = false;
+
+  /// 정산 화면에서 왔으면 확인하는 자리가 그려진 뒤 그곳까지 내려간다.
+  void _showConfirm() {
+    if (!widget.confirm || _shownConfirm) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final spot = _confirmSpot.currentContext;
+      if (spot == null || _shownConfirm) return;
+      _shownConfirm = true;
+      Scrollable.ensureVisible(spot, alignment: .5);
+    });
+  }
+
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
   final _fxRateController = TextEditingController(text: '1');
@@ -262,6 +280,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     if (_viewer != ref.watch(currentWorkspaceViewerProvider)) {
       return const Scaffold(body: ExpenseNotFoundState());
     }
+    _showConfirm();
     final currentUserId = _viewer?.userId;
     final metrics = AdaptiveLayout.of(context);
     final access =
@@ -910,7 +929,10 @@ onChanged: (_) => form.keepCurrency(),
                       if (legacy &&
                           access != null &&
                           access.canReviewLedger(row)) ...[
-                        const Text('이전 기록의 원금과 환율, 나눈 금액을 확인한 뒤 경비 기록을 확정하세요.'),
+                        Text(
+                          key: _confirmSpot,
+                          '이전 기록의 원금과 환율, 나눈 금액을 확인한 뒤 경비 기록을 확정하세요.',
+                        ),
                         OutlinedButton(
                           onPressed:
                               formState.isSaving

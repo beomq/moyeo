@@ -17,6 +17,7 @@ import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/settlement_batch_viewmodel.dart';
 import 'package:moyeo/presentation/expenses/widgets/settle_flow.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_batch_sheet.dart';
+import 'package:moyeo/presentation/expenses/widgets/settlement_blocker_list.dart';
 import 'package:moyeo/presentation/expenses/widgets/settlement_member_labels.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:share_plus/share_plus.dart';
@@ -156,6 +157,14 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
           action: '정산 내역 보기',
           onAction: _openRecords,
         ),
+        (final access?, _)
+            when access.read.complete &&
+                access.read.snapshot.batch == null &&
+                !hasBatchWriteProof(access) =>
+          ListView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+            children: [SettlementBlockerList(access: access)],
+          ),
         (final access?, _) when batch != null || preview != null => _body(
           context,
           access,
@@ -168,8 +177,6 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
             title: '정산할 경비가 없어요',
             subtitle: '함께 쓴 경비를 적으면 여기서 나눠 드려요.',
           ),
-        (final access?, _) when access.read.complete && !failed =>
-          const _Notice('확인이 필요한 경비가 있어 아직 정산할 수 없어요. 경비 탭에서 먼저 확인해 주세요.'),
         _ => AppErrorState(
           message: '정산 내역을 불러오지 못했어요.',
           onRetry:
@@ -269,6 +276,10 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
                     .reload,
           ),
           Gaps.h20,
+        ],
+        if (s.batch != null && !hasBatchWriteProof(access)) ...[
+          SettlementBlockerList(access: access, receiving: true),
+          Gaps.h24,
         ],
         Text(
           done
@@ -480,7 +491,8 @@ class _SettleScreenState extends ConsumerState<SettleScreen> {
                         ] else if (line.record case final t? when t.canConfirm)
                           OutlinedButton(
                             onPressed:
-                                !action.allows(receiveIntent(batch, t))
+                                !hasBatchWriteProof(access) ||
+                                        !action.allows(receiveIntent(batch, t))
                                     ? null
                                     : () => _once(
                                       () => confirmReceived(

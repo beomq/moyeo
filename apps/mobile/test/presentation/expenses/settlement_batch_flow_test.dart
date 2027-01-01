@@ -677,7 +677,7 @@ void main() {
           return fixture;
         }))!;
     await openSettle(tester, h);
-    expect(find.textContaining('확인이 필요한 경비가 있어'), findsOneWidget);
+    expect(find.textContaining('금액을 한 번 확인해야 해요'), findsOneWidget);
     expect(find.text('정산 내역을 불러오지 못했어요.'), findsNothing);
   });
 

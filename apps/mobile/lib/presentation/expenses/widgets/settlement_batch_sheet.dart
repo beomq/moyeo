@@ -280,7 +280,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
     BatchPreview? preview;
     if (!trusted) {
       out.addAll([
-        const Text('정산에 필요한 정보를 다 확인하지 못했어요. 경비 내역을 다시 불러와 주세요.'),
+        const Text('확인이 필요한 경비가 있어 지금은 기록할 수 없어요. 정산 화면에서 어느 경비인지 볼 수 있어요.'),
         retry,
       ]);
     }

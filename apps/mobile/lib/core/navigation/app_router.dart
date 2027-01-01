@@ -9,10 +9,18 @@ class AppRoutes {
   static const String trips = '/trips';
 
   static String expenseAdd(String tripId) => '/trips/$tripId/expense/add';
-  static String expenseDetail(String tripId, String expenseId) =>
-      '/trips/$tripId/expense/$expenseId';
-  static String expenseEdit(String tripId, String expenseId) =>
-      '/trips/$tripId/expense/$expenseId/edit';
+
+  /// [confirm]이면 정산을 막는 기록을 확인하는 자리까지 내려가 연다.
+  static String expenseDetail(
+    String tripId,
+    String expenseId, {
+    bool confirm = false,
+  }) => '/trips/$tripId/expense/$expenseId${confirm ? '?confirm=1' : ''}';
+  static String expenseEdit(
+    String tripId,
+    String expenseId, {
+    bool confirm = false,
+  }) => '/trips/$tripId/expense/$expenseId/edit${confirm ? '?confirm=1' : ''}';
   static String expenseSplit(String tripId, String expenseId) =>
       '/trips/$tripId/expense/$expenseId/split';
   static String scheduleDetail(String tripId, String scheduleId) =>

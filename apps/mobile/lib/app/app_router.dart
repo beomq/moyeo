@@ -241,6 +241,7 @@ GoRouter buildAppRouter(
                   return ExpenseDetailScreen(
                     tripId: tripId,
                     expenseId: expenseId,
+                    confirm: state.uri.queryParameters['confirm'] == '1',
                   );
                 },
                 routes: [
@@ -252,6 +253,7 @@ GoRouter buildAppRouter(
                       return AddExpenseScreen(
                         tripId: tripId,
                         expenseId: expenseId,
+                        confirm: state.uri.queryParameters['confirm'] == '1',
                       );
                     },
                   ),
