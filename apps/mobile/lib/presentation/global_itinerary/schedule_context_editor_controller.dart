@@ -172,7 +172,7 @@ class ScheduleContextEditorController
     }
     if (state.departureStopId != null &&
         state.departureStopId == state.arrivalStopId) {
-      return _invalid('출발과 도착 구간은 달라야 합니다.');
+      return _invalid('출발과 도착 구간은 달라야 해요.');
     }
     if (!state.undated && startDate == null) {
       return _invalid('현지 날짜를 입력해 주세요.');
@@ -223,7 +223,7 @@ class ScheduleContextEditorController
       return _invalid(
         state.scope == ScheduleScopeKind.unassigned
             ? '미배정 일정은 날짜 미정으로 저장하거나 구간을 선택해 주세요.'
-            : '시간대가 확인된 구간만 날짜를 지정할 수 있습니다.',
+            : '시간대가 확인된 구간만 날짜를 지정할 수 있어요.',
       );
     }
     state = state.copyWith(clearValidation: true);

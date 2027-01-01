@@ -144,7 +144,7 @@ class _EmptyScheduleState extends StatelessWidget {
             ),
             Gaps.h16,
             Text(
-              isWishlist ? '등록된 가고 싶은 곳이 없습니다' : '등록된 일정이 없습니다',
+              isWishlist ? '등록된 가고 싶은 곳이 없어요' : '등록된 일정이 없어요',
               style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.w700,
               ),

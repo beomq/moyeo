@@ -65,10 +65,10 @@ class PushSubscriptions {
   }
 
   Future<void> release(String user, String endpoint) async {
-    if (current != user) throw StateError('세션이 변경되었습니다.');
+    if (current != user) throw StateError('세션이 변경됐어요.');
     await _client.from('push_subscriptions').delete()
         .eq('user_id', user).eq('endpoint', endpoint)
         .eq('auth', 'fcm').eq('p256dh', 'fcm');
-    if (current != user) throw StateError('해제 여부를 확인할 수 없습니다.');
+    if (current != user) throw StateError('해제 여부를 확인할 수 없어요.');
   }
 }

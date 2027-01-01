@@ -189,7 +189,7 @@ class PartialAttendanceController
     final start = _strictDate(state.startDate);
     final end = _strictDate(state.endDate);
     if (tripStart == null || tripEnd == null || tripEnd.isBefore(tripStart)) {
-      return Result.failure(Exception('여행 기간을 확인할 수 없습니다.'));
+      return Result.failure(Exception('여행 기간을 확인할 수 없어요.'));
     }
     if (!state.followsTrip &&
         (start == null ||
@@ -201,7 +201,7 @@ class PartialAttendanceController
     }
     final saver = _gateway.setMyPersonalItinerary;
     if (saver == null) {
-      return Result.failure(Exception('개인 일정 저장 기능을 사용할 수 없습니다.'));
+      return Result.failure(Exception('개인 일정 저장 기능을 사용할 수 없어요.'));
     }
 
     final generation = ++_generation;

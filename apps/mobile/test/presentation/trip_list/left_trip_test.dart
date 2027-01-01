@@ -81,7 +81,7 @@ void main() {
       server.removed = true;
       await tester.tap(find.byType(MainTripCard));
       await tester.pumpAndSettle();
-      expect(find.text('존재하지 않는 여행이거나 접근 권한이 없습니다.'), findsOneWidget);
+      expect(find.text('존재하지 않는 여행이거나 접근 권한이 없어요.'), findsOneWidget);
       expect(find.text('도쿄와 요코하마 겨울 여행'), findsNothing);
 
       await tester.tap(find.byType(BackButton));

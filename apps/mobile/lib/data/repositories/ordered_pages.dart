@@ -18,14 +18,14 @@ Future<List<Map<String, dynamic>>> orderedPages(
     // silently shift a row out of view. One request still suffices below cap.
     final offset = rows.isEmpty ? 0 : rows.length - 1;
     final page = await query().range(offset, offset + size - 1) as List;
-    if (current?.call() == false) throw Exception('로그인 사용자가 변경되었습니다.');
+    if (current?.call() == false) throw Exception('로그인 사용자가 변경됐어요.');
     if (page.length > size) throw const FormatException('Invalid page size');
     if (offset != 0 && (page.isEmpty || page.first[key] != rows.last[key])) {
-      throw const FormatException('목록이 변경되었습니다. 다시 조회해 주세요.');
+      throw const FormatException('목록이 변경됐어요. 다시 시도해 주세요.');
     }
     if (offset != 0 && versionKey != null &&
         page.first[versionKey] != rows.last[versionKey]) {
-      if (restarted) throw const FormatException('목록이 변경되었습니다. 다시 조회해 주세요.');
+      if (restarted) throw const FormatException('목록이 변경됐어요. 다시 시도해 주세요.');
       restarted = true;
       rows.clear();
       ids.clear();

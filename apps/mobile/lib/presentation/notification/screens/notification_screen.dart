@@ -79,7 +79,7 @@ class NotificationScreen extends ConsumerWidget {
                       ),
                       Gaps.h12,
                       Text(
-                        viewModel.failed ? '알림을 확인할 수 없습니다.' : '새로운 알림이 없습니다.',
+                        viewModel.failed ? '알림을 확인할 수 없어요.' : '새로운 알림이 없어요.',
                         style: TextStyle(
                           color: colors.textSecondary,
                           fontSize: 14,

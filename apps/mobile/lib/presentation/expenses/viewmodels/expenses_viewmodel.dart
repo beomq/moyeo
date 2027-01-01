@@ -139,7 +139,7 @@ class ExpensesViewModel
   }) async {
     final currentUserId = ref.read(currentUserProvider)?.id;
     if (currentUserId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
     final writer = ref.read(currentWorkspaceViewerProvider);
     final result = await _tripRepository.createTripExpense(
@@ -175,7 +175,7 @@ class ExpensesViewModel
   }) async {
     final currentUserId = ref.read(currentUserProvider)?.id;
     if (currentUserId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
     const uuid = Uuid();
     final writer = ref.read(currentWorkspaceViewerProvider);
@@ -238,13 +238,13 @@ class ExpensesViewModel
   }) async {
     final currentUserId = ref.read(currentUserProvider)?.id;
     if (currentUserId == null || currentExpense.createdBy != currentUserId) {
-      return Result.failure(Exception('경비를 찾을 수 없습니다.'));
+      return Result.failure(Exception('경비를 찾을 수 없어요.'));
     }
     if (plan.isDraft) {
-      return Result.failure(Exception('확정된 경비의 환율을 비울 수 없습니다.'));
+      return Result.failure(Exception('확정된 경비의 환율을 비울 수 없어요.'));
     }
     if (ledger.expenseId != expenseId) {
-      return Result.failure(Exception('통화 원장을 확인할 수 없습니다.'));
+      return Result.failure(Exception('경비 기록을 확인할 수 없어요.'));
     }
     final writer = ref.read(currentWorkspaceViewerProvider);
     final result = await ref
@@ -289,7 +289,7 @@ class ExpensesViewModel
   }) async {
     final currentUserId = ref.read(currentUserProvider)?.id;
     if (currentUserId == null || currentExpense.createdBy != currentUserId) {
-      return Result.failure(Exception('경비를 찾을 수 없습니다.'));
+      return Result.failure(Exception('경비를 찾을 수 없어요.'));
     }
     Future<Result<void, Exception>> update() {
       return _tripRepository.updateTripExpense(
@@ -350,7 +350,7 @@ class ExpensesViewModel
   }) async {
     final currentUserId = ref.read(currentUserProvider)?.id;
     if (currentUserId == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
 
     final writer = ref.read(currentWorkspaceViewerProvider);

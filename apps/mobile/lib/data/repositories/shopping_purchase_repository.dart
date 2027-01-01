@@ -40,9 +40,9 @@ class ShoppingPurchaseRepository {
   ShoppingPurchaseRepository(this._client);
   final SupabaseClient _client;
 
-  static const stale = ShoppingFailure('목록이 변경됐습니다. 새로고침 후 다시 시도해 주세요.');
+  static const stale = ShoppingFailure('목록이 변경됐어요. 새로고침 후 다시 시도해 주세요.');
   static const unconfirmed = ShoppingFailure(
-    '저장을 확인하지 못했습니다. 입력을 유지한 채 다시 시도해 주세요.',
+    '저장을 확인하지 못했어요. 입력을 유지한 채 다시 시도해 주세요.',
   );
   static bool _validId(String id) =>
       id != '00000000-0000-0000-0000-000000000000' &&
@@ -96,7 +96,7 @@ class ShoppingPurchaseRepository {
     required PurchaseInput input,
     required String key,
   }) async {
-    if (!_validId(key)) throw const ShoppingFailure('구매 요청 번호가 올바르지 않습니다.');
+    if (!_validId(key)) throw const ShoppingFailure('구매 요청 번호가 올바르지 않아요.');
     try {
       final Object? row = await _client
           .rpc(
@@ -142,7 +142,7 @@ class ShoppingPurchaseRepository {
       if (error.message == 'stale') throw stale;
       if (error.message == 'purchase_denied' ||
           error.message == 'item_not_found') {
-        throw const ShoppingFailure('구매 권한이나 항목이 변경됐습니다. 목록을 새로고침해 주세요.');
+        throw const ShoppingFailure('구매 권한이나 항목이 변경됐어요. 목록을 새로고침해 주세요.');
       }
       throw unconfirmed;
     }

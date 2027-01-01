@@ -51,7 +51,7 @@ class ShoppingDetailDialog extends StatelessWidget {
         children: [
           Icon(Icons.image_outlined, size: 40, color: colors.textLight),
           Gaps.h8,
-          Text('등록된 이미지가 없습니다.', style: AppTextStyles.caption),
+          Text('등록된 이미지가 없어요.', style: AppTextStyles.caption),
         ],
       ),
     );

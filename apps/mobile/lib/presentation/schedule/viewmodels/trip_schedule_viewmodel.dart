@@ -190,7 +190,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
   }) async {
     final viewer = ref.read(currentWorkspaceViewerProvider);
     if (viewer?.userId != userId) {
-      return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
     }
     final result =
         toggleSameVote
@@ -278,7 +278,7 @@ class TripScheduleViewModel extends FamilyNotifier<List<ScheduleItem>, String> {
       }
 
       if (viewer == null || viewer != ref.read(currentWorkspaceViewerProvider)) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       final result = await _tripRepository.createSchedule(
         tripId: tripId,

@@ -238,7 +238,7 @@ void main() {
     expect(_tile(0), findsOneWidget);
     app.server.holdPhotos!.complete();
     await app.until(() => progress.evaluate().isEmpty);
-    expect(find.text('사진이 성공적으로 업로드되었습니다.'), findsOneWidget);
+    expect(find.text('사진이 성공적으로 업로드됐어요.'), findsOneWidget);
     await app.bottom();
     expect(_tile(24), findsOneWidget);
   });
@@ -266,7 +266,7 @@ void main() {
     app.server.photos = schedulePhotos(2);
     uploads.done.complete();
     await app.until(() => progress.evaluate().isEmpty);
-    expect(find.text('사진이 성공적으로 업로드되었습니다.'), findsOneWidget);
+    expect(find.text('사진이 성공적으로 업로드됐어요.'), findsOneWidget);
     expect(_tile(1), findsOneWidget);
   });
 }

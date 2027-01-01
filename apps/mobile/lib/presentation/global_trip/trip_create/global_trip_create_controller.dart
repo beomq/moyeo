@@ -162,7 +162,7 @@ class GlobalTripCreateController
 
   Future<Result<String, Exception>> submit() async {
     if (state.saving) {
-      return Result.failure(Exception('여행을 저장하고 있습니다.'));
+      return Result.failure(Exception('여행을 저장하고 있어요.'));
     }
     if (!state.canSubmit) {
       final error = Exception(
@@ -246,7 +246,7 @@ class GlobalTripCreateController
   }
 
   Result<String, Exception> _accountChanged() =>
-      Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      Result.failure(Exception('로그인 사용자가 변경됐어요.'));
 
   Result<String, Exception> _fail(Exception error) {
     state = state.copyWith(saving: false, failure: error);

@@ -27,7 +27,7 @@ import '../dashboard/home_phase_fixture.dart';
 const _key = ViewerWorkspaceKey(userId: profileViewer, tripId: profileTrip);
 const _next = '시부야 스카이 전망대';
 const _moved = '롯폰기 힐스 전망대';
-const _refused = '존재하지 않는 여행이거나 접근 권한이 없습니다.';
+const _refused = '존재하지 않는 여행이거나 접근 권한이 없어요.';
 const _loading = '여행 정보를 불러오는 중...';
 
 /// 답을 붙잡거나, 끊기거나, 참여하지 않는 사람에게처럼 빈 답을 줄 수 있는 서버.
@@ -190,7 +190,7 @@ Future<void> _visit(WidgetTester tester, String tab) async {
 void main() {
   for (final (tab, section, retry, content) in [
     ('사진', WorkspaceSection.photos, '다시 시도', '공유된 사진 (0장)'),
-    ('위시리스트', WorkspaceSection.shopping, '위시리스트 다시 조회', '기념 엽서'),
+    ('위시리스트', WorkspaceSection.shopping, '다시 시도', '기념 엽서'),
   ]) {
     _screenTest('저장 여행: 홈을 기다리던 $tab도 홈 재시도 뒤 읽힌다', (tester, server) async {
       final hold = server.hold = Completer<void>();
@@ -206,7 +206,7 @@ void main() {
       final canRetry = find.text(retry).hitTestable().evaluate().isNotEmpty;
       await _visit(tester, '홈');
       server.offline = false;
-      final reload = find.text('여행 정보 다시 조회');
+      final reload = find.text('여행 정보 다시 불러오기');
       await tester.ensureVisible(reload);
       await tester.tap(reload);
       await tester.pump();
@@ -320,7 +320,7 @@ void main() {
     noAmount('끊긴 경비');
     await _visit(tester, '홈');
     expect(find.textContaining(_next), findsWidgets);
-    expect(find.text('여행 정보 다시 조회'), findsOneWidget);
+    expect(find.text('여행 정보 다시 불러오기'), findsOneWidget);
     noAmount('끊긴 홈');
   }, savedExpense: _expense('저장된 저녁'));
 
@@ -395,7 +395,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.byType(AddScheduleDialog), findsNothing);
-    expect(find.text('일정이 등록되었습니다.'), findsOneWidget);
+    expect(find.text('일정이 등록됐어요.'), findsOneWidget);
     expect([for (final (name, _) in server.writes) name], ['POST schedules']);
     ProviderContainer box() =>
         ProviderScope.containerOf(tester.element(find.byType(WorkspaceTabBar)));

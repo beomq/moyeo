@@ -147,7 +147,7 @@ class DashboardWeatherCard extends StatelessWidget {
 
 ({String text, IconData icon, String advice}) _describe(int? code) {
   final (text, icon, advice) = switch (code) {
-    null => ('알 수 없음', Icons.help_outline, '기상 정보를 불러올 수 없습니다.'),
+    null => ('알 수 없음', Icons.help_outline, '기상 정보를 불러올 수 없어요.'),
     0 => ('맑음', Icons.wb_sunny, '자외선 차단제를 바르세요!'),
     >= 1 && <= 3 => ('구름 조금', Icons.wb_cloudy_outlined, '산책하기 좋은 날씨예요'),
     45 || 48 => ('안개', Icons.filter_drama_outlined, '이동 시 시야 확보에 주의하세요'),

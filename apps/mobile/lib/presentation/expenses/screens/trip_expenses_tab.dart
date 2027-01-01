@@ -88,7 +88,7 @@ class WorkspaceExpenses extends ConsumerWidget {
           },
           child: Text(
             status.savedButRefreshFailed
-                ? '저장 완료 · 경비 다시 조회'
+                ? '저장 완료 · 새로고침'
                 : '경비를 불러오지 못했어요. 다시 시도',
           ),
         ),
@@ -335,7 +335,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                               ).notifier,
                             )
                             .refreshSections({WorkspaceSection.expenses}),
-                    child: const Text('전체 경비 다시 조회'),
+                    child: const Text('다시 시도'),
                   ),
                 )
                 : displayedExpenses.isEmpty
@@ -353,10 +353,10 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                         Gaps.h12,
                         Text(
                           listState.filter == ExpensesListFilter.outstanding
-                              ? '정산 전 경비가 없습니다.'
+                              ? '정산 전 경비가 없어요.'
                               : listState.filter == ExpensesListFilter.settled
-                              ? '정산 완료된 경비가 없습니다.'
-                              : '등록된 지출 내역이 없습니다.',
+                              ? '정산 완료된 경비가 없어요.'
+                              : '등록된 지출 내역이 없어요.',
                           style: AppTextStyles.bodyMedium.copyWith(
                             color: AppColors.of(context).textSecondary,
                             fontSize: 14,

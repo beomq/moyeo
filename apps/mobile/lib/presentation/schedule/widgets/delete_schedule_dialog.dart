@@ -29,7 +29,7 @@ class DeleteScheduleDialog extends StatelessWidget {
             ),
             Gaps.h10,
             Text(
-              '"$title" 일정을 삭제하시겠습니까?',
+              '"$title" 일정을 삭제할까요?',
               textAlign: TextAlign.center,
               style: AppTextStyles.bodySmall.copyWith(height: 1.45),
             ),

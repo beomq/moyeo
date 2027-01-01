@@ -18,7 +18,7 @@ final tripCoverBytesProvider = FutureProvider.autoDispose
     .family<Uint8List, ({String tripId, String path})>((ref, key) async {
       final viewer = ref.watch(currentWorkspaceViewerProvider);
       ref.watch(tripCoverRevisionProvider(key.tripId));
-      if (viewer == null) throw Exception('로그인 세션이 만료되었습니다.');
+      if (viewer == null) throw Exception('로그인 세션이 만료됐어요.');
       var active = true;
       Timer? expiry;
       ref.onDispose(() {
@@ -29,7 +29,7 @@ final tripCoverBytesProvider = FutureProvider.autoDispose
           .watch(tripRepositoryProvider)
           .downloadTripCover(key.tripId, key.path, viewer.userId);
       if (!active || ref.read(currentWorkspaceViewerProvider) != viewer) {
-        throw Exception('로그인 사용자가 변경되었습니다.');
+        throw Exception('로그인 사용자가 변경됐어요.');
       }
       expiry = Timer(const Duration(minutes: 5), ref.invalidateSelf);
       return bytes;

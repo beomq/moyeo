@@ -48,7 +48,7 @@ class CurrencyRepository {
         _rows(response).map(ExpenseCurrencyLedger.fromJson).toList(),
       );
     } catch (error) {
-      return Result.failure(_failure('통화 원장 조회 실패', error));
+      return Result.failure(_failure('경비 기록 조회 실패', error));
     }
   }
 
@@ -70,7 +70,7 @@ class CurrencyRepository {
         _rows(response).map(ExpenseCurrencyDraft.fromJson).toList(),
       );
     } catch (error) {
-      return Result.failure(_failure('통화 초안 조회 실패', error));
+      return Result.failure(_failure('환율을 정하지 않은 경비 조회 실패', error));
     }
   }
 
@@ -148,7 +148,7 @@ class CurrencyRepository {
       );
       return Result.success(_uuidResponse(response));
     } catch (error) {
-      return Result.failure(_failure('통화 초안 저장 실패', error));
+      return Result.failure(_failure('환율을 정하지 않은 경비 저장 실패', error));
     }
   }
 
@@ -173,7 +173,7 @@ class CurrencyRepository {
       );
       return Result.success(_uuidResponse(response));
     } catch (error) {
-      return Result.failure(_failure('통화 초안 확정 실패', error));
+      return Result.failure(_failure('환율 저장 실패', error));
     }
   }
 

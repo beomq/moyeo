@@ -15,7 +15,7 @@ class SettlementMemberLabels {
     }
     // A literal name such as "동행인 (1)" takes priority over any suffix.
     final reserved = groups.keys.toSet();
-    const fallback = '이름 없는 동행인';
+    const fallback = '이름 없는 멤버';
     final numbered = <String, List<String>>{};
     for (final group in groups.entries) {
       final name = group.key.isEmpty ? fallback : group.key;
@@ -41,6 +41,6 @@ class SettlementMemberLabels {
 
   final _names = <String, String>{};
   bool contains(String? id) => _names.containsKey(id);
-  String label(String? id, {String fallback = '이전 동행인'}) =>
+  String label(String? id, {String fallback = '이전 멤버'}) =>
       _names[id] ?? fallback;
 }

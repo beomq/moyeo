@@ -307,7 +307,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             }
             if (formState.isInitialized &&
                 !identical(expense, formState.editingExpense)) {
-              return const Center(child: Text('내역이 변경되었습니다. 닫고 다시 열어 주세요.'));
+              return const Center(child: Text('내역이 변경됐어요. 닫고 다시 열어 주세요.'));
             }
             if (!formState.isInitialized) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -419,7 +419,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             ),
                             Gaps.h6,
                             Text(
-                              '정산 대상 여부와 여행 멤버 공개 여부는 서로 다른 설정입니다.',
+                              '정산 대상 여부와 여행 멤버 공개 여부는 서로 다른 설정이에요.',
                               style: AppTextStyles.caption.copyWith(
                                 color: AppColors.of(context).textSecondary,
                                 height: 1.4,
@@ -767,8 +767,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         Text(
                           formState.visibility == ExpenseVisibility.private ||
                                   widget.isEditMode
-                              ? '기준 통화로 환산할 양수 환율이 필요합니다.'
-                              : '환율을 모르면 비워 두세요. 합계에서 제외되는 초안으로 저장한 뒤 확정할 수 있습니다.',
+                              ? '기준 통화로 환산할 양수 환율이 필요해요.'
+                              : '환율을 모르면 비워 두세요. 합계에서 빼고 저장한 뒤 나중에 환율을 정할 수 있어요.',
                           style: AppTextStyles.caption.copyWith(
                             color: AppColors.of(context).warning,
                           ),
@@ -838,8 +838,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                               child: Text(
                                 formState.visibility ==
                                         ExpenseVisibility.private
-                                    ? '이 경비는 작성자만 볼 수 있습니다.'
-                                    : '이 경비는 여행 멤버와 공유됩니다.',
+                                    ? '이 경비는 작성자만 볼 수 있어요.'
+                                    : '이 경비는 여행 멤버와 공유돼요.',
                                 style: AppTextStyles.caption.copyWith(
                                   fontSize: 11,
                                   color: AppColors.of(context).textSecondary,
@@ -855,7 +855,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       if (legacy &&
                           access != null &&
                           access.canReviewLedger(row)) ...[
-                        const Text('이전 기록의 원금과 환율, 기존 분담을 확인한 뒤 원장을 확정하세요.'),
+                        const Text('이전 기록의 원금과 환율, 나눈 금액을 확인한 뒤 경비 기록을 확정하세요.'),
                         OutlinedButton(
                           onPressed:
                               formState.isSaving
@@ -871,7 +871,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                     decimals: decimals,
                                     review: true,
                                   ),
-                          child: const Text('기존 분담으로 원장 확정'),
+                          child: const Text('나눈 금액 그대로 확정'),
                         ),
                       ],
                       if (formState.memberNotice case final notice?) ...[

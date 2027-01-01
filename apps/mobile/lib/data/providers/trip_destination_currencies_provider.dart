@@ -19,21 +19,21 @@ final tripStopsProvider = Provider.autoDispose
     .family<Future<Result<List<TripStop>, Exception>>, String>((ref, id) async {
       final viewer = ref.watch(currentWorkspaceViewerProvider);
       ref.watch(tripDestinationRevisionProvider(id));
-      if (viewer == null) return Result.failure(Exception('로그인이 필요합니다.'));
+      if (viewer == null) return Result.failure(Exception('로그인이 필요해요.'));
       var active = true;
       ref.onDispose(() => active = false);
       try {
         final result = await ref.watch(destinationProvider).listStops(id)
             .timeout(const Duration(seconds: 15));
         if (!active || ref.read(currentWorkspaceViewerProvider) != viewer) {
-          return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+          return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
         }
         if (result case Success(:final value)) {
           final ids = <String>{};
           for (final stop in value) {
             if (stop.tripId != id || stop.id.isEmpty || !ids.add(stop.id) ||
                 (stop.destination != null && stop.destination!.id != stop.destinationId)) {
-              return Result.failure(Exception('도시 정보가 올바르지 않습니다.'));
+              return Result.failure(Exception('도시 정보가 올바르지 않아요.'));
             }
           }
         }
@@ -115,7 +115,7 @@ final tripDestinationCurrenciesProvider = FutureProvider.autoDispose
     .family<Result<List<String>, Exception>, String>((ref, tripId) async {
       final viewer = ref.watch(currentWorkspaceViewerProvider);
       ref.watch(tripDestinationRevisionProvider(tripId));
-      if (viewer == null) return Result.failure(Exception('로그인이 필요합니다.'));
+      if (viewer == null) return Result.failure(Exception('로그인이 필요해요.'));
       var active = true;
       ref.onDispose(() => active = false);
       final override = ref.watch(tripDestinationCurrenciesLoaderProvider);
@@ -126,7 +126,7 @@ final tripDestinationCurrenciesProvider = FutureProvider.autoDispose
             stopsFuture: ref.watch(tripStopsProvider(tripId)),
           ));
       if (!active || ref.read(currentWorkspaceViewerProvider) != viewer) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       return result.when(
         success:

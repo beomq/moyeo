@@ -40,8 +40,8 @@ class _Board {
         routes = p.transfers!.where((t) => t.toUserId == actor || t.fromUserId == actor).toList();
         if (net == BigInt.zero) {
           note = pending == null ? '마감 여부는 수령 내역에서 확인하세요.'
-              : pending.expenseCount > 0 ? '남은 순액 없음 · 미결 지분 있음'
-              : '새 미결 지분 없음';
+              : pending.expenseCount > 0 ? '주고받을 돈 없음 · 정산하지 않은 몫 있음'
+              : '새로 정산할 몫 없음';
         }
       } else {
         final mine = <SettlementMinorTransfer>[];
@@ -57,7 +57,7 @@ class _Board {
         note = '진행 중 묶음 · 남은 이체만 표시';
       }
     } on FormatException {
-      note = '묶음 원장을 읽지 못했어요. 다시 조회해 주세요.';
+      note = '묶음 정산 내역을 불러오지 못했어요. 다시 시도해 주세요.';
     }
   }
   BigInt? net;
@@ -150,11 +150,11 @@ class ExpensesSettlementCard extends ConsumerWidget {
               color: Colors.white.withValues(alpha: .18),
               borderRadius: BorderRadius.circular(20)),
               child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                child: Text(known ? '통화 원장 확인됨' : '합계 확인 필요', style: caption))),
+                child: Text(known ? '경비 기록 확인됨' : '합계 확인 필요', style: caption))),
           ]),
         Gaps.h10,
         Text(net == null ? '정산 합계 확인 필요' :
-          '${net.isNegative ? '보낼 금액' : net > BigInt.zero ? '받을 금액' : '내 남은 순액'}: ${amount(net.abs())}',
+          '${net.isNegative ? '보낼 금액' : net > BigInt.zero ? '받을 금액' : '주고받을 돈'}: ${amount(net.abs())}',
           style: AppTextStyles.titleLarge.copyWith(fontSize: 22,
             fontWeight: FontWeight.w700, color: Colors.white)),
         if (net != null && net != BigInt.zero && p!.baseCurrency != 'KRW')
@@ -175,7 +175,7 @@ class ExpensesSettlementCard extends ConsumerWidget {
         if (stopped != null)
           Text(stopped, style: caption)
         else if (!known)
-          Text('기존 마감 또는 원장 확인 필요', style: caption),
+          Text('이전 정산 또는 경비 기록 확인 필요', style: caption),
         if (board?.note case final note?) Text(note, style: caption),
         if ((board?.pendingCount ?? 0) > 0)
           Text('새 지출 대기 ${board!.pendingCount}건', style: caption),

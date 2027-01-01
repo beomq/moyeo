@@ -123,7 +123,7 @@ void main() {
         expect(submission, isNull);
         expect(state.usage, ExpenseUsage.shared);
         expect(state.visibility, ExpenseVisibility.private);
-        expect(state.validationMessage, '나만 보기는 개인 지출 (정산 제외)에서만 사용할 수 있습니다.');
+        expect(state.validationMessage, '나만 보기는 개인 지출 (정산 제외)에서만 사용할 수 있어요.');
       },
     );
 

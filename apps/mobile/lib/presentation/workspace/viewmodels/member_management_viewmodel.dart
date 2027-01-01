@@ -159,7 +159,7 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
     _reconciliationTimer = Timer(memberReconciliationTimeout, () {
       if (!completer.isCompleted) {
         completer.complete(
-          MemberRoleReadResult.terminal(Exception('권한 확인 시간이 초과되었습니다.')),
+          MemberRoleReadResult.terminal(Exception('권한 확인 시간이 초과됐어요.')),
         );
       }
     });
@@ -190,7 +190,7 @@ class MemberManagementViewModel extends Notifier<MemberMutationState> {
         state = state.copyWith(status: MemberMutationStatus.memberMissing);
       case MemberRoleReadTerminal(:final error):
         // Distinguish timeout from other failures.
-        final isTimeout = error.toString().contains('시간이 초과되었습니다');
+        final isTimeout = error.toString().contains('시간이 초과됐어요');
         state = state.copyWith(
           status:
               isTimeout

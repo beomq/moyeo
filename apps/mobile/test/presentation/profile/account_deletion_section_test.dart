@@ -151,14 +151,14 @@ void main() {
       _Harness(
         state: const AccountDeletionState(
           status: AccountDeletionStatus.error,
-          message: '계정 삭제를 완료하지 못했습니다.',
+          message: '계정 삭제를 완료하지 못했어요.',
         ),
         onRetry: () async => retries++,
       ),
     );
     await tester.pump();
 
-    expect(find.text('계정 삭제를 완료하지 못했습니다.'), findsOneWidget);
+    expect(find.text('계정 삭제를 완료하지 못했어요.'), findsOneWidget);
     expect(find.text('다시 시도'), findsOneWidget);
   });
 }

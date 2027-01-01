@@ -84,7 +84,7 @@ class TripMetadataRepository {
           response['id'] != tripId ||
           response['affected_rows'] is! int ||
           response['affected_rows'] != 1) {
-        return Result.failure(Exception('여행 정보 저장 결과를 확인할 수 없습니다.'));
+        return Result.failure(Exception('여행 정보 저장 결과를 확인할 수 없어요.'));
       }
       return const Result.success(null);
     } on PostgrestException catch (error) {
@@ -108,21 +108,21 @@ class TripMetadataRepository {
 
   static String _messageFor(String code) {
     if (code.contains('trip_metadata_forbidden')) {
-      return '여행장만 여행 정보와 총무를 바꿀 수 있습니다.';
+      return '여행장만 여행 정보와 총무를 바꿀 수 있어요.';
     }
     if (code.contains('trip_treasurer_not_accepted')) {
-      return '현재 참여 중인 멤버만 총무로 지정할 수 있습니다.';
+      return '현재 참여 중인 멤버만 총무로 지정할 수 있어요.';
     }
     if (code.contains('trip_metadata_invalid_range')) {
-      return '종료일은 시작일보다 빠를 수 없습니다.';
+      return '종료일은 시작일보다 빠를 수 없어요.';
     }
     if (code.contains('trip_description_not_mergeable')) {
-      return '기존 여행 설명 형식 때문에 이 항목을 바꿀 수 없습니다.';
+      return '기존 여행 설명 형식 때문에 이 항목을 바꿀 수 없어요.';
     }
     if (code.contains('not_authenticated')) {
-      return '로그인 세션이 만료되었습니다.';
+      return '로그인 세션이 만료됐어요.';
     }
-    return '여행 정보를 저장하지 못했습니다.';
+    return '여행 정보를 저장하지 못했어요.';
   }
 }
 

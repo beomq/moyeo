@@ -33,9 +33,9 @@ extension ExpenseUsageX on ExpenseUsage {
   };
 
   String get description => switch (this) {
-    ExpenseUsage.shared => '동행인과 나눠 정산할 지출입니다.',
-    ExpenseUsage.common => '공금 예산에서 사용하며 개인 정산에는 포함되지 않습니다.',
-    ExpenseUsage.private => '개인 예산으로 기록하며 정산에는 포함되지 않습니다.',
+    ExpenseUsage.shared => '멤버와 나눠 정산할 지출이에요.',
+    ExpenseUsage.common => '공금 예산에서 사용하며 개인 정산에는 포함되지 않아요.',
+    ExpenseUsage.private => '개인 예산으로 기록하며 정산에는 포함되지 않아요.',
   };
 
   static ExpenseUsage fromPaymentType(String paymentType) {
@@ -113,11 +113,11 @@ class ExpenseFormState {
   String? get memberNotice {
     if (visibility != ExpenseVisibility.trip) return null;
     if (reselectPayer && reselectBeneficiaries) {
-      return '멤버가 여행을 떠나 결제자와 정산 수혜자를 다시 선택해야 합니다.';
+      return '멤버가 여행을 떠나 결제자와 정산 수혜자를 다시 선택해야 해요.';
     }
-    if (reselectPayer) return '결제자가 여행을 떠나 새 결제자를 선택해야 합니다.';
+    if (reselectPayer) return '결제자가 여행을 떠나 새 결제자를 선택해야 해요.';
     if (reselectBeneficiaries) {
-      return '수혜자가 여행을 떠나 정산 수혜자를 다시 선택해야 합니다.';
+      return '수혜자가 여행을 떠나 정산 수혜자를 다시 선택해야 해요.';
     }
     return null;
   }
@@ -134,7 +134,7 @@ class ExpenseFormState {
           paidBy != original['p_paid_by'] ||
           ids.length != splitMemberIds.length ||
           !splitMemberIds.toSet().containsAll(ids)) {
-        return '이전 저장 결과를 확인하지 못했습니다. 변경한 내용은 새 경비로 등록되므로 중복 여부를 확인해 주세요.';
+        return '이전 저장 결과를 확인하지 못했어요. 변경한 내용은 새 경비로 등록되므로 중복 여부를 확인해 주세요.';
       }
     }
     return validationMessage;

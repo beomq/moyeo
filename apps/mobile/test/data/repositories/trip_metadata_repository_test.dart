@@ -114,7 +114,7 @@ void main() {
       result.when(
         success: (_) => fail('invalid acknowledgement accepted'),
         failure: (error) {
-          expect(error.toString(), 'Exception: 여행 정보 저장 결과를 확인할 수 없습니다.');
+          expect(error.toString(), 'Exception: 여행 정보 저장 결과를 확인할 수 없어요.');
         },
       );
       expect(fixture.transport.rpcBodies, hasLength(1));
@@ -157,7 +157,7 @@ void main() {
       success: (_) => fail('a rejected patch must not report success'),
       failure:
           (error) =>
-              expect(error.toString(), contains('여행장만 여행 정보와 총무를 바꿀 수 있습니다')),
+              expect(error.toString(), contains('여행장만 여행 정보와 총무를 바꿀 수 있어요')),
     );
   });
 }

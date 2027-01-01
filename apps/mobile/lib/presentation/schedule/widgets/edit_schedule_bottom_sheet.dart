@@ -189,7 +189,7 @@ class _EditScheduleBottomSheetState
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('일정이 성공적으로 수정되었습니다.')));
+          ).showSnackBar(const SnackBar(content: Text('일정이 성공적으로 수정됐어요.')));
           Navigator.pop(context);
         }
       },

@@ -51,7 +51,7 @@ class ExpenseSplitEditor extends ConsumerWidget {
         row == null
             ? null
             : ref.watch(expenseDecimalsProvider(row)).asData?.value;
-    if (row != null && exact == null) return const Text('이전 분담 금액 확인이 필요합니다.');
+    if (row != null && exact == null) return const Text('이전 분담 금액 확인이 필요해요.');
     final members = access?.members.values.toList() ?? workspace.members;
     final included =
         row?.participants.keys.toSet() ?? expense.splitMembers.toSet();
@@ -80,7 +80,9 @@ class ExpenseSplitEditor extends ConsumerWidget {
       children: [
         if (showHeader) Text(expense.title, style: AppTextStyles.titleMedium),
         const Text('이전 분담 · 읽기 전용'),
-        Text('기준 통화 ${workspace.trip.baseCurrency} · 원장 확정 후 분담을 변경할 수 있습니다.'),
+        Text(
+          '기준 통화 ${workspace.trip.baseCurrency} · 경비 기록을 확정하면 나눈 금액을 바꿀 수 있어요.',
+        ),
         Gaps.h12,
         _SplitModeSelector(mode: state.mode),
         Gaps.h12,
@@ -229,14 +231,14 @@ class _LedgerAllocationEditorState
           .read(expenseSplitViewModelProvider(_splitKey).notifier)
           .save(widget.expense, access);
       if (result == ExpenseSave.savedButRefreshFailed) return;
-      message = '분담을 저장했습니다.';
+      message = '분담을 저장했어요.';
     } on Exception catch (error) {
       message =
           error is FormatException
               ? error.message
               : error is ExpenseWriteError
               ? error.message
-              : '분담을 저장할 수 없습니다.';
+              : '분담을 저장할 수 없어요.';
     }
     if (!mounted || access.viewer != ref.read(currentWorkspaceViewerProvider)) {
       return;
@@ -270,8 +272,8 @@ class _LedgerAllocationEditorState
         _SplitHelpCard(
           text:
               state.mode == ExpenseSplitMode.equal
-                  ? '정산에 참여하지 않는 동행인은 체크를 해제하세요.'
-                  : '각 동행인의 실제 부담 금액을 입력하세요.',
+                  ? '정산에 참여하지 않는 멤버는 체크를 해제하세요.'
+                  : '각 멤버의 실제 부담 금액을 입력하세요.',
         ),
         Gaps.h16,
         if (remainder == null)
@@ -288,7 +290,7 @@ class _LedgerAllocationEditorState
             onDistribute: _distributeRemainder,
           )
         else if (state.mode == ExpenseSplitMode.custom)
-          _SplitHelpCard(text: '합계 금액과 일치합니다.', positive: true),
+          _SplitHelpCard(text: '합계 금액과 일치해요.', positive: true),
         _MemberFields(
           members: members,
           state: state,

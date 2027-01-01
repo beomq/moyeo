@@ -87,11 +87,11 @@ void main() {
         ),
       );
       await viewer.pump(tester);
-      expect(find.text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있습니다.'), findsNothing);
+      expect(find.text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있어요.'), findsNothing);
 
       final nonmember = _RouteFixture(member: null);
       await nonmember.pump(tester);
-      expect(find.text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있습니다.'), findsOneWidget);
+      expect(find.text('여행에 참여 중인 본인만 내 날짜를 변경할 수 있어요.'), findsOneWidget);
     },
   );
 }

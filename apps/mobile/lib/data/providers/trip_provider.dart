@@ -16,13 +16,13 @@ final tripListProvider = FutureProvider<Result<List<Trip>, Exception>>((
   ref,
 ) async {
   final viewer = ref.watch(currentWorkspaceViewerProvider);
-  if (viewer == null) return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+  if (viewer == null) return Result.failure(Exception('로그인 세션이 만료됐어요.'));
   final repository = ref.watch(tripRepositoryProvider);
   var active = true;
   ref.onDispose(() => active = false);
   final result = await repository.listTrips();
   if (!active || ref.read(currentWorkspaceViewerProvider) != viewer) {
-    return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+    return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
   }
   return result;
 });
@@ -36,7 +36,7 @@ final currentUserTripWorkspaceDataProvider =
     ) async {
       final identity = ref.watch(currentWorkspaceViewerProvider);
       if (identity == null) {
-        return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+        return Result.failure(Exception('로그인 세션이 만료됐어요.'));
       }
       final provider = currentUserTripWorkspaceProvider(tripId);
       final current = ref.watch(provider);
@@ -46,7 +46,7 @@ final currentUserTripWorkspaceDataProvider =
       final error = current.whenOrNull(error: (message) => message);
       if (error != null) return Result.failure(Exception(error));
       if (ref.read(workspaceReadStatusProvider(tripId)).failed.isNotEmpty) {
-        return Result.failure(Exception('여행 정보를 다시 조회해 주세요.'));
+        return Result.failure(Exception('여행 정보를 다시 불러와 주세요.'));
       }
       return ref.watch(provider.notifier).ensureWorkspace();
     });

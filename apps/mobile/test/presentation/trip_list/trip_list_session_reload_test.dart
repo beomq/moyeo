@@ -76,7 +76,7 @@ class _SessionAwareTripRepository implements TripRepository {
   @override
   Future<Result<List<Trip>, Exception>> listTrips() async {
     if (!authenticated) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
     return const Result.success([_trip]);
   }

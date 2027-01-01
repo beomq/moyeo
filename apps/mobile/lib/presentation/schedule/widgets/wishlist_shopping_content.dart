@@ -320,7 +320,7 @@ class _WishlistShoppingContentState
                               success: (_) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('쇼핑 물건이 추가되었습니다.'),
+                                    content: Text('쇼핑 물건이 추가됐어요.'),
                                   ),
                                 );
                               },
@@ -385,7 +385,7 @@ class _WishlistShoppingContentState
               ),
               Gaps.h6,
               Text(
-                '${item.name} 실제 산 가격을 입력하면 기준가와 비교됩니다.',
+                '${item.name} 실제 산 가격을 입력하면 기준가와 비교돼요.',
                 style: AppTextStyles.bodySmall.copyWith(
                   color: colors.textSecondary,
                   height: 1.4,
@@ -815,7 +815,7 @@ class _WishlistShoppingContentState
                         ),
                         Gaps.h12,
                         Text(
-                          '쇼핑 아이템이 없습니다.',
+                          '쇼핑 아이템이 없어요.',
                           style: AppTextStyles.bodyMedium.copyWith(
                             color: colors.textSecondary,
                           ),

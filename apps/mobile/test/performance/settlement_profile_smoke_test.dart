@@ -92,7 +92,7 @@ void main() {
           final tab = tester.widget<TripExpensesTab>(
             find.byType(TripExpensesTab),
           );
-          expect(find.text('등록된 지출 내역이 없습니다.'), findsNothing);
+          expect(find.text('등록된 지출 내역이 없어요.'), findsNothing);
           expect(find.text('경비 지출 내역'), findsOneWidget);
           expect(find.text('경비 지출 내역').hitTestable(), findsOneWidget);
           expect(events, hasLength(rendered.length));

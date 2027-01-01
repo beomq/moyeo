@@ -38,10 +38,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
     if (!isOwner) {
       return Padding(
         padding: AppSpacing.all24,
-        child: Text(
-          '기준 통화 변경은 여행 소유자만 할 수 있습니다.',
-          style: AppTextStyles.bodyMedium,
-        ),
+        child: Text('기준 통화 변경은 여행장만 할 수 있어요.', style: AppTextStyles.bodyMedium),
       );
     }
     final catalogAsync = ref.watch(currencyCatalogProvider);
@@ -128,7 +125,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
           Text('기준 통화 변경', style: AppTextStyles.titleMedium),
           Gaps.h8,
           Text(
-            '원금액과 통화 라벨은 그대로 유지합니다. 변경을 누르면 서버 검토를 생성한 뒤 같은 검토 건만 적용합니다.',
+            '원금액과 통화 라벨은 그대로 유지해요. 변경을 누르면 서버 검토를 생성한 뒤 같은 검토 건만 적용해요.',
             style: AppTextStyles.bodySmall.copyWith(
               color: context.colors.textSecondary,
             ),
@@ -141,7 +138,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
             ),
             Gaps.h6,
             Text(
-              '현재 통화는 선택한 여행 도시의 통화가 아니므로 그대로 표시만 합니다. 새 통화를 직접 선택해야 변경됩니다.',
+              '현재 통화는 선택한 여행 도시의 통화가 아니므로 그대로 표시만 해요. 새 통화를 직접 선택해야 변경돼요.',
               style: AppTextStyles.caption.copyWith(
                 color: context.colors.textSecondary,
               ),
@@ -157,7 +154,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
           if (choices.isEmpty) ...[
             Gaps.h8,
             Text(
-              '선택한 여행 도시에서 사용할 수 있는 통화를 찾지 못했습니다. 여행 도시를 먼저 확인해 주세요.',
+              '선택한 여행 도시에서 사용할 수 있는 통화를 찾지 못했어요. 여행 도시를 먼저 확인해 주세요.',
               style: AppTextStyles.caption.copyWith(
                 color: context.colors.warning,
               ),
@@ -181,7 +178,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
               Gaps.h12,
             ],
           Text(
-            '직접 입력 환율은 자동 시세가 아닙니다. 수동 검토 없이 적용할 수 없습니다.',
+            '직접 입력 환율은 자동 시세가 아니에요. 수동 검토 없이 적용할 수 없어요.',
             style: AppTextStyles.caption.copyWith(
               color: context.colors.warning,
             ),
@@ -189,7 +186,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
           if (blockedLegacyCount > 0) ...[
             Gaps.h12,
             Text(
-              '환율 출처 또는 분담 정보가 없는 이전 지출 $blockedLegacyCount건이 있어 기준 통화를 변경할 수 없습니다. 해당 지출을 먼저 검토해 주세요.',
+              '환율 출처 또는 분담 정보가 없는 이전 지출 $blockedLegacyCount건이 있어 기준 통화를 변경할 수 없어요. 해당 지출을 먼저 검토해 주세요.',
               key: const ValueKey('base-change-legacy-block'),
               style: AppTextStyles.bodySmall.copyWith(
                 color: context.colors.danger,

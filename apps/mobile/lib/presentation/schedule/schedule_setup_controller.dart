@@ -51,7 +51,7 @@ final class SharedPreferencesScheduleSetupStore implements ScheduleSetupStore {
       preferenceKey(userId: userId, tripId: tripId),
       true,
     );
-    if (!saved) throw StateError('개인 일정 설정 상태를 저장하지 못했습니다.');
+    if (!saved) throw StateError('개인 일정 설정 상태를 저장하지 못했어요.');
   }
 }
 

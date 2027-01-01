@@ -72,7 +72,7 @@ void main() {
 
     result.when(
       success: (_) => fail('nothing was opened'),
-      failure: (error) => expect('$error', contains('로그인 화면을 열 수 없습니다')),
+      failure: (error) => expect('$error', contains('로그인 화면을 열 수 없어요')),
     );
   });
 

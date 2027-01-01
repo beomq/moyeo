@@ -162,7 +162,7 @@ class ExpenseFormViewModel
     if (amountText.trim().isEmpty) return _invalid('올바른 금액을 입력해 주세요.');
     if (state.visibility == ExpenseVisibility.private &&
         fxRateText.trim().isEmpty) {
-      return _invalid('이 경비에는 양수 환율이 필요합니다.');
+      return _invalid('이 경비에는 양수 환율이 필요해요.');
     }
     final expenseDate = state.expenseDate;
     if (state.currency.isEmpty || expenseDate == null) {
@@ -170,11 +170,11 @@ class ExpenseFormViewModel
     }
     if (state.visibility == ExpenseVisibility.private &&
         state.usage != ExpenseUsage.private) {
-      return _invalid('나만 보기는 개인 지출 (정산 제외)에서만 사용할 수 있습니다.');
+      return _invalid('나만 보기는 개인 지출 (정산 제외)에서만 사용할 수 있어요.');
     }
     if (state.visibility == ExpenseVisibility.private &&
         state.splitMemberIds.isNotEmpty) {
-      return _invalid('나만 보기 경비에는 정산 참여자를 둘 수 없습니다.');
+      return _invalid('나만 보기 경비에는 정산 참여자를 둘 수 없어요.');
     }
 
     state = state.copyWith(validationMessage: null);

@@ -320,7 +320,7 @@ class ExpenseItemCard extends StatelessWidget {
                                         maxWidth: AppSpacing.s32 * 4,
                                       ),
                                       child: Text(
-                                        '이전 기록 · 실시간 환산은 정산값이 아닙니다',
+                                        '이전 기록 · 실시간 환산은 정산값이 아니에요',
                                         textAlign: TextAlign.end,
                                         style: AppTextStyles.caption.copyWith(
                                           fontSize: 11,

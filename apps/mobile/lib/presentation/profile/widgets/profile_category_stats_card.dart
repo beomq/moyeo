@@ -50,7 +50,7 @@ class ProfileCategoryStatsCard extends StatelessWidget {
                     child: Padding(
                       padding: AppSpacing.v12,
                       child: Text(
-                        '정산 배분된 개인 경비가 없습니다.',
+                        '정산 배분된 개인 경비가 없어요.',
                         style: AppTextStyles.bodySmall,
                       ),
                     ),

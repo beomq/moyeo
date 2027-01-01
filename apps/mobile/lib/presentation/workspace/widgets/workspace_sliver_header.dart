@@ -68,7 +68,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
                 widget.workspace.trip.id == tripId &&
                 noticeRef.watch(currentWorkspaceViewerProvider) == viewer &&
                 noticeRef.watch(status).savedButRefreshFailed) {
-              return const Text('저장은 완료되었지만 새 정보를 불러오지 못했습니다.');
+              return const Text('저장은 완료되었지만 새 정보를 불러오지 못했어요.');
             }
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!removed && noticeContext.mounted && messenger.mounted) {
@@ -80,7 +80,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           },
         ),
         action: SnackBarAction(
-          label: '다시 조회',
+          label: '다시 시도',
           onPressed: () {
             // 이 동작은 현재 안내를 닫는다. 다시 실패하면 새 안내를 허용한다.
             removed = true;

@@ -221,7 +221,7 @@ void main() {
     }, () => server);
   });
   for (final (kind, label) in [
-    ('missing', '지분 확인 필요'),
+    ('missing', '나눈 금액 확인 필요'),
     ('legacy', '기존 마감 유지 · 직접 수납 아님'),
     ('group', '묶음 정산'),
     ('closed', '묶음 마감'),

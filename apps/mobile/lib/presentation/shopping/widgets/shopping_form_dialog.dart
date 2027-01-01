@@ -495,7 +495,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                                   setState(
                                     () =>
                                         _error =
-                                            '예상 가격을 확인해 주세요. 소수 $digits자리까지 입력할 수 있습니다.',
+                                            '예상 가격을 확인해 주세요. 소수 $digits자리까지 입력할 수 있어요.',
                                   );
                                   return;
                                 }
@@ -519,7 +519,7 @@ class _ShoppingFormDialogState extends State<ShoppingFormDialog> {
                                   if (mounted) {
                                     setState(() {
                                       _saving = false;
-                                      _error = '저장하지 못했습니다. 목록과 권한을 확인해 주세요.';
+                                      _error = '저장하지 못했어요. 목록과 권한을 확인해 주세요.';
                                     });
                                   }
                                 }

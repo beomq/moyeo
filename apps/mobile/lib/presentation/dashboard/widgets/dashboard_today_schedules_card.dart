@@ -115,7 +115,7 @@ class DashboardTodaySchedulesCard extends StatelessWidget {
                     ),
                     Gaps.h8,
                     Text(
-                      '오늘 등록된 일정이 없습니다.',
+                      '오늘 등록된 일정이 없어요.',
                       textAlign: TextAlign.center,
                       style: AppTextStyles.caption.copyWith(
                         fontWeight: FontWeight.bold,

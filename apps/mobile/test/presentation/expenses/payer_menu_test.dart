@@ -173,7 +173,7 @@ void main() {
               if (lost) {
                 expect(original!.params, h.writes.single.$2);
               }
-              expect(find.text('경비를 확정했습니다.'), findsNothing);
+              expect(find.text('경비를 확정했어요.'), findsNothing);
               await tap(dropdown);
               if (sheet) {
                 expect(
@@ -227,7 +227,7 @@ void main() {
               expect(args['p_participant_ids'], [paying ? debtor : writer]);
               expect(args['p_participant_amounts_minor'], ['13330']);
               expect(find.text('목록'), findsOneWidget);
-              expect(find.text('경비를 확정했습니다.'), findsOneWidget);
+              expect(find.text('경비를 확정했어요.'), findsOneWidget);
             },
           );
         }

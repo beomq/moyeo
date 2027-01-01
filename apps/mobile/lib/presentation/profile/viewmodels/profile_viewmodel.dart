@@ -36,7 +36,7 @@ class ProfileViewModel extends Notifier<ProfileState> {
     state = result.when(
       success: (profile) => profile.id == userId
           ? ProfileState.success(profile)
-          : const ProfileState.error('로그인 사용자가 변경되었습니다.'),
+          : const ProfileState.error('로그인 사용자가 변경됐어요.'),
       failure:
           (error) => ProfileState.error(
             error.toString().replaceAll('Exception: ', ''),
@@ -53,7 +53,7 @@ class ProfileViewModel extends Notifier<ProfileState> {
   }) async {
     final viewer = ref.read(currentWorkspaceViewerProvider);
     if (viewer == null || viewer.userId != userId) {
-      return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
     }
     final previous = state;
     final sequence = ++_sequence;
@@ -65,11 +65,11 @@ class ProfileViewModel extends Notifier<ProfileState> {
     );
 
     if (!_current(viewer, sequence)) {
-      return Result.failure(Exception('프로필 요청이 변경되었습니다.'));
+      return Result.failure(Exception('프로필 요청이 변경됐어요.'));
     }
     if (result case Success(:final value)) {
       if (value.id != userId) {
-        return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+        return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
       }
       state = ProfileState.success(value);
       if (previous.whenOrNull(success: (p) => p.baseCurrency) != value.baseCurrency) {
@@ -88,12 +88,12 @@ class ProfileViewModel extends Notifier<ProfileState> {
   }) async {
     final viewer = ref.read(currentWorkspaceViewerProvider);
     if (viewer == null || viewer.userId != userId) {
-      return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
     }
     final sequence = _sequence;
     final result = await _tripRepository.uploadAvatar(userId: userId, file: file);
     if (!_current(viewer, sequence)) {
-      return Result.failure(Exception('프로필 요청이 변경되었습니다.'));
+      return Result.failure(Exception('프로필 요청이 변경됐어요.'));
     }
     return result;
   }

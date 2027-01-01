@@ -31,7 +31,7 @@ class ProfileCompanionsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '함께한 동행자 목록',
+            '함께한 멤버 목록',
             style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -49,7 +49,7 @@ class ProfileCompanionsCard extends StatelessWidget {
                     child: Padding(
                       padding: AppSpacing.v12,
                       child: Text(
-                        '아직 등록된 다른 멤버가 없습니다.',
+                        '아직 등록된 다른 멤버가 없어요.',
                         style: AppTextStyles.bodySmall,
                       ),
                     ),

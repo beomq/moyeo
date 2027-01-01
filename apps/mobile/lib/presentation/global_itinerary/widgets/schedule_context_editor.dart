@@ -110,7 +110,7 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
           ),
           Gaps.h8,
           Text(
-            '구간, 이동, 미배정 범위는 장소 종류와 별개로 관리됩니다.',
+            '구간, 이동, 미배정 범위는 장소 종류와 별개로 관리돼요.',
             style: AppTextStyles.bodySmall.copyWith(
               color: colors.textSecondary,
             ),
@@ -163,7 +163,7 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
             contentPadding: EdgeInsets.zero,
             title: Text('날짜 미정', style: fieldStyle),
             subtitle: Text(
-              '날짜와 시간대를 만들지 않습니다.',
+              '날짜와 시간대를 만들지 않아요.',
               style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,
               ),
@@ -177,7 +177,7 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
               contentPadding: EdgeInsets.zero,
               title: Text('종일 일정', style: fieldStyle),
               subtitle: Text(
-                '날짜만 저장하고 시각은 만들지 않습니다.',
+                '날짜만 저장하고 시각은 만들지 않아요.',
                 style: AppTextStyles.caption.copyWith(
                   color: colors.textSecondary,
                 ),
@@ -225,7 +225,7 @@ class _ScheduleContextEditorState extends ConsumerState<ScheduleContextEditor> {
           if (widget.confirmingWishlist) ...[
             Gaps.h8,
             Text(
-              '기존 후보 ID, 메모와 투표는 그대로 유지됩니다. 경비 참여자는 변경되지 않습니다.',
+              '기존 후보 ID, 메모와 투표는 그대로 유지돼요. 경비 참여자는 변경되지 않아요.',
               textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(
                 color: colors.textSecondary,

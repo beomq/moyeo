@@ -157,7 +157,7 @@ void main() {
         expect(tester.getRect(last), end);
         ScaffoldMessenger.of(
           tester.element(add),
-        ).showSnackBar(const SnackBar(content: Text('저장했습니다')));
+        ).showSnackBar(const SnackBar(content: Text('저장했어요')));
         await tester.pumpAndSettle();
         expect(
           tester.getRect(find.byType(SnackBar)).bottom,
@@ -197,7 +197,7 @@ void main() {
             ),
           );
         }
-        if (label == '29') expect(find.text('등록된 일정이 없습니다'), findsOneWidget);
+        if (label == '29') expect(find.text('등록된 일정이 없어요'), findsOneWidget);
         expect(find.text('일정 추가'), findsOneWidget);
         expect(find.byIcon(Icons.add), findsOneWidget);
         final rect = tester.getRect(add);

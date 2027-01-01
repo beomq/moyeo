@@ -103,7 +103,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
       builder:
           (context) => AlertDialog(
             title: Text('경비 내역 삭제'),
-            content: Text('이 경비 기록을 삭제하시겠습니까?'),
+            content: Text('이 경비 기록을 삭제할까요?'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -124,7 +124,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
       await _act(
         access,
         () => detail.deleteExpense(access),
-        '경비를 삭제했습니다.',
+        '경비를 삭제했어요.',
         close: true,
       );
     }
@@ -464,8 +464,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                             Expanded(
                               child: Text(
                                 expense.visibility == ExpenseVisibility.private
-                                    ? '이 경비는 작성자만 볼 수 있습니다.'
-                                    : '이 경비는 여행 멤버와 공유됩니다.',
+                                    ? '이 경비는 작성자만 볼 수 있어요.'
+                                    : '이 경비는 여행 멤버와 공유돼요.',
                                 style: AppTextStyles.caption.copyWith(
                                   color: colors.textSecondary,
                                 ),
@@ -488,7 +488,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                         runSpacing: AppSpacing.s8,
                         children: [
                           Text(
-                            settleable ? '지분 정산 매칭 피드' : '정산 제외 지출',
+                            settleable ? '멤버별 정산 내역' : '정산 제외 지출',
                             style: AppTextStyles.bodyMedium.copyWith(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -554,8 +554,8 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                 Gaps.h8,
                                 Text(
                                   expense.paymentType == 'common'
-                                      ? '이 지출은 공금 예산에서 차감되며, 추가 정산이 필요하지 않습니다.'
-                                      : '이 지출은 정산에 포함되지 않습니다.',
+                                      ? '이 지출은 공금 예산에서 차감되며, 추가 정산이 필요하지 않아요.'
+                                      : '이 지출은 정산에 포함되지 않아요.',
                                   textAlign: TextAlign.center,
                                   style: AppTextStyles.caption.copyWith(
                                     fontSize: 13,
@@ -583,7 +583,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                             Text(
                               kept
                                   ? '기존 마감 유지 · 직접 수납 아님'
-                                  : '기존 마감 확인 필요 · 직접 수납과 구분됩니다.',
+                                  : '기존 마감 확인 필요 · 직접 수납과 구분돼요.',
                             ),
                             for (final reopen in [if (!kept) false, true])
                               OutlinedButton(
@@ -596,7 +596,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                                             access,
                                             reopen: reopen,
                                           ),
-                                          '마감 검토를 저장했습니다.',
+                                          '마감 검토를 저장했어요.',
                                         ),
                                 child: Text(
                                   reopen ? '미수납으로 다시 열기' : '기존 마감 유지',
@@ -616,7 +616,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
                               isLoading: detailState.isSaving,
                               storedAmount:
                                   share.amountMinor == null
-                                      ? '지분 확인 필요'
+                                      ? '나눈 금액 확인 필요'
                                       : formatMinorAmount(
                                         share.amountMinor!,
                                         access.read.snapshot.baseCurrency,
@@ -694,7 +694,7 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
 
   String _receiptStatus(SettlementExpenseRow row, SettlementShare share) {
     if (row.reasons.isNotEmpty) return '정산 상태 확인 필요';
-    if (share.userId == row.expense.paidBy) return '결제인 본인 지분';
+    if (share.userId == row.expense.paidBy) return '결제인 본인 몫';
     final batch = row.settlementKind == SettlementKind.batch;
     // A batch locks the expense but only freezes its outstanding shares.
     if ((!batch || row.batchId != null && !row.legacyClosed) &&
@@ -704,6 +704,6 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
         share.amountMinor! > BigInt.zero) {
       return '직접 수납 완료';
     }
-    return batch ? '건별 수납 아님' : '저장된 지분';
+    return batch ? '건별 수납 아님' : '저장된 몫';
   }
 }

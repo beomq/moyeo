@@ -81,7 +81,7 @@ MyPageStatsCalculation calculateProfileSpending({
     final rate = currency == normalizedBase ? 1.0 : rates[currency];
     if (rate == null || !rate.isFinite || rate <= 0) {
       throw MyPageStatsCalculationException(
-        '$currency 환율 정보가 없어 내 여행비를 계산할 수 없습니다.',
+        '$currency 환율 정보가 없어 내 여행비를 계산할 수 없어요.',
       );
     }
     if (!burden.amount.isFinite) {

@@ -78,7 +78,7 @@ extension TripInviteRepository on TripRepository {
                   .setHeader('Authorization', 'Bearer ${session.accessToken}')
                   .timeout(const Duration(seconds: 20));
       if (response is! String || response.isEmpty) {
-        return Result.failure(Exception('초대 수락 후 여행 정보를 받지 못했습니다.'));
+        return Result.failure(Exception('초대 수락 후 여행 정보를 받지 못했어요.'));
       }
       return Result.success(response);
     } on PostgrestException catch (e) {
@@ -98,7 +98,7 @@ extension TripInviteRepository on TripRepository {
     required String role,
   }) async {
     if (_currentUserIdReader() == null) {
-      return Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      return Result.failure(Exception('로그인 세션이 만료됐어요.'));
     }
 
     try {
@@ -107,13 +107,13 @@ extension TripInviteRepository on TripRepository {
         params: {'p_trip_id': tripId, 'p_role': role},
       );
       if (response is! String || !_inviteTokenPattern.hasMatch(response)) {
-        return Result.failure(Exception('유효한 초대 링크를 받지 못했습니다.'));
+        return Result.failure(Exception('유효한 초대 링크를 받지 못했어요.'));
       }
       return Result.success(response);
     } on PostgrestException catch (error) {
       return Result.failure(Exception('초대 링크 생성 실패: ${error.message}'));
     } catch (_) {
-      return Result.failure(Exception('초대 링크 생성 중 오류가 발생했습니다.'));
+      return Result.failure(Exception('초대 링크 생성 중 오류가 발생했어요.'));
     }
   }
 }

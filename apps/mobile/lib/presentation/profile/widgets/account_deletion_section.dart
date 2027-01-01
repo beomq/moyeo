@@ -96,7 +96,7 @@ class AccountDeletionSection extends StatelessWidget {
                         ),
                       ),
                       subtitle: Text(
-                        '계정과 연결된 개인정보를 삭제합니다.',
+                        '계정과 연결된 개인정보를 삭제해요.',
                         style: AppTextStyles.caption.copyWith(
                           color: colors.textSecondary,
                         ),
@@ -152,7 +152,7 @@ class AccountDeletionSection extends StatelessWidget {
           ),
           title: const Text('계정을 삭제할까요?'),
           content: Text(
-            '계정과 개인정보 삭제는 되돌릴 수 없습니다. 여행장인 여행이 있다면 먼저 삭제하거나 여행장을 변경해야 합니다.',
+            '계정과 개인정보 삭제는 되돌릴 수 없어요. 여행장인 여행이 있다면 먼저 삭제하거나 여행장을 변경해야 해요.',
             style: AppTextStyles.bodySmall.copyWith(
               color: colors.textSecondary,
               height: 1.5,
@@ -215,12 +215,12 @@ class _StatusPanel extends StatelessWidget {
         colors.info,
       ),
       AccountDeletionStatus.ownerTripBlocked => (
-        '여행장인 여행이 있습니다.\n여행을 삭제하거나\n여행장을 변경해 주세요.',
+        '여행장인 여행이 있어요.\n여행을 삭제하거나\n여행장을 변경해 주세요.',
         Icons.group_outlined,
         warningAccent,
       ),
       AccountDeletionStatus.reauthenticationRequired => (
-        state.message ?? '계정 보호를 위해 본인 확인이 필요합니다.',
+        state.message ?? '계정 보호를 위해 본인 확인이 필요해요.',
         Icons.lock_outline_rounded,
         warningAccent,
       ),
@@ -240,12 +240,12 @@ class _StatusPanel extends StatelessWidget {
         colors.info,
       ),
       AccountDeletionStatus.completed => (
-        '계정 삭제가 완료되었습니다.',
+        '계정 삭제가 완료됐어요.',
         Icons.check_circle_outline_rounded,
         colors.success,
       ),
       AccountDeletionStatus.error => (
-        state.message ?? '계정 삭제를 완료하지 못했습니다.',
+        state.message ?? '계정 삭제를 완료하지 못했어요.',
         Icons.error_outline_rounded,
         colors.danger,
       ),

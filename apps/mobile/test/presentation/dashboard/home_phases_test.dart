@@ -384,7 +384,7 @@ void main() {
       await openHome(tester, server);
 
       expect(_shownTitles(), ['오늘의 일정 리스트']);
-      expect(find.text('오늘 등록된 일정이 없습니다.'), findsOneWidget);
+      expect(find.text('오늘 등록된 일정이 없어요.'), findsOneWidget);
       expect(
         _top(tester, _members),
         lessThan(_top(tester, find.text('오늘의 일정 리스트'))),

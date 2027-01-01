@@ -285,7 +285,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 500));
           await tester.pump(const Duration(seconds: 30));
           expect(find.byType(CircularProgressIndicator), findsNothing);
-          expect(find.text(leaving ? '여행을 탈퇴했습니다.' : '여행이 삭제되었습니다.'), findsOneWidget);
+          expect(find.text(leaving ? '여행에서 나갔어요.' : '여행이 삭제됐어요.'), findsOneWidget);
           await tester.tap(find.text('여행 목록으로'));
           await tester.pumpAndSettle();
         }

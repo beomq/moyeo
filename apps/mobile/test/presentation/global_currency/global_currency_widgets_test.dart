@@ -82,7 +82,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('통화 원장을 불러오지 못했습니다.'), findsOneWidget);
+    expect(find.text('경비 기록을 불러오지 못했어요.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -146,7 +146,7 @@ void main() {
 
       expect(find.text('정산 완료'), findsOneWidget);
       expect(find.text('이전 기록 검토'), findsNothing);
-      expect(find.textContaining('실시간 환산은 정산값이 아닙니다'), findsNothing);
+      expect(find.textContaining('실시간 환산은 정산값이 아니에요'), findsNothing);
       expect(find.textContaining('약'), findsOneWidget);
     },
   );
@@ -166,7 +166,7 @@ void main() {
       );
 
       expect(find.text('이전 기록 검토'), findsOneWidget);
-      expect(find.textContaining('실시간 환산은 정산값이 아닙니다'), findsOneWidget);
+      expect(find.textContaining('실시간 환산은 정산값이 아니에요'), findsOneWidget);
     },
   );
 
@@ -276,7 +276,7 @@ void main() {
       );
 
       expect(find.byType(DropdownButtonFormField<String>), findsNothing);
-      expect(find.textContaining('그대로 표시만 합니다'), findsOneWidget);
+      expect(find.textContaining('그대로 표시만 해요'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('base-currency-selector')));
       await tester.pumpAndSettle();
 

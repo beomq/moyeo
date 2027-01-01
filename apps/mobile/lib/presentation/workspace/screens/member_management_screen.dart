@@ -181,12 +181,12 @@ class _MemberManagementScreenState
       } else if (next.status == MemberMutationStatus.memberConflict) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('권한이 이미 변경되었습니다.')));
+        ).showSnackBar(const SnackBar(content: Text('권한이 이미 변경됐어요.')));
         ref.read(memberManagementViewModelProvider.notifier).reset();
       } else if (next.status == MemberMutationStatus.memberMissing) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('멤버를 찾을 수 없습니다.')));
+        ).showSnackBar(const SnackBar(content: Text('멤버를 찾을 수 없어요.')));
         ref.read(memberManagementViewModelProvider.notifier).reset();
       } else if (next.status == MemberMutationStatus.memberTerminal) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -206,7 +206,7 @@ class _MemberManagementScreenState
       } else if (next.status == MemberMutationStatus.memberUncertain) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('권한 변경 결과를 확인하지 못했습니다.')));
+        ).showSnackBar(const SnackBar(content: Text('권한 변경 결과를 확인하지 못했어요.')));
       }
     });
 
@@ -360,7 +360,7 @@ class _ReadOnlyAuthorizationBanner extends StatelessWidget {
           border: Border.all(color: colors.border),
         ),
         child: Text(
-          '현재 권한을 확인하고 있습니다.',
+          '현재 권한을 확인하고 있어요.',
           style: TextStyle(color: colors.textSecondary),
         ),
       ),

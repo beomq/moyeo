@@ -51,7 +51,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final viewer = ref.watch(currentWorkspaceViewerProvider);
     if (viewer == null || ref.watch(currentUserProvider)?.id != viewer.userId) {
-      return const Scaffold(body: Center(child: Text('로그인이 필요한 화면입니다.')));
+      return const Scaffold(body: Center(child: Text('로그인이 필요한 화면이에요.')));
     }
     final profileState = ref.watch(profileViewModelProvider);
     final stats =

@@ -46,7 +46,7 @@ class TripDashboardViewModel
     if (!current.isLoading) {
       return const TripDashboardState(
         destinationCurrenciesLoading: false,
-        destinationCurrenciesError: '목적지 통화를 불러올 수 없습니다.',
+        destinationCurrenciesError: '목적지 통화를 불러올 수 없어요.',
       );
     }
     return const TripDashboardState();
@@ -225,7 +225,7 @@ class TripDashboardViewModel
       sourceCurrency: '',
       targetCurrency: '',
       destinationCurrenciesLoading: false,
-      destinationCurrenciesError: '목적지 통화를 불러올 수 없습니다.',
+      destinationCurrenciesError: '목적지 통화를 불러올 수 없어요.',
     );
   }
 

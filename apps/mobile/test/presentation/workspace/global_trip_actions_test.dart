@@ -140,7 +140,7 @@ void main() {
     ),
   ]) {
     testWidgets('그새 온 서버 값과 합쳐 날짜가 거꾸로면 창을 열어 둔 채 알린다 · $key', (tester) async {
-      const notice = '종료일은 시작일보다 빠를 수 없습니다.';
+      const notice = '종료일은 시작일보다 빠를 수 없어요.';
       final server = await _openSettings(tester);
       await _pickDate(tester, key, day);
       server.answer(startDate: answer.$1, endDate: answer.$2);
@@ -351,7 +351,7 @@ void main() {
 
       expect(_DeleteWorkspaceController.deletedTripId, 'trip-1');
       expect(find.text('여행 목록 화면'), findsOneWidget);
-      expect(find.text('여행이 삭제되었습니다.'), findsOneWidget);
+      expect(find.text('여행이 삭제됐어요.'), findsOneWidget);
     },
   );
 }

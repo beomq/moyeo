@@ -219,7 +219,7 @@ class TripRouteEditorScreen extends ConsumerWidget {
                                 Gaps.w12,
                                 const Expanded(
                                   child: Text(
-                                    '같은 날짜에 두 도시가 함께 표시돼요. 이동일의 구간 중첩은 허용됩니다.',
+                                    '같은 날짜에 두 도시가 함께 표시돼요. 이동일의 구간 중첩은 허용돼요.',
                                   ),
                                 ),
                               ],

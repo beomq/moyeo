@@ -169,7 +169,7 @@ class ScheduleReorderScreen extends ConsumerWidget {
             flatList.isEmpty
                 ? Center(
                   child: Text(
-                    '확정된 일정이 없습니다.',
+                    '확정된 일정이 없어요.',
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: colors.textLight,
                     ),

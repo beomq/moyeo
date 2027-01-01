@@ -55,7 +55,7 @@ final class BatchPreview {
         value['expense_ids'] is! List ||
         value['expense_count'] != pending.expenseCount ||
         _unsigned(value['outstanding_minor']) != pending.totalMinor) {
-      throw const FormatException('미리보기와 현재 원장이 일치하지 않습니다.');
+      throw const FormatException('미리보기와 지금 경비 기록이 일치하지 않아요.');
     }
     final ids = value['expense_ids'] as List;
     final transfers = value['transfers'] as List;
@@ -67,17 +67,17 @@ final class BatchPreview {
           (id) => validExpenseId(id) && read.byExpenseId[id]?.isShared == true,
         ) ||
         transfers.length != routes.length) {
-      throw const FormatException('정산 대상 경비가 일치하지 않습니다.');
+      throw const FormatException('정산 대상 경비가 일치하지 않아요.');
     }
     final balances = value['balances'], shares = value['share_count'];
     if (balances is! List || shares is! int || shares < ids.length) {
-      throw const FormatException('미결 지분을 확인할 수 없습니다.');
+      throw const FormatException('정산하지 않은 몫을 확인할 수 없어요.');
     }
     var paidTotal = BigInt.zero, owedTotal = BigInt.zero;
     final seen = <String>{};
     final book = read.projection!.balances;
     for (final entry in balances) {
-      if (entry is! Map) throw const FormatException('잘못된 지분입니다.');
+      if (entry is! Map) throw const FormatException('잘못된 몫이에요.');
       final user = entry['user_id'];
       final paid = _unsigned(entry['paid_minor']),
           owed = _unsigned(entry['owed_minor']);
@@ -87,7 +87,7 @@ final class BatchPreview {
           owed == null ||
           entry['net_minor'] != '${paid - owed}' ||
           book[user]?.netMinor != paid - owed) {
-        throw const FormatException('멤버별 미결 지분이 일치하지 않습니다.');
+        throw const FormatException('멤버별로 정산하지 않은 몫이 일치하지 않아요.');
       }
       paidTotal += paid;
       owedTotal += owed;
@@ -97,7 +97,7 @@ final class BatchPreview {
         book.values.any(
           (b) => b.netMinor != BigInt.zero && !seen.contains(b.userId),
         )) {
-      throw const FormatException('미결 지분 합계가 일치하지 않습니다.');
+      throw const FormatException('정산하지 않은 몫의 합계가 일치하지 않아요.');
     }
     for (var i = 0; i < routes.length; i++) {
       final row = transfers[i];
@@ -106,7 +106,7 @@ final class BatchPreview {
           row['from_user_id'] != route.fromUserId ||
           row['to_user_id'] != route.toUserId ||
           _unsigned(row['amount_minor']) != route.amountMinor) {
-        throw const FormatException('정산 대상 이체가 일치하지 않습니다.');
+        throw const FormatException('정산 대상 이체가 일치하지 않아요.');
       }
     }
     return BatchPreview._(

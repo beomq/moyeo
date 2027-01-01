@@ -31,8 +31,8 @@ const _homeSections = {
 };
 
 enum WorkspaceRemoval {
-  left('여행을 탈퇴했습니다.'),
-  deleted('여행이 삭제되었습니다.');
+  left('여행에서 나갔어요.'),
+  deleted('여행이 삭제됐어요.');
 
   const WorkspaceRemoval(this.message);
   final String message;
@@ -158,7 +158,7 @@ class _ViewerTripWorkspaceViewModel
       revision == _revision && _currentGeneration() == generation;
 
   Result<T, Exception> _identityChanged<T>() =>
-      Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      Result.failure(Exception('로그인 사용자가 변경됐어요.'));
 
   Set<WorkspaceSection> _needed(Set<WorkspaceSection> requested) => {
     for (final section in requested)
@@ -204,7 +204,7 @@ class _ViewerTripWorkspaceViewModel
     bool includePhotos = true,
   }) {
     if (targetTripId != _key.tripId) {
-      return Future.value(Result.failure(Exception('여행 정보 요청이 올바르지 않습니다.')));
+      return Future.value(Result.failure(Exception('여행 정보 요청이 올바르지 않아요.')));
     }
     final generation = _currentGeneration();
     if (generation == null) {
@@ -237,7 +237,7 @@ class _ViewerTripWorkspaceViewModel
     }
     bool isCurrent() => _isCurrent(generation, revision);
     Result<TripWorkspace, Exception> superseded() =>
-        Result.failure(Exception('여행 정보 요청이 취소되었습니다.'));
+        Result.failure(Exception('여행 정보 요청이 취소됐어요.'));
 
     final current = state.whenOrNull(success: (w) => w);
 
@@ -280,7 +280,7 @@ class _ViewerTripWorkspaceViewModel
         if (workspace.trip.id != targetTripId) {
           _failed.addAll(requested);
           _publishStatus();
-          return Result.failure(Exception('여행 정보가 일치하지 않습니다.'));
+          return Result.failure(Exception('여행 정보가 일치하지 않아요.'));
         }
         final sanitizedWorkspace = LocalCacheHelper.cacheableWorkspace(
           workspace: workspace,
@@ -498,7 +498,7 @@ class _ViewerTripWorkspaceViewModel
     final result = await ref.read(settlementProvider(_key.tripId).notifier).loadAll();
     final data = result.asData?.value;
     if (data == null || !data.current || !data.complete) {
-      throw Exception('경비 전체를 확인할 수 없습니다. 다시 조회해 주세요.');
+      throw Exception('경비 전체를 확인할 수 없어요. 다시 시도해 주세요.');
     }
     return [for (final row in data.rows) row.expense];
   }
@@ -574,7 +574,7 @@ class _ViewerTripWorkspaceViewModel
   Future<Result<void, Exception>> leaveTrip(String userId) async {
     final generation = _currentGeneration();
     if (generation == null || userId != _key.userId) {
-      return Result.failure(Exception('로그인 사용자가 변경되었습니다.'));
+      return Result.failure(Exception('로그인 사용자가 변경됐어요.'));
     }
     final result = await _tripRepository.leaveTrip(
       tripId: _key.tripId,
@@ -624,7 +624,7 @@ class _ViewerTripWorkspaceViewModel
     final generation = _currentGeneration();
     if (generation == null) return _identityChanged();
     if (!_loaded.contains(WorkspaceSection.metadata) || _failed.isNotEmpty) {
-      return Result.failure(Exception('여행 정보를 다시 조회한 뒤 수정해 주세요.'));
+      return Result.failure(Exception('여행 정보를 새로고침한 뒤 수정해 주세요.'));
     }
     final result = await ref
         .read(tripMetadataRepositoryProvider)
@@ -735,14 +735,14 @@ class CurrentUserTripWorkspaceViewModel
   }
 
   Result<T, Exception> _identityChanged<T>() =>
-      Result.failure(Exception('로그인 세션이 만료되었습니다.'));
+      Result.failure(Exception('로그인 세션이 만료됐어요.'));
 
   Future<Result<TripWorkspace, Exception>> loadWorkspace(
     String targetTripId, {
     bool includePhotos = true,
   }) {
     if (targetTripId != tripId) {
-      return Future.value(Result.failure(Exception('여행 정보 요청이 올바르지 않습니다.')));
+      return Future.value(Result.failure(Exception('여행 정보 요청이 올바르지 않아요.')));
     }
     final delegate = _delegate();
     return delegate == null
@@ -761,7 +761,7 @@ class CurrentUserTripWorkspaceViewModel
     final delegate = _delegate();
     if (delegate == null) {
       return Future.value(
-        MemberRoleCasResult.terminal(Exception('로그인 세션이 만료되었습니다.')),
+        MemberRoleCasResult.terminal(Exception('로그인 세션이 만료됐어요.')),
       );
     }
     return delegate.compareAndSetMemberRole(userId: userId, role: role);
@@ -771,7 +771,7 @@ class CurrentUserTripWorkspaceViewModel
     final delegate = _delegate();
     if (delegate == null) {
       return Future.value(
-        MemberRoleReadResult.terminal(Exception('로그인 세션이 만료되었습니다.')),
+        MemberRoleReadResult.terminal(Exception('로그인 세션이 만료됐어요.')),
       );
     }
     return delegate.readMemberRole(userId: userId);

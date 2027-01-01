@@ -71,9 +71,9 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
               .loadWorkspace(widget.workspace.trip.id);
 
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('장소 대표 이미지가 업로드되었습니다.')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('장소 대표 이미지가 업로드됐어요.')));
           }
         },
         failure: (error) {
@@ -103,7 +103,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
       success: (_) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('일정이 삭제되었습니다.')));
+        ).showSnackBar(const SnackBar(content: Text('일정이 삭제됐어요.')));
         context.pop();
       },
       failure:
@@ -170,7 +170,7 @@ class _DetailSliverHeaderState extends ConsumerState<DetailSliverHeader> {
                           ),
                         ),
                         content: Text(
-                          '정말로 이 일정을 삭제하시겠습니까?',
+                          '정말로 이 일정을 삭제할까요?',
                           style: AppTextStyles.bodySmall.copyWith(
                             color: colors.textSecondary,
                           ),
