@@ -160,11 +160,6 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
                                             ),
                                       ),
                                     ),
-                                    if (!_readOnly)
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: colors.textSecondary,
-                                      ),
                                   ],
                                 ),
                               ),
@@ -374,7 +369,11 @@ class _ManualVisitScreenState extends ConsumerState<ManualVisitScreen> {
       builder:
           (dialogContext) => AlertDialog(
             title: const Text('방문 기록 삭제'),
-            content: const Text('이 기록을 삭제할까요? 원본 여행에는 영향을 주지 않아요.'),
+            content: Text(
+              _readOnly
+                  ? '가져온 기록을 삭제할까요? 원본 여행에는 영향을 주지 않아요.'
+                  : '이 방문 기록을 삭제할까요?',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),

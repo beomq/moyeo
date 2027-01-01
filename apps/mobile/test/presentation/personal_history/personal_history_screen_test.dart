@@ -16,6 +16,7 @@ import 'package:moyeo/presentation/global_trip/global_trip_selection.dart';
 import 'package:moyeo/presentation/personal_history/confirm_trip_visit_screen.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_controller.dart';
 import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_screen.dart';
+import 'package:moyeo/presentation/personal_history/detailed_visit_bulk_state.dart';
 import 'package:moyeo/presentation/personal_history/legacy_quick_visit_organizer_screen.dart';
 import 'package:moyeo/presentation/personal_history/manual_visit_screen.dart';
 import 'package:moyeo/presentation/personal_history/past_travel_mode_screen.dart';
@@ -51,6 +52,58 @@ void main() {
     expect(reads, 2);
     expect(find.text('아직 방문 기록이 없어요'), findsOneWidget);
   });
+
+  test('연속된 도시만 나라 이름을 생략하고 다른 나라를 거쳐 돌아오면 다시 붙인다', () {
+    const row = DetailedVisitDraftRow(
+      id: 1,
+      destinations: [
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'VN',
+          countryName: '베트남',
+          cityName: '다낭',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'VN',
+          countryName: '베트남',
+          rawLabel: '호이안',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'TH',
+          countryName: '태국',
+        ),
+        PersonalHistoryDestinationSelection(
+          countryIso2: 'VN',
+          countryName: '베트남',
+          cityName: '하노이',
+        ),
+      ],
+    );
+    expect(row.destinationLabel, '베트남 · 다낭 · 호이안 · 태국 · 베트남 · 하노이');
+  });
+
+  for (final (period, label) in [
+    (PersonalVisitPeriod.year(startYear: 2024, endYear: 2024), '2024'),
+    (
+      PersonalVisitPeriod.month(
+        startMonth: DateTime(2024, 3),
+        endMonth: DateTime(2024, 3),
+      ),
+      '2024.03',
+    ),
+    (_dayPeriod, '2026.06.01 - 2026.06.07'),
+  ]) {
+    testWidgets('기록한 단위에서 같은 기간은 한 번만 표시한다 · $label', (tester) async {
+      await _pump(
+        tester,
+        gateway: _gateway(
+          journeys: () async => Result.success([_journey(period: period)]),
+          destinations: (_) async => const Result.success([_destination]),
+        ),
+        child: PersonalHistoryScreen(onAddManual: () {}),
+      );
+      expect(find.text(label), findsOneWidget);
+    });
+  }
 
   test(
     'country and literal identities survive picker conversion across countries',
@@ -743,8 +796,11 @@ void main() {
             ],
       ),
     );
+    final save = find.widgetWithText(ElevatedButton, '1개 여행으로 저장');
+    expect(tester.widget<ElevatedButton>(save).onPressed, isNull);
     await tester.tap(find.text('도시 선택'));
     await tester.pumpAndSettle();
+    expect(tester.widget<ElevatedButton>(save).onPressed, isNotNull);
     expect(find.text('IT · Milan'), findsOneWidget);
     expect(find.text('JP · Osaka'), findsOneWidget);
     expect(find.text('Switzerland'), findsNothing);
@@ -800,8 +856,14 @@ void main() {
       );
 
       expect(find.text('3회 남음'), findsOneWidget);
+      final organize = find.widgetWithText(
+        ElevatedButton,
+        '선택한 도시를 1개 여행으로 정리',
+      );
+      expect(tester.widget<ElevatedButton>(organize).onPressed, isNull);
       await tester.tap(find.text('Milan'));
       await tester.pump();
+      expect(tester.widget<ElevatedButton>(organize).onPressed, isNotNull);
       expect(find.text('1회 선택 · 정리 후 2회 남음'), findsOneWidget);
       expect(find.text('2회 남음'), findsOneWidget);
       await tester.tap(find.text('선택한 도시를 1개 여행으로 정리'));

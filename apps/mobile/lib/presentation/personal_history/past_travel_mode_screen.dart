@@ -38,7 +38,7 @@ class PastTravelModeScreen extends StatelessWidget {
             key: const ValueKey('past-mode-quick'),
             icon: Icons.bolt_outlined,
             title: '빠르게 기록',
-            description: '도시와 방문 횟수만 기록해요. 날짜는 나중에 추가할 수 있어요.',
+            description: '같은 여행에서 방문한 도시를 한 번에 기록해요. 날짜는 나중에 추가할 수 있어요.',
             onTap: onQuick,
           ),
           Gaps.h12,

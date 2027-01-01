@@ -190,6 +190,7 @@ class _QuickVisitScreenState extends ConsumerState<QuickVisitScreen> {
                         : widget.visit == null
                         ? '1개 여행으로 저장'
                         : '빠른 기록 저장',
+                enabled: state.rows.isNotEmpty,
                 isLoading: state.isSubmitting,
                 onPressed: ref.read(quickVisitControllerProvider.notifier).save,
               ),

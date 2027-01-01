@@ -158,6 +158,7 @@ class LegacyQuickVisitOrganizerScreen extends ConsumerWidget {
                 ),
                 child: CustomButton(
                   text: state.isSubmitting ? '정리 중' : '선택한 도시를 1개 여행으로 정리',
+                  enabled: state.selectedCityIds.isNotEmpty,
                   isLoading: state.isSubmitting,
                   onPressed:
                       ref
