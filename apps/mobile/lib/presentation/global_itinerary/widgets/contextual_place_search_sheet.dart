@@ -283,13 +283,15 @@ class _ContextualPlaceSearchSheetState
                                 color: colors.textSecondary,
                               ),
                             ),
-                            Gaps.h8,
-                            CustomButton.outlined(
-                              text: inScope ? '이 구간에 선택' : '미배정 저장 검토',
-                              size: ButtonSize.medium,
-                              enabled: !state.saving,
-                              onPressed: () => _select(place),
-                            ),
+                            if (widget.onPlaceSelected != null) ...[
+                              Gaps.h8,
+                              CustomButton.outlined(
+                                text: inScope ? '이 구간에 선택' : '미배정 저장 검토',
+                                size: ButtonSize.medium,
+                                enabled: !state.saving,
+                                onPressed: () => _select(place),
+                              ),
+                            ],
                           ],
                         ),
                       );

@@ -7,6 +7,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/util/result.dart';
 import 'package:moyeo/data/models/global_destination.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
+import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/presentation/global_itinerary/contextual_place_search_controller.dart';
@@ -16,12 +17,107 @@ import 'package:moyeo/presentation/global_itinerary/partial_attendance_controlle
 import 'package:moyeo/presentation/global_itinerary/screens/global_itinerary_screen.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/contextual_place_search_sheet.dart';
 import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
+import 'package:moyeo/presentation/schedule/screens/trip_schedule_tab.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_state.dart';
+import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../support/golden_fonts.dart';
 
 void main() {
   setUpAll(loadGoldenFonts);
+
+  for (final role in ['owner', 'editor']) {
+    testWidgets('도시별: 수락한 $role 멤버가 기존 후보를 같은 ID로 확정한다', (tester) async {
+      final changes = <(String, String)>[];
+      await _openCity(
+        tester,
+        role,
+        onSave: (id, status) => changes.add((id, status)),
+      );
+      expect(find.byTooltip('일정 편집'), findsOneWidget);
+      await tester.tap(find.byTooltip('일정으로 확정'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('확정 완료'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('확정 완료'));
+      await tester.pumpAndSettle();
+      expect(changes, [('lake', 'confirmed')]);
+      expect(find.byType(ScheduleContextEditor), findsNothing);
+      expect(find.byTooltip('일정으로 확정'), findsNothing);
+    });
+  }
+
+  for (final (role, status, id) in [
+    ('viewer', 'accepted', 'me'),
+    ('editor', 'pending', 'me'),
+    ('owner', 'accepted', 'other'),
+  ]) {
+    testWidgets('도시별: $role/$status/$id는 검색만 하고 저장할 수 없다', (tester) async {
+      await _openCity(tester, role, status: status, memberId: id);
+      expect(find.byTooltip('일정 편집'), findsNothing);
+      expect(find.byTooltip('일정으로 확정'), findsNothing);
+      await _search(tester);
+      expect(find.text('두오모 성당'), findsOneWidget);
+      expect(find.text('이 구간에 선택'), findsNothing);
+      expect(find.text('미배정 저장 검토'), findsNothing);
+      expect(find.text('직접 입력한 이름으로 미배정 저장'), findsNothing);
+    });
+  }
+
+  for (final assigned in [true, false]) {
+    final label = assigned ? '이 구간에 선택' : '미배정 저장 검토';
+    testWidgets('도시별: $label 후 장소에 연결된 후보가 목록에 남는다', (tester) async {
+      final saved = <(String?, String?, String)>[];
+      await _openCity(
+        tester,
+        assigned ? 'owner' : 'editor',
+        onCreate: (place, stop, status) => saved.add((place, stop, status)),
+      );
+      await _search(tester);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      if (!assigned) {
+        expect(saved, isEmpty);
+        await tester.tap(find.text('미배정으로 저장'));
+        await tester.pumpAndSettle();
+      }
+      expect(saved, [('place', assigned ? 'milan' : null, 'wishlist')]);
+      expect(find.byType(ContextualPlaceSearchSheet), findsNothing);
+      expect(find.text(assigned ? '두오모 성당' : '로마 광장'), findsOneWidget);
+    });
+  }
+
+  testWidgets('도시별: 검색 중 열람자로 바뀌면 열어 둔 창에서도 저장하지 않는다', (tester) async {
+    final saved = <String?>[];
+    await _openCity(
+      tester,
+      'editor',
+      onCreate: (place, _, _) => saved.add(place),
+    );
+    await _search(tester);
+    _loseAccess(tester);
+    await tester.pump();
+    await tester.tap(find.text('이 구간에 선택'));
+    await tester.pumpAndSettle();
+    expect(saved, isEmpty);
+    expect(find.byType(ContextualPlaceSearchSheet), findsOneWidget);
+  });
+
+  testWidgets('도시별: 편집 중 열람자로 바뀌면 확정하지 않는다', (tester) async {
+    final changes = <String>[];
+    await _openCity(tester, 'owner', onSave: (id, _) => changes.add(id));
+    await tester.tap(find.byTooltip('일정으로 확정'));
+    await tester.pumpAndSettle();
+    _loseAccess(tester);
+    await tester.pump();
+    await tester.ensureVisible(find.text('확정 완료'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('확정 완료'));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
 
   testWidgets('renders undated, all-day, and one cross-stop movement once', (
     tester,
@@ -672,9 +768,114 @@ void main() {
   });
 }
 
+void _loseAccess(WidgetTester tester) {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(TripScheduleTab)),
+  );
+  final workspace = container.read(
+    currentUserTripWorkspaceProvider('trip').notifier,
+  );
+  (workspace as _CityWorkspace).becomeViewer();
+}
+
+class _CityWorkspace extends CurrentUserTripWorkspaceViewModel {
+  _CityWorkspace(this.workspace);
+  final TripWorkspace workspace;
+
+  @override
+  TripWorkspaceState build(String tripId) =>
+      TripWorkspaceState.success(workspace);
+
+  void becomeViewer() {
+    state = TripWorkspaceState.success(
+      workspace.copyWith(
+        members: [workspace.members.single.copyWith(role: 'viewer')],
+      ),
+    );
+  }
+}
+
+Future<void> _openCity(
+  WidgetTester tester,
+  String role, {
+  String status = 'accepted',
+  String memberId = 'me',
+  void Function(String, String)? onSave,
+  void Function(String?, String?, String)? onCreate,
+}) async {
+  final workspace = TripWorkspace(
+    trip: const Trip(
+      id: 'trip',
+      title: '이탈리아',
+      startDate: '2026-06-04',
+      endDate: '2026-06-07',
+      description: '',
+      baseCurrency: 'KRW',
+    ),
+    members: [TripMember(id: memberId, name: '하늘', role: role, status: status)],
+    places: [],
+    schedules: [],
+    expenses: [],
+    photos: [],
+    scheduleVotes: [],
+    shoppingItems: [],
+  );
+  final gateway = _gateway(
+    stops: [_stop('milan', 0, '밀라노')],
+    schedules: [
+      _schedule(id: 'museum', title: '미술관 관람', date: '2026-06-04', stopId: 'milan'),
+      _schedule(id: 'lake', title: '호수 산책', status: 'wishlist', stopId: 'milan'),
+    ],
+    onSearch: (_) => Result.success([
+      _placeResult('두오모 성당', cityId: 'city-milan'),
+      _placeResult('로마 광장', cityId: 'city-rome'),
+    ]),
+    onSave: onSave,
+    onCreate: onCreate,
+  );
+  const me = User(
+    id: 'me',
+    appMetadata: {},
+    userMetadata: {},
+    aud: 'authenticated',
+    createdAt: 'now',
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        currentUserProvider.overrideWithValue(me),
+        currentUserTripWorkspaceProvider.overrideWith(
+          () => _CityWorkspace(workspace),
+        ),
+        globalItineraryGatewayProvider.overrideWithValue(gateway),
+      ],
+      child: MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(body: TripScheduleTab(workspace: workspace)),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('도시별'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _search(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('장소 검색'));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const Key('contextual-place-query')),
+    '두오모',
+  );
+  await tester.tap(find.byTooltip('검색'));
+  await tester.pumpAndSettle();
+}
+
 GlobalItineraryGateway _gateway({
   required List<TripStop> stops,
   required List<GlobalSchedule> schedules,
+  void Function(String, String)? onSave,
+  void Function(String?, String?, String)? onCreate,
   FutureOr<Result<List<GooglePlaceSearchResult>, Exception>> Function(
     GoogleSearchContext context,
   )?
@@ -725,8 +926,9 @@ GlobalItineraryGateway _gateway({
         required localEndDate,
         required localEndTime,
         required endTimezone,
-      }) async => Result.success(
-        _schedule(
+      }) async {
+        onCreate?.call(placeId, stopId, status);
+        return Result.success(_schedule(
           id: scheduleId,
           title: title,
           status: status,
@@ -735,8 +937,8 @@ GlobalItineraryGateway _gateway({
           stopId: stopId,
           departure: departureStopId,
           arrival: arrivalStopId,
-        ),
-      ),
+        ));
+      },
   createPlace: ({
     required tripId,
     required name,
@@ -784,8 +986,15 @@ GlobalItineraryGateway _gateway({
         required localEndTime,
         required endTimezone,
         required status,
-      }) async =>
-          Result.success(schedules.firstWhere((item) => item.id == scheduleId)),
+      }) async {
+        onSave?.call(scheduleId, status);
+        final item = schedules.firstWhere((item) => item.id == scheduleId);
+        return Result.success(_schedule(
+          id: item.id, title: item.title, status: status,
+          date: localStartDate, time: localStartTime, stopId: stopId,
+          departure: departureStopId, arrival: arrivalStopId,
+        ));
+      },
   searchGooglePlaces:
       ({
         required query,
