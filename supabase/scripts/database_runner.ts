@@ -75,6 +75,7 @@ const baseline = [
 	"removed_member_invite_test.sql",
 	"send_push_security_test.sql",
 	"trip_invite_preview_test.sql",
+	"trip_indexes_test.sql",
 	"trip_member_consent_test.sql",
 ];
 
