@@ -65,6 +65,7 @@ const baseline = [
 	"expense_privacy_rls_test.sql",
 	"google_places_quota_test.sql",
 	"invite_authorization_test.sql",
+	"left_behind_rows_test.sql",
 	"lifecycle_service_ports_test.sql",
 	"photo_cleanup_test.sql",
 	"policy_boundaries_test.sql",
