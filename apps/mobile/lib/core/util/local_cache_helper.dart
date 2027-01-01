@@ -213,6 +213,10 @@ class LocalCacheHelper {
     }
   }
 
+  /// 홈에서는 읽지 않는 목록. 빈 채로는 '없음'인지 아직 안 읽은 것인지 알 수 없어
+  /// 파일에 적지 않는다.
+  static const _readOnDemand = ['expenses', 'photos', 'shoppingItems'];
+
   /// Saves only the canonical, sanitized workspace for [key.userId].
   static Future<void> saveWorkspaceCache(
     ViewerWorkspaceKey key,
@@ -238,7 +242,11 @@ class LocalCacheHelper {
         'schemaVersion': ViewerWorkspaceKey.schemaVersion,
         'userId': key.userId,
         'tripId': key.tripId,
-        'workspace': sanitized.toJson(),
+        'workspace':
+            sanitized.toJson()..removeWhere(
+              (name, rows) =>
+                  _readOnDemand.contains(name) && (rows as List).isEmpty,
+            ),
       };
       if (!current()) {
         return;
@@ -287,9 +295,10 @@ class LocalCacheHelper {
         return null;
       }
 
-      final workspace = TripWorkspace.fromJson(
-        decoded['workspace'] as Map<String, dynamic>,
-      );
+      final workspace = TripWorkspace.fromJson({
+        for (final name in _readOnDemand) name: const <dynamic>[],
+        ...decoded['workspace'] as Map<String, dynamic>,
+      });
       if (workspace.trip.id != key.tripId) {
         if (canRepair() && cacheFile.existsSync()) cacheFile.deleteSync();
         return null;
@@ -369,8 +378,11 @@ class LocalCacheHelper {
           continue;
         }
         final name = _fileName(entity);
-        if (name.endsWith('.json') &&
-            !newer.contains(name) &&
+        // 쓰다가 앱이 꺼지면 임시 파일이 남는다. 다시 로그인해 쓰는 중인 것은 둔다.
+        final unfinished =
+            name.endsWith('.pending') &&
+            !_writers.keys.any((file) => name.startsWith('$file.'));
+        if ((unfinished || name.endsWith('.json') && !newer.contains(name)) &&
             entity.existsSync()) {
           entity.deleteSync();
         }

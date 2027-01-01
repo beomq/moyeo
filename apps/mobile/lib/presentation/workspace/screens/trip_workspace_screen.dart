@@ -186,8 +186,8 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
     final workspaceState = ref.watch(
       currentUserTripWorkspaceProvider(widget.tripId),
     );
-    final retainedWorkspace =
-        ref.watch(currentUserWorkspaceMemoProvider(widget.tripId))?.workspace;
+    final memo = ref.watch(currentUserWorkspaceMemoProvider(widget.tripId));
+    final retainedWorkspace = status.unavailable ? null : memo?.workspace;
     final displayState = workspaceState.when(
       initial: () => const TripWorkspaceState.initial(),
       loading:

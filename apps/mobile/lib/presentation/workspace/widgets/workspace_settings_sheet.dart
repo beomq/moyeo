@@ -52,6 +52,7 @@ void showWorkspaceSettingsDialog(
       DateTime.tryParse(workspace.trip.startDate) ?? DateTime.now();
   DateTime endDate =
       DateTime.tryParse(workspace.trip.endDate) ?? DateTime.now();
+  var (openedStart, openedEnd) = (startDate, endDate);
 
   // Parse description JSON
   Map<String, dynamic> descMap = {};
@@ -240,7 +241,10 @@ void showWorkspaceSettingsDialog(
                           buildDateSelector('종료일', endDate, () async {
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate: endDate,
+                              initialDate:
+                                  endDate.isBefore(startDate)
+                                      ? startDate
+                                      : endDate,
                               firstDate: startDate,
                               lastDate: DateTime(2030),
                               locale: const Locale('ko', 'KR'),
@@ -569,6 +573,21 @@ void showWorkspaceSettingsDialog(
                         ),
                       ],
                       Gaps.h24,
+                      if (endDate.isBefore(startDate)) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            '종료일은 시작일보다 빠를 수 없습니다.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colors.danger,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                        Gaps.h12,
+                      ],
                       Row(
                         children: [
                           Expanded(
@@ -595,7 +614,55 @@ void showWorkspaceSettingsDialog(
                           Expanded(
                             child: ElevatedButton(
                               onPressed: () async {
-                                if (titleController.text.trim().isEmpty) return;
+                                // 볼 수 없는 여행이 되면 창을 연 화면이 사라지고
+                                // 뒤에 안내가 보인다.
+                                if (!hostContext.mounted) {
+                                  Navigator.pop(context);
+                                  return;
+                                }
+                                final title = titleController.text.trim();
+                                if (title.isEmpty) return;
+                                // 저장본으로 연 창일 수 있다. 바꾸지 않은 제목과 날짜는
+                                // 그새 서버에서 읽은 값을 보낸다.
+                                final latest =
+                                    ref
+                                        .read(
+                                          currentUserTripWorkspaceProvider(
+                                            workspace.trip.id,
+                                          ),
+                                        )
+                                        .whenOrNull(success: (w) => w.trip) ??
+                                    workspace.trip;
+                                final start =
+                                    startDate == openedStart
+                                        ? latest.startDate
+                                        : startDate
+                                            .toIso8601String()
+                                            .substring(0, 10);
+                                final end =
+                                    endDate == openedEnd
+                                        ? latest.endDate
+                                        : endDate
+                                            .toIso8601String()
+                                            .substring(0, 10);
+                                if (end.compareTo(start) < 0) {
+                                  // 그새 온 날짜 때문이니, 그 날짜를 보여 주고
+                                  // 다시 고르게 한다. 안내는 버튼 위에 나온다.
+                                  setModalState(() {
+                                    if (startDate == openedStart) {
+                                      startDate =
+                                          openedStart =
+                                              DateTime.tryParse(start) ??
+                                              startDate;
+                                    }
+                                    if (endDate == openedEnd) {
+                                      endDate =
+                                          openedEnd =
+                                              DateTime.tryParse(end) ?? endDate;
+                                    }
+                                  });
+                                  return;
+                                }
                                 final viewer = ref.read(currentWorkspaceViewerProvider);
                                 Navigator.pop(context);
 
@@ -607,13 +674,12 @@ void showWorkspaceSettingsDialog(
                                     )
                                     .patchTripMetadata(
                                       TripDetailsPatch(
-                                        title: titleController.text.trim(),
-                                        startDate: startDate
-                                            .toIso8601String()
-                                            .substring(0, 10),
-                                        endDate: endDate
-                                            .toIso8601String()
-                                            .substring(0, 10),
+                                        title:
+                                            title == workspace.trip.title
+                                                ? latest.title
+                                                : title,
+                                        startDate: start,
+                                        endDate: end,
                                         cover: switch (pickedImageFile) {
                                           final File file => ReplaceTripCover(
                                             file,
@@ -686,6 +752,10 @@ void showWorkspaceSettingsDialog(
                       Gaps.h12,
                       ElevatedButton(
                         onPressed: () async {
+                          if (!hostContext.mounted) {
+                            Navigator.pop(context);
+                            return;
+                          }
                           await deleteTripWorkspace(
                             context,
                             ref,
@@ -770,6 +840,20 @@ Future<void> leaveTripWorkspace(
 ) async {
   final currentUserId = ref.read(currentUserProvider)?.id;
   if (currentUserId == null) return;
+  // 저장본만으로는 끝나지 않은 정산을 알 수 없다. 서버가 답한 뒤에만 나간다.
+  final status = ref.read(workspaceReadStatusProvider(tripId));
+  if (status.loaded.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          status.failed.isEmpty
+              ? '여행 정보를 불러오는 중...'
+              : '여행 정보를 다시 조회해 주세요.',
+        ),
+      ),
+    );
+    return;
+  }
 
   final warning = _openSettlementWarning(ref, tripId, currentUserId);
   final confirm = await showDialog<bool>(
