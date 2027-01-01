@@ -74,7 +74,7 @@ void main() {
 
   test('production validation continues to reject local HTTP endpoints', () {
     const config = ClientConfig(
-      supabaseUrl: 'http://127.0.0.1:56321',
+      supabaseUrl: 'http://127.0.0.1:26321',
       supabasePublishableKey: 'sb_publishable_fixture_key',
       nativeScheme: Config.nativeScheme,
     );
@@ -84,7 +84,7 @@ void main() {
 
   test('local preview validation is debug-only and exact-loopback-only', () {
     const exactLocal = ClientConfig(
-      supabaseUrl: 'http://127.0.0.1:56321',
+      supabaseUrl: 'http://127.0.0.1:26321',
       supabasePublishableKey: 'sb_publishable_fixture_key',
       nativeScheme: Config.nativeScheme,
     );
@@ -94,7 +94,7 @@ void main() {
       nativeScheme: Config.nativeScheme,
     );
     const nonLoopback = ClientConfig(
-      supabaseUrl: 'http://192.168.0.10:56321',
+      supabaseUrl: 'http://192.168.0.10:26321',
       supabasePublishableKey: 'sb_publishable_fixture_key',
       nativeScheme: Config.nativeScheme,
     );

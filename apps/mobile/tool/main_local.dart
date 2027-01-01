@@ -79,7 +79,7 @@ Future<void> _startPreview() async {
 
   final initialThemeMode = await _loadInitialThemeMode();
   await const MethodChannelNativeThemeSync().apply(initialThemeMode);
-  debugPrint('Local Supabase session ready on 127.0.0.1:56321');
+  debugPrint('Local Supabase session ready on 127.0.0.1:26321');
   runApp(
     ProviderScope(
       overrides: [

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/presentation/common_widgets/custom_button.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
 import 'package:moyeo/presentation/dashboard/widgets/dashboard_phase_card.dart';
 import 'package:moyeo/presentation/dashboard/widgets/today_schedule_rows.dart';
 import 'package:moyeo/presentation/dashboard/widgets/whole_word_text.dart';
+import 'package:moyeo/presentation/schedule/widgets/schedule_route_button.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_text_extent.dart';
 
 /// 여행 중: 다음에 갈 곳을 크게, 그 뒤에 갈 곳을 한 줄씩. 오늘 일정을 모두 보는
@@ -36,6 +39,21 @@ class _DashboardNextScheduleCardState extends State<DashboardNextScheduleCard> {
   static const _foldedLimit = 5;
 
   bool _expanded = false;
+  bool _leaving = false;
+
+  /// 상세나 지도가 열리는 동안 한 번 더 눌러도 두 번 열지 않는다.
+  Future<void> _leave(Future<void> Function() open) async {
+    if (_leaving) return;
+    _leaving = true;
+    try {
+      await open();
+    } finally {
+      _leaving = false;
+    }
+  }
+
+  Future<void> _route(Place place) =>
+      _leave(() => ScheduleRouteButton.open(context, [place]));
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +65,8 @@ class _DashboardNextScheduleCardState extends State<DashboardNextScheduleCard> {
         if (entry.isAhead(widget.now)) entry,
     ];
     final next = ahead.firstOrNull;
+    final place =
+        next == null ? null : placeFor(widget.workspace, next.schedule);
     final rows = (next == null ? inOrder : ahead)
         .take(_foldedLimit)
         .skip(next == null ? 0 : 1);
@@ -58,6 +78,8 @@ class _DashboardNextScheduleCardState extends State<DashboardNextScheduleCard> {
               : next == null
               ? '오늘 다녀온 곳'
               : '다음 일정',
+      // 집에 있는 사람의 휴대폰은 다른 시각을 가리킨다.
+      note: today.any((entry) => entry.elsewhere) ? '현지 시각' : null,
       onViewAllSchedules: widget.onViewAllSchedules,
       children: [
         if (_expanded)
@@ -67,14 +89,39 @@ class _DashboardNextScheduleCardState extends State<DashboardNextScheduleCard> {
             dayLabel: _dayLabel,
           )
         else ...[
-          if (next != null)
+          if (next != null) ...[
             DashboardPhaseHighlight(
+              onTap:
+                  () => _leave(
+                    () => context.push<void>(
+                      '/trips/${widget.workspace.trip.id}/schedule/${next.schedule.id}',
+                    ),
+                  ),
               leading: TodaySchedulePhoto(
                 workspace: widget.workspace,
                 schedule: next.schedule,
               ),
-              children: [_NextSchedule(entry: next)],
+              children: [_NextSchedule(entry: next, place: place)],
             ),
+            if (place != null && ScheduleRouteButton.onMap(place)) ...[
+              Gaps.h8,
+              Semantics(
+                container: true,
+                button: true,
+                label: '${place.name} 길찾기',
+                onTap: () => _route(place),
+                child: ExcludeSemantics(
+                  child: CustomButton(
+                    text: '길찾기',
+                    icon: Icons.directions_outlined,
+                    size: ButtonSize.medium,
+                    onPressed: () => _route(place),
+                  ),
+                ),
+              ),
+              Gaps.h4,
+            ],
+          ],
           for (final entry in rows) _LaterSchedule(entry: entry),
           if (rows.isNotEmpty)
             Divider(height: 1, thickness: 1, color: context.colors.border),
@@ -97,9 +144,10 @@ class _DashboardNextScheduleCardState extends State<DashboardNextScheduleCard> {
 String _dayLabel(int day) => '$day일 차';
 
 class _NextSchedule extends StatelessWidget {
-  const _NextSchedule({required this.entry});
+  const _NextSchedule({required this.entry, this.place});
 
   final TodayScheduleEntry entry;
+  final Place? place;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +162,6 @@ class _NextSchedule extends StatelessWidget {
     final dayNumber = entry.dayNumber;
     final day =
         dayNumber == null ? null : Text(_dayLabel(dayNumber), style: dayStyle);
-    final timezone = entry.schedule.timezone;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -146,12 +193,13 @@ class _NextSchedule extends StatelessWidget {
               Gaps.h2,
               WholeWordText(name, style: titleStyle),
             ],
-            if (timezone != null) ...[
-              Gaps.h2,
-              Text(
-                timezone,
-                style: DashboardPhaseHighlight.detailStyle(context),
-              ),
+            if (place case final place?) ...[
+              Gaps.h4,
+              for (final line in [
+                if (place.name != name) place.name,
+                if (place.address.trim().isNotEmpty) place.address,
+              ])
+                Text(line, style: DashboardPhaseHighlight.detailStyle(context)),
             ],
           ],
         );

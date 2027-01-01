@@ -65,11 +65,18 @@ const baseline = [
 	"expense_privacy_rls_test.sql",
 	"google_places_quota_test.sql",
 	"invite_authorization_test.sql",
+	"left_behind_rows_test.sql",
 	"lifecycle_service_ports_test.sql",
+	"photo_cleanup_test.sql",
 	"policy_boundaries_test.sql",
+	"push_texts_test.sql",
+	"receipt_expense_delete_test.sql",
 	"release_authorization_rls_test.sql",
+	"removed_member_invite_test.sql",
 	"send_push_security_test.sql",
 	"trip_invite_preview_test.sql",
+	"trip_indexes_test.sql",
+	"trip_member_consent_test.sql",
 ];
 
 export function runDatabaseTests(repo: string, query: (sql: string) => string) {

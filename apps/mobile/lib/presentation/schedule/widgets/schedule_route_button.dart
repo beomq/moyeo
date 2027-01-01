@@ -21,7 +21,7 @@ class ScheduleRouteButton extends StatelessWidget {
 
   final List<RouteStop> stops;
 
-  static bool _onMap(Place? place) =>
+  static bool onMap(Place? place) =>
       place != null && (place.lat != 0 || place.lng != 0);
 
   /// False when the places would not all arrive, or nothing took the link.
@@ -43,7 +43,8 @@ class ScheduleRouteButton extends StatelessWidget {
         await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
-  Future<void> _open(BuildContext context, List<Place> places) async {
+  /// 한 곳이면 지금 있는 자리에서 그곳까지의 길이다.
+  static Future<void> open(BuildContext context, List<Place> places) async {
     final points = [for (final p in places) '${p.lat},${p.lng}'];
     final url = Uri.https('www.google.com', '/maps/dir/', {
       'api': '1',
@@ -75,12 +76,12 @@ class ScheduleRouteButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final places = [
       for (final stop in stops)
-        if (_onMap(stop.place)) stop.place!,
+        if (onMap(stop.place)) stop.place!,
     ];
     if (places.isEmpty) return const SizedBox.shrink();
     final unplaced = [
       for (final stop in stops)
-        if (!_onMap(stop.place)) stop.title,
+        if (!onMap(stop.place)) stop.title,
     ];
     final tooMany = places.length > _appLimit;
     final note = AppTextStyles.caption.copyWith(
@@ -90,7 +91,7 @@ class ScheduleRouteButton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OutlinedButton.icon(
-          onPressed: tooMany ? null : () => _open(context, places),
+          onPressed: tooMany ? null : () => open(context, places),
           icon: const Icon(Icons.map_outlined, size: 18),
           label: const Text('지도에서 경로 보기'),
           style: OutlinedButton.styleFrom(

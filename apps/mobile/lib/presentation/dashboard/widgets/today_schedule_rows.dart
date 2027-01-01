@@ -6,7 +6,7 @@ import 'package:moyeo/presentation/common_widgets/place_photo_image.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
 import 'package:moyeo/presentation/dashboard/widgets/whole_word_text.dart';
 
-/// 오늘 일정의 자세한 줄: 사진, 며칠째와 시각, 이름과 장소 종류, 시간대.
+/// 오늘 일정의 자세한 줄: 사진, 며칠째와 시각, 이름과 장소 종류.
 class TodayScheduleRows extends StatelessWidget {
   const TodayScheduleRows({
     super.key,
@@ -74,15 +74,6 @@ class TodayScheduleRows extends StatelessWidget {
                           color: colors.textPrimary,
                         ),
                       ),
-                      if (entry.schedule.timezone case final timezone?) ...[
-                        Gaps.h4,
-                        Text(
-                          timezone,
-                          style: AppTextStyles.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -94,7 +85,7 @@ class TodayScheduleRows extends StatelessWidget {
   }
 
   String _titleWithCategory(ScheduleItem schedule) {
-    final place = _placeFor(workspace, schedule);
+    final place = placeFor(workspace, schedule);
     return place == null
         ? schedule.title
         : '${schedule.title} (${_categoryLabelKo(place.category)})';
@@ -140,7 +131,7 @@ class TodaySchedulePhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final place = _placeFor(workspace, schedule);
+    final place = placeFor(workspace, schedule);
     final icon = Center(
       child: Icon(
         _iconFor(place?.category),
@@ -170,7 +161,8 @@ class TodaySchedulePhoto extends StatelessWidget {
   };
 }
 
-Place? _placeFor(TripWorkspace workspace, ScheduleItem schedule) {
+/// 일정에 이어진 장소. 없을 수 있다.
+Place? placeFor(TripWorkspace workspace, ScheduleItem schedule) {
   if (schedule.placeId == null) return null;
   for (final place in workspace.places) {
     if (place.id == schedule.placeId) return place;

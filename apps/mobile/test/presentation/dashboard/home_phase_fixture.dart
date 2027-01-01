@@ -51,6 +51,18 @@ Map<String, Object?> visit(
   'updated_at': stamp,
 };
 
+/// 일정 등록 창이 저장하는 그대로: 적은 숫자에 +09:00을 붙이고 시간대는 없다.
+Map<String, Object?> typedVisit(int order, String day, String time, String title) {
+  final at = DateTime.parse('${day}T$time:00+09:00').toUtc().toIso8601String();
+  return {
+    ...visit(order, null, title),
+    'start_at': at,
+    'end_at': at,
+    'local_start_date': null,
+    'timezone': null,
+  };
+}
+
 final fiveVisits = [
   visit(1, '09:30', '아침 식사', place: 'cafe'),
   visit(2, '12:00', '우에노 공원'),
@@ -66,6 +78,9 @@ class HomeServer extends ProfileFixture {
   String end = '2026-12-29';
   List<Map<String, Object?>> schedules = fiveVisits;
   String role = 'owner';
+
+  /// 머무는 도시: 시간대와 첫날, 마지막 날. 비우면 여행 내내 도쿄다.
+  List<(String, String, String)> cities = const [];
   int forecastStatus = 200;
   Completer<void>? holdForecast;
 
@@ -108,6 +123,7 @@ class HomeServer extends ProfileFixture {
         'id': 'cafe',
         'trip_id': profileTrip,
         'name': '아침 식사',
+        'address': '도쿄 다이토구 우에노 7-1',
         'category': 'cafe',
         'is_wishlist': false,
         'lat': 35.7,
@@ -115,16 +131,19 @@ class HomeServer extends ProfileFixture {
       },
     ],
     'trip_stops' => [
+      for (final (index, (zone, from, to))
+          in (cities.isEmpty ? [('Asia/Tokyo', start, end)] : cities).indexed)
       {
-        'id': 'stop',
+        'id': index == 0 ? 'stop' : 'stop-$index',
         'trip_id': profileTrip,
         'destination_id': 'tokyo',
-        'position': 1,
+        'position': index + 1,
+        'timezone': zone,
         'visit_kind': 'planned',
         'created_at': stamp,
         'updated_at': stamp,
-        'local_start_date': start,
-        'local_end_date': end,
+        'local_start_date': from,
+        'local_end_date': to,
         'destination': {
           'id': 'tokyo',
           'scope': 'city',

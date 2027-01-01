@@ -1,6 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/dashboard/viewmodels/today_schedule_projection.dart';
+
+/// 서울에 있는 휴대폰의 지금. 시간대도 도시도 모르는 일정은 휴대폰의 시계로 읽는다.
+DateTime _seoul(DateTime now) =>
+    ZonedScheduleTime.atLocation(now, 'Asia/Seoul');
 
 void main() {
   test('today follows each recorded timezone and never assigns an undated item', () {
@@ -43,7 +48,7 @@ void main() {
           startAt: '2026-09-12T15:00:00+00:00', sortOrder: 1),
         _schedule('day-before').copyWith(startAt: '2026-09-12T14:00:00+00:00'),
       ]),
-      now: DateTime.utc(2026, 9, 12, 23),
+      now: _seoul(DateTime.utc(2026, 9, 12, 23)),
     );
     expect(result.map((entry) => entry.schedule.id), ['early', 'no-time']);
     expect(result.map((entry) => entry.timeLabel), ['07:00', '시간 미정']);
@@ -77,7 +82,7 @@ void main() {
       _schedule('legacy').copyWith(
         startAt: '2026-09-12T09:30:45+00:00', sortOrder: 1),
     ]);
-    final starts = DateTime.utc(2026, 9, 12, 9, 30, 45);
+    final starts = _seoul(DateTime.utc(2026, 9, 12, 9, 30, 45));
     final before = starts.subtract(const Duration(seconds: 1));
     final result = projectTodaySchedules(workspace, now: before);
 

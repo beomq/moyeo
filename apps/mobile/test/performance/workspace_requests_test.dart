@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/providers/settlement_provider.dart';
@@ -952,6 +953,31 @@ void main() {
     });
   }
 
+  testWidgets('떠나는 날 뉴욕에서는 도쿄가 이미 다음 날이어도 첫날을 연다', (tester) async {
+    final server =
+        _Server()
+          ..schedule = true
+          ..tripEnd = '2026-09-03'
+          ..scheduleDay = '2026-09-01';
+    await http.runWithClient(() async {
+      await server.mount(
+        tester,
+        today: ZonedScheduleTime.atLocation(
+          DateTime.utc(2026, 9, 1, 16),
+          'America/New_York',
+        ),
+      );
+      await _tab(tester, '일정');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ScheduleDateSelector>(find.byType(ScheduleDateSelector))
+            .selectedDate,
+        '2026-09-01',
+      );
+    }, () => server.transport);
+  });
+
   for (final day in [0, 3, 4]) {
     testWidgets('일정 첫날 선택 및 직접 고른 날 유지: 9/$day', (tester) async {
       final server =
@@ -960,7 +986,14 @@ void main() {
             ..tripEnd = '2026-09-03'
             ..scheduleDay = '2026-09-03';
       await http.runWithClient(() async {
-        final c = await server.mount(tester, today: DateTime(2026, 9, day, 12));
+        // 여행하는 도쿄에 있는 휴대폰의 낮 12시.
+        final c = await server.mount(
+          tester,
+          today: ZonedScheduleTime.atLocation(
+            DateTime.utc(2026, 9, day, 3),
+            'Asia/Tokyo',
+          ),
+        );
         await _tab(tester, '일정');
         await tester.pumpAndSettle();
         final selector = find.byType(ScheduleDateSelector);

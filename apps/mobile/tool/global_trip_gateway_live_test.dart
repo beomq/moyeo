@@ -28,7 +28,7 @@ void main() {
       final uri = Uri.parse(url);
       expect(uri.scheme, 'http');
       expect(uri.host, '127.0.0.1');
-      expect(uri.port, 56321);
+      expect(uri.port, 26321);
       final anonKey = _statusString(decoded, 'ANON_KEY');
       final serviceRoleKey = _statusString(decoded, 'SERVICE_ROLE_KEY');
       final client = SupabaseClient(
