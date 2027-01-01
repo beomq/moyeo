@@ -31,6 +31,7 @@ class AddScheduleDialog extends ConsumerStatefulWidget {
 class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
   final _titleController = TextEditingController();
   final _memoController = TextEditingController();
+  final _placeSearch = GlobalKey<GooglePlaceSearchSectionState>();
 
   bool _saving = false;
   String _selectedCategory = 'etc';
@@ -366,8 +367,17 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+                            if (_linkedGooglePlace == null)
+                              _NameOnly(
+                                name: _titleController,
+                                onSearch: (name) {
+                                  FocusScope.of(context).unfocus();
+                                  _placeSearch.currentState?.searchFor(name);
+                                },
+                              ),
                             Gaps.h16,
                             GooglePlaceSearchSection(
+                              key: _placeSearch,
                               cities:
                                   ref
                                       .watch(
@@ -599,4 +609,47 @@ class _AddScheduleDialogState extends ConsumerState<AddScheduleDialog> {
       },
     );
   }
+}
+
+/// 이름만 적은 일정에는 주소도 길찾기도 없다. 그날 알면 늦으므로 적을 때 말하고,
+/// 같은 이름으로 바로 찾게 한다.
+class _NameOnly extends StatelessWidget {
+  const _NameOnly({required this.name, required this.onSearch});
+
+  final TextEditingController name;
+  final ValueChanged<String> onSearch;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: name,
+    builder: (context, _) {
+      final text = name.text.trim();
+      if (text.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Gaps.h8,
+          Text(
+            '이름만 적으면 주소와 길찾기가 없어요.',
+            style: AppTextStyles.caption.copyWith(
+              color: context.colors.textPrimary,
+            ),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              alignment: Alignment.centerLeft,
+            ),
+            onPressed: () => onSearch(text),
+            icon: const Icon(Icons.search, size: 16),
+            label: Text(
+              "'$text' 찾기",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

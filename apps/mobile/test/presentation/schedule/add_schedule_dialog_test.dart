@@ -73,6 +73,125 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('이름만 적으면', () {
+    const lacks = '이름만 적으면 주소와 길찾기가 없어요.';
+    Map<String, dynamic> place(String name, String address) => {
+      'name': name,
+      'address': address,
+      'lat': 35.7,
+      'lng': 139.7,
+      'category': 'landmark',
+    };
+    Future<void> name(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField).first, text);
+      await tester.pump();
+    }
+
+    for (final day in ['2026-03-07', 'wishlist']) {
+      testWidgets('없는 것을 말하고 한 번 눌러 그 이름으로 찾는다: $day', (tester) async {
+        final repository = await open(
+          tester,
+          day: day,
+          stops: [_stop('도쿄', 1, '2026-03-07', '2026-03-08')],
+        );
+        repository.found = [place('우에노 공원', '도쿄 다이토구')];
+        expect(find.text(lacks), findsNothing);
+
+        await name(tester, '우에노 공원');
+        expect(find.text(lacks), findsOneWidget);
+
+        await tester.tap(find.text("'우에노 공원' 찾기"));
+        await tester.pumpAndSettle();
+        expect(repository.asked, ['도쿄 우에노 공원']);
+        await tester.tap(find.text('도쿄 다이토구'));
+        await tester.pumpAndSettle();
+        expect(find.text(lacks), findsNothing);
+
+        // 찾은 뒤 이름을 바꿔 적어도 장소는 이어져 있다.
+        await name(tester, '벚꽃 산책');
+        expect(find.text(lacks), findsNothing);
+        await tester.tap(find.text('등록 완료'));
+        await tester.pump();
+        expect(repository.places.single, (name: '우에노 공원', lat: 35.7));
+        expect(repository.placeIds, ['place']);
+        expect(repository.writes.single.title, '벚꽃 산책');
+        repository.reply.complete(Result.failure(Exception('끝')));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('찾지 않아도 이름만으로 등록할 수 있다', (tester) async {
+      final repository = await open(tester);
+      await name(tester, '  ');
+      expect(find.text(lacks), findsNothing);
+      await name(tester, '자유 시간');
+      await tester.tap(find.text('등록 완료'));
+      await tester.pump();
+      expect(repository.writes.single.title, '자유 시간');
+      expect(repository.placeIds, [null]);
+      expect(repository.asked, isEmpty);
+      repository.reply.complete(Result.failure(Exception('끝')));
+      await tester.pumpAndSettle();
+    });
+
+    for (final fails in [false, true]) {
+      testWidgets('찾는 동안 다른 이름을 누르면 나중 이름의 답만 보인다: 앞의 실패 $fails', (
+        tester,
+      ) async {
+        final repository = await open(tester);
+        final first = repository.held['우에노 공원'] = Completer();
+        final second = repository.held['센소지'] = Completer();
+        await name(tester, '우에노 공원');
+        await tester.tap(find.text("'우에노 공원' 찾기"));
+        await tester.pump();
+        await name(tester, '센소지');
+        await tester.tap(find.text("'센소지' 찾기"));
+        await tester.pump();
+        expect(repository.asked, ['우에노 공원', '센소지']);
+
+        first.complete(
+          fails
+              ? Result.failure(Exception('늦은 실패'))
+              : Result.success([place('우에노 공원', '다이토구 우에노')]),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('다이토구 우에노'), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+        // 나중 검색은 아직 돌고 있다.
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+        second.complete(Result.success([place('센소지', '다이토구 아사쿠사')]));
+        await tester.pumpAndSettle();
+        expect(find.text('다이토구 아사쿠사'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      });
+    }
+
+    testWidgets('앞의 답이 뒤의 답보다 늦게 와도 덮지 않는다', (tester) async {
+      final repository = await open(tester);
+      final first = repository.held['우에노 공원'] = Completer();
+      repository.found = [place('센소지', '다이토구 아사쿠사')];
+      await name(tester, '우에노 공원');
+      await tester.tap(find.text("'우에노 공원' 찾기"));
+      await tester.pump();
+      await name(tester, '센소지');
+      await tester.tap(find.text("'센소지' 찾기"));
+      await tester.pumpAndSettle();
+      first.complete(const Result.success([]));
+      await tester.pumpAndSettle();
+      expect(find.text('다이토구 아사쿠사'), findsOneWidget);
+      expect(find.textContaining('검색 결과가 없어요'), findsNothing);
+    });
+
+    testWidgets('좁은 화면과 가장 큰 글자에서 긴 이름도 넘치지 않는다', (tester) async {
+      await open(tester, size: const Size(320, 568), scale: 1.2);
+      await name(tester, '서울숲에서 오래된 친구들과 저녁 식사 후 한강 산책을 하는 일정');
+      expect(find.text(lacks), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('장소 검색', () {
     final stops = [
       _stop('요코하마', 2, '2026-03-08', '2026-03-08'),
@@ -287,12 +406,32 @@ class _Writer implements TripRepository {
   final asked = <String>[];
   List<Map<String, dynamic>> found = const [];
 
+  /// 답을 붙들어 둘 검색. 없으면 [found]로 바로 답한다.
+  final held = <String, Completer<Result<List<dynamic>, Exception>>>{};
+  final places = <({String name, double lat})>[];
+  final placeIds = <String?>[];
+
   @override
   Future<Result<List<dynamic>, Exception>> searchGooglePlaces(
     String searchQuery,
   ) async {
     asked.add(searchQuery);
-    return Result.success(found);
+    return held[searchQuery]?.future ?? Result.success(found);
+  }
+
+  @override
+  Future<Result<String, Exception>> createPlace({
+    String? placeId,
+    required String tripId,
+    required String name,
+    required String address,
+    required double lat,
+    required double lng,
+    required String category,
+    required String memo,
+  }) async {
+    places.add((name: name, lat: lat));
+    return const Result.success('place');
   }
 
   final writes = <({String title, String memo, String status})>[];
@@ -309,6 +448,7 @@ class _Writer implements TripRepository {
     required String status,
     required String? placeId,
   }) {
+    placeIds.add(placeId);
     writes.add((
       title: title,
       memo: jsonDecode(description)['memo'] as String,

@@ -39,10 +39,10 @@ class GooglePlaceSearchSection extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<GooglePlaceSearchSection> createState() =>
-      _GooglePlaceSearchSectionState();
+      GooglePlaceSearchSectionState();
 }
 
-class _GooglePlaceSearchSectionState
+class GooglePlaceSearchSectionState
     extends ConsumerState<GooglePlaceSearchSection> {
   final _googleSearchController = TextEditingController();
   List<dynamic> _searchResults = [];
@@ -61,9 +61,20 @@ class _GooglePlaceSearchSectionState
     super.dispose();
   }
 
+  /// 몇 번째로 찾는 것인지. 나중에 누른 것의 답만 보여 준다.
+  int _turn = 0;
+
+  /// 다른 칸에 적은 [name]으로 바로 찾는다. 앞의 검색이 아직 돌고 있어도 된다.
+  Future<void> searchFor(String name) {
+    _googleSearchController.text = name;
+    return _search();
+  }
+
   Future<void> _search() async {
     final query = _googleSearchController.text.trim();
     if (query.isEmpty) return;
+    final turn = ++_turn;
+    bool latest() => mounted && turn == _turn;
 
     setState(() {
       _isSearching = true;
@@ -82,7 +93,7 @@ class _GooglePlaceSearchSectionState
 
       result.when(
         success: (results) {
-          if (!mounted) return;
+          if (!latest()) return;
           setState(() {
             _searchResults = results;
             _notFound = results.isEmpty ? searchQuery : null;
@@ -93,13 +104,13 @@ class _GooglePlaceSearchSectionState
         },
       );
     } catch (_) {
-      if (mounted) {
+      if (mounted && latest()) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.')),
         );
       }
     } finally {
-      if (mounted) {
+      if (latest()) {
         setState(() {
           _isSearching = false;
         });
