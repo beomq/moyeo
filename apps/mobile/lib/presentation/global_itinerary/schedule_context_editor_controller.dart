@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
 import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/trip_stop.dart';
 import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
@@ -99,9 +100,9 @@ class ScheduleContextEditorController
       undated: schedule.isUndated,
       allDay: schedule.isAllDay,
       localStartDate: schedule.localStartDate ?? '',
-      localStartTime: schedule.localStartTime ?? '',
+      localStartTime: ZonedScheduleTime.minutes(schedule.localStartTime) ?? '',
       localEndDate: schedule.localEndDate ?? '',
-      localEndTime: schedule.localEndTime ?? '',
+      localEndTime: ZonedScheduleTime.minutes(schedule.localEndTime) ?? '',
     );
   }
 
@@ -204,7 +205,21 @@ class ScheduleContextEditorController
         state.scope == ScheduleScopeKind.movement
             ? _stop(state.arrivalStopId)
             : startStop;
-    if (!state.undated && startStop?.timezone == null) {
+    // 구간에 시간대가 비어 있어도 같은 구간의 일정에 이미 있는 값은 쓸 수 있다.
+    // 구간이 바뀌면 이전 도시의 시간대를 옮기지 않는다.
+    final original = arg.schedule;
+    final startZone = startStop?.timezone ??
+        (startStop != null &&
+                startStop.id == (original.departureStopId ?? original.stopId)
+            ? original.timezone
+            : null);
+    final endZone = endStop?.timezone ??
+        (endStop != null &&
+                endStop.id == (original.arrivalStopId ?? original.stopId)
+            ? original.endTimezone ??
+                (state.scope == ScheduleScopeKind.stop ? startZone : null)
+            : null);
+    if (!state.undated && startZone == null) {
       return _invalid(
         state.scope == ScheduleScopeKind.unassigned
             ? '미배정 일정은 날짜 미정으로 저장하거나 구간을 선택해 주세요.'
@@ -225,11 +240,17 @@ class ScheduleContextEditorController
               ? state.arrivalStopId
               : null,
       localStartDate: state.undated ? null : startDate,
-      localStartTime: state.undated || state.allDay ? null : startTime,
-      timezone: startStop?.timezone,
+      localStartTime:
+          state.undated || state.allDay
+              ? null
+              : _preserveSeconds(startTime, arg.schedule.localStartTime),
+      timezone: startZone,
       localEndDate: state.undated ? null : endDate,
-      localEndTime: state.undated || state.allDay ? null : endTime,
-      endTimezone: endStop?.timezone,
+      localEndTime:
+          state.undated || state.allDay
+              ? null
+              : _preserveSeconds(endTime, arg.schedule.localEndTime),
+      endTimezone: endZone,
     );
   }
 
@@ -240,6 +261,10 @@ class ScheduleContextEditorController
 
   TripStop? _stop(String? id) =>
       arg.stops.where((stop) => stop.id == id).firstOrNull;
+
+  // 구간이나 날짜만 고칠 때 표시하지 않은 초를 버리지 않는다.
+  static String? _preserveSeconds(String? input, String? original) =>
+      input == ZonedScheduleTime.minutes(original) ? original : input;
 
   static String? _optional(String value) {
     final trimmed = value.trim();

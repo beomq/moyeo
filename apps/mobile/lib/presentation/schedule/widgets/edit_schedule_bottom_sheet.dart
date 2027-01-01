@@ -6,8 +6,16 @@ import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/util/korean_schedule_time.dart';
+import 'package:moyeo/core/util/result.dart';
+import 'package:moyeo/core/util/zoned_schedule_time.dart';
+import 'package:moyeo/data/models/global_schedule.dart';
 import 'package:moyeo/data/models/trip_models.dart';
+import 'package:moyeo/data/providers/auth_provider.dart';
 import 'package:moyeo/data/repositories/trip_repository.dart';
+import 'package:moyeo/presentation/global_itinerary/global_itinerary_controller.dart';
+import 'package:moyeo/presentation/global_itinerary/global_itinerary_gateway.dart';
+import 'package:moyeo/presentation/global_itinerary/widgets/schedule_context_editor.dart';
+import 'package:moyeo/presentation/workspace/widgets/trip_member_access.dart';
 import 'package:moyeo/presentation/common_widgets/custom_dropdown.dart';
 import 'package:moyeo/presentation/workspace/viewmodels/trip_workspace_viewmodel.dart';
 import 'package:moyeo/presentation/workspace/widgets/workspace_content.dart';
@@ -83,6 +91,64 @@ class _EditScheduleBottomSheetState
     _titleController.dispose();
     _descController.dispose();
     super.dispose();
+  }
+
+  Future<void> _editLocalTime() async {
+    final tripId = widget.tripId;
+    final viewer = ref.read(currentWorkspaceViewerProvider);
+    if (viewer == null) return;
+    final provider = globalItineraryControllerProvider(tripId);
+    if (ref.read(provider).isSaving) return;
+    // 도시별 목록은 여행 홈과 별도로 유지된다. 편집을 시작할 때 다시 읽는다.
+    final opening = ref.read(provider.notifier).load();
+    final saved = await showModalBottomSheet<GlobalSchedule>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Consumer(
+          builder: (context, sheet, _) {
+            final workspace = sheet
+                .watch(currentUserTripWorkspaceProvider(tripId))
+                .whenOrNull(success: (value) => value);
+            final member = workspace == null
+                ? null
+                : resolveTripMemberAccess(workspace, viewer.userId).member;
+            final status = sheet.watch(workspaceReadStatusProvider(tripId));
+            if (sheet.watch(currentWorkspaceViewerProvider) != viewer ||
+                workspace?.trip.id != tripId ||
+                !status.canWrite(WorkspaceSection.schedules) ||
+                member == null ||
+                (member.status != 'accepted' && member.status != 'active') ||
+                (member.role != 'owner' && member.role != 'editor')) {
+              return const Padding(
+                padding: AppSpacing.all24,
+                child: Text('지금은 이 일정을 수정할 수 없어요.'),
+              );
+            }
+            return _LocalClockEditor(
+              tripId: tripId,
+              scheduleId: widget.schedule.id,
+              viewer: viewer,
+              opening: opening,
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted ||
+        saved == null ||
+        ref.read(currentWorkspaceViewerProvider) != viewer) {
+      return;
+    }
+    setState(() {
+      _timeDisplay = saved.isUndated
+          ? '날짜 미정'
+          : ZonedScheduleTime.minutes(saved.localStartTime) ?? '종일';
+    });
+    await ref.read(currentUserTripWorkspaceProvider(tripId).notifier)
+        .refreshSections({WorkspaceSection.schedules}, afterWrite: true);
   }
 
   Future<void> _updateSchedule({
@@ -274,7 +340,9 @@ class _EditScheduleBottomSheetState
               Gaps.h14,
               PressInk(
                 onTap:
-                    widget.schedule.localStartDate != null || _dayStr == null
+                    widget.schedule.localStartDate != null
+                        ? _editLocalTime
+                        : _dayStr == null
                         ? null
                         : () async {
                           final parts = _originalTime?.split(':');
@@ -394,4 +462,125 @@ class _EditScheduleBottomSheetState
       ),
     );
   }
+}
+
+class _LocalClockEditor extends ConsumerStatefulWidget {
+  const _LocalClockEditor({
+    required this.tripId,
+    required this.scheduleId,
+    required this.viewer,
+    required this.opening,
+  });
+
+  final String tripId;
+  final String scheduleId;
+  final WorkspaceViewerIdentity viewer;
+  final Future<void> opening;
+
+  @override
+  ConsumerState<_LocalClockEditor> createState() => _LocalClockEditorState();
+}
+
+class _LocalClockEditorState extends ConsumerState<_LocalClockEditor> {
+  late Future<void> _opening = widget.opening;
+  GlobalItineraryState? _snapshot;
+  bool _checking = false;
+  bool _saveFailed = false;
+  bool _changed = false;
+
+  GlobalSchedule? _item(List<GlobalSchedule> rows) => rows.where(
+    (row) => row.tripId == widget.tripId && row.id == widget.scheduleId,
+  ).firstOrNull;
+
+  // 저장 요청이 양쪽 시각과 구간을 모두 쓰므로 수정하지 않은 쪽도 비교한다.
+  static Record _contextOf(GlobalSchedule item) => (
+    item.updatedAt, item.status, item.stopId, item.departureStopId, item.arrivalStopId,
+    item.localStartDate, item.localStartTime, item.timezone, item.startAt,
+    item.localEndDate, item.localEndTime, item.endTimezone, item.endAt,
+  );
+
+  bool get _current => mounted &&
+      ref.read(currentWorkspaceViewerProvider) == widget.viewer;
+
+  Future<void> _save(GlobalSchedule original, ScheduleContextValue value) async {
+    final provider = globalItineraryControllerProvider(widget.tripId);
+    if (_checking || !_current || ref.read(provider).isSaving) return;
+    setState(() => _checking = true);
+    final result = await ref.read(globalItineraryGatewayProvider)
+        .listSchedules(widget.tripId);
+    if (!_current) return;
+    final latest = result.when(
+      success: _item,
+      failure: (_) => null,
+    );
+    if (latest == null || _contextOf(original) != _contextOf(latest)) {
+      setState(() {
+        _checking = false;
+        _changed = latest != null;
+        _snapshot = const GlobalItineraryState();
+      });
+      return;
+    }
+    final saved = await ref.read(provider.notifier).saveContext(value);
+    if (!mounted || !_current) return;
+    if (saved case Success(:final value)) {
+      Navigator.pop(context, value);
+    } else {
+      setState(() {
+        _checking = false;
+        _saveFailed = true;
+      });
+    }
+  }
+
+  void _reload() {
+    setState(() {
+      _snapshot = null;
+      _saveFailed = false;
+      _changed = false;
+      _opening = ref.read(globalItineraryControllerProvider(widget.tripId).notifier).load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: FutureBuilder<void>(
+      future: _opening,
+      builder: (context, ready) {
+        if (ready.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: AppSpacing.all24,
+            child: Text('일정을 불러오고 있어요.'),
+          );
+        }
+        final state = _snapshot ?? ref.read<GlobalItineraryState>(
+          globalItineraryControllerProvider(widget.tripId),
+        );
+        _snapshot = state;
+        final item = _item(state.schedules);
+        if (state.error != null || item == null) {
+          return Padding(
+            padding: AppSpacing.all24,
+            child: TextButton(
+              onPressed: _reload,
+              child: Text(_changed
+                  ? '편집 중 일정이 바뀌었어요. 다시 불러오기'
+                  : '일정을 불러오지 못했어요. 다시 시도'),
+            ),
+          );
+        }
+        return PopScope(
+          canPop: !_checking,
+          child: ScheduleContextEditor(
+            schedule: item,
+            stops: state.stops,
+            confirmingWishlist: item.status == 'wishlist',
+            isSaving: _checking,
+            saveFailed: _saveFailed,
+            onSave: (value) => _save(item, value),
+          ),
+        );
+      },
+    ),
+  );
 }
