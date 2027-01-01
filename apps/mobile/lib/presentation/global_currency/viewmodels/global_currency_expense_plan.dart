@@ -24,6 +24,7 @@ class GlobalCurrencyExpensePlan {
     required String rateText,
     required String paidBy,
     required List<String> participantIds,
+    FxSnapshot? reference,
   }) {
     final cleanTitle = title.trim();
     if (cleanTitle.isEmpty) throw const FormatException('지출 내용을 입력해 주세요.');
@@ -57,7 +58,7 @@ class GlobalCurrencyExpensePlan {
       );
     }
 
-    final cleanRate = rateText.trim();
+    final cleanRate = reference?.rate ?? rateText.trim();
     if (cleanRate.isEmpty) {
       return GlobalCurrencyExpensePlan._(
         title: cleanTitle,
@@ -86,7 +87,7 @@ class GlobalCurrencyExpensePlan {
       originalCurrency: originalCurrency,
       baseCurrency: baseCurrency,
       baseAmountMinor: baseMinor,
-      fx: FxSnapshot.manualActual(rate: cleanRate),
+      fx: reference ?? FxSnapshot.manualActual(rate: cleanRate),
       paidBy: paidBy,
       participantIds: participants,
       participantAmountsMinor: [for (final id in participants) split[id]!],

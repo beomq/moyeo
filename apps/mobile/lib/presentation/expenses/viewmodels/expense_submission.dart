@@ -19,6 +19,7 @@ ExpenseCommand expenseSubmission({
   required String amount,
   required String rate,
   required String note,
+  FxSnapshot? reference,
   ExpenseDecimals? decimals,
   bool review = false,
 }) {
@@ -68,6 +69,7 @@ ExpenseCommand expenseSubmission({
     rateText: rate,
     paidBy: private ? access.viewer.userId : form.paidBy ?? '',
     participantIds: ids,
+    reference: reference,
   );
   final max = BigInt.parse('9223372036854775807');
   if (plan.originalAmountMinor > max ||
@@ -120,12 +122,7 @@ ExpenseCommand expenseSubmission({
     return ExpenseCommand(ExpenseOperation.create, key.tripId, {
       ...params,
       'p_base_amount_minor': '${plan.baseAmountMinor}',
-      'p_fx_kind': plan.fx!.kind.wireName,
-      'p_fx_to_base': plan.fx!.rate,
-      'p_provider': null,
-      'p_quoted_at': null,
-      'p_rate_date': null,
-      'p_fetched_at': null,
+      ...fxParams(plan.fx!),
       'p_participant_amounts_minor': [
         for (final n in plan.participantAmountsMinor) '$n',
       ],

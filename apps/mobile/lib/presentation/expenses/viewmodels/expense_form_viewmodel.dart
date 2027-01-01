@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:moyeo/data/models/global_currency_models.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/presentation/expenses/viewmodels/expense_form_state.dart';
 
@@ -10,6 +11,10 @@ import 'expenses_viewmodel.dart';
 class ExpenseFormViewModel
     extends AutoDisposeFamilyNotifier<ExpenseFormState, ExpenseFormKey> {
   UnconfirmedPrivateCreate? _unconfirmed;
+
+  /// 답을 못 받은 경비가 있으면 창을 닫아도 붙들어 둔다. 놓으면 다시 열어 같은 것을
+  /// 적을 때 서버가 새 경비로 본다.
+  KeepAliveLink? _unanswered;
 
   @override
   ExpenseFormState build(ExpenseFormKey arg) {
@@ -24,7 +29,28 @@ class ExpenseFormViewModel
       });
     }
     _unconfirmed = null;
+    _unanswered = null;
     return const ExpenseFormState();
+  }
+
+  /// 답을 못 받은 경비를 놓고 새로 적는다.
+  void startOver() {
+    _release();
+    _unconfirmed = null;
+    state = const ExpenseFormState();
+  }
+
+  void _release() {
+    _unanswered?.close();
+    _unanswered = null;
+  }
+
+  /// 금액을 적기 시작했으면 통화는 사람만 바꾼다. 늦게 온 목적지 통화가 바꾸면 적은
+  /// 1,000원이 1,000달러가 된다.
+  void keepCurrency() {
+    if (!state.currencySelectionTouched) {
+      state = state.copyWith(currencySelectionTouched: true);
+    }
   }
 
   void _reconcileMembers(ExpenseAccess access) {
@@ -148,6 +174,15 @@ class ExpenseFormViewModel
     );
   }
 
+  /// 나눌 사람이 여행을 떠났을 때 남은 사람끼리 나누기로 한다.
+  void keepRemainingSharers() {
+    if (state.splitMemberIds.isEmpty) return;
+    state = state.copyWith(
+      reselectBeneficiaries: false,
+      validationMessage: null,
+    );
+  }
+
   void showValidation(String message) =>
       state = state.copyWith(validationMessage: message);
 
@@ -187,6 +222,7 @@ class ExpenseFormViewModel
     required String amount,
     required String rate,
     required String note,
+    FxSnapshot? reference,
     ExpenseDecimals? decimals,
     bool review = false,
   }) async {
@@ -207,6 +243,7 @@ class ExpenseFormViewModel
       amount: amount,
       rate: rate,
       note: note,
+      reference: reference,
       decimals: decimals,
       review: review,
     );
@@ -225,6 +262,12 @@ class ExpenseFormViewModel
       isSaving: true,
       unknownResult: false,
       intent: replay ? retry.command : command,
+      sent: (
+        title: title.trim(),
+        amount: amount.trim(),
+        currency: state.currency,
+        fx: reference,
+      ),
     );
     var active = true;
     ref.onDispose(() => active = false);
@@ -238,15 +281,23 @@ class ExpenseFormViewModel
             onUnknown: (pending) {
               if (active) _unconfirmed = pending;
             },
+            onStored: () {
+              if (active) state = state.copyWith(stored: true);
+            },
           );
       if (active) {
         _unconfirmed = null;
+        _release();
         state = state.copyWith(saved: true);
       }
       return result;
     } on ExpenseWriteError catch (error) {
       if (active && error == ExpenseWriteError.unknown) {
+        // 짧은 창만 다시 열 때 적던 것을 되살린다.
+        if (arg.surface == 'quick') _unanswered ??= ref.keepAlive();
         state = state.copyWith(unknownResult: true);
+      } else if (active) {
+        _release();
       }
       if (active && error == ExpenseWriteError.stale) _unconfirmed = null;
       rethrow;

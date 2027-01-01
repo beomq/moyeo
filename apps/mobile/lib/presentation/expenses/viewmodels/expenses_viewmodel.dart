@@ -57,6 +57,7 @@ class ExpensesViewModel
     ExpenseCommand command, {
     UnconfirmedPrivateCreate? retry,
     void Function(UnconfirmedPrivateCreate)? onUnknown,
+    void Function()? onStored,
   }) async {
     final writer = access.viewer;
     if (!_current(writer) ||
@@ -95,6 +96,7 @@ class ExpensesViewModel
         rethrow;
       }
       if (!_current(writer)) throw ExpenseWriteError.denied;
+      onStored?.call();
       if (command.affectsSpending) _invalidateSpending(writer);
       try {
         final result = await ref

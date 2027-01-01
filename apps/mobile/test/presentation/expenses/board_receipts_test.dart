@@ -322,7 +322,7 @@ void main() {
     expect(find.textContaining('(받기)'), findsNothing);
     expect(h.writes, isEmpty);
   });
-  testWidgets('two rapid add taps push only one real expense form', (tester) async {
+  testWidgets('two rapid add taps open only one real expense window', (tester) async {
     final h = (await tester.runAsync(() async => _BoardFixture()))!;
     await h.open();
     final router = GoRouter(routes: [
@@ -336,21 +336,18 @@ void main() {
       child: MaterialApp.router(theme: lightTheme, routerConfig: router)));
     await tester.pumpAndSettle();
     final add = find.byTooltip('경비 추가');
-    final forms = find.byType(AddExpenseScreen, skipOffstage: false);
+    final forms = find.byKey(const Key('quick-amount'), skipOffstage: false);
+    final navigator = Navigator.of(tester.element(add));
     for (final doublePress in [false, true]) {
       expect(add.hitTestable(), findsOneWidget);
       if (doublePress) {
         final button = tester.widget<PressInk>(
           find.descendant(of: add, matching: find.byType(PressInk)),
         );
-        final info = router.routeInformationProvider;
-        late final RouteInformation firstPush;
         _pressTwiceBeforeFrame(button.onTap!, () {
-          firstPush = info.value;
-          expect(firstPush.uri.path, '/trips/$journey/expense/add');
+          expect(navigator.canPop(), isTrue);
           expect(forms, findsNothing);
         });
-        expect(info.value, same(firstPush));
       } else {
         await tester.tap(add);
         await tester.tap(add);
@@ -358,7 +355,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(forms, findsOneWidget);
       expect(h.writes, isEmpty);
-      router.pop();
+      navigator.pop();
       await tester.pumpAndSettle();
       expect(forms, findsNothing);
       expect(router.canPop(), isFalse);

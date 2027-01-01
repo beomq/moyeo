@@ -43,7 +43,7 @@ class ExpenseV2Create {
         'p_original_amount_minor': originalAmountMinor.toString(),
         'p_original_currency': originalCurrency,
         'p_base_amount_minor': baseAmountMinor.toString(),
-        ..._fxParams(fx),
+        ...fxParams(fx),
         'p_paid_by': paidBy,
         'p_expense_date': expenseDate,
         'p_memo': memo,
@@ -79,7 +79,7 @@ class ExpenseV2Update {
     'original_amount_minor': '$originalAmountMinor',
     'original_currency': originalCurrency,
     'base_amount_minor': '$baseAmountMinor',
-    for (final entry in _fxParams(fx).entries)
+    for (final entry in fxParams(fx).entries)
       if (entry.value != null) entry.key.substring(2): entry.value,
     'shares': {
       for (var i = 0; i < participantIds.length; i++)
@@ -92,7 +92,7 @@ class ExpenseV2Update {
         'p_original_amount_minor': originalAmountMinor.toString(),
         'p_original_currency': originalCurrency,
         'p_base_amount_minor': baseAmountMinor.toString(),
-        ..._fxParams(fx),
+        ...fxParams(fx),
         'p_participant_ids': participantIds,
         'p_participant_amounts_minor': _minorStrings(
           participantAmountsMinor,
@@ -161,14 +161,14 @@ class ExpenseCurrencyDraftFinalize {
   Map<String, Object?> toRpcParams() => {
         'p_draft_id': draftId,
         'p_base_amount_minor': baseAmountMinor.toString(),
-        ..._fxParams(fx),
+        ...fxParams(fx),
         'p_participant_amounts_minor': _minorStrings(
           participantAmountsMinor,
         ),
       };
 }
 
-Map<String, Object?> _fxParams(FxSnapshot fx) => {
+Map<String, Object?> fxParams(FxSnapshot fx) => {
       'p_fx_to_base': fx.rate,
       'p_fx_kind': fx.kind.wireName,
       'p_provider': fx.provider,

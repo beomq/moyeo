@@ -283,6 +283,7 @@ class _AddExpenseBottomSheetState extends ConsumerState<AddExpenseBottomSheet> {
                       final stackFields = constraints.maxWidth < 330;
                       final amountField = TextField(
                         controller: _amountController,
+                        onChanged: (_) => form.keepCurrency(),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
