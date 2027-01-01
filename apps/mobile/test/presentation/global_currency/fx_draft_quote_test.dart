@@ -273,7 +273,7 @@ void main() {
     await _capture(tester, 'sync-failed');
     final before = h.snapshots;
     h.offline = false;
-    await _tap(tester, '다시 시도');
+    await _tap(tester, '다시 불러오기');
     expect(h.snapshots, before + 1);
     expect(h.box.read(status).savedButRefreshFailed, isFalse);
     expect(h.writes, hasLength(1));

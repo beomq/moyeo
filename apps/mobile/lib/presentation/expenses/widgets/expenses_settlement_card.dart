@@ -57,7 +57,7 @@ class _Board {
         note = '진행 중 묶음 · 남은 이체만 표시';
       }
     } on FormatException {
-      note = '묶음 정산 내역을 불러오지 못했어요. 다시 시도해 주세요.';
+      note = '묶음 정산 내역을 불러오지 못했어요. 다시 불러와 주세요.';
     }
   }
   BigInt? net;

@@ -58,7 +58,7 @@ class _TripBaseCurrencyReviewSheet extends ConsumerWidget {
                     ref
                         .read(globalCurrencyActionsProvider(tripId).notifier)
                         .retryCurrencyData(),
-            child: const Text('통화 정보 다시 시도'),
+            child: const Text('통화 정보를 불러오지 못했어요. 다시 시도'),
           ),
         ),
       );

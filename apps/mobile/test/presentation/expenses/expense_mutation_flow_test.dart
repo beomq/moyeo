@@ -796,7 +796,7 @@ void main() {
         expect(h.writes, isEmpty);
         await _capture(tester, 'catalog-failure-$sheet');
         h.catalogUnavailable = false;
-        await _tap(tester, '다시 시도');
+        await _tap(tester, '경비를 불러오지 못했어요. 다시 시도');
         final fields = find.byType(TextField);
         if (!sheet) await tester.enterText(fields.first, '개인');
         await tester.enterText(fields.at(sheet ? 1 : 2), '10.25');
@@ -905,9 +905,9 @@ void main() {
       expect((h.writes.length, h.snapshots - reads), (1, 1));
       const retry = '저장 완료 · 새로고침';
       expect(find.text(retry).hitTestable(), findsOneWidget);
-      await _tap(tester, '다시 시도');
+      await _tap(tester, '다시 불러오기');
       await _capture(tester, 'refused-$path');
-      expect(find.text('다시 시도').hitTestable(), findsOneWidget);
+      expect(find.text('다시 불러오기').hitTestable(), findsOneWidget);
       expect((h.writes.length, h.snapshots - reads), (1, 2));
       if (path == 'sheet') {
         ScaffoldMessenger.of(
@@ -915,11 +915,11 @@ void main() {
         ).showSnackBar(const SnackBar(content: Text('다른 작업 안내')));
       }
       h.offline = false;
-      await _tap(tester, path == 'form' ? '다시 시도' : retry);
+      await _tap(tester, path == 'form' ? '다시 불러오기' : retry);
       await _capture(tester, 'recovered-$path');
       expect((h.writes.length, h.snapshots - reads), (1, 3));
       expect(find.textContaining('저장 완료'), findsNothing);
-      expect(find.text('다시 시도'), findsNothing);
+      expect(find.text('다시 불러오기'), findsNothing);
       if (path == 'sheet') {
         expect(find.text('다른 작업 안내'), findsOneWidget);
       }

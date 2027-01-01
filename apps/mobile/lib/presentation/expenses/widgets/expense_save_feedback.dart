@@ -118,7 +118,7 @@ class ExpenseReadRecovery extends ConsumerWidget {
     return Center(
       child: TextButton.icon(
         icon: const Icon(Icons.refresh),
-        label: Text(committed ? '저장 완료 · 새로고침' : '다시 시도'),
+        label: Text(committed ? '저장 완료 · 새로고침' : '경비를 불러오지 못했어요. 다시 시도'),
         onPressed: () async {
           final vm = ref.read(
             currentUserTripWorkspaceProvider(tripId).notifier,

@@ -234,7 +234,7 @@ class TripCurrencyPanel extends ConsumerWidget {
         action:
             message == null
                 ? null
-                : SnackBarAction(label: '다시 시도', onPressed: retryRead),
+                : SnackBarAction(label: '다시 불러오기', onPressed: retryRead),
       ),
     );
   }

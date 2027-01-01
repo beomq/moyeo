@@ -335,7 +335,7 @@ class _TripExpensesTabState extends ConsumerState<TripExpensesTab> {
                               ).notifier,
                             )
                             .refreshSections({WorkspaceSection.expenses}),
-                    child: const Text('다시 시도'),
+                    child: const Text('경비를 다 불러오지 못했어요. 다시 시도'),
                   ),
                 )
                 : displayedExpenses.isEmpty

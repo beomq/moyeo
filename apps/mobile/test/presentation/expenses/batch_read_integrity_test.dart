@@ -63,7 +63,7 @@ void main() {
       expect(find.textContaining('아직 받은 기록이 없어요'), findsNothing);
       expect(find.textContaining('→'), findsNothing);
       expect(find.text('돈을 받았어요'), findsNothing);
-      expect(find.text('다시 시도'), findsOneWidget);
+      expect(find.text('정산 내역 다시 불러오기'), findsOneWidget);
       expect(h.writes, isEmpty);
       expect(tester.takeException(), isNull);
     });

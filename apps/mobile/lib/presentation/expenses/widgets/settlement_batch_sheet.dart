@@ -100,7 +100,7 @@ class _BatchSheetState extends ConsumerState<_BatchSheet> {
             action.busy
                 ? null
                 : ref.read(settlementBatchProvider(tripId).notifier).reload,
-        child: const Text('다시 시도'),
+        child: const Text('정산 내역 다시 불러오기'),
       );
       if (action.error != null) {
         parts.add(Text(action.error!.message));

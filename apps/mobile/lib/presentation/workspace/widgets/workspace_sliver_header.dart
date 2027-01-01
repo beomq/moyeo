@@ -80,7 +80,7 @@ class _WorkspaceSliverHeaderState extends ConsumerState<WorkspaceSliverHeader> {
           },
         ),
         action: SnackBarAction(
-          label: '다시 시도',
+          label: '다시 불러오기',
           onPressed: () {
             // 이 동작은 현재 안내를 닫는다. 다시 실패하면 새 안내를 허용한다.
             removed = true;

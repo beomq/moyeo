@@ -393,7 +393,7 @@ class _Journey {
       await settle();
     }
     expect(find.text('경비와 멤버 정보를 모두 불러와야 해요.'), findsNothing);
-    expect(find.text('다시 시도'), findsNothing);
+    expect(find.text('정산 내역 다시 불러오기'), findsNothing);
   }
 
   Future<void> record(String action, String status) async {

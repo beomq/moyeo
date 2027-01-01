@@ -190,7 +190,7 @@ Future<void> _visit(WidgetTester tester, String tab) async {
 void main() {
   for (final (tab, section, retry, content) in [
     ('사진', WorkspaceSection.photos, '다시 시도', '공유된 사진 (0장)'),
-    ('위시리스트', WorkspaceSection.shopping, '다시 시도', '기념 엽서'),
+    ('위시리스트', WorkspaceSection.shopping, '위시리스트를 불러오지 못했어요. 다시 시도', '기념 엽서'),
   ]) {
     _screenTest('저장 여행: 홈을 기다리던 $tab도 홈 재시도 뒤 읽힌다', (tester, server) async {
       final hold = server.hold = Completer<void>();

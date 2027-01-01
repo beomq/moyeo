@@ -332,7 +332,7 @@ void main() {
     await tap(t, '돈을 돌려줬어요');
     await tap(t, '확인하고 기록');
     expect(find.text(ExpenseWriteError.unknown.message), findsOneWidget);
-    await tap(t, '다시 시도');
+    await tap(t, '정산 내역 다시 불러오기');
     expect(find.text(ExpenseWriteError.unknown.message), findsNothing);
     expect(find.textContaining('기록됐는지 확인하지 못했어요.'), findsOneWidget);
     expect(
@@ -597,7 +597,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('돈을 받았어요'), findsNothing);
         expect(find.textContaining(RegExp(r'(^|[^\d,])0원')), findsNothing);
-        expect(find.text('다시 시도'), findsOneWidget);
+        expect(find.text('정산 내역 다시 불러오기'), findsOneWidget);
         expect(h.writes, isEmpty);
       },
     );
@@ -724,7 +724,7 @@ void main() {
       await tap(tester, '확인하고 기록');
       final p = settlementBatchProvider(journey);
       final key = h.writes.single.$2['p_request_id'];
-      await tap(tester, '다시 시도');
+      await tap(tester, '정산 내역 다시 불러오기');
       expect(h.writes, hasLength(1));
       expect(h.applied, isEmpty);
       expect(h.box.read(p).retryOnly?.requestId, key);
@@ -786,7 +786,7 @@ void main() {
       );
       expect(h.writes, hasLength(1));
       await tap(tester, '돌아가기');
-      await tap(tester, '다시 시도');
+      await tap(tester, '정산 내역 다시 불러오기');
       expect(h.writes, hasLength(1));
       expect(h.applied, hasLength(1));
       expect(find.text('지난 정산 · 취소 완료'), findsOneWidget);
@@ -822,7 +822,7 @@ void main() {
         expect(find.text('돈을 받았어요'), findsNothing);
         expect(find.text('묶음 정산 시작'), findsNothing);
         expect(find.textContaining('아직 받은 기록이 없어요'), findsNothing);
-        expect(find.text('다시 시도'), findsOneWidget);
+        expect(find.text('정산 내역 다시 불러오기'), findsOneWidget);
         final p = settlementBatchProvider(journey);
         await h.box.read(p.notifier).submit(shown, (
           operation: BatchOperation.confirm,

@@ -143,7 +143,7 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
                                 ).notifier,
                               )
                               .retryFailedReads(),
-                  child: const Text('다시 시도'),
+                  child: const Text('위시리스트를 불러오지 못했어요. 다시 시도'),
                 ),
               )
             else if (!status.loaded.contains(WorkspaceSection.shopping))

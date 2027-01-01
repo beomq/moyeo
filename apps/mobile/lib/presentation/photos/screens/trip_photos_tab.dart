@@ -285,7 +285,7 @@ class TripPhotosTabState extends ConsumerState<TripPhotosTab> {
           TextButton(
             onPressed: () => ref.read(currentUserTripWorkspaceProvider(tripId).notifier)
                 .retryFailedReads(),
-            child: const Text('다시 시도'),
+            child: Text(status.savedButRefreshFailed ? '사진 다시 불러오기' : '다시 시도'),
           ),
         ],
       ));

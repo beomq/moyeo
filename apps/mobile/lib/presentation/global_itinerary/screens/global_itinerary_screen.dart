@@ -170,7 +170,7 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                                 ).notifier,
                               )
                               .load(),
-                  child: const Text('다시 시도'),
+                  child: const Text('일정 다시 불러오기'),
                 ),
               ],
             ),

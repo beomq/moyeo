@@ -222,7 +222,7 @@ class _TripScheduleDetailScreenState
         body: Center(
           child: TextButton(
             onPressed: () => _load(viewer),
-            child: const Text('다시 시도'),
+            child: const Text('일정을 불러오지 못했어요. 다시 시도'),
           ),
         ),
       );
@@ -299,7 +299,7 @@ class _TripScheduleDetailScreenState
                               ).notifier,
                             )
                             .retryFailedReads(),
-                child: const Text('다시 시도'),
+                child: const Text('경비를 불러오지 못했어요. 다시 시도'),
               ),
             ),
           );
@@ -957,7 +957,7 @@ class _TripScheduleDetailScreenState
                         ).notifier,
                       )
                       .refreshSections(expenseSection),
-              child: const Text('일정 경비 미확정 · 다시 시도'),
+              child: const Text('일정 경비 미확정 · 다시 불러오기'),
             )
           else if (associatedExpenses.isEmpty)
             Padding(

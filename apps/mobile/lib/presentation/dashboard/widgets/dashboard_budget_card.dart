@@ -186,7 +186,7 @@ class DashboardBudgetCard extends ConsumerWidget {
               TextButton(
                 onPressed:
                     () => _readBudget(ref, workspace.trip.id, refresh: true),
-                child: const Text('공금 합계 미확정 · 다시 시도'),
+                child: const Text('공금 합계 미확정 · 다시 불러오기'),
               )
             else ...[
               ClipRRect(
