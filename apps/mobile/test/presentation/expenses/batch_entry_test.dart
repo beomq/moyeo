@@ -43,6 +43,44 @@ class _Entry extends BatchFixture {
 }
 
 void main() {
+  testWidgets('a notice about money opens the expenses, and again when it asks again', (
+    tester,
+  ) async {
+    final h = (await tester.runAsync(() async => _Entry(true)))!;
+    SharedPreferences.setMockInitialValues({});
+    sl.registerSingleton(DestinationRepository(client: h.client));
+    addTearDown(() => sl.unregister<DestinationRepository>());
+    sl.registerSingleton(ItineraryRepository(client: h.client));
+    addTearDown(() => sl.unregister<ItineraryRepository>());
+    int selected() => tester.widget<WorkspaceTabBar>(find.byType(WorkspaceTabBar)).selectedIndex;
+    Future<void> show(Object? request, {bool expenses = true}) async {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: h.box,
+        child: MaterialApp(theme: lightTheme, home: TripWorkspaceScreen(
+          tripId: journey, openExpenses: expenses, request: request,
+        )),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await http.runWithClient(() async {
+      await show('first');
+      expect(selected(), 2);
+      await tester.tap(find.descendant(
+        of: find.byType(WorkspaceTabBar), matching: find.text('홈'),
+      ));
+      await tester.pumpAndSettle();
+      await show('first');
+      expect(selected(), 0);
+      await show('second');
+      expect(selected(), 2);
+      await show(null, expenses: false);
+      expect(selected(), 2);
+    }, () => MockClient((req) async => http.Response(
+      '{"base_code":"KRW","rates":{"KRW":1}}', 200, request: req,
+    )));
+  });
+
   setUpAll(() async {
     final font = FontLoader('SUIT');
     for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {

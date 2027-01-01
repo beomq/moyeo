@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Names the channel Firebase makes for us in the phone's settings. -->
+    <string name="fcm_fallback_notification_channel_label">여행 알림</string>
+</resources>

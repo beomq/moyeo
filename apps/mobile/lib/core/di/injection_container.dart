@@ -9,6 +9,7 @@ import 'package:moyeo/core/navigation/invite_link_controller.dart';
 import 'package:moyeo/core/util/push_installation.dart';
 import 'package:moyeo/core/util/push_notification_helper.dart';
 import 'package:moyeo/data/repositories/notification_repository.dart';
+import 'package:moyeo/data/repositories/notification_settings_repository.dart';
 import 'package:moyeo/data/datasources/apple_profile_name_writer.dart';
 import 'package:moyeo/data/datasources/apple_sign_in_data_source.dart';
 import 'package:moyeo/data/repositories/auth_repository.dart';
@@ -69,6 +70,9 @@ Future<void> initDI() async {
   sl.registerLazySingleton<GoogleWebAuthSession>(ASGoogleWebAuthSession.new);
   sl.registerLazySingleton<NotificationRepository>(
     () => NotificationRepository(sl<SupabaseClient>()),
+  );
+  sl.registerLazySingleton<NotificationSettingsRepository>(
+    () => NotificationSettingsRepository(sl<SupabaseClient>()),
   );
   sl.registerLazySingleton<PushNotificationHelper>(
     () => PushNotificationHelper(

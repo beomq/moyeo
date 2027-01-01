@@ -182,7 +182,11 @@ GoRouter buildAppRouter(
             path: ':tripId',
             builder: (context, state) {
               final tripId = state.pathParameters['tripId']!;
-              return TripWorkspaceScreen(tripId: tripId);
+              return TripWorkspaceScreen(
+                tripId: tripId,
+                openExpenses: state.uri.queryParameters['tab'] == 'expenses',
+                request: state.extra,
+              );
             },
             routes: [
               ...tripGlobalFeatureRoutes(),

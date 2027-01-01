@@ -12,6 +12,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class _Device implements PushDevice {
   final events = StreamController<String>(sync: true);
   bool available = true;
+  PushPermission allowed = PushPermission.granted;
+  PushPermission answer = PushPermission.granted;
+  int asked = 0;
+  Completer<void>? slow;
   bool failDiscard = false;
   String value = 'local';
   String replacement = 'next';
@@ -20,6 +24,20 @@ class _Device implements PushDevice {
 
   @override
   Stream<String> get changes => events.stream;
+  @override
+  Future<PushPermission> permission() async {
+    await slow?.future;
+    return allowed;
+  }
+
+  @override
+  Future<PushPermission> ask() async {
+    asked++;
+    return allowed = answer;
+  }
+
+  @override
+  Future<void> openSettings() async => allowed = PushPermission.granted;
   @override
   Future<bool> ready() async => available;
   @override
@@ -68,6 +86,38 @@ class _OneShotDevice extends _Device {
 }
 
 void pushTimeoutCases() {
+  testWidgets('a phone that answers late about its permission is still asked', (
+    tester,
+  ) async {
+    final device = _OneShotDevice()..allowed = PushPermission.canAsk;
+    final push = PushNotificationHelper(_Bindings(), device);
+    final gate = device.slow = Completer<void>();
+    final login = push.viewerChanged('a');
+    await tester.pump(const Duration(seconds: 20));
+    expect(push.status.value, PushStatus.idle);
+    gate.complete();
+    await login;
+    expect(push.status.value, PushStatus.notAsked);
+    await push.dispose();
+  });
+
+  testWidgets('signing out does not wait for that answer', (tester) async {
+    final store = _Bindings();
+    final device = _OneShotDevice();
+    final push = PushNotificationHelper(store, device);
+    final gate = device.slow = Completer<void>();
+    final login = push.viewerChanged('a');
+    await tester.pump();
+    var signedOut = false;
+    unawaited(push.beforeSignOut('a').then((_) => signedOut = true));
+    await tester.pump();
+    expect(signedOut, isTrue);
+    gate.complete();
+    await login;
+    expect(store.claims, isEmpty);
+    await push.dispose();
+  });
+
   testWidgets('late-token: late commit stays quarantined until owner rechecks', (tester) async {
     // No refresh events: only the outstanding HTTP request can install A.
     final store = _Bindings();
@@ -127,6 +177,34 @@ void pushSessionCases() {
     push = PushNotificationHelper(store, device);
     addTearDown(device.events.close);
     addTearDown(push.dispose);
+  });
+
+  test('signing in never asks: the phone is registered once the person says yes', () async {
+    device.allowed = PushPermission.canAsk;
+    await push.viewerChanged('a');
+    await push.registerOnLogin();
+    expect(device.asked, 0);
+    expect(store.claims, isEmpty);
+    expect(push.status.value, PushStatus.notAsked);
+    await push.ask();
+    expect(device.asked, 1);
+    expect(store.rows['local'], 'a');
+    expect(push.status.value, PushStatus.active);
+  });
+
+  test('a refusal is told apart and ends when the phone settings allow it', () async {
+    device
+      ..allowed = PushPermission.canAsk
+      ..answer = PushPermission.refused;
+    await push.viewerChanged('a');
+    await push.ask();
+    expect(store.claims, isEmpty);
+    expect(push.status.value, PushStatus.refused);
+    await push.openSettings();
+    await push.registerOnLogin();
+    expect(device.asked, 1);
+    expect(store.rows['local'], 'a');
+    expect(push.status.value, PushStatus.active);
   });
 
   test('late-token: logout drains pending claim and ignores refresh', () async {

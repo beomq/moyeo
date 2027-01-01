@@ -4,7 +4,14 @@ import 'package:flutter/foundation.dart';
 
 import 'push_installation.dart';
 
-enum PushStatus { idle, active, unavailable, releaseUnconfirmed }
+enum PushStatus {
+  idle,
+  notAsked,
+  refused,
+  active,
+  unavailable,
+  releaseUnconfirmed,
+}
 
 class PushNotificationHelper {
   PushNotificationHelper(this._store, this._device);
@@ -35,9 +42,31 @@ class PushNotificationHelper {
     });
   }
 
-  void _warn() {
+  void _warn() => _tell(PushStatus.unavailable);
+
+  void _tell(PushStatus next) {
     if (!_disposed && status.value != PushStatus.releaseUnconfirmed) {
-      status.value = PushStatus.unavailable;
+      status.value = next;
+    }
+  }
+
+  /// Asks the person, then registers. Outside the queue: the question stays
+  /// open as long as he likes, and signing out must not wait for it.
+  Future<void> ask() async {
+    try {
+      await _device?.ask();
+    } catch (_) {
+      _warn();
+      return;
+    }
+    await registerOnLogin();
+  }
+
+  Future<void> openSettings() async {
+    try {
+      await _device?.openSettings();
+    } catch (_) {
+      _warn();
     }
   }
 
@@ -61,13 +90,14 @@ class PushNotificationHelper {
     return registerOnLogin();
   }
 
-  Future<void> registerOnLogin() {
+  Future<void> registerOnLogin() async {
     final user = _viewer;
     final epoch = _epoch;
     final sdk = _device;
     if (_disposed || user == null || _leaving == user) return _tail;
     bool valid() => !_disposed && epoch == _epoch && _store.current == user;
-    return _enqueue(() async {
+    var prepared = false;
+    await _enqueue(() async {
       if (!valid()) return;
       if (sdk == null) {
         _warn();
@@ -81,6 +111,29 @@ class PushNotificationHelper {
         onDone: () => _refresh = null,
       );
       if (_mustDiscard) await _discard();
+      prepared = true;
+    });
+    if (!prepared || sdk == null || !valid()) return;
+    // The system can take its time, above all right after the phone started.
+    // Outside the queue: signing out must not wait for this answer.
+    final PushPermission permission;
+    try {
+      permission = await sdk.permission();
+    } catch (_) {
+      if (valid()) _warn();
+      return;
+    }
+    if (!valid()) return;
+    switch (permission) {
+      case PushPermission.canAsk:
+        _tell(PushStatus.notAsked);
+        return;
+      case PushPermission.refused:
+        _tell(PushStatus.refused);
+        return;
+      case PushPermission.granted:
+    }
+    await _enqueue(() async {
       if (!valid()) return;
       if (!await sdk.ready().timeout(_limit)) {
         _warn();

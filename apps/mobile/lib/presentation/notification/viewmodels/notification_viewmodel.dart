@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/data/models/trip_models.dart';
@@ -168,3 +169,35 @@ final notificationViewModelProvider =
     NotifierProvider<NotificationViewModel, List<NotificationItem>>(
       NotificationViewModel.new,
     );
+
+/// Reads again what the badge shows, and the list if somebody has it open.
+Future<void> refreshNotifications(WidgetRef ref) async {
+  final viewer = ref.read(currentWorkspaceViewerProvider);
+  if (viewer == null) return;
+  if (ref.exists(notificationViewModelProvider)) {
+    await ref.read(notificationViewModelProvider.notifier).loadNotifications();
+  } else if (ref.exists(_unreadProvider)) {
+    await ref.read(_unreadProvider.notifier).refresh(viewer, force: true);
+  }
+}
+
+/// A notice opened from the phone's own screen is read in the list too.
+Future<void> readPushedNotice(
+  WidgetRef ref,
+  WorkspaceViewerIdentity viewer,
+  String? id,
+) async {
+  if (id != null) {
+    try {
+      await sl<NotificationRepository>().change(
+        viewer.userId,
+        id,
+        delete: false,
+      );
+    } catch (_) {
+      // Deleted meanwhile, or no connection: the list still tells the truth.
+      debugPrint('Pushed notice was not marked as read');
+    }
+  }
+  if (ref.context.mounted) await refreshNotifications(ref);
+}

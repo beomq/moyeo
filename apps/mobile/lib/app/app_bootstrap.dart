@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:moyeo/core/config.dart';
 import 'package:moyeo/core/di/injection_container.dart';
+import 'package:moyeo/core/util/push_inbox.dart';
 import 'package:moyeo/core/util/push_installation.dart';
 
 typedef SupabaseInitializer =
@@ -190,6 +191,7 @@ Future<void> _initializeFirebase() => Firebase.initializeApp();
 
 Future<void> _initializePushNotifications() async {
   sl.registerLazySingleton<PushDevice>(FirebasePushDevice.new);
+  sl.registerLazySingleton<PushInbox>(FirebasePushInbox.new);
 }
 
 Future<void> _initializeDI() => initDI();

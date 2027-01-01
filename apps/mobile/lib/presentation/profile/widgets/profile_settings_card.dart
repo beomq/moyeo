@@ -5,6 +5,7 @@ import 'package:moyeo/core/theme/app_theme.dart';
 import 'package:moyeo/core/theme/app_spacing.dart';
 import 'package:moyeo/core/theme/app_borders.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
+import 'package:moyeo/presentation/notification/widgets/notification_settings_sheet.dart';
 import 'package:moyeo/presentation/profile/viewmodels/profile_viewmodel.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/core/theme/press_mark.dart';
@@ -268,6 +269,30 @@ class ProfileSettingsCard extends ConsumerWidget {
               ),
               onTap:
                   () => _showCurrencyPicker(context, ref, profile.baseCurrency),
+            ),
+            Divider(
+              height: 1,
+              indent: AppSpacing.s20,
+              endIndent: AppSpacing.s20,
+              color: colors.border,
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.s4,
+              ),
+              title: Text(
+                '알림 설정',
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              trailing: Icon(
+                Icons.arrow_forward_rounded,
+                color: colors.textSecondary,
+                size: 16,
+              ),
+              onTap: () => showNotificationSettings(context),
             ),
             Divider(
               height: 1,
