@@ -80,6 +80,7 @@ extension TripInviteRepository on TripRepository {
       if (response is! String || response.isEmpty) {
         return Result.failure(Exception('초대 수락 후 여행 정보를 받지 못했어요.'));
       }
+      sendTripPushes(_client, response);
       return Result.success(response);
     } on PostgrestException catch (e) {
       final error = _inviteError(e);

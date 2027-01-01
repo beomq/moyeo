@@ -28,7 +28,17 @@ import 'package:moyeo/presentation/workspace/screens/workspace_tab_stack.dart';
 class TripWorkspaceScreen extends ConsumerWidget {
   final String tripId;
 
-  const TripWorkspaceScreen({super.key, required this.tripId});
+  /// Whether the address asks for the expenses tab, and which notice asked: the
+  /// same address may come again after the person has turned to another tab.
+  final bool openExpenses;
+  final Object? request;
+
+  const TripWorkspaceScreen({
+    super.key,
+    required this.tripId,
+    this.openExpenses = false,
+    this.request,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,21 +48,34 @@ class TripWorkspaceScreen extends ConsumerWidget {
     if (viewer != null) {
       ref.watch(tripDashboardViewModelProvider(tripId).notifier);
     }
-    return _WorkspaceShell(key: ValueKey((viewer, tripId)), tripId: tripId);
+    return _WorkspaceShell(
+      key: ValueKey((viewer, tripId)),
+      tripId: tripId,
+      openExpenses: openExpenses,
+      request: request,
+    );
   }
 }
 
 class _WorkspaceShell extends ConsumerStatefulWidget {
-  const _WorkspaceShell({super.key, required this.tripId});
+  const _WorkspaceShell({
+    super.key,
+    required this.tripId,
+    required this.openExpenses,
+    required this.request,
+  });
   final String tripId;
+  final bool openExpenses;
+  final Object? request;
 
   @override
   ConsumerState<_WorkspaceShell> createState() => _TripWorkspaceScreenState();
 }
 
 class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
-  int _selectedIndex = 0;
-  final _visited = {0};
+  static const _expensesTab = 2;
+  late int _selectedIndex = widget.openExpenses ? _expensesTab : 0;
+  late final _visited = {0, _selectedIndex};
   final _schedule = GlobalKey<TripScheduleTabState>();
   final _photos = GlobalKey<TripPhotosTabState>();
   final _shopping = GlobalKey<TripShoppingTabState>();
@@ -65,6 +88,15 @@ class _TripWorkspaceScreenState extends ConsumerState<_WorkspaceShell> {
     ref
         .read(currentUserTripWorkspaceProvider(widget.tripId).notifier)
         .ensureHome();
+  }
+
+  @override
+  void didUpdateWidget(_WorkspaceShell old) {
+    super.didUpdateWidget(old);
+    if (widget.openExpenses &&
+        (!old.openExpenses || widget.request != old.request)) {
+      _select(_expensesTab);
+    }
   }
 
   @override

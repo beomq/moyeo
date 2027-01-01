@@ -1,9 +1,19 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+enum PushPermission { canAsk, granted, refused }
 
 abstract interface class PushDevice {
   Stream<String> get changes;
+  Future<PushPermission> permission();
+
+  /// Shows the system's own question. It can be asked once; after a refusal
+  /// only [openSettings] leads back.
+  Future<PushPermission> ask();
+  Future<void> openSettings();
   Future<bool> ready();
   Future<String?> token();
   Future<void> discard();
@@ -15,18 +25,39 @@ class FirebasePushDevice implements PushDevice {
   @override
   Stream<String> get changes => _sdk.onTokenRefresh;
 
+  static const _settings = MethodChannel('com.beomseok.moyeo/notifications');
+
+  PushPermission _permission(NotificationSettings settings) =>
+      switch (settings.authorizationStatus) {
+        AuthorizationStatus.authorized ||
+        AuthorizationStatus.provisional => PushPermission.granted,
+        AuthorizationStatus.notDetermined => PushPermission.canAsk,
+        AuthorizationStatus.denied ||
+        AuthorizationStatus.deniedPermanently => PushPermission.refused,
+      };
+
+  @override
+  Future<PushPermission> permission() async =>
+      _permission(await _sdk.getNotificationSettings());
+
+  @override
+  Future<PushPermission> ask() async =>
+      _permission(await _sdk.requestPermission());
+
+  @override
+  Future<void> openSettings() async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await _settings.invokeMethod<void>('open');
+    } else {
+      await launchUrl(Uri.parse('app-settings:'));
+    }
+  }
+
   @override
   Future<bool> ready() async {
-    final settings = await _sdk.requestPermission();
-    if (settings.authorizationStatus != AuthorizationStatus.authorized &&
-        settings.authorizationStatus != AuthorizationStatus.provisional) {
-      return false;
-    }
-    await _sdk.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    // The open app tells it in its own words. The phone keeps the last choice,
+    // and earlier versions chose the system banner.
+    await _sdk.setForegroundNotificationPresentationOptions();
     return defaultTargetPlatform != TargetPlatform.iOS ||
         await _sdk.getAPNSToken() != null;
   }

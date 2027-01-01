@@ -5,10 +5,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:moyeo/app/app_router.dart';
+import 'package:moyeo/app/push_gate.dart';
 import 'package:moyeo/app/text_scale_policy.dart';
 import 'package:moyeo/core/di/injection_container.dart';
 import 'package:moyeo/core/navigation/invite_link_controller.dart';
 import 'package:moyeo/core/theme/app_theme.dart';
+import 'package:moyeo/core/util/push_inbox.dart';
 import 'package:moyeo/core/util/push_notification_helper.dart';
 import 'package:moyeo/data/providers/auth_provider.dart';
 
@@ -60,8 +62,15 @@ class _MyAppState extends ConsumerState<MyApp> {
       supportedLocales: const [Locale('ko', 'KR'), Locale('en', 'US')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder:
-          (context, child) =>
-              applyAppTextScale(context, child ?? const SizedBox.shrink()),
+          (context, child) => applyAppTextScale(
+            context,
+            PushGate(
+              router: appRouter,
+              push: sl<PushNotificationHelper>(),
+              inbox: sl.isRegistered<PushInbox>() ? sl<PushInbox>() : null,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
       routerConfig: appRouter,
     );
   }

@@ -6,6 +6,7 @@ import 'package:moyeo/core/util/settlement_projection.dart';
 import 'package:moyeo/data/models/settlement_snapshot.dart' show LeftOpen;
 import 'package:moyeo/data/repositories/expense_mutation_repository.dart';
 import 'package:moyeo/data/repositories/settlement_repository.dart';
+import 'package:moyeo/data/repositories/trip_push_sender.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -341,6 +342,9 @@ class SettlementBatchRepository {
             .rpc(command.operation.rpc, params: command.params)
             .timeout(const Duration(seconds: 20)),
       );
+      if (command.operation == BatchOperation.open) {
+        sendTripPushes(client, command.tripId);
+      }
     } on PostgrestException catch (e) {
       if (_changed.contains(e.message)) throw ExpenseWriteError.stale;
       if (e.code == 'P0001' || e.code == '42501') {

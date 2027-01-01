@@ -3,4 +3,6 @@
     <!-- Matches AppColors.background so the launch window and the Flutter
          splash render the same colour with no white flash between them. -->
     <color name="launch_background">#0D0D0F</color>
+    <!-- AppColors.primary. -->
+    <color name="notification_accent">#4F46E5</color>
 </resources>

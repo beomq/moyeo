@@ -14,6 +14,7 @@ import 'package:moyeo/core/util/photo_pipeline.dart';
 import 'package:moyeo/data/mappers/expense_mapper.dart';
 import 'package:moyeo/data/models/trip_models.dart';
 import 'package:moyeo/data/repositories/ordered_pages.dart';
+import 'package:moyeo/data/repositories/trip_push_sender.dart';
 
 part 'trip_invite_repository.dart';
 

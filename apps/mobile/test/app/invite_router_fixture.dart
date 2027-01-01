@@ -66,6 +66,9 @@ class InviteFixture {
       authOptions: const AuthClientOptions(autoRefreshToken: false),
       httpClient: MockClient((request) async {
         final rpc = request.url.pathSegments.last;
+        if (request.url.path == '/functions/v1/send-push') {
+          return http.Response('{}', 202, request: request);
+        }
         calls.add(rpc);
         expect(jsonDecode(request.body), {'p_token': token});
         if (rpc == accept) {

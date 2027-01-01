@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_borders.dart';
 import 'package:moyeo/presentation/notification/viewmodels/notification_viewmodel.dart';
+import 'package:moyeo/presentation/notification/widgets/push_status_notice.dart';
 import 'package:moyeo/presentation/common_widgets/press_ink.dart';
 import 'package:moyeo/core/theme/press_mark.dart';
 
@@ -47,19 +48,8 @@ class NotificationScreen extends ConsumerWidget {
             : null,
       ),
       backgroundColor: colors.background,
-      bottomNavigationBar: ValueListenableBuilder(
-        valueListenable: sl<PushNotificationHelper>().status,
-        builder: (context, status, _) => switch (status) {
-          PushStatus.active || PushStatus.idle => const SizedBox.shrink(),
-          PushStatus.unavailable || PushStatus.releaseUnconfirmed => SafeArea(
-            child: TextButton(
-              onPressed: sl<PushNotificationHelper>().registerOnLogin,
-              child: Text(status == PushStatus.releaseUnconfirmed
-                  ? '이전 알림이 꺼졌는지 확인하지 못했어요. 다시 확인'
-                  : '이 휴대폰으로 알림을 받을 수 없어요. 다시 확인'),
-            ),
-          ),
-        },
+      bottomNavigationBar: SafeArea(
+        child: PushStatusNotice(push: sl<PushNotificationHelper>()),
       ),
       body: WorkspaceContent(
         child: RefreshIndicator(
@@ -250,10 +240,8 @@ class NotificationScreen extends ConsumerWidget {
   }
 
   IconData _getNotificationIcon(String type) => switch (type) {
-    'schedule' => Icons.calendar_month_outlined,
-    'expense' => Icons.account_balance_wallet_outlined,
-    'chat' => Icons.chat_bubble_outline,
-    'invite' => Icons.person_add_alt_outlined,
+    'member_join' => Icons.person_add_alt_outlined,
+    'deposit_request' || 'settlement' => Icons.account_balance_wallet_outlined,
     _ => Icons.notifications_none_outlined,
   };
 
