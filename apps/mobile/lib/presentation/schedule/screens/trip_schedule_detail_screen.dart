@@ -1037,7 +1037,7 @@ class _TripScheduleDetailScreenState
               alignment: WrapAlignment.spaceBetween,
               children: [
                 Text(
-                  '기준통화 지출 합계',
+                  '기준 통화 지출 합계',
                   style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colors.textSecondary,
