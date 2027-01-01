@@ -104,6 +104,17 @@ void main() {
   final past = _trip('강릉 여행', -20);
   final five = [live, next, _trip('부산 여행', 50), past, _trip('서울 여행', -80)];
   final long = _trip('하늘이네와 바다네가 함께 떠나는 오사카와 교토 벚꽃 여행', 12);
+  testWidgets('새 여행 창은 화면을 채우고 버튼은 안전 영역 안에 둔다', (t) async {
+    await _open(t, _Trips([]));
+    await t.tap(_create);
+    await t.pumpAndSettle();
+
+    expect(t.getRect(find.byType(AddTripDialog)), Offset.zero & _duo);
+    final submit = t.getRect(find.byKey(const Key('create-trip-submit')));
+    expect(submit.right, lessThanOrEqualTo(_duo.width - 84));
+    expect(submit.bottom, lessThanOrEqualTo(_duo.height - 34));
+  });
+
   for (final (action, dialog) in [
     (_create, AddTripDialog),
     (_join, TripInviteDialog),
