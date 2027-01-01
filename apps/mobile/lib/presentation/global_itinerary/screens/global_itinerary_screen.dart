@@ -183,7 +183,10 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                           state.schedules.isEmpty
                               ? '등록된 일정이 없습니다'
                               : '이 조건에 맞는 일정이 없습니다',
-                      subtitle: '범위와 장소 종류 필터를 따로 바꿔보세요.',
+                      subtitle:
+                          state.schedules.isEmpty
+                              ? null
+                              : '범위와 장소 종류 필터를 따로 바꿔보세요.',
                     )
                     : RefreshIndicator(
                       onRefresh:
@@ -272,7 +275,9 @@ class _GlobalItineraryScreenState extends ConsumerState<GlobalItineraryScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                       : const Icon(Icons.arrow_back),
-            ),
+            )
+          else
+            Gaps.w16,
           Expanded(
             child: Text(
               '여행 전체 흐름',
