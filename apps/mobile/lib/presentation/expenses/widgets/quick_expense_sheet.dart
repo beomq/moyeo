@@ -437,6 +437,7 @@ class _QuickExpenseState extends ConsumerState<_QuickExpense> {
                       TextField(
                         controller: _title,
                         autofocus: true,
+                        onChanged: (_) => setState(() {}),
                         decoration: const InputDecoration(
                           labelText: '어디에 썼나요?',
                         ),

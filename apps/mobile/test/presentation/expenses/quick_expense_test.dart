@@ -212,6 +212,25 @@ void main() {
     expect(find.textContaining('확인하지 못했어요'), findsNothing);
   }, arrange: (h, _) => h.lose = true);
 
+  sheetTest('답을 잃은 뒤 직접 적은 제목만 바꿔도 새 경비라고 알린다', (tester, h, _) async {
+    await tester.enterText(find.byKey(const Key('quick-amount')), '10.25');
+    await tester.tap(find.text('직접 적기'));
+    await tester.pumpAndSettle();
+    final title = find.byType(TextField).last;
+    await tester.enterText(title, '점심');
+    await save(tester);
+    expect(find.textContaining('두 번 적히지 않아요'), findsOneWidget);
+    await tester.enterText(title, '점심 수정');
+    await tester.pump();
+    expect(find.textContaining('두 번 적히지 않아요'), findsNothing);
+    expect(find.textContaining('바꿔서 적으면 새 경비가 되니'), findsOneWidget);
+    await tester.enterText(title, '점심');
+    await tester.pump();
+    expect(find.textContaining('두 번 적히지 않아요'), findsOneWidget);
+    await save(tester);
+    expect(h.inserted, hasLength(1));
+  }, arrange: (h, _) => h.lose = true);
+
   sheetTest('답을 잃은 경비를 바꾸거나 새로 적으면 새 경비라고 알린다', (tester, h, _) async {
     await fill(tester);
     await save(tester);
