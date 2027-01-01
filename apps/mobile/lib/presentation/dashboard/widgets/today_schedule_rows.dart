@@ -94,7 +94,7 @@ class TodayScheduleRows extends StatelessWidget {
   }
 
   String _titleWithCategory(ScheduleItem schedule) {
-    final place = _placeFor(workspace, schedule);
+    final place = placeFor(workspace, schedule);
     return place == null
         ? schedule.title
         : '${schedule.title} (${_categoryLabelKo(place.category)})';
@@ -140,7 +140,7 @@ class TodaySchedulePhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final place = _placeFor(workspace, schedule);
+    final place = placeFor(workspace, schedule);
     final icon = Center(
       child: Icon(
         _iconFor(place?.category),
@@ -170,7 +170,8 @@ class TodaySchedulePhoto extends StatelessWidget {
   };
 }
 
-Place? _placeFor(TripWorkspace workspace, ScheduleItem schedule) {
+/// 일정에 이어진 장소. 없을 수 있다.
+Place? placeFor(TripWorkspace workspace, ScheduleItem schedule) {
   if (schedule.placeId == null) return null;
   for (final place in workspace.places) {
     if (place.id == schedule.placeId) return place;
